@@ -111,9 +111,6 @@ checar('CHANGELOG e LEIA-ME na versão',
       ('# J.A.R.V.I.S. Nova ' + meta['version']) in texto('LEIA-ME.md'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_21_5.py' in pkg['scripts']['test:all'])
 checar('Suíte roda o teste de comportamento do diagnóstico', 'node tests/test_diag_grupos.js' in pkg['scripts']['test:all'])
-checar('Workflows na versão',
-      meta['version'] in texto('.github/workflows/build-apk.yml') and
-      meta['version'] in texto('.github/workflows/release-apk.yml'))
 checar('Funções antigas preservadas', all(x in app for x in ['function obsEscolher', 'async function obsTestar',
                                                              'async function obsEnviar', 'async function obsReceber',
                                                              'function executarDiagnostico', 'function tentarDesbloquear',

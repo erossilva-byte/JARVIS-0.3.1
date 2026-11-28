@@ -13,8 +13,10 @@ util = (ROOT / "JarvisUtilPlugin.java").read_text(encoding="utf-8")
 atualiza = (ROOT / "JarvisUpdatePlugin.java").read_text(encoding="utf-8")
 main_java = (ROOT / "MainActivity.java").read_text(encoding="utf-8")
 manifesto = (ROOT / "patch_manifest.py").read_text(encoding="utf-8")
-workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
-release = (ROOT / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
+# O APK da árvore atual é o Flutter: o atualizador é empacotado pelo preparo
+# nativo em flutter_app/tool/ e publicado por flutter-release-apk.yml.
+prepare_nativo = (ROOT / "flutter_app/tool/prepare_android_sistema.py").read_text(encoding="utf-8")
+release = (ROOT / ".github/workflows/flutter-release-apk.yml").read_text(encoding="utf-8")
 
 checks = {
     # ---- Palavra de ativação sem Picovoice ----
@@ -61,13 +63,13 @@ checks = {
     "FileProvider e permissão de instalação": (
         "com.jarvis.nova.fileprovider" in manifesto and "REQUEST_INSTALL_PACKAGES" in manifesto
         and "jarvis_paths.xml" in manifesto),
-    "Workflow copia o atualizador e fixa a assinatura": (
-        "JarvisUpdatePlugin.java" in workflow and "ci/debug.keystore" in workflow
-        and (ROOT / "ci" / "debug.keystore").exists()),
+    "Preparo nativo copia o atualizador": (
+        "JarvisAtualizacao.kt" in prepare_nativo
+        and (ROOT / "flutter_app/android/JarvisAtualizacao.kt").is_file()),
     "Workflow de release publica o APK": (
-        "tags:" in release and "gh release upload" in release and "--clobber" in release
-        and "github.ref_type == 'tag'" in release and "assembleRelease" in release
-        and "CN=Android Debug" in release),
+        "gh release upload" in release and "--clobber" in release
+        and "flutter build apk --release" in release and "sha256sum" in release
+        and "--exigir-release" in release),
     "CSP permite consultar o GitHub": "https://api.github.com" in html,
     "Progresso do download na interface": "atualizacao-progresso" in app and "upd-status" in html,
     # ---- Cérebro local básico e humor ----
