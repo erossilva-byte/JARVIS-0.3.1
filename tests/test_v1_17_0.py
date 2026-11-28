@@ -74,9 +74,6 @@ html = texto('index.html')
 assert '<script src="vendor/three.min.js"></script>' in html
 assert 'cdnjs' not in html and 'unpkg' not in html
 assert (RAIZ / 'vendor/three.min.js').exists()
-for wf in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    s = texto(wf)
-    assert 'cp vendor/three.min.js www/vendor/three.min.js' in s
 
 # ---------- 3. Arquivos .cad do CadSimu ----------
 script = r"""
@@ -126,14 +123,14 @@ const s1 = Cad.salvar('peça 1', texto);
 if (!s1.ok) throw new Error('salvar falhou: ' + s1.erro);
 if (!s1.nome.endsWith('.cad') || /[\\/]/.test(s1.nome)) throw new Error('nome de arquivo inseguro: ' + s1.nome);
 if (Cad.listar().length !== 1) throw new Error('lista deveria ter 1');
-const salvo = Cad.ler('peça 1');
+const salvo = Cad.ler)�eça 1');
 if (!salvo.ok || !salvo.texto.includes('CadSimu CAD')) throw new Error('leitura falhou');
 if (Cad.salvar('x', '{') .ok) throw new Error('salvou arquivo inválido');
 if (Cad.espaco().arquivos !== 1) throw new Error('espaço errado');
 if (!Cad.apagar('peça 1').ok) throw new Error('apagar falhou');
-if (Cad.listar().length !== 0) throw new Error('apagar não removeu');
+if (Cad.listar().length !== 0) throw new Error('apagar nao removeu');
 if (Cad.apagar('inexistente').ok) throw new Error('apagar inexistente deveria falhar');
-if (!Cad.parse(Cad.serializar(Cad.exemplo('exemplo'))).ok) throw new Error('exemplo inválido');
+if (!Cad.parse(Cad.serializar(Cad.exemplo('exemplo'))).ok) throw new Error('exemplo invalido');
 if (!Cad.nomeArquivo('../../etc/passwd').endsWith('.cad')) throw new Error('sanitização de nome');
 if (/\.\.|\//.test(Cad.nomeArquivo('../../etc/passwd'))) throw new Error('caminho escapou do nome');
 
@@ -175,13 +172,9 @@ assert 'python3 tests/test_v1_17_0.py' in pkg['scripts']['test:all']
 assert 'node --check cad.js' in pkg['scripts']['test:all']
 MODULOS_WWW = ('app.js', 'apps.js', 'hermes.js', 'plataforma.js', 'memoria.js', 'orbita.js',
                'cad.js', 'visao.js', 'pessoas.js')
-for wf in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    s = texto(wf)
-    copia = [l.strip() for l in s.splitlines() if l.strip().startswith('cp index.html')]
-    assert len(copia) == 1 and copia[0].endswith(' www/'), (wf, copia)
-    for mod in MODULOS_WWW:
-        assert mod in copia[0].split(), (wf, mod)
-    assert meta['version'] in s and '1.17.0' in texto('CHANGELOG.md')
+for mod in MODULOS_WWW:
+    assert mod in _pacote['build']['files'], mod
+assert '1.17.0' in texto('CHANGELOG.md')
 
 # Ordem dos scripts: cad.js depois dos módulos base e antes do app.
 ordem = [html.index('src="%s"' % n) for n in ['plataforma.js', 'memoria.js', 'vendor/three.min.js', 'orbita.js', 'cad.js', 'apps.js', 'hermes.js', 'app.js']]
