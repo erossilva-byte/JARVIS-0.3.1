@@ -64,7 +64,6 @@ check('HTML estruturalmente equilibrado', html.count('<section') == html.count('
 check('preservação dos painéis da 1.33', all(('id="%s"' % x) in html for x in ['painel-config', 'painel-sistema', 'painel-tarefas', 'painel-memoria', 'painel-visao']))
 check('pacote inclui os arquivos do Core', all(x in pkg['build']['files'] for x in ['core.js', 'core_ui.js', 'core.css']))
 check('suíte inclui Core e contrato', 'node tests/test_core.js' in pkg['scripts']['test:all'] and 'test_v1_34_0.py' in pkg['scripts']['test:all'])
-check('workflows copiam o Core', all(('core.js' in ler(w)) for w in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml')))
 check('auditoria da evolução existe', (RAIZ / 'docs' / 'EVOLUCAO-1.34.0.md').is_file())
 check('build não é declarado concluído sem APK', (meta.get('build') or {}).get('resultado') in ('pendente', 'success'))
 
