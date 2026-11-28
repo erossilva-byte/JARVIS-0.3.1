@@ -7,7 +7,13 @@ import 'package:jarvis_nova/core/hotword_portugues.dart';
 /// APK. Aqui o tokens.txt real é lido e cada linha é conferida token a token:
 /// uma linha com token inventado faria o KeywordSpotter falhar na criação.
 void main() {
-  final tokens = File('android/app/src/main/assets/kws/tokens.txt');
+  // O modelo baixado pelo build fica em android/app. Para a conferência rodar
+  // também sem ele (por exemplo num checkout limpo), a mesma lista de tokens
+  // fica versionada em test/fixtures/kws/tokens.txt — e o preparo do modelo
+  // confere que o arquivo baixado é idêntico a esta referência.
+  final modelo = File('android/app/src/main/assets/kws/tokens.txt');
+  final referencia = File('test/fixtures/kws/tokens.txt');
+  final tokens = modelo.existsSync() ? modelo : referencia;
   final vocabulario = tokens.existsSync()
       ? tokens
           .readAsLinesSync()
@@ -20,6 +26,14 @@ void main() {
     expect(tokens.existsSync(), isTrue,
         reason: 'sem o tokens.txt do modelo não há como validar as frases');
     expect(vocabulario.length, greaterThan(100));
+  });
+
+  test('a referência versionada bate com o modelo preparado', () {
+    expect(referencia.existsSync(), isTrue,
+        reason: 'falta test/fixtures/kws/tokens.txt');
+    if (!modelo.existsSync()) return;
+    expect(modelo.readAsBytesSync(), referencia.readAsBytesSync(),
+        reason: 'o tokens.txt baixado diverge da referência dos testes');
   });
 
   test('toda frase usa apenas tokens que existem no modelo', () {

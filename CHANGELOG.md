@@ -118,6 +118,14 @@
   e já sabendo destas tarefas. Na memória, “apaga toda a memória” e “esquece o
   que a gente conversou hoje” passaram a ser reconhecidos de verdade: antes o
   pedido era aceito e nada era apagado.
+- **Testes sem depender do download**: a conferência das frases da palavra de
+  ativação lia o `tokens.txt` só de `android/app`, que existe apenas depois de
+  baixar o modelo — e a esteira roda os testes antes disso, então o Release
+  parava na análise. A mesma lista de tokens agora está versionada em
+  `flutter_app/test/fixtures/kws/tokens.txt`, o teste usa o modelo baixado
+  quando ele está lá e `preparar_kws.py` reprova o build se o `tokens.txt`
+  baixado divergir da referência. Assim a garantia não diminui: o APK continua
+  obrigado a sair com o vocabulário que os testes aprovaram.
 
 ## 1.111.0 — correções do uso real e pareamento por QR
 

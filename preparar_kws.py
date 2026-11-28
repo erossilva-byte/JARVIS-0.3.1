@@ -89,10 +89,32 @@ def gerar_keywords(pasta: Path) -> None:
         raise SystemExit("O tokenizer não gerou keywords.txt válido.")
 
 
+def conferir_tokens(destino: Path) -> None:
+    """O tokens.txt do modelo tem de ser o mesmo que os testes leram.
+
+    A conferência das frases em português (hotword_portugues_test.dart) usa a
+    referência versionada em flutter_app/test/fixtures/kws/tokens.txt. Se o
+    modelo baixado trouxer outro vocabulário, o APK sairia com uma lista de
+    tokens diferente da que os testes aprovaram.
+    """
+    referencia = (Path(__file__).resolve().parent
+                  / "flutter_app/test/fixtures/kws/tokens.txt")
+    atual = destino / "tokens.txt"
+    if not referencia.is_file():
+        raise SystemExit(f"Referência de tokens ausente: {referencia}")
+    if not atual.is_file():
+        raise SystemExit(f"tokens.txt ausente no modelo preparado: {atual}")
+    if atual.read_bytes() != referencia.read_bytes():
+        raise SystemExit(
+            "O tokens.txt do modelo KWS diverge da referência dos testes "
+            f"({referencia}). Atualize a referência junto com o modelo.")
+
+
 def preparar(app: Path) -> None:
     destino = app / "src/main/assets/kws"
     if all((destino / nome).is_file() and (destino / nome).stat().st_size > 0
            for nome in ARQUIVOS_RUNTIME) and (destino / "keywords.txt").is_file():
+        conferir_tokens(destino)
         print(f"Modelo KWS já preparado em {destino}")
         return
     with tempfile.TemporaryDirectory(prefix="jarvis-kws-") as tmp:
@@ -111,6 +133,7 @@ def preparar(app: Path) -> None:
         if not p.is_file() or p.stat().st_size == 0:
             raise SystemExit(f"Artefato KWS ausente ou vazio: {p}")
         print(f"{nome}: {p.stat().st_size} bytes · SHA-256 {hashlib.sha256(p.read_bytes()).hexdigest()}")
+    conferir_tokens(destino)
     print(f"Modelo KWS pronto: {destino}")
 
 
