@@ -206,9 +206,25 @@ class AparelhoService {
     return ResultadoAparelho.deMapa(dados);
   }
 
+  /// O que está tocando agora, lido da sessão de mídia do Android.
+  ///
+  /// Ação `estado` do mesmo canal da música: não muda nada no player, só lê
+  /// título e artista. Sem sessão ativa, o Android responde que não há.
+  Future<ResultadoAparelho> midiaAtual() async => ResultadoAparelho.deMapa(
+        await _chamar('spotify', {'acao': 'estado', 'faixa': '', 'uri': ''}),
+      );
+
   /// Traz o Jarvis para a frente, acende a tela e garante o microfone ativo.
   Future<ResultadoAparelho> ativarEmSegundoPlano() async =>
       ResultadoAparelho.deMapa(await _chamar('ativarEmSegundoPlano'));
+
+  /// Se o Android já autorizou `contatos`, `sms`, `telefone`, `microfone` ou
+  /// `localizacao`. Serve para explicar antes do popup em vez de pedir no
+  /// escuro — e para não abrir popup nenhum quando o acesso já existe.
+  Future<bool> permissaoConcedida(String recurso) async {
+    final dados = await _chamar('permissaoConcedida', {'recurso': recurso});
+    return dados?['concedida'] == true;
+  }
 
   /// `microfone`, `contatos`, `sms`, `telefone`, `notificacoes` ou `localizacao`.
   Future<ResultadoAparelho> pedirPermissao(String recurso) async =>

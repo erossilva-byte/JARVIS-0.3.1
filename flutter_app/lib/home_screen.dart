@@ -33,6 +33,7 @@ import 'services/personalidade_store.dart';
 import 'services/pessoas_store.dart';
 import 'services/sistema_android.dart';
 import 'services/timbre_page.dart';
+import 'services/tutorial_page.dart';
 import 'services/voice_conversation_page.dart';
 import 'services/visao_page.dart';
 import 'services/voz_externa_page.dart';
@@ -485,6 +486,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     ));
   }
 
+  /// Tutorial: chaves, permissões e o estado de cada função, num lugar só.
+  void _openTutorial() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SettingsPage(controller: jarvisKwsController),
@@ -559,6 +564,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         onNucleo: _openNucleo,
         onModule: _openModule,
         onSettings: _openSettings,
+        onTutorial: _openTutorial,
         kwsLabel: _kwsLabel,
         kwsColor: _kwsColor,
       ),

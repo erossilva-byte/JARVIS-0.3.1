@@ -16,8 +16,6 @@ baixar = (raiz / "baixar_sherpa.py").read_text(encoding="utf-8")
 app = (raiz / "app.js").read_text(encoding="utf-8")
 html = (raiz / "index.html").read_text(encoding="utf-8")
 estilo = (raiz / "style.css").read_text(encoding="utf-8")
-build_wf = (raiz / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
-release_wf = (raiz / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
 historico = (raiz / "CHANGELOG.md").read_text(encoding="utf-8")
 versao = json.loads((raiz / "VERSAO.json").read_text(encoding="utf-8"))
 pacote = json.loads((raiz / "package.json").read_text(encoding="utf-8"))
@@ -72,11 +70,10 @@ checagens = {
         and "TarArchiveInputStream" in plugin),
     "ABIs limitadas a ARM para não inchar o APK": (
         "abiFilters 'arm64-v8a', 'armeabi-v7a'" in gradle),
-    "Os dois workflows baixam o AAR antes de compilar": (
-        "baixar_sherpa.py android/app" in build_wf
-        and "baixar_sherpa.py android/app" in release_wf),
-    "Workflows exigem o plugin de voz no código nativo": (
-        "JarvisVozPlugin.java" in build_wf and "JarvisVozPlugin.java" in release_wf),
+    "A esteira Flutter baixa o AAR antes de compilar": (
+        "baixar_sherpa.py android/app" in (raiz / ".github/workflows/flutter-release-apk.yml").read_text(encoding="utf-8")),
+    "Preparo nativo copia o motor KWS": (
+        "JarvisKwsEngine.java" in (raiz / "flutter_app/tool/prepare_android_kws.py").read_text(encoding="utf-8")),
     "Fala tenta a voz neural antes do TTS do Android": (
         "const neural = neuralAtiva();" in app
         and app.index("const neural = neuralAtiva();") < app.index("if (TTSN()) {", app.index("async function falar("))),

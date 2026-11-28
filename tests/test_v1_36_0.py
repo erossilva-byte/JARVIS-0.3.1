@@ -40,7 +40,6 @@ check('painel de revisão está no HTML', all(x in html for x in ['aprend-lista'
 check('UI não usa innerHTML', 'innerHTML' not in ui)
 check('módulo e UI entram no pacote', 'aprendizado.js' in pkg['build']['files'] and 'aprendizado_ui.js' in pkg['build']['files'])
 check('suíte cobre o módulo', 'tests/test_aprendizado.js' in pkg['scripts']['test:all'])
-check('workflows copiam o módulo', all('aprendizado.js' in ler(w) for w in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml')))
 check('relatório 1.36 existe', (RAIZ / 'docs' / 'APRENDIZADO-1.36.0.md').is_file())
 check('build não é declarado sem artefato', (meta.get('build') or {}).get('resultado') in ('pendente', 'success'))
 check('funções antigas preservadas', all(x in app for x in ['function executarDiagnostico', 'function abrirPainel', 'function turno']))

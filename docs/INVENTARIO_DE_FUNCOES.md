@@ -846,9 +846,9 @@ aparelho nesta sessão.
 | --- | --- | --- |
 | Esteira oficial | `.github/workflows/flutter-ci.yml` | push e PR na `main`: pub get, analyze, test e contratos |
 | Runner dos contratos | `ci/contratos_python.py` | roda os comandos Python do `test:all`, lidos do `package.json` |
-| Contrato | `tests/test_ci_flutter.py` | esteira nova ativa, antigas em modo manual, grupos de concorrência únicos |
-| Esteiras aposentadas | `build-apk.yml`, `ci-android-auditoria.yml` | era JS/Capacitor; agora só execução manual |
-| Grupos de concorrência | `flutter-ci-…`, `legado-build-apk-…`, `legado-auditoria-android-…` | um por workflow, ninguém cancela ninguém |
+| Contrato | `tests/test_ci_flutter.py` | esteira nova ativa, antigas removidas, grupos de concorrência únicos |
+| Esteiras removidas | `build-apk.yml`, `ci-android-auditoria.yml`, `release-apk.yml` | era JS/Capacitor; apagadas do repositório |
+| Grupos de concorrência | `flutter-ci-…`, `flutter-native-…`, `jarvis-flutter-release`, `jarvis-flutter-apk-teste`, `jarvis-nova-pc` | um por workflow, ninguém cancela ninguém |
 
 ## Modo programação, avatar 3D e voz do Fish Audio — Fase 18 (bloco 104, 2026-11-23)
 
@@ -889,3 +889,14 @@ aparelho nesta sessão.
 | Pista de vocabulário | microfone (Android 13+) | elétrica, programação, palco e comandos | `EXTRA_BIASING_STRINGS` |
 | Pergunta no segundo plano | palavra de ativação | até 20 s de fala; comando desconhecido vai para a IA | `JarvisEscutaFundo.LIMITE_MS` |
 | Modo palco no catálogo | módulo | parcial: imagem e notícia na tela; vídeo abre fora | `catalog.dart`, `estado_modulos.dart` |
+
+## Lançamento em uma esteira só — M6 (bloco 142, 2026-11-28)
+
+| Função | Onde | Estado | Arquivo |
+|---|---|---|---|
+| Publicar o APK que se instala | tag `v<versão>` ou botão | uma esteira só: Flutter, arm64, chave de release | `.github/workflows/flutter-release-apk.yml` |
+| Conferir a tag antes de compilar | esteira do release | tag, `pubspec.yaml` e `VERSAO.json` iguais em versão e versionCode | `Conferir a versão da tag, do pubspec e do VERSAO.json` |
+| Testar antes de compilar | esteira do release | `flutter analyze` e `flutter test` antes do build | idem |
+| Notas do Release | Release `android-v<versão>` | campo `notas` do `VERSAO.json`, mesma fonte da tela Atualizações | `VERSAO.json` |
+| Esteiras aposentadas | `.github/workflows/` | `build-apk.yml`, `release-apk.yml` e `ci-android-auditoria.yml` saíram (app Capacitor) | — |
+| APK de teste | botão, tag `android-v<versão>-teste` | chave de debug, não recebe atualização por cima | `flutter-apk-teste.yml` |

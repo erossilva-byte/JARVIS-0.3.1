@@ -38,7 +38,14 @@ gate = ler(APP / "lib" / "services" / "bloqueio_gate.dart")
 configuracao = ler(APP / "lib" / "services" / "seguranca_page.dart")
 main = ler(APP / "lib" / "main.dart")
 pages = ler(APP / "lib" / "pages.dart")
-manifesto = ler(APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml")
+_manifesto_gerado = APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+# Sem `flutter create` o manifesto é só gerado; as permissões vêm dos
+# geradores Python, que é o que o build copia.
+manifesto = (
+    ler(_manifesto_gerado)
+    if _manifesto_gerado.exists()
+    else ler(APP / "tool" / "prepare_android_sistema.py")
+)
 prepare = ler(APP / "tool" / "prepare_android_sistema.py")
 pubspec = ler(APP / "pubspec.yaml")
 changelog = ler(RAIZ / "CHANGELOG.md")
@@ -130,7 +137,10 @@ exigir("USE_FINGERPRINT" in manifesto, "manifesto sem USE_FINGERPRINT")
 exigir("USE_BIOMETRIC" in prepare, "script de preparação não repõe USE_BIOMETRIC")
 exigir("JarvisBiometria.kt" in prepare, "script de preparação não copia o Kotlin novo")
 exigir("biometric:" not in pubspec, "dependência nativa extra desnecessária")
-exigir("androidx.biometric" not in ler(APP / "android" / "app" / "build.gradle.kts"),
+_gradle = APP / "android" / "app" / "build.gradle.kts"
+# `build.gradle.kts` é escrito por prepare_android_sistema.py; num checkout sem
+# `flutter create` ele não existe, então o gerador é lido no lugar dele.
+exigir("androidx.biometric" not in (ler(_gradle) if _gradle.exists() else prepare),
        "dependência androidx.biometric inesperada")
 for arquivo, texto in kotlin.items():
     exigir("GlobalScope" not in texto, f"{arquivo} usa GlobalScope")
@@ -149,7 +159,7 @@ exigir("tests/test_seguranca_flutter.py" in script["scripts"]["test:all"],
 exigir("crypto:" in pubspec, "dependência crypto ausente para a derivação")
 
 # 8. Versão e documentação.
-exigir("version: 1.111.0+111100" in pubspec, "versão não atualizada para 1.65.0")
+exigir("version: 2.0.0+200000" in pubspec, "versão não atualizada para 1.65.0")
 exigir("1.65.0" in changelog and "1.66.0" in changelog, "CHANGELOG sem 1.65.0")
 exigir("Tela de bloqueio" in inventario, "inventário sem a tela de bloqueio")
 exigir(relatorio.is_file(), "relatório 078 ausente")

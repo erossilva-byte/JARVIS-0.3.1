@@ -5,8 +5,9 @@ O que este teste prende:
 - `.github/workflows/flutter-ci.yml` existe, dispara em push e pull request para
   a `main`, instala o Flutter e roda pub get, `flutter analyze`, `flutter test`
   e os contratos Python;
-- `build-apk.yml` e `ci-android-auditoria.yml` não disparam mais sozinhos: sem
-  `push:` nem `pull_request:` no gatilho, só execução manual;
+- as esteiras aposentadas da era Capacitor (`build-apk.yml`,
+  `ci-android-auditoria.yml` e `release-apk.yml`) não existem mais: o build do
+  APK é só o da linha Flutter;
 - nenhum workflow repete o grupo de concorrência de outro — era isso que fazia
   uma esteira cancelar a outra na fila;
 - o runner dos contratos lê a lista do `package.json`, em vez de ter lista própria.
@@ -23,7 +24,11 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 WORKFLOWS = RAIZ / ".github" / "workflows"
 NOVO = WORKFLOWS / "flutter-ci.yml"
-ANTIGOS = [WORKFLOWS / "build-apk.yml", WORKFLOWS / "ci-android-auditoria.yml"]
+ANTIGOS = [
+    WORKFLOWS / "build-apk.yml",
+    WORKFLOWS / "ci-android-auditoria.yml",
+    WORKFLOWS / "release-apk.yml",
+]
 RUNNER = RAIZ / "ci" / "contratos_python.py"
 
 falhas: list[str] = []
@@ -122,16 +127,15 @@ exigir(
 )
 
 # --------------------------------------------------------------------------
-# 2. As esteiras antigas aposentadas
+# 2. As esteiras antigas removidas de vez
 # --------------------------------------------------------------------------
+# Elas copiavam arquivos para www/ e geravam android/ com `cap add android`: um
+# mundo que não existe mais nesta árvore. Sobrou só o build da linha Flutter.
 for antigo in ANTIGOS:
-    texto = ler(antigo)
-    gatilho_antigo = gatilho(texto)
-    nome = antigo.name
-    exigir("workflow_dispatch:" in gatilho_antigo, f"{nome} perdeu a execução manual")
-    exigir("push:" not in gatilho_antigo, f"{nome} ainda dispara em push")
-    exigir("pull_request:" not in gatilho_antigo, f"{nome} ainda dispara em pull request")
-    exigir("cap add android" in texto, f"{nome} deixou de ser a esteira antiga do Capacitor")
+    exigir(not antigo.exists(), f"{antigo.name} devia ter sido removida do repositório")
+for atual in (WORKFLOWS / "flutter-apk-teste.yml", WORKFLOWS / "flutter-release-apk.yml",
+              WORKFLOWS / "release-pc.yml"):
+    exigir(atual.exists(), f"esteira oficial ausente: {atual.name}")
 
 # --------------------------------------------------------------------------
 # 3. Nenhum grupo de concorrência repetido
@@ -182,4 +186,4 @@ if falhas:
     raise SystemExit(1)
 
 print(f"CI Flutter: {len(grupos)} grupos de concorrência distintos, {len(listados)} contratos Python na lista.")
-print("OK: esteira Flutter ativa, antigas em modo manual e ninguém cancelando ninguém.")
+print("OK: esteira Flutter ativa, antigas removidas e ninguém cancelando ninguém.")

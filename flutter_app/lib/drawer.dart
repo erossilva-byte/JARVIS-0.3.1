@@ -12,6 +12,7 @@ class JarvisDrawer extends StatelessWidget {
     required this.onNucleo,
     required this.onModule,
     required this.onSettings,
+    required this.onTutorial,
     required this.kwsLabel,
     required this.kwsColor,
   });
@@ -22,6 +23,7 @@ class JarvisDrawer extends StatelessWidget {
   final VoidCallback onVozExterna;
   final VoidCallback onNucleo;
   final VoidCallback onSettings;
+  final VoidCallback onTutorial;
   final ValueChanged<String> onModule;
   final String kwsLabel;
   final Color kwsColor;
@@ -58,6 +60,10 @@ class JarvisDrawer extends StatelessWidget {
             _item(Icons.blur_circular_rounded, 'Comando', () {
               Navigator.pop(context);
               onSelectTab(0);
+            }),
+            _item(Icons.menu_book_rounded, 'Tutorial', () {
+              Navigator.pop(context);
+              onTutorial();
             }),
             _item(Icons.blur_on_rounded, 'Núcleo flutuante', () {
               Navigator.pop(context);

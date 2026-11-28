@@ -50,7 +50,14 @@ principal = ler(LIB / "main.dart")
 ponte_dart = ler(LIB / "services" / "ponte_ia_fundo.dart")
 preparo = ler(APP / "tool" / "prepare_android_sistema.py")
 pubspec = ler(APP / "pubspec.yaml")
-manifesto = ler(APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml")
+_manifesto_gerado = APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+# Sem `flutter create`, o manifesto só existe no build: os geradores Python
+# escrevem as mesmas declarações, então conferi-los mantém o contrato.
+manifesto = (
+    ler(_manifesto_gerado)
+    if _manifesto_gerado.exists()
+    else preparo + ler(APP / "tool" / "prepare_android_kws.py")
+)
 changelog = ler(RAIZ / "CHANGELOG.md")
 inventario = ler(RAIZ / "docs" / "INVENTARIO_DE_FUNCOES.md")
 pacote = ler(RAIZ / "package.json")
@@ -58,7 +65,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_089-segundo-plano-sem-app-aberto.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 1.111.0+111100" in pubspec, "versão não atualizada para 1.75.1")
+exigir("version: 2.0.0+200000" in pubspec, "versão não atualizada para 1.75.1")
 exigir("1.75.1" in changelog, "CHANGELOG sem o ajuste 1.75.1")
 exigir("tests/test_fundo_motor.py" in pacote,
        "contrato novo fora de package.json test:all")

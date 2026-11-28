@@ -23,6 +23,7 @@ enum AppComAcao {
   email('email', 'o e-mail'),
   sms('sms', 'o SMS'),
   maps('maps', 'o mapa'),
+  waze('waze', 'o Waze'),
   youtube('youtube', 'o YouTube'),
   spotify('spotify', 'o Spotify'),
   camera('camera', 'a câmera'),
@@ -76,6 +77,7 @@ const _aliases = <String, AppComAcao>{
   'wpp business': AppComAcao.whatsappBusiness,
   'mensagem de texto': AppComAcao.sms,
   'google maps': AppComAcao.maps,
+  'waze': AppComAcao.waze,
   'google mail': AppComAcao.gmail,
   'whatsapp': AppComAcao.whatsapp,
   'whats': AppComAcao.whatsapp,
@@ -300,7 +302,7 @@ PedidoAppAcao? pedidoAppComAcao(String texto) {
     if (alvo.isEmpty) return null;
     return PedidoAppAcao(app: app, acao: TipoAcaoApp.pesquisar, alvo: alvo);
   }
-  if (app == AppComAcao.maps) {
+  if (app == AppComAcao.maps || app == AppComAcao.waze) {
     final navegar = _navegar.hasMatch(limpo) || _rota.hasMatch(limpo);
     final alvo = _semApp(
         navegar

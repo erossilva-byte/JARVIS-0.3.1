@@ -11,7 +11,8 @@ engine = (ROOT / "JarvisKwsEngine.java").read_text(encoding="utf-8")
 prefs = (ROOT / "JarvisPrefs.java").read_text(encoding="utf-8")
 plugin = (ROOT / "JarvisBackgroundPlugin.java").read_text(encoding="utf-8")
 prepare = (ROOT / "preparar_kws.py").read_text(encoding="utf-8")
-release = (ROOT / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
+release = (ROOT / ".github/workflows/flutter-release-apk.yml").read_text(encoding="utf-8")
+kws_nativo = (ROOT / "flutter_app/tool/prepare_android_kws.py").read_text(encoding="utf-8")
 main_js = (ROOT / "platforms/desktop/main.js").read_text(encoding="utf-8")
 cofre_js = (ROOT / "platforms/desktop/cofre_chaves.js").read_text(encoding="utf-8")
 css = (ROOT / "style.css").read_text(encoding="utf-8")
@@ -45,8 +46,8 @@ if "sherpa-onnx-cli" not in prepare or "text2token" not in prepare:
     issues.append("Build não gera tokens das palavras-chave com ferramenta sherpa oficial")
 if "src/main/assets/kws" not in prepare or "preparar_kws.py android/app" not in release:
     issues.append("Modelo KWS não é empacotado nos assets do APK")
-if "JarvisKwsEngine.java" not in release:
-    issues.append("Workflow de Release não copia a classe KWS")
+if "JarvisKwsEngine.java" not in kws_nativo:
+    issues.append("Preparo nativo do Flutter não copia a classe KWS")
 
 # 2. A interface descreve o motor real e não promete ASR Android como KWS.
 for token in ("sherpa-onnx KWS", "AudioRecord", "treinado em inglês", 'id="c-wake-sensibilidade"', 'id="c-wake-variantes"'):

@@ -26,17 +26,7 @@ ativacao_java = ler("JarvisAtivacao.java")
 prefs = ler("JarvisPrefs.java")
 plugin = ler("JarvisBackgroundPlugin.java")
 patch_gradle = ler("patch_gradle.py")
-build_wf = ler(".github/workflows/build-apk.yml")
-release_wf = ler(".github/workflows/release-apk.yml")
 
-
-def linha_www(texto):
-    """Linha única que copia os módulos principais para www/ (deve ser a mesma nos dois workflows)."""
-    for linha in texto.splitlines():
-        limpa = linha.strip()
-        if limpa.startswith("cp index.html") and " www/" in limpa:
-            return limpa
-    return None
 
 versao = json.loads(ler("VERSAO.json"))
 pacote = json.loads(ler("package.json"))
@@ -166,14 +156,10 @@ checagens = {
         and "humor >= 40 && !tom.serio && !tom.pressa" in app),
 
     # 8. Empacotamento e release
-    "hermes.js vai para o www nos dois workflows": (
-        linha_www(build_wf) is not None
-        and linha_www(build_wf) == linha_www(release_wf)
-        and "hermes.js" in linha_www(build_wf)
-        and "index.html" in linha_www(build_wf)),
-    "JarvisAtivacao.java é exigido no build e no release": (
-        "JarvisAtivacao.java" in build_wf and "JarvisAtivacao.java" in release_wf
-        and "JarvisAtivacao.java" not in ler(".gitignore")),
+    "hermes.js entra no pacote do desktop": (
+        "hermes.js" in json.loads(ler("package.json")).get("build", {}).get("files", [])),
+    "JarvisAtivacao.java é versionado e não ignorado": (
+        (raiz / "JarvisAtivacao.java").is_file() and "JarvisAtivacao.java" not in ler(".gitignore")),
     "Suíte roda os testes novos": (
         "node tests/test_ativacao.js" in script_teste
         and "python3 tests/test_ativacao_propria.py" in script_teste

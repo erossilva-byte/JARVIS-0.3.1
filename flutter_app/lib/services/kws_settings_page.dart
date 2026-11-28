@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../core/ativacao_sensibilidade.dart';
+import '../core/calibracao_ativacao.dart';
+import '../core/estado_voz.dart';
 import '../core/hotword_portugues.dart';
 import 'hotword_store.dart';
 import 'kws_controller.dart';
@@ -25,6 +27,15 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
   bool _hotwordCarregada = false;
   double? _sensibilidadeLocal;
 
+  /// Calibração em andamento; nulo quando ninguém está calibrando.
+  CalibracaoAtivacao? _calibracao;
+  StreamSubscription<KwsCommandEvent>? _calibracaoSub;
+  Timer? _janelaCalibracao;
+
+  /// Estado do motor de síntese lido do Android, para dizer se a voz existe.
+  Map<Object?, Object?> _vozStatus = const {};
+  bool _vozLida = false;
+
   int get _sensibilidade =>
       _sensibilidadeLocal?.round() ??
       AtivacaoSensibilidade.comPasso(controller.sensibilidade);
@@ -38,6 +49,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
     controller.addListener(_refresh);
     if (ownsController) unawaited(controller.initialize());
     unawaited(_carregarHotword());
+    unawaited(_lerVoz());
   }
 
   Future<void> _carregarHotword() async {
@@ -92,9 +104,249 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
 
   @override
   void dispose() {
+    _janelaCalibracao?.cancel();
+    _calibracaoSub?.cancel();
     controller.removeListener(_refresh);
     if (ownsController) controller.dispose();
     super.dispose();
+  }
+
+  /// Lê o motor de síntese uma vez e deixa o plano de fala sabendo.
+  ///
+  /// É o que impede a resposta de ser “engolida” em silêncio: com `ready`
+  /// falso, o plano explica que falta motor/voz em vez de devolver nada.
+  Future<void> _lerVoz() async {
+    final status = await const VozJarvis().status();
+    if (!mounted) return;
+    setState(() {
+      _vozStatus = status;
+      _vozLida = true;
+    });
+    final erro = (status['error'] ?? '').toString();
+    final disponivel = status['available'] == true;
+    // "Disponível" sem erro conta como pronto: a síntese inicia na primeira
+    // fala. "Indisponível" ou com erro é o caso em que o plano precisa avisar.
+    EstadoVoz.aplicar(EstadoVoz.atual.copiarCom(
+      motorPronto: status['ready'] == true || (disponivel && erro.isEmpty),
+      motorErro: erro,
+    ));
+  }
+
+  /// Calibração guiada: três tentativas falando “Jarvis”.
+  ///
+  /// O detector é um modelo inglês lendo português; o limiar bom depende da
+  /// voz de cada um. Aqui a tela conta quantas tentativas o detector acordou e
+  /// sugere o valor — sem prometer acerto que o microfone não deu.
+  Future<void> _iniciarCalibracao() async {
+    if (_calibracao != null) return;
+    await _run(controller.start);
+    if (!mounted) return;
+    setState(() {
+      _calibracao = CalibracaoAtivacao(sensibilidade: _sensibilidade);
+    });
+    _escutarTentativa();
+  }
+
+  void _escutarTentativa() {
+    _janelaCalibracao?.cancel();
+    _calibracaoSub?.cancel();
+    final calibracao = _calibracao;
+    if (calibracao == null || calibracao.concluida) return;
+    _calibracaoSub = KwsController.commandBus.listen((evento) {
+      if (evento.type == 'wake') _registrarTentativa(true);
+    });
+    _janelaCalibracao =
+        Timer(const Duration(seconds: 8), () => _registrarTentativa(false));
+  }
+
+  void _registrarTentativa(bool detectado) {
+    final calibracao = _calibracao;
+    if (calibracao == null || calibracao.concluida) return;
+    _janelaCalibracao?.cancel();
+    _janelaCalibracao = null;
+    _calibracaoSub?.cancel();
+    _calibracaoSub = null;
+    if (!calibracao.registrar(detectado: detectado)) return;
+    if (!mounted) return;
+    setState(() {});
+    if (!calibracao.concluida) _escutarTentativa();
+  }
+
+  void _cancelarCalibracao() {
+    _janelaCalibracao?.cancel();
+    _calibracaoSub?.cancel();
+    _janelaCalibracao = null;
+    _calibracaoSub = null;
+    if (!mounted) return;
+    setState(() => _calibracao = null);
+  }
+
+  /// Grava a sensibilidade sugerida — só depois de o Android confirmar.
+  Future<void> _aplicarSugestao() async {
+    final valor = _calibracao?.sugerida;
+    if (valor == null) return;
+    final salvo = await controller.definirSensibilidade(valor);
+    if (!mounted) return;
+    setState(() {
+      _sensibilidadeLocal = null;
+      _calibracao = null;
+    });
+    _avisar(salvo.sensibilidade == AtivacaoSensibilidade.comPasso(valor)
+        ? 'Sensibilidade ${salvo.sensibilidade}% gravada no detector.'
+        : 'Não foi possível gravar a sensibilidade: ${salvo.detail}');
+  }
+
+  /// Cartão da calibração: convite, tentativa em andamento e resultado.
+  Widget _calibracaoCard(ColorScheme colors) {
+    final calibracao = _calibracao;
+    return Container(
+      key: const ValueKey('calibracao-ativacao'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: colors.surfaceContainerHighest.withValues(alpha: .32),
+        border: Border.all(color: colors.primary.withValues(alpha: .28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.record_voice_over_rounded,
+                size: 20, color: colors.primary),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text('Calibrar falando',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          if (calibracao == null) ...[
+            Text(
+              'Três tentativas falando “Jarvis” do lugar de onde você costuma '
+              'chamar. No fim, a sugestão aparece com o porquê — e nada é '
+              'gravado sem você tocar em gravar.',
+              style:
+                  Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('calibracao-iniciar'),
+              onPressed: controller.busy ? null : _iniciarCalibracao,
+              icon: const Icon(Icons.mic_none_rounded, size: 18),
+              label: const Text('Começar calibração'),
+            ),
+          ] else ...[
+            Text(
+              calibracao.titulo,
+              key: const ValueKey('calibracao-etapa'),
+              style: TextStyle(
+                  color: colors.primary, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              calibracao.explicacao,
+              key: const ValueKey('calibracao-resultado'),
+              style:
+                  Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+            ),
+            if (!calibracao.concluida) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.graphic_eq_rounded, size: 16),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Fale agora: “Jarvis”.',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                ),
+                TextButton(
+                  key: const ValueKey('calibracao-cancelar'),
+                  onPressed: _cancelarCalibracao,
+                  child: const Text('Cancelar'),
+                ),
+              ]),
+            ] else ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (calibracao.mudaAlgo)
+                  FilledButton.icon(
+                    key: const ValueKey('calibracao-aplicar'),
+                    onPressed: controller.busy ? null : _aplicarSugestao,
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: Text('Gravar '
+                        '${AtivacaoSensibilidade.segura(calibracao.sugerida!)}%'),
+                  ),
+                OutlinedButton.icon(
+                  key: const ValueKey('calibracao-repetir'),
+                  onPressed: controller.busy
+                      ? null
+                      : () {
+                          _cancelarCalibracao();
+                          unawaited(_iniciarCalibracao());
+                        },
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Repetir'),
+                ),
+                TextButton(
+                  key: const ValueKey('calibracao-fechar'),
+                  onPressed: _cancelarCalibracao,
+                  child: const Text('Fechar'),
+                ),
+              ]),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Diagnóstico curto da voz do aparelho, lido do Android.
+  Widget _vozStatusCard(ColorScheme colors) {
+    final pronto = _vozStatus['ready'] == true;
+    final motor = (_vozStatus['engine'] ?? '').toString();
+    final voz = (_vozStatus['voice'] ?? '').toString();
+    final erro = (_vozStatus['error'] ?? '').toString();
+    final cor = pronto ? const Color(0xFF54D6A0) : colors.error;
+    return Container(
+      key: const ValueKey('diagnostico-voz'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: colors.surfaceContainerHighest.withValues(alpha: .28),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(pronto ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              color: cor, size: 18),
+          const SizedBox(width: 9),
+          Text(
+            pronto ? 'Voz do aparelho pronta' : 'Voz do aparelho indisponível',
+            style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+          ),
+        ]),
+        const SizedBox(height: 5),
+        Text(
+          motor.isEmpty ? 'motor de síntese não informado' : 'motor: $motor',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (voz.isNotEmpty)
+          Text('voz: $voz', style: Theme.of(context).textTheme.bodySmall),
+        if (!pronto) ...[
+          if (erro.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(erro, style: TextStyle(color: colors.error, fontSize: 12)),
+          ],
+          const SizedBox(height: 5),
+          Text(
+            'Sem motor de síntese a resposta fica na tela, em vez de sair muda. '
+            'Instale ou atualize a síntese de voz do Android (Google TTS) e '
+            'baixe a voz em português do Brasil.',
+            style:
+                Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+          ),
+        ],
+      ]),
+    );
   }
 
   Future<void> _run(Future<KwsStatus> Function() action) async {
@@ -272,6 +524,10 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
             icon: const Icon(Icons.volume_up_rounded),
             label: const Text('Testar voz do JARVIS'),
           ),
+          if (_vozLida) ...[
+            const SizedBox(height: 9),
+            _vozStatusCard(Theme.of(context).colorScheme),
+          ],
           const SizedBox(height: 9),
           TextButton.icon(
             onPressed: controller.busy ? null : () => _run(controller.refresh),
@@ -286,6 +542,8 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                 setState(() => _sensibilidadeLocal = valor.roundToDouble()),
             onChangeEnd: _gravarSensibilidade,
           ),
+          const SizedBox(height: 14),
+          _calibracaoCard(Theme.of(context).colorScheme),
           const SizedBox(height: 14),
           _HotwordCard(
             carregada: _hotwordCarregada,

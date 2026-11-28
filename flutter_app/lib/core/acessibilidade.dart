@@ -7,6 +7,10 @@
 /// Escopo estreito de propósito: ler, tocar e rolar. Nada de digitar.
 library;
 
+/// Teto de nós por leitura, igual ao do serviço nativo. Serve para a frase da
+/// leitura poder dizer onde parou.
+const limiteNosTela = 120;
+
 /// Um texto ou ação que a tela mostrou.
 class ElementoDeTela {
   const ElementoDeTela({
@@ -108,6 +112,13 @@ class InterpretadorTela {
       RegExp(r'\b(baixo|abaixo|fim|descer|desce|desca)\b');
   static final _tela = RegExp(r'\btela\b');
 
+  // "o que posso tocar aqui" é pergunta sobre a tela aberta, sem repetir a
+  // palavra "tela".
+  static final _aqui =
+      RegExp(r'\b(aqui|nessa tela|nesta tela|nessa janela|nesta janela)\b');
+  static final _pedidoDeLeitura = RegExp(
+      r'^(ler|leia|le|descrever|descreva|mostrar|mostre|o que (posso|da|tem)|quais)\b');
+
   /// Devolve `null` quando o texto não é um pedido de tela e deve seguir para a
   /// conversa. Perguntas (“como…”, “por que…”) nunca viram ação.
   static ComandoDeTela? interpretar(String texto) {
@@ -125,6 +136,10 @@ class InterpretadorTela {
     if (_tela.hasMatch(limpo) &&
         RegExp(r'^(ler|leia|le|descrever|descreva|mostrar|mostre|o que|quais)\b')
             .hasMatch(limpo)) {
+      return const LerTela();
+    }
+    // "o que posso tocar aqui" fala da tela aberta sem dizer "tela".
+    if (_aqui.hasMatch(limpo) && _pedidoDeLeitura.hasMatch(limpo)) {
       return const LerTela();
     }
 
@@ -207,12 +222,14 @@ String resumoDaTela({
   required String pacote,
   required List<ElementoDeTela> elementos,
   bool limitado = false,
-  int limiteDeNos = 120,
+  int limiteDeNos = limiteNosTela,
   int amostra = 6,
 }) {
   if (elementos.isEmpty) {
     return 'Não encontrei texto legível nesta tela. '
-        'Se o app estiver protegido contra captura, o Android não entrega o conteúdo.';
+        'Se o app estiver protegido contra captura, o Android não entrega o conteúdo. '
+        'Se quiser, tire um print e anexe no chat: eu olho a imagem pela visão e digo '
+        'o que aparece — sem tocar em nada sem o seu “sim”.';
   }
   final vistos = <String>{};
   final textos = <String>[];

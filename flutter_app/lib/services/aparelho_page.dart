@@ -6,6 +6,7 @@ import '../core/pessoas.dart';
 import '../core/resumo_tatico.dart';
 import '../ui_common.dart';
 import 'aparelho_service.dart';
+import 'permissao_contatos.dart';
 import 'pessoas_store.dart';
 import 'resumo_ia_service.dart';
 import 'voz_jarvis.dart';
@@ -168,6 +169,18 @@ class _AparelhoPageState extends State<AparelhoPage> {
 
   Future<void> _buscarContatos() async {
     if (ocupado) return;
+    // A agenda só é lida com o Android autorizando; a explicação vem antes do
+    // popup, e sem acesso a lista vazia não é “nenhum contato encontrado”.
+    if (!await garantirContatos(context, servico)) {
+      if (!mounted) return;
+      setState(() {
+        contatos = const [];
+        resultado = const ResultadoAparelho.erro(
+            'Sem acesso aos contatos. Use “Autorizar contatos” para liberar.');
+      });
+      return;
+    }
+    if (!mounted) return;
     setState(() => ocupado = true);
     try {
       final procurado = campoContato.text.trim();
@@ -194,6 +207,29 @@ class _AparelhoPageState extends State<AparelhoPage> {
         resultado = ResultadoAparelho.erro(erro.mensagem);
       });
     }
+  }
+
+  /// Exportar a agenda também passa pela explicação antes do popup.
+  Future<void> _exportarContatos() async {
+    if (ocupado) return;
+    if (!await garantirContatos(context, servico)) return;
+    if (!mounted) return;
+    await _executar(() => servico.exportarContatos());
+  }
+
+  /// Botão “Autorizar contatos”: o mesmo caminho da busca, sem pular a
+  /// explicação nem fingir que autorizou.
+  Future<void> _autorizarContatos() async {
+    if (ocupado) return;
+    final liberado = await garantirContatos(context, servico);
+    if (!mounted) return;
+    setState(() => resultado = ResultadoAparelho(
+          ok: liberado,
+          mensagem: liberado
+              ? 'Acesso aos contatos autorizado neste aparelho.'
+              : 'Acesso aos contatos não autorizado. O Jarvis continua '
+                  'funcionando, mas não lê a agenda.',
+        ));
   }
 
   void _prepararFicha(ContatoAparelho contato) {
@@ -722,18 +758,14 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('contatos-exportar'),
-                    onPressed: ocupado
-                        ? null
-                        : () => _executar(() => servico.exportarContatos()),
+                    onPressed: ocupado ? null : _exportarContatos,
                     icon: const Icon(Icons.ios_share_rounded, size: 18),
                     label: const Text('Exportar todos (.vcf)',
                         style: TextStyle(fontSize: 10)),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('contato-pedir-permissao'),
-                    onPressed: ocupado
-                        ? null
-                        : () => _executar(() => servico.pedirPermissao('contatos')),
+                    onPressed: ocupado ? null : _autorizarContatos,
                     icon: const Icon(Icons.contacts_outlined, size: 18),
                     label: const Text('Autorizar contatos',
                         style: TextStyle(fontSize: 10)),

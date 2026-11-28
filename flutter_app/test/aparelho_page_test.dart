@@ -14,7 +14,7 @@ Future<void> abrir(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-List<MethodCall> instalarCanal() {
+List<MethodCall> instalarCanal({bool contatosLiberados = true}) {
   final chamadas = <MethodCall>[];
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -42,6 +42,15 @@ List<MethodCall> instalarCanal() {
           'ok': true,
           'mensagem': 'Abri o WhatsApp para Ana com o texto exato. '
               'Falta tocar em enviar.',
+        };
+      case 'permissaoConcedida':
+        return {'concedida': contatosLiberados};
+      case 'pedirPermissao':
+        return {
+          'ok': contatosLiberados,
+          'mensagem': contatosLiberados
+              ? 'Permissão de contatos concedida.'
+              : 'Permissão de contatos negada.',
         };
       case 'buscarContatos':
         return {
@@ -153,5 +162,44 @@ void main() {
     expect(find.byKey(const ValueKey('ficha-relacao')), findsOneWidget);
     expect(find.textContaining('Qual é a relação dela'), findsOneWidget);
     expect(find.byKey(const ValueKey('ficha-consentimento')), findsOneWidget);
+  });
+
+  testWidgets('explica antes de pedir a permissão de contatos',
+      (tester) async {
+    final chamadas = instalarCanal(contatosLiberados: false);
+    await abrir(tester);
+
+    await tester.tap(find.byKey(const ValueKey('contato-buscar')));
+    await tester.pumpAndSettle();
+
+    // A explicação vem antes do popup e nenhum pedido saiu ainda.
+    expect(find.text('Ler os contatos?'), findsOneWidget);
+    expect(find.textContaining('nenhum contato é enviado'), findsOneWidget);
+    expect(chamadas.where((c) => c.method == 'pedirPermissao'), isEmpty);
+    expect(find.text('Ana Paula'), findsNothing);
+
+    await tester.tap(find.text('Autorizar'));
+    await tester.pumpAndSettle();
+
+    final pedido = chamadas
+        .firstWhere((c) => c.method == 'pedirPermissao')
+        .arguments as Map;
+    expect(pedido['recurso'], 'contatos');
+    expect(find.text('Ana Paula'), findsOneWidget);
+  });
+
+  testWidgets('“Agora não” não pede a permissão nem finge ter contatos',
+      (tester) async {
+    final chamadas = instalarCanal(contatosLiberados: false);
+    await abrir(tester);
+
+    await tester.tap(find.byKey(const ValueKey('contato-buscar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agora não'));
+    await tester.pumpAndSettle();
+
+    expect(chamadas.where((c) => c.method == 'pedirPermissao'), isEmpty);
+    expect(find.textContaining('Sem acesso aos contatos'), findsOneWidget);
+    expect(find.text('Ana Paula'), findsNothing);
   });
 }

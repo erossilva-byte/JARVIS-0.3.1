@@ -35,6 +35,13 @@ PERMISSOES = (
     ("android.permission.INTERNET", ""),
     ("android.permission.ACCESS_NETWORK_STATE", ""),
     ("android.permission.CAMERA", ""),
+    # Contatos: sem esta linha o Android nega o pedido na hora, sem popup
+    # nenhum, e a tela de permissões do app nem lista “Contatos”. É a agenda que
+    # o Jarvis usa para achar um nome e mandar mensagem/ligar.
+    ("android.permission.READ_CONTACTS", ""),
+    # Ligar e mandar SMS ficam de fora de propósito: o app abre o discador com o
+    # número pronto e deixa o texto na tela. O toque final é sempre da pessoa
+    # (contrato do bloco 117).
     ("android.permission.READ_MEDIA_IMAGES", ""),
     ("android.permission.READ_MEDIA_VIDEO", ""),
     ("android.permission.READ_EXTERNAL_STORAGE", ' android:maxSdkVersion="32"'),

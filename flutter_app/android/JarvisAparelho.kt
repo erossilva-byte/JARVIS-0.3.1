@@ -91,6 +91,14 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             "notificacoesAcesso" -> result.success(
                 mapOf("ativo" to notificacoesAutorizadas())
             )
+            // Estado da permissão, para o app explicar antes de pedir.
+            "permissaoConcedida" -> result.success(
+                mapOf(
+                    "concedida" to permissaoConcedida(
+                        call.argument<String>("recurso").orEmpty()
+                    )
+                )
+            )
             "localizacaoEstado" -> result.success(JarvisLocalizacao.estado(activity))
             "localizacao" -> JarvisLocalizacao.obter(activity, result)
             "abrirAjustesNotificacoes" -> {
@@ -966,6 +974,26 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     private fun spotify(
         acao: String, faixa: String, uri: String, result: MethodChannel.Result
     ) {
+        if (acao == "estado") {
+            // "O que está tocando?": só o que a sessão informa, sem inventar.
+            val estado = estadoMidia()
+            val disponivel = estado["disponivel"] == true
+            val tocando = estado["tocando"] == true
+            val titulo = (estado["titulo"] as? String).orEmpty()
+            val artista = (estado["artista"] as? String).orEmpty()
+            val mensagem = when {
+                !disponivel ->
+                    "Nada tocando: nenhuma sessão de mídia ativa agora. Abra o Spotify e toque algo uma vez."
+                titulo.isBlank() -> if (tocando)
+                    "Há música tocando, mas o app não informou o título."
+                else "A música está pausada."
+                artista.isBlank() -> if (tocando) "Tocando agora: $titulo." else "Pausado em $titulo."
+                tocando -> "Tocando agora: $titulo, de $artista."
+                else -> "Pausado em $titulo, de $artista."
+            }
+            result.success(mapOf("ok" to disponivel, "mensagem" to mensagem, "estado" to estado))
+            return
+        }
         if (acao == "tocar") {
             tocarFaixa(faixa.trim(), uri.trim(), result)
             return
@@ -1046,6 +1074,19 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         )
     }
 
+    private fun permissaoConcedida(recurso: String): Boolean {
+        val permissao = when (recurso) {
+            "contatos" -> Manifest.permission.READ_CONTACTS
+            "sms" -> Manifest.permission.SEND_SMS
+            "telefone" -> Manifest.permission.CALL_PHONE
+            "microfone" -> Manifest.permission.RECORD_AUDIO
+            "localizacao" -> JarvisLocalizacao.PERMISSAO_FINA
+            else -> return false
+        }
+        return ContextCompat.checkSelfPermission(activity, permissao) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     private fun pedirPermissao(recurso: String, result: MethodChannel.Result) {
         when (recurso) {
             "contatos" -> pedir(Manifest.permission.READ_CONTACTS, PEDIDO_CONTATOS, recurso, result)
@@ -1101,7 +1142,11 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             grantResults[0] == PackageManager.PERMISSION_GRANTED
         result.success(
             if (concedida) ok("Permissão de $recurso concedida.")
-            else erro("Permissão de $recurso negada. Sem ela essa tarefa não roda.")
+            else erro(
+                "Permissão de $recurso negada. Sem ela essa tarefa não roda. " +
+                    "Se o popup não apareceu, libere em Ajustes › Apps › " +
+                    "JARVIS Nova › Permissões."
+            )
         )
         return true
     }
@@ -1114,6 +1159,9 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             "dados" -> Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)
             "som" -> Intent(Settings.ACTION_SOUND_SETTINGS)
             "tela" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            // Tela do próprio app: é onde ficam as permissões já negadas.
+            "app" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.parse("package:${activity.packageName}"))
             else -> Intent(Settings.ACTION_SETTINGS)
         }
         if (intent == null) {

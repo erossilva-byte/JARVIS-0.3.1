@@ -355,6 +355,7 @@ List<Map<String, String>> montarMensagens(
   String? habilidades,
   String? especialidade,
   String? contextoLocal,
+  String? memoriaSessao,
 }) =>
     [
       if (personalidade != null && personalidade.trim().isNotEmpty)
@@ -365,6 +366,10 @@ List<Map<String, String>> montarMensagens(
         {'role': 'system', 'content': especialidade},
       if (!contexto.vazio)
         {'role': 'system', 'content': '$instrucaoMemoria\n\n${contexto.texto}'},
+      // Memória das conversas anteriores (bloco 140): só entra quando há
+      // assunto em comum; sem trecho, a conversa segue sem ele.
+      if (memoriaSessao != null && memoriaSessao.trim().isNotEmpty)
+        {'role': 'system', 'content': memoriaSessao},
       if (pessoas != null && pessoas.trim().isNotEmpty)
         {'role': 'system', 'content': pessoas},
       // Procedimentos escritos pelo usuário, só quando a pergunta casa com os

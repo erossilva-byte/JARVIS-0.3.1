@@ -22,8 +22,6 @@ c('abertura neutra proibida no prompt', 'Proibido abrir' in humor and 'Como poss
 c('assunto sensível silencia humor', 'Em emergência, saúde, luto' in humor)
 c('humor entra nos arquivos do Electron', 'humor.js' in pkg['build']['files'])
 c('teste de humor na suíte', 'tests/test_humor.js' in pkg['scripts']['test:all'])
-for w in ['.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml']:
-    c('CI copia o humor (%s)' % w, 'humor.js' in (ROOT / w).read_text(encoding='utf-8'))
 if falhas:
     print('\n%d verificação(ões) da personalidade falharam.' % len(falhas))
     raise SystemExit(1)

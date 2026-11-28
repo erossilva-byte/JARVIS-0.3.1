@@ -63,7 +63,8 @@ for token in ['jarvis_agendamentos', 'setAlarmClock', 'System.currentTimeMillis(
 manifest_patch = (ROOT / 'patch_manifest.py').read_text(encoding='utf-8')
 for token in ['RECEIVE_BOOT_COMPLETED', '.JarvisBootReceiver', 'stopWithTask=\"false']:
     if token not in manifest_patch: issues.append(f'Patch do manifesto sem configuração esperada: {token}')
-if not (ROOT / '.github/workflows/build-apk.yml').exists(): issues.append('Workflow de build APK não encontrado')
+for esteira in ('.github/workflows/flutter-ci.yml', '.github/workflows/flutter-release-apk.yml'):
+    if not (ROOT / esteira).exists(): issues.append(f'Esteira do APK ausente: {esteira}')
 if 'groq/compound-mini' in app: issues.append('Modelo legado groq/compound-mini ainda aparece no código')
 if 'browser_search' not in app: issues.append('Pesquisa browser_search não aparece no código')
 if 'data-config-tab="celular"' not in html: issues.append('Aba de estado do celular ausente')
@@ -87,7 +88,7 @@ for token in [
 ]:
     if token not in app and token not in html:
         issues.append(f'Recurso selecionado sem marcador/código esperado: {token}')
-workflow = (ROOT / '.github/workflows/build-apk.yml').read_text(encoding='utf-8')
+workflow = (ROOT / '.github/workflows/flutter-release-apk.yml').read_text(encoding='utf-8')
 if 'READ_CONTACTS' not in (ROOT / 'patch_manifest.py').read_text(encoding='utf-8'): issues.append('Permissão READ_CONTACTS ausente no patch de manifesto')
 if 'com.github.msnilsen:openwakeword-android:0.1.0' in (ROOT / 'patch_gradle.py').read_text(encoding='utf-8'): issues.append('Dependência openWakeWord não resolvida continua no patch Gradle')
 if 'minSdkVersion 26' not in (ROOT / 'patch_gradle.py').read_text(encoding='utf-8'): issues.append('Patch Gradle não define API mínima 26 exigida pelo detector local')
@@ -95,12 +96,13 @@ if 'https://jitpack.io' in (ROOT / 'patch_gradle.py').read_text(encoding='utf-8'
 if 'OpenWakeWord' in (ROOT / 'JarvisBackgroundPlugin.java').read_text(encoding='utf-8'): issues.append('Plugin nativo ainda depende da classe openWakeWord não resolvida')
 if 'picovoice' in (ROOT / 'JarvisService.java').read_text(encoding='utf-8').lower(): issues.append('Serviço ainda referencia o SDK de palavra de ativação removido')
 if 'iniciarMotor' not in (ROOT / 'JarvisService.java').read_text(encoding='utf-8') or 'JarvisWakeBus.acordou' not in (ROOT / 'JarvisService.java').read_text(encoding='utf-8'): issues.append('Serviço não entrega o evento KWS para a interface')
-if 'patch_gradle.py android/app/build.gradle' not in workflow or 'preparar_kws.py android/app' not in workflow: issues.append('Workflow não adiciona AAR e modelo KWS local ao APK')
+if 'tool/prepare_android_kws.py android/app' not in workflow or 'preparar_kws.py android/app' not in workflow: issues.append('Workflow não adiciona AAR e modelo KWS local ao APK')
 if 'listarContatos' not in (ROOT / 'JarvisUtilPlugin.java').read_text(encoding='utf-8'): issues.append('Método nativo listarContatos ausente')
 if 'c-importar-contatos' not in (ROOT / 'index.html').read_text(encoding='utf-8') or 'c-importar-contatos' not in (ROOT / 'app.js').read_text(encoding='utf-8'): issues.append('Interface de importação de contatos ausente')
-if 'JarvisBootReceiver.java' not in workflow or 'JarvisAlarmScheduler.java' not in workflow or 'JarvisNotificationListener.java' not in workflow or not re.search(r'JARVIS-Nova-\d+\.\d+\.\d+-APK', workflow): issues.append('Workflow não inclui os recursos nativos/artefato atual')
-if './gradlew assembleDebug' not in workflow or 'test -s app/build/outputs/apk/debug/app-debug.apk' not in workflow:
-    issues.append('Workflow não valida a existência do APK após o Gradle')
+if 'prepare_android_sistema.py android/app' not in workflow: issues.append('Workflow não prepara os recursos nativos do aparelho')
+if not re.search(r'jarvis-nova-\$VERSAO-arm64\.apk', workflow): issues.append('Workflow não nomeia o APK com a versão do pubspec')
+if 'flutter build apk --release' not in workflow or 'test -s "$APK"' not in workflow:
+    issues.append('Workflow não compila nem valida a existência do APK de release')
 if 'cache: gradle' in workflow:
     issues.append('Workflow não deve tentar restaurar cache do Gradle antes de gerar android/')
 if 'chat-ampliado' not in (ROOT / 'style.css').read_text(encoding='utf-8') or 'definirChatAmpliado' not in app: issues.append('Modo de conversa ampliada sem estilo ou controle')

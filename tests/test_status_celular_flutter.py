@@ -19,7 +19,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
 ANDROID = APP / "android"
-KOTLIN = ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
+_KOTLIN_GERADO = ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
+# Num checkout sem `flutter create` a pasta existe só no build; os fontes em
+# flutter_app/android são exatamente os que o build copia.
+KOTLIN = _KOTLIN_GERADO if _KOTLIN_GERADO.is_dir() else ANDROID
 
 falhas: list[str] = []
 
@@ -42,7 +45,12 @@ comandos = ler(APP / "lib" / "core" / "comandos_android.dart")
 servico = ler(APP / "lib" / "services" / "aparelho_service.dart")
 tela = ler(APP / "lib" / "services" / "dispositivo_page.dart")
 executor = ler(APP / "lib" / "services" / "comandos_android_service.dart")
-manifesto = ler(ANDROID / "app" / "src" / "main" / "AndroidManifest.xml")
+_manifesto_gerado = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
+manifesto = (
+    ler(_manifesto_gerado)
+    if _manifesto_gerado.exists()
+    else ler(APP / "tool" / "prepare_android_sistema.py")
+)
 prepare = ler(APP / "tool" / "prepare_android_sistema.py")
 pubspec = ler(APP / "pubspec.yaml")
 changelog = ler(RAIZ / "CHANGELOG.md")
@@ -55,7 +63,7 @@ aparelho_kt = ler(KOTLIN / "JarvisAparelho.kt")
 comandos_kt = ler(KOTLIN / "JarvisComandos.kt")
 
 # 1. Versão, changelog e relatório do ajuste.
-exigir("version: 1.111.0+111100" in pubspec, "versão não atualizada para 1.66.0")
+exigir("version: 2.0.0+200000" in pubspec, "versão não atualizada para 1.66.0")
 exigir("1.66.0" in changelog, "CHANGELOG sem 1.66.0")
 exigir(
     (RAIZ / "docs" / "relatorios" / "2026-11-19_079-status-celular.md").is_file(),

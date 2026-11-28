@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/tela_assistida.dart';
 import 'acessibilidade_store.dart';
 
 /// Estado da automação: o que o Android autorizou e o que o app consentiu.
@@ -37,6 +38,9 @@ class ResultadoTela {
     this.acao = '',
     this.pacote = '',
     this.elementos = const [],
+    this.limitada = false,
+    this.telaMudou = false,
+    this.vista,
   });
 
   final bool ok;
@@ -44,6 +48,15 @@ class ResultadoTela {
   final String acao;
   final String pacote;
   final List<ElementoDeTela> elementos;
+
+  /// A leitura parou no teto de nós; a frase da tela avisa isso.
+  final bool limitada;
+
+  /// A tela não era mais a mesma na hora de tocar.
+  final bool telaMudou;
+
+  /// O que a leitura entendeu da tela (impressão digital e ações), quando houve leitura.
+  final TelaVista? vista;
 }
 
 typedef ChamadaAcessibilidade = Future<Map<Object?, Object?>?> Function(
@@ -130,6 +143,15 @@ class AcessibilidadeService {
     }
   }
 
+  /// Lê a tela e devolve o entendimento dela, ou o motivo de não ter lido.
+  ///
+  /// Serve para perguntar com segurança: a confirmação guarda a impressão da
+  /// tela lida, e o toque só sai se ela continuar a mesma.
+  Future<(TelaVista?, String)> lerVista() async {
+    final resultado = await executar(const LerTela());
+    return (resultado.ok ? resultado.vista : null, resultado.mensagem);
+  }
+
   Future<ResultadoTela> executar(ComandoDeTela comando) async {
     if (!await _consentimento.ativo()) {
       return ResultadoTela(
@@ -193,15 +215,20 @@ class AcessibilidadeService {
         }
       }
       final limitado = resposta['limitado'] == true;
+      final vista = ok
+          ? TelaVista.deElementos(
+              pacote: pacote, elementos: lista, limitada: limitado)
+          : null;
       return ResultadoTela(
         ok: ok,
         acao: comando.resumo,
         pacote: pacote,
         elementos: lista,
-        mensagem: ok
-            ? resumoDaTela(
-                pacote: pacote, elementos: lista, limitado: limitado)
-            : _erro(resposta, 'Não consegui ler a tela.'),
+        limitada: limitado,
+        vista: vista,
+        mensagem: vista == null
+            ? _erro(resposta, 'Não consegui ler a tela.')
+            : resumoDaTelaVista(vista),
       );
     }
     return ResultadoTela(

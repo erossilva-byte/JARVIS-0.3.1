@@ -97,6 +97,7 @@ void main() {
           onVozExterna: () {},
           onNucleo: () {},
           onSettings: () {},
+          onTutorial: () {},
           onModule: (_) {},
           kwsLabel: 'KWS PRONTO',
           kwsColor: const Color(0xFF64E6B1),

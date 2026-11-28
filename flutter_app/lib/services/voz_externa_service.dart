@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/plano_fala.dart';
 import '../core/voz_externa.dart';
 import 'provider_service.dart';
 
@@ -120,6 +121,22 @@ class ResultadoVozExterna {
 /// chave, a chamada nem sai: devolve o motivo em texto, e a voz do aparelho
 /// continua sendo usada.
 class VozExternaService {
+  /// Quantas gerações foram à rede e quantas saíram do cache.
+  ///
+  /// É a medida que o aceite do M2 pede: com o cache ligado, chamadas de voz
+  /// repetidas (saudações, diagnósticos, erros) param de sair.
+  static int chamadasRede = 0;
+  static int acertosCache = 0;
+
+  static void zerarContadores() {
+    chamadasRede = 0;
+    acertosCache = 0;
+  }
+
+  /// Cache em disco do MP3 por frase + voz: 7 dias, no máximo 40 arquivos.
+  static const int maximoCache = 40;
+  static const Duration validadeCache = Duration(days: 7);
+
   VozExternaService({
     http.Client? cliente,
     SecretStore? segredos,
@@ -175,7 +192,16 @@ class VozExternaService {
           erro: 'O ID de voz não tem formato válido (16 a 40 letras, números, '
               'hífen ou sublinhado).');
     }
+    // A mesma frase com a mesma voz já foi gerada? Então não há por que gastar
+    // cota nem tempo de nuvem de novo.
+    final chaveCache = chaveCacheFala('$id|$limpo');
+    final emCache = await _lerCache(chaveCache);
+    if (emCache != null) {
+      acertosCache++;
+      return ResultadoVozExterna(audio: emCache);
+    }
     try {
+      chamadasRede++;
       final resposta = await _cliente
           .post(
             Uri.parse(urlVozExterna()),
@@ -192,6 +218,7 @@ class VozExternaService {
           // aparelho assumir; 30 s só deixava a requisição pendurada.
           .timeout(const Duration(seconds: 12));
       if (resposta.statusCode == 200 && resposta.bodyBytes.isNotEmpty) {
+        await _gravarCache(chaveCache, resposta.bodyBytes);
         return ResultadoVozExterna(audio: resposta.bodyBytes);
       }
       switch (resposta.statusCode) {
@@ -269,6 +296,53 @@ class VozExternaService {
       return false;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<Directory?> _pastaCache() async {
+    try {
+      final base = await getTemporaryDirectory();
+      final pasta = Directory('${base.path}/fala_cache');
+      if (!pasta.existsSync()) pasta.createSync(recursive: true);
+      return pasta;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> _lerCache(String chave) async {
+    final pasta = await _pastaCache();
+    if (pasta == null) return null;
+    try {
+      final arquivo = File('${pasta.path}/$chave.mp3');
+      if (!arquivo.existsSync()) return null;
+      final idade = DateTime.now().difference(arquivo.statSync().modified);
+      if (idade > validadeCache) {
+        arquivo.deleteSync();
+        return null;
+      }
+      final bytes = await arquivo.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _gravarCache(String chave, Uint8List audio) async {
+    final pasta = await _pastaCache();
+    if (pasta == null) return;
+    try {
+      File('${pasta.path}/$chave.mp3').writeAsBytesSync(audio, flush: true);
+      final arquivos = pasta
+          .listSync()
+          .whereType<File>()
+          .toList()
+        ..sort((a, b) => a.statSync().modified.compareTo(b.statSync().modified));
+      while (arquivos.length > maximoCache) {
+        arquivos.removeAt(0).deleteSync();
+      }
+    } catch (_) {
+      // Sem espaço ou pasta indisponível: falar sem cache continua valendo.
     }
   }
 

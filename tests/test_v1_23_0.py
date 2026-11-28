@@ -33,8 +33,6 @@ checar('app.js acompanha o VERSAO.json', ("const VERSAO_APP = '%s';" % meta['ver
 checar('interface na versão corrente', ('v' + meta['version']) in html and 'v1.22.0' not in html)
 checar('CHANGELOG na 1.23.0', '## 1.23.0' in texto('CHANGELOG.md'))
 checar('LEIA-ME na versão corrente', ('# J.A.R.V.I.S. Nova ' + meta['version']) in texto('LEIA-ME.md'))
-checar('Workflows na versão corrente', meta['version'] in texto('.github/workflows/build-apk.yml')
-      and meta['version'] in texto('.github/workflows/release-apk.yml'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_23_0.py' in pkg['scripts']['test:all'])
 
 # ---------- 2. Camada holográfica: profundidade real ----------

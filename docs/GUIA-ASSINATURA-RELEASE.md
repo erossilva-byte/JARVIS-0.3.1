@@ -164,18 +164,21 @@ Ela usa quatro secrets do repositório:
    `JARVIS_KEY_PASSWORD`.
 6. Apague o `keystore.b64` da sua máquina depois de colar
    (`rm keystore.b64`) — ele é a sua chave em texto.
-7. Rode a esteira: **Actions** → **APK de release assinado (Flutter)** →
-   **Run workflow**. O log mostra o certificado e o SHA-256 conferidos; o APK
-   fica em **Artifacts**.
+7. Rode a esteira de um dos dois jeitos: crie a tag `v<versão>` (é o caminho
+   normal de lançamento — a tag precisa bater com o `pubspec.yaml` e o
+   `VERSAO.json`, senão o job para antes de compilar) ou use **Actions** →
+   **APK de release assinado (Flutter)** → **Run workflow**. O log mostra a
+   versão conferida, o certificado e o SHA-256; o APK fica em **Artifacts** e
+   no Release.
 
 Se algum secret faltar, o job para com uma mensagem dizendo qual — ele nunca cai
 na chave de debug. O keystore decodificado vive em `$RUNNER_TEMP`, fora do
 repositório, e é descartado no fim da execução; o `key.properties` temporário é
 apontado por `JARVIS_KEY_PROPERTIES`, com `storeFile` absoluto.
 
-O build do app Capacitor antigo (`release-apk.yml`) usa os mesmos quatro nomes e
-passa as propriedades `-PstoreFile=… -PstorePassword=… -PkeyAlias=… -PkeyPassword=…`;
-o `build.gradle.kts` do Flutter aceita as duas formas.
+O `build.gradle.kts` do Flutter aceita as propriedades `-PstoreFile=… -PstorePassword=…
+-PkeyAlias=… -PkeyPassword=…` além do `key.properties`, que é a forma usada pela
+esteira oficial.
 
 ## 7. O que nunca entra no repositório
 
@@ -194,6 +197,14 @@ Desde o ajuste 092, o mesmo job vai além do artefato: ele copia o APK para
 Release `android-v<versão>` com os dois arquivos (`gh release create`; se a tag
 já existir, `gh release upload --clobber`). É de lá que o app se atualiza pela
 tela **Atualizações**: o download só é oferecido depois de o SHA-256 bater.
+
+Desde o bloco 142 (M6) essa esteira é a única que publica o APK que se instala,
+e ela dispara na tag `v*` — antes, a tag acionava a esteira da era Capacitor,
+que saiu do repositório. Antes de compilar, a esteira confere que a tag, a
+`version`/`versionCode` do `flutter_app/pubspec.yaml` e o `VERSAO.json` dizem a
+mesma coisa, e roda `flutter analyze` e `flutter test`. As notas do Release
+saem do campo `notas` do `VERSAO.json` — a mesma fonte que o app usaria para
+mostrar a novidade —, e não mais de um relatório de versão antiga.
 
 Por isso a chave deixou de ser só requisito de build: **a atualização por cima
 só é aceita pelo Android com a mesma chave do APK instalado**. Trocá-la obriga a

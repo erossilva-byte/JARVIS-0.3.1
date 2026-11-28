@@ -1,4 +1,84 @@
-# J.A.R.V.I.S. Nova 1.111.0
+# J.A.R.V.I.S. Nova 2.0.0
+
+## 2.0.0 — M1: versão nova e Contatos pedidos de verdade
+
+O segundo número da versão tinha estourado em 1.111.0 e voltou ao esquema
+MAIOR.MÉDIO.CORREÇÃO: **2.0.0**, com `versionCode 200000`. Ele é maior que o
+111100 anterior, então o Android aceita a atualização por cima, sem desinstalar
+e sem perder dados — o nome do pacote continua `com.jarvis.nova`.
+
+A permissão de Contatos nunca funcionou de verdade: `READ_CONTACTS` não estava no
+manifesto gerado pelo app Flutter, então o Android negava o pedido na hora, sem
+popup, e a agenda ficava fora do alcance do JARVIS. A permissão entrou no
+manifesto e o pedido agora tem explicação antes do popup: o app diz o que lê
+(buscar contato por nome, ligar, mandar mensagem, exportar a agenda) e que nada
+da agenda sai do aparelho. “Agora não” não pede nada; se o Android já negou de
+vez, o app explica e oferece abrir Ajustes › Apps › JARVIS Nova › Permissões.
+
+Entrou também a aba **Tutorial** (gaveta → Tutorial): o link para pegar a chave
+em cada provedor de IA, a lista de permissões com o porquê de cada uma e o que
+deixa de funcionar sem ela, o estado real de cada função do catálogo e exemplos
+de como falar com o JARVIS. O botão “Pedir” pede a permissão ao Android de
+verdade; o tutorial nunca marca nada como concedido por conta própria.
+
+O M4 trouxe **memória e rotinas**. Toda conversa fica guardada no aparelho por
+90 dias, e o JARVIS volta a ela quando o assunto se repete: “lembra do que
+falamos sobre o condensador?” é respondido da memória local, sem gastar
+provedor, e “esquece o que conversamos hoje” apaga na hora.
+
+Rotina deixou de ser uma ação só: “cria uma rotina boa noite às 22h30 que fala
+boa noite e pausa a música” ganha nome, horário, dias e passos. O alarme toca
+com o app fechado (aviso do Android com o roteiro); quando o app volta, os
+passos que venceram rodam e o próximo toque é reprogramado, com o atraso dito
+em minutos.
+
+O M5 deu **visão à tela**. Antes de tocar em qualquer coisa, o JARVIS lê o
+que está aberto e entende: o que aparece, os botões que dá para tocar e uma
+impressão digital daquele conteúdo. Aí ele propõe — “posso tocar em Enviar?” —
+e **só toca depois do seu “sim”**. Esse “sim” vale para aquela tela e por 90
+segundos: se a tela mudar, se o tempo passar ou se ela deixar de ser legível, o
+toque não sai e o motivo é dito. Botões que não voltam atrás (enviar, apagar,
+pagar) vêm com o risco na própria pergunta. Em app que bloqueia a leitura, como
+banco, ele diz que não leu e oferece o outro caminho: você anexa um print no
+chat e eu olho a imagem — sem tocar em nada.
+
+O M3 fez a voz **executar de verdade**. A mensagem agora tenta sair pela
+própria notificação do WhatsApp (o campo de resposta do Android), sem abrir o
+app — só quando a notificação é daquele aplicativo e fala daquela pessoa;
+senão abre a conversa com o texto pronto e conta o que o Android respondeu.
+A rota vai para o **Waze** quando você diz Waze (e cai no Google Maps com o
+motivo explicado se ele não estiver instalado). E a música ganhou “o que está
+tocando?”, “toca a playlist X” e uma resposta honesta para “enfileira”, que o
+Android não permite por fora do Spotify.
+
+A voz ganhou o M2: um plano de fala decide cada resposta. Sem motor de síntese
+o app **explica** que falta a voz em português em vez de ficar mudo; em rede
+móvel, com bateria abaixo de 20% sem carregador ou no modo essencial, a voz
+externa (que custa cota) sai da fila e a fala encurta — o resto continua na
+tela. Com o microfone aberto, a fala espera, para o JARVIS não se ouvir e se
+ativar de novo. O MP3 de cada frase fica em cache por 7 dias, então saudação
+e diagnóstico repetidos não gastam nuvem.
+
+A palavra de ativação ganhou **calibração falada**: a tela pede “Jarvis” três
+vezes, conta quantas o detector acordou e sugere a sensibilidade, dizendo
+quando o problema não é limiar (microfone, ruído ou pronúncia). “Olá Jarvis” e
+“Alô” também passaram a ser reconhecidos como nome amigável, com acento.
+
+O tutorial também escreve o que o app **não** pede, para ninguém procurar um
+popup que nunca aparece: ligar abre o discador com o número pronto (o toque é
+seu), SMS não sai pelo JARVIS e mensagem em outro app vai pela resposta da
+notificação, depois pela acessibilidade e, sem as duas, deixa o texto pronto.
+`CALL_PHONE` e `SEND_SMS` continuam fora do manifesto de propósito.
+
+O M6 fechou o **lançamento**. A versão que se instala agora sai de uma esteira
+só: a tag `v2.0.0` compila o app Flutter e publica o Release `android-v2.0.0`
+com o APK arm64 e o SHA-256 — antes, uma tag `v*` acionava a esteira do app
+Capacitor, que nem está mais no repositório. A tag é conferida contra o
+`pubspec.yaml` e o `VERSAO.json` antes de compilar (uma tag com versão trocada
+para o job em vez de publicar um APK que o Android recusa atualizar por cima),
+`flutter analyze` e `flutter test` rodam antes do build, a chave de release
+continua obrigatória — nunca a de debug — e as notas do Release vêm do
+`VERSAO.json`, a mesma fonte que o app mostra em Atualizações.
 
 ## 1.111.0 — correções do uso real e pareamento por QR
 

@@ -1,3 +1,115 @@
+## 2.0.0 — M1: versão nova e Contatos pedidos de verdade
+
+### O que mudou
+- **Versão 2.0.0**: o segundo número tinha estourado em `1.111.0` e perdeu o
+  significado. O app volta ao esquema `MAIOR.MÉDIO.CORREÇÃO`, com
+  `versionCode 200000` — maior que o `111100` anterior, então a instalação por
+  cima continua aceita pelo Android. O nome do pacote (`com.jarvis.nova`) não
+  muda: é o que preserva os dados de quem já tem o app.
+- **Contatos**: `READ_CONTACTS` não existia no manifesto gerado pelo app
+  Flutter. Sem ela o Android negava o pedido na hora, **sem popup nenhum**, e a
+  tela de permissões do app nem listava “Contatos”. A permissão entrou no
+  manifesto gerado.
+- **Explicação antes do popup**: antes de pedir, o app diz o que lê (buscar
+  contato por nome, ligar, mandar mensagem, exportar a agenda) e o que não
+  acontece (nada da agenda sai do aparelho). “Agora não” não pede nada.
+- **Negado de vez**: quando o Android já não mostra o popup, a tela explica e
+  oferece “Abrir Ajustes”, direto na página de permissões do JARVIS.
+- **Sem permissão não mente**: lista vazia por falta de acesso deixou de ser
+  anunciada como “nenhum contato corresponde a esse nome”.
+- **O mesmo caminho em três lugares**: busca, exportação e o botão “Autorizar
+  contatos” pedem a permissão do mesmo jeito, com a mesma explicação.
+- **Aba Tutorial** (gaveta → Tutorial): os links para pegar a chave em cada
+  provedor (Groq, OpenRouter, Cerebras, Mistral, Gemini e o Zero-Key sem
+  chave), a lista de permissões com o porquê de cada uma e o que deixa de
+  funcionar sem ela, o estado real de cada função do catálogo e exemplos de
+  como falar. Contatos entra pela mesma explicação antes do popup, e “Pedir”
+  vai ao Android de verdade — o tutorial não marca permissão como concedida
+  sozinho.
+- **Conversa que não esquece**: cada pergunta e resposta fica guardada no
+  aparelho (90 dias, até 300 trocas) e volta como contexto quando o assunto se
+  repete. “Lembra do que falamos sobre o condensador?” é respondido **sem
+  provedor**, lendo a memória local; “o que falei ontem?” também. “Esquece o
+  que conversamos hoje” apaga de verdade — e só quando você pede: nada é
+  apagado nem enviado sozinho.
+- **Rotinas com passos, não uma ação só**: “cria uma rotina boa noite às 22h30
+  que fala boa noite e pausa a música” vira uma rotina com nome, horário, dias
+  (todos, dias úteis ou dias escolhidos) e vários passos em ordem. O alarme é o
+  mesmo `AlarmManager` dos lembretes: **toca com o app fechado**, com o roteiro
+  dos passos no aviso. Na volta do app os passos que venceram rodam e o próximo
+  toque é reprogramado — o resultado diz quantos minutos passou do horário, sem
+  fingir pontualidade. “Quais rotinas eu tenho”, “executa a rotina boa noite” e
+  “apaga a rotina boa noite” também funcionam por voz.
+- **Mensagem que sai de verdade**: antes de abrir o WhatsApp, o app tenta
+  responder pela própria **notificação** (RemoteInput) — sem trocar de tela.
+  Isso só é aceito quando a notificação é daquele app **e** fala daquela
+  pessoa; sem essa confirmação, ele abre a conversa com o texto pronto e diz
+  o que o Android respondeu. Nunca responde no chat errado, e app ausente é
+  dito, não fingido.
+- **Rota no Waze ou no Maps**: “me leva até o mercado” agora escolhe o app
+  certo, com o link de cada um (`waze://?q=` e `google.navigation:q=`). Waze
+  dito na frase vai para o Waze; se ele não estiver instalado, a rota cai no
+  Google Maps com o motivo dito. CEP de oito dígitos ganha o hífen e “vai para
+  a próxima música” deixou de virar rota.
+- **Controle de mídia**: “o que está tocando?” lê a sessão do Android e diz
+  título e artista (ou que não há nada tocando); “toca a playlist X” manda o
+  Spotify tocar pelo nome; “enfileira” é explicado — a fila é do app, o
+  Android não a expõe — em vez de o app fingir que enfileirou.
+- **Voz que sempre fala, com economia**: a decisão de falar passou a ser um
+  plano explícito. Sem motor de síntese e sem voz externa o app **explica** o
+  motivo (e manda instalar a síntese em português) em vez de ficar mudo; em
+  rede móvel, bateria abaixo de 20% sem carregador ou modo essencial a voz
+  externa sai da fila e a resposta falada encurta (600 ou 320 caracteres, o
+  resto fica na tela); com o microfone aberto a fala espera, para o JARVIS não
+  se ouvir e se ativar de novo.
+- **Cache de voz**: o MP3 de cada frase é guardado por 7 dias (até 40 arquivos,
+  chave por texto + voz). Saudação, diagnóstico e erro repetidos deixam de
+  gastar cota de nuvem — os contadores `chamadasRede` e `acertosCache` mostram
+  a diferença.
+- **Calibração falada da ativação**: a tela pede “Jarvis” três vezes, conta
+  quantas o detector acordou e sugere a sensibilidade (mantém com 2 de 3;
+  sobe um degrau com 1; sobe dois com nenhuma) — e diz quando o problema não é
+  limiar, mas microfone, ruído ou pronúncia. Nada é gravado sem toque em
+  gravar.
+- **Diagnóstico da voz na tela**: cartão novo em Voz mostrando o motor de
+  síntese, a voz escolhida e o que fazer quando não há nenhum.
+- **Acento na palavra de ativação**: “Olá Jarvis” e “Alô” deixaram de cair no
+  caminho genérico — o nome amigável normaliza acento antes de comparar.
+- **O que o app não faz, escrito no tutorial**: ligar abre o discador com o
+  número pronto e o toque em ligar é seu; SMS não sai pelo JARVIS; mensagem em
+  outro app tenta a resposta da notificação, depois a acessibilidade e, se
+  nenhum dos dois existir, deixa o texto pronto. `CALL_PHONE` e `SEND_SMS`
+  continuam fora do manifesto de propósito.
+- **A visão da tela (M5)**: antes de qualquer toque, o app lê a tela e monta o
+  entendimento dela — o que aparece, o título, os botões tocáveis e uma
+  impressão digital do conteúdo. Com isso ele propõe o que dá para tocar ("ler
+  a tela" responde também "o que posso tocar aqui?") e diz o nome exato do
+  botão. Nada é tocado nessa hora.
+- **O "sim" vale para esta tela, por 90 segundos**: a confirmação guarda a
+  impressão da tela lida e a hora. Antes de tocar, o app relê e confere; se a
+  tela mudou, se o prazo passou ou se ela deixou de ser legível, **não toca** e
+  diz o motivo — em vez de acertar o texto certo no lugar errado.
+- **Aviso antes do que não volta**: enviar, apagar, excluir, pagar, comprar,
+  transferir, aceitar, bloquear, denunciar e ligar aparecem com o risco dito na
+  pergunta. A confirmação continua sendo uma só, e o app não decide por você.
+- **Tela protegida não vira adivinhação**: banco e alguns apps de mensagem não
+  entregam texto. Nesse caso a resposta diz que não leu e oferece o caminho da
+  visão — um print anexado no chat, analisado só pelo que está visível, sem
+  tocar em nada.
+- **Lançamento da 2.0.0 numa esteira só (M6)**: a tag `v2.0.0` passa a
+  publicar o APK do app Flutter — antes, uma tag `v*` acionava a esteira do
+  app Capacitor, que já não existe nesta árvore. A tag é conferida contra o
+  `pubspec.yaml` e o `VERSAO.json` antes de qualquer compilação (versão e
+  `versionCode` iguais, senão o job para), `flutter analyze` e `flutter test`
+  rodam antes de compilar, a chave de release continua obrigatória (nunca a de
+  debug) e o Release `android-v2.0.0` sai com APK, SHA-256 e as notas do
+  `VERSAO.json` — a mesma fonte que o app mostra em Atualizações.
+- **As esteiras da era Capacitor saíram**: `build-apk.yml`, `release-apk.yml`
+  e `ci-android-auditoria.yml` copiavam JS para `www/` e geravam `android/` com
+  `cap add android`, um app que não está mais no repositório. Os contratos que
+  liam esses arquivos passaram a conferir a árvore real (a esteira do Flutter,
+  os preparos do Android e a lista `build.files` do pacote Electron).
+
 ## 1.111.0 — correções do uso real e pareamento por QR
 
 ### O que mudou

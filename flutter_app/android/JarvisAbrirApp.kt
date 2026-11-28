@@ -39,6 +39,7 @@ object JarvisAbrirApp {
         "email" to "o e-mail",
         "sms" to "o SMS",
         "maps" to "o mapa",
+        "waze" to "o Waze",
         "youtube" to "o YouTube",
         "spotify" to "o Spotify",
         "camera" to "a câmera",
@@ -160,7 +161,7 @@ object JarvisAbrirApp {
                 "instagram" -> instagram(contexto, pedido, acao)
                 "sms" -> sms(contexto, pedido, acao)
                 "gmail", "email" -> email(contexto, pedido, nome, acao)
-                "maps" -> mapa(contexto, pedido, acao)
+                "maps", "waze" -> mapa(contexto, pedido, acao)
                 "youtube" -> youtube(contexto, pedido, acao)
                 "spotify" -> spotify(contexto, pedido, acao)
                 "camera" -> abrirIntent(
@@ -299,6 +300,34 @@ object JarvisAbrirApp {
     private fun mapa(contexto: Context, pedido: Pedido, acao: String): Resultado {
         val alvo = Uri.encode(pedido.alvo)
         if (pedido.acao == "navegar") {
+            // Waze tem link próprio e ignora google.navigation:. Tentar o link
+            // do Waze primeiro evita abrir o Maps para quem pediu Waze.
+            if (pedido.app == "waze") {
+                for (link in listOf("waze://?q=$alvo&navigate=yes", "https://waze.com/ul?q=$alvo&navigate=yes")) {
+                    val tentou = abrirIntent(
+                        contexto,
+                        Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage("com.waze"),
+                        "Abri a rota até ${pedido.alvo} no Waze.",
+                        acao,
+                    )
+                    if (tentou.ok) return tentou
+                }
+                val noMapa = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$alvo"))
+                    .setPackage("com.google.android.apps.maps")
+                val alternativa = abrirIntent(
+                    contexto,
+                    noMapa,
+                    "O Waze não abriu, então tracei a rota até ${pedido.alvo} no Google Maps.",
+                    acao,
+                )
+                if (alternativa.ok) return alternativa
+                return abrirIntent(
+                    contexto,
+                    Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$alvo")),
+                    "O Waze não está instalado. Abri o mapa em ${pedido.alvo}: toque em rotas para navegar.",
+                    acao,
+                )
+            }
             val rota = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$alvo"))
                 .setPackage("com.google.android.apps.maps")
             val tentou = abrirIntent(

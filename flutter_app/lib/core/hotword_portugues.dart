@@ -221,6 +221,23 @@ class HotwordPortugues {
   static String letras(String tokens) =>
       tokens.replaceAll('▁', '').replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
+  /// Letras sem acento, em maiúsculas.
+  ///
+  /// O detector devolve a linha tokenizada (sem acento), mas o nome que a tela
+  /// mostra pode vir com acento de outro caminho — “Olá Jarvis”, “Alô”. Sem
+  /// normalizar, o acento era jogado fora e o nome amigável não casava.
+  static String semAcento(String texto) {
+    const comAcento = 'áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ';
+    const semAcento = 'aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC';
+    final buffer = StringBuffer();
+    for (final rune in texto.runes) {
+      final caractere = String.fromCharCode(rune);
+      final posicao = comAcento.indexOf(caractere);
+      buffer.write(posicao >= 0 ? semAcento[posicao] : caractere);
+    }
+    return buffer.toString();
+  }
+
   /// Converte o que o detector devolveu (tokens ou palavra) no nome legível.
   ///
   /// O sherpa entrega a linha tokenizada; testes e versões antigas entregam a
@@ -228,7 +245,9 @@ class HotwordPortugues {
   static String nomeAmigavel(String ouvido) {
     final bruto = ouvido.trim();
     if (bruto.isEmpty) return '';
-    final chave = letras(bruto.replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''));
+    // Acento e cedilha saem antes do filtro: senão “Olá” virava “OL”.
+    final chave = letras(
+        semAcento(bruto).replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''));
     for (final variante in variantes) {
       if (letras(variante.tokens) == chave) return variante.frase;
     }

@@ -181,13 +181,7 @@ assert texto('CHANGELOG.md').count('\n## ') >= 30
 
 MODULOS_WWW = ('app.js', 'apps.js', 'hermes.js', 'plataforma.js', 'memoria.js', 'orbita.js',
                'cad.js', 'visao.js', 'pessoas.js')
-for wf in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    s = texto(wf)
-    assert 'J.A.R.V.I.S. Nova' in s, wf
-    copia = [l.strip() for l in s.splitlines() if l.strip().startswith('cp index.html')]
-    assert len(copia) == 1 and copia[0].endswith(' www/'), (wf, copia)
-    for mod in MODULOS_WWW:
-        assert mod in copia[0].split(), (wf, mod)
-assert 'Novidades da' in texto('.github/workflows/release-apk.yml')
+for mod in MODULOS_WWW:
+    assert mod in pkg['build']['files'], mod
 
 print('1.18.0: núcleo 3D corrigido para celular/PC, fallback 2D desenhando e auditoria do APK validada')

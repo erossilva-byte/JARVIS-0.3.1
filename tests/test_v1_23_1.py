@@ -68,8 +68,6 @@ checar('app.js acompanha a versão', ("const VERSAO_APP = '%s';" % V) in app)
 checar('interface acompanha a versão', ('v' + V) in html and 'v1.23.0' not in html)
 checar('CHANGELOG e LEIA-ME preservam a 1.23.1',
       '## 1.23.1' in texto('CHANGELOG.md') and '1.23.1' in texto('LEIA-ME.md'))
-checar('Workflows acompanham a versão', V in texto('.github/workflows/build-apk.yml')
-      and V in texto('.github/workflows/release-apk.yml'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_23_1.py' in pkg['scripts']['test:all'])
 checar('Limites declarados no changelog',
       'CADe SIMU' in texto('CHANGELOG.md') and 'alarme do Windows' in texto('CHANGELOG.md'))

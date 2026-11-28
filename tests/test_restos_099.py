@@ -52,7 +52,7 @@ def ler(caminho: Path) -> str:
 
 # 1. Versão e pacote.
 pubspec = ler(APP / "pubspec.yaml")
-exigir("version: 1.111.0+111100" in pubspec, "pubspec sem 1.88.0+18800")
+exigir("version: 2.0.0+200000" in pubspec, "pubspec sem 1.88.0+18800")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_restos_099.py" in pacote, "contrato fora do npm run test:all")
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
@@ -145,7 +145,10 @@ exigir("texto" in tela and "segredo" not in tela.lower().replace("segredo de", "
 # 6b. A voz externa é usada nas respostas, com volta para a voz local.
 fala = ler(LIB / "services" / "fala_jarvis.dart")
 for termo in ("class FalaJarvis", "ultimoErro", "_externaPronta()",
-              "_externa.gerar(", "_externa.tocar(", "_local.falar(texto)",
+              # A fala local recebe o texto já recortado pelo plano de fala
+              # (bloco 138): o contrato é a volta para a voz do aparelho existir,
+              # não o nome da variável usada na chamada.
+              "_externa.gerar(", "_externa.tocar(", "_local.falar(",
               "Future<void> parar()"):
     exigir(termo in fala, f"fala_jarvis.dart sem {termo}")
 conversa = ler(LIB / "services" / "voice_conversation_page.dart")
@@ -168,8 +171,16 @@ for termo in ("import android.media.MediaPlayer", "fun falarAudio(",
 ativ_kt = ler(ANDROID / "MainActivity.kt")
 for termo in ('"falarAudio"', '"pararAudio"', "voz?.falarAudio("):
     exigir(termo in ativ_kt, f"MainActivity.kt sem {termo}")
-copia = ler(ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova" / "JarvisVoz.kt")
-exigir("fun falarAudio(" in copia, "cópia do JarvisVoz na árvore de build sem falarAudio")
+caminho_copia = (ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis"
+                 / "nova" / "JarvisVoz.kt")
+if caminho_copia.exists():
+    copia = ler(caminho_copia)
+    exigir("fun falarAudio(" in copia,
+           "cópia do JarvisVoz na árvore de build sem falarAudio")
+else:
+    # Num checkout sem `flutter create` a árvore existe só no build, e a cópia
+    # é feita deste mesmo JarvisVoz.kt: o contrato acima já cobre o conteúdo.
+    print("aviso: árvore Android gerada ausente; conferido o fonte JarvisVoz.kt")
 
 # 8. Hermes e agentes.
 hermes = ler(LIB / "core" / "hermes_plano.dart")

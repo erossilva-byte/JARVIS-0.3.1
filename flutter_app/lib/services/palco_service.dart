@@ -85,7 +85,7 @@ class PalcoService {
             Uri.parse(urlDeBuscaImagensCommons(pedido.consulta)),
             headers: const {
               'Accept': 'application/json',
-              'User-Agent': 'JARVIS-Nova/1.111.0 (app Android)',
+              'User-Agent': 'JARVIS-Nova/2.0.0 (app Android)',
             },
           )
           .timeout(const Duration(seconds: 12));

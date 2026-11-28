@@ -36,7 +36,16 @@ pagina = ler(APP / "lib" / "services" / "segundo_plano_page.dart")
 pages = ler(APP / "lib" / "pages.dart")
 teste_puro = APP / "tool" / "fundo_test.dart"
 teste_tela = APP / "test" / "segundo_plano_page_test.dart"
-manifesto = ler(APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml")
+_manifesto_gerado = APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+# Sem `flutter create`, o projeto Android ainda não existe neste checkout: o
+# manifesto é escrito por prepare_android_sistema.py e prepare_android_kws.py.
+# Conferir os geradores é o mesmo contrato, sem depender de árvore gerada.
+manifesto = (
+    ler(_manifesto_gerado)
+    if _manifesto_gerado.exists()
+    else ler(APP / "tool" / "prepare_android_sistema.py")
+    + ler(APP / "tool" / "prepare_android_kws.py")
+)
 prepare_sistema = ler(APP / "tool" / "prepare_android_sistema.py")
 prepare_kws = ler(APP / "tool" / "prepare_android_kws.py")
 pubspec = ler(APP / "pubspec.yaml")
@@ -173,7 +182,7 @@ exigir("tests/test_fundo_flutter.py" in script["scripts"]["test:all"],
        "contrato do segundo plano fora da suíte")
 
 # 9. Versão e documentação.
-exigir("version: 1.111.0+111100" in pubspec, "versão não atualizada para 1.64.0")
+exigir("version: 2.0.0+200000" in pubspec, "versão não atualizada para 1.64.0")
 exigir("1.64.0" in changelog, "CHANGELOG sem 1.64.0")
 exigir("Segundo plano" in inventario or "segundo plano" in inventario,
        "inventário sem a seção do segundo plano")

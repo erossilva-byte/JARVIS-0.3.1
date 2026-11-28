@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../core/estado_voz.dart';
+import '../core/plano_fala.dart';
 import 'voz_externa_service.dart';
 import 'voz_jarvis.dart';
 
@@ -23,16 +25,30 @@ class FalaJarvis {
     VozJarvis? local,
     VozExternaService? externa,
     bool Function()? externaPronta,
+    EstadoDaVoz Function()? estado,
+    bool Function()? microfoneAberto,
     this.prazoExterna = const Duration(seconds: 3),
   })  : _local = local ?? const VozJarvis(),
         _externa = externa ?? VozExternaService(),
-        _externaPronta = externaPronta ?? (() => VozExternaConfig.pronta);
+        _externaPronta = externaPronta ?? (() => VozExternaConfig.pronta),
+        _estado = estado ?? (() => EstadoVoz.atual),
+        _microfoneAberto = microfoneAberto ??
+            (() => EstadoVoz.microfoneAberto);
 
   final VozJarvis _local;
   final VozExternaService _externa;
 
   /// Configuração já carregada; testes podem trocar por um valor fixo.
   final bool Function() _externaPronta;
+
+  /// Bateria, rede e motor de síntese no momento de falar.
+  final EstadoDaVoz Function() _estado;
+
+  /// Anti-eco: com o microfone captando, a fala espera.
+  final bool Function() _microfoneAberto;
+
+  /// Quem falou a última resposta e por que, para a tela poder explicar.
+  VozDaFala ultimaVoz = VozDaFala.nenhuma;
 
   /// Tempo máximo que a voz externa pode segurar a fala antes de o aparelho
   /// assumir. Contado a partir do começo da geração, não do pedido de fala.
@@ -69,14 +85,43 @@ class FalaJarvis {
     }
   }
 
+  /// O plano usa o retrato do aparelho e a voz externa que já está carregada.
+  EstadoDaVoz _estadoAtual() {
+    final base = _estado();
+    return base.copiarCom(externaPronta: base.externaPronta || _externaPronta());
+  }
+
   /// `true` se alguma voz falou (externa ou local).
+  ///
+  /// A decisão passa pelo [planejarFala]: economia (rede móvel, bateria baixa
+  /// ou modo essencial) deixa a voz externa de fora e encurta a fala; com o
+  /// microfone aberto a resposta espera, em vez de se ouvir e se reativar.
   Future<bool> falar(String texto) async {
     ultimoErro = null;
-    final limpo = VozJarvis.limparParaFala(texto);
-    if (limpo.isEmpty) return false;
+    final limpoBase = VozJarvis.limparParaFala(texto);
+    final plano = planejarFala(_estadoAtual(),
+        caracteres: limpoBase.length, microfoneAberto: _microfoneAberto());
+    if (!plano.falar) {
+      ultimaVoz = VozDaFala.nenhuma;
+      if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+      return false;
+    }
+    final limpo = recortarParaFala(limpoBase, plano.limiteCaracteres).texto;
 
-    if (await _falarExterna(limpo, fluxo: false)) return true;
-    return _local.falar(texto);
+    if (plano.voz == VozDaFala.externa &&
+        await _falarExterna(limpo, fluxo: false)) {
+      ultimaVoz = VozDaFala.externa;
+      return true;
+    }
+    ultimaVoz = VozDaFala.aparelho;
+    if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+    final falou = await _local.falar(limpo);
+    if (!falou) {
+      ultimoErro = 'A voz do aparelho não iniciou. A resposta ficou na tela: '
+          'em Voz › Testar voz do JARVIS dá para ver se falta motor de síntese '
+          'ou voz em português.';
+    }
+    return falou;
   }
 
   /// Fala uma frase do fluxo, sem esperar a resposta inteira.
@@ -85,11 +130,24 @@ class FalaJarvis {
   /// voz do aparelho entra na fila do sintetizador.
   Future<bool> falarEmFluxo(String texto, {Duration? prazo}) async {
     ultimoErro = null;
-    final limpo = VozJarvis.limparParaFala(texto);
-    if (limpo.isEmpty) return false;
+    final limpoBase = VozJarvis.limparParaFala(texto);
+    final plano = planejarFala(_estadoAtual(),
+        caracteres: limpoBase.length, microfoneAberto: _microfoneAberto());
+    if (!plano.falar) {
+      ultimaVoz = VozDaFala.nenhuma;
+      if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+      return false;
+    }
+    final limpo = recortarParaFala(limpoBase, plano.limiteCaracteres).texto;
 
-    if (await _falarExterna(limpo, fluxo: true, prazo: prazo)) return true;
-    return _local.falarEmFila(texto);
+    if (plano.voz == VozDaFala.externa &&
+        await _falarExterna(limpo, fluxo: true, prazo: prazo)) {
+      ultimaVoz = VozDaFala.externa;
+      return true;
+    }
+    ultimaVoz = VozDaFala.aparelho;
+    if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+    return _local.falarEmFila(limpo);
   }
 
   /// Tenta a voz externa com prazo; devolve `false` quando o aparelho deve falar.

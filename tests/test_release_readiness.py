@@ -32,11 +32,9 @@ for target in re.findall(r"\$\(['\"]#([A-Za-z][A-Za-z0-9_-]*)['\"]\)", app):
         issues.append(f'app.js seleciona ID inexistente: #{target}')
         break
 
-workflow = (ROOT / '.github/workflows/build-apk.yml').read_text(encoding='utf-8')
-extract = next((line.strip() for line in workflow.splitlines() if 'find "$SRC"' in line), '')
-if not extract.endswith('\\;') or extract.endswith('\\\\;'):
-    issues.append('Comando find do workflow tem escape incorreto; pode interromper a extração do ZIP')
-for required in ['JARVIS-NOVA-*-fonte.zip', 'npm run test:all', 'python3 patch_manifest.py', 'python3 patch_gradle.py', './gradlew assembleDebug']:
+workflow = (ROOT / '.github/workflows/flutter-release-apk.yml').read_text(encoding='utf-8')
+for required in ['flutter build apk --release', 'prepare_android_kws.py android/app',
+                 'prepare_android_sistema.py android/app', 'JARVIS_KEYSTORE_B64', '--exigir-release']:
     if required not in workflow:
         issues.append(f'Workflow não contém etapa obrigatória: {required}')
 
@@ -95,11 +93,11 @@ gitignore = (ROOT / '.gitignore').read_text(encoding='utf-8')
 for padrao in ('*.jks', '*.keystore'):
     if padrao not in gitignore:
         issues.append(f'.gitignore precisa ignorar {padrao}: chave de assinatura não entra no repositório')
-release_wf = (ROOT / '.github/workflows/release-apk.yml').read_text(encoding='utf-8')
+release_wf = (ROOT / '.github/workflows/flutter-release-apk.yml').read_text(encoding='utf-8')
 if 'debug.keystore' in release_wf:
     issues.append('Workflow de release não pode referenciar a chave de debug')
-if 'assembleRelease' not in release_wf or 'CN=Android Debug' not in release_wf:
-    issues.append('Workflow de release deve compilar assembleRelease e recusar APK assinado em debug')
+if '--exigir-release' not in release_wf or 'keytool' not in release_wf:
+    issues.append('Workflow de release deve conferir a assinatura e recusar APK assinado em debug')
 try:
     rastreados = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout.split()
     proibidos = [f for f in rastreados if f.endswith('.jks') or (f.endswith('.keystore') and f != 'ci/debug.keystore')]

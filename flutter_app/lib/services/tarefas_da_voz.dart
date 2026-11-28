@@ -1,9 +1,17 @@
 import 'package:flutter/services.dart';
 
 import '../core/aparelho.dart';
+import '../core/entrega_mensagem.dart';
+import '../core/memoria_conversa.dart';
+import '../core/midia_voz.dart';
+import '../core/rotinas.dart';
+import '../core/pedido_app.dart';
 import '../core/pedido_nucleo.dart';
+import '../core/rota_voz.dart';
 import '../nucleo/nucleo_controle.dart';
 import 'aparelho_service.dart';
+import 'memoria_conversa_store.dart';
+import 'rotinas_service.dart';
 
 /// Resultado de uma tarefa pedida por texto ou voz.
 class ResultadoTarefa {
@@ -34,13 +42,19 @@ class TarefasDaVoz {
     AparelhoService? aparelho,
     Future<NucleoEstado> Function()? iniciarNucleo,
     Future<NucleoEstado> Function()? pararNucleo,
+    RotinasService? rotinas,
+    Future<MemoriaConversaStore> Function()? memoria,
   })  : _aparelho = aparelho ?? AparelhoService(),
         _iniciarNucleo = iniciarNucleo ?? NucleoControle.iniciar,
-        _pararNucleo = pararNucleo ?? NucleoControle.parar;
+        _pararNucleo = pararNucleo ?? NucleoControle.parar,
+        _rotinas = rotinas ?? RotinasService(),
+        _abrirMemoria = memoria ?? MemoriaConversaStore.abrir;
 
   final AparelhoService _aparelho;
   final Future<NucleoEstado> Function() _iniciarNucleo;
   final Future<NucleoEstado> Function() _pararNucleo;
+  final RotinasService _rotinas;
+  final Future<MemoriaConversaStore> Function() _abrirMemoria;
 
   /// Devolve `null` quando o texto não é uma tarefa desta classe.
   Future<ResultadoTarefa?> executar(String texto) async {
@@ -65,6 +79,28 @@ class TarefasDaVoz {
       return null;
     }
 
+    // Rotina e memória vêm antes de tudo: são respostas locais, sem provedor.
+    final daMemoria = await _memoria(texto);
+    if (daMemoria != null) return daMemoria;
+    final daRotina = await _rotina(texto);
+    if (daRotina != null) return daRotina;
+
+    final midia = interpretarMidia(texto);
+    if (midia != null) return _midia(midia);
+
+    final rota = interpretarRota(texto);
+    if (rota != null) {
+      return _rodar(
+        acao: rota.resumo,
+        chamada: () => _aparelho.abrirComAcao(PedidoAppAcao(
+          app: rota.app == AppDeRota.waze ? AppComAcao.waze : AppComAcao.maps,
+          acao: TipoAcaoApp.navegar,
+          alvo: rota.destino,
+        )),
+        recusa: 'O Android não abriu o app de rota.',
+      );
+    }
+
     final musica = interpretarSpotify(texto);
     if (musica != null) {
       return _rodar(
@@ -76,11 +112,7 @@ class TarefasDaVoz {
 
     final mensagem = interpretarMensagem(texto);
     if (mensagem != null && mensagem.pronto) {
-      return _rodar(
-        acao: 'mensagem por ${mensagem.app.nome}',
-        chamada: () => _aparelho.enviarMensagem(mensagem),
-        recusa: 'O Android não deixou preparar a mensagem.',
-      );
+      return _mensagem(mensagem);
     }
 
     final ligacao = interpretarLigacao(texto);
@@ -137,6 +169,192 @@ class TarefasDaVoz {
     }
   }
 
+  /// Manda a mensagem pelo melhor caminho, e diz qual foi.
+  ///
+  /// Primeiro tenta responder pela própria notificação (RemoteInput), que sai
+  /// sem abrir o app — só quando a notificação é daquele app **e** fala daquela
+  /// pessoa. Sem essa notificação, abre a conversa com o texto pronto e tenta o
+  /// envio pela acessibilidade; o que aconteceu vem do Android, não é suposto.
+  Future<ResultadoTarefa> _mensagem(PedidoMensagem pedido) async {
+    final acao = 'mensagem por ${pedido.app.nome}';
+    var entrega = const EntregaDeMensagem(
+      canal: CanalEntrega.acessibilidade,
+      motivo: 'Abro a conversa com o texto pronto.',
+    );
+    try {
+      var notificacoes = const <NotificacaoAparelho>[];
+      try {
+        notificacoes = await _aparelho.notificacoes();
+      } catch (_) {}
+      var instalado = true;
+      try {
+        final apps = await _aparelho.appsDisponiveis();
+        instalado = apps.any((a) => a.id == pedido.app.id);
+      } catch (_) {}
+      entrega = escolherEntrega(
+        pacoteDoApp: pedido.app.pacote,
+        destino: pedido.destino,
+        notificacoes: notificacoes,
+        appInstalado: instalado,
+      );
+    } catch (_) {}
+
+    if (entrega.canal == CanalEntrega.nenhum) {
+      return ResultadoTarefa(ok: false, acao: acao, mensagem: entrega.motivo);
+    }
+    if (entrega.entregaSozinha) {
+      try {
+        final resposta = await _aparelho.responderNotificacao(
+          texto: pedido.texto,
+          chave: entrega.chave,
+          pacote: pedido.app.pacote,
+        );
+        if (resposta.ok) {
+          return ResultadoTarefa(
+            ok: true,
+            acao: acao,
+            mensagem: 'Mensagem enviada para ${pedido.destino} respondendo à '
+                'notificação do ${pedido.app.nome}, sem abrir o app.',
+          );
+        }
+      } catch (_) {}
+    }
+    return _rodar(
+      acao: acao,
+      chamada: () => _aparelho.enviarMensagem(pedido),
+      recusa: 'O Android não deixou preparar a mensagem.',
+    );
+  }
+
+  /// Perguntas de memória e pedido de esquecer, respondidos sem provedor.
+  Future<ResultadoTarefa?> _memoria(String texto) async {
+    final pede = ehPerguntaDeMemoria(texto) ||
+        ehPedidoDeEsquecimento(texto);
+    if (!pede) return null;
+    try {
+      final loja = await _abrirMemoria();
+      if (ehPedidoDeEsquecimento(texto)) {
+        final quantas = await loja.esquecer(texto);
+        return ResultadoTarefa(
+          ok: true,
+          acao: 'esquecer conversas',
+          mensagem: confirmacaoDeEsquecimento(quantas),
+        );
+      }
+      final resposta = respostaDeMemoria(loja.listar(), texto);
+      if (resposta == null) return null;
+      return ResultadoTarefa(
+        ok: true,
+        acao: 'lembrar conversa',
+        mensagem: resposta,
+      );
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Criar, listar, executar e apagar rotinas por voz.
+  Future<ResultadoTarefa?> _rotina(String texto) async {
+    final limpo = _semAcento(texto);
+    if (!RegExp(r'\b(rotina|ritual)\b').hasMatch(limpo)) return null;
+    try {
+      if (RegExp(r'\b(quais|lista|listar|mostra|mostrar|tenho)\b')
+          .hasMatch(limpo)) {
+        return ResultadoTarefa(
+          ok: true,
+          acao: 'listar rotinas',
+          mensagem: await _rotinas.listarComoTexto(),
+        );
+      }
+      if (RegExp(r'\b(apaga|apagar|remove|remover|exclui|excluir)\b')
+          .hasMatch(limpo)) {
+        final nome = _depoisDoMarcador(texto, RegExp(r'\b(rotina|ritual)\b'));
+        final apagou = await _rotinas.apagarPorNome(nome);
+        return ResultadoTarefa(
+          ok: apagou,
+          acao: 'apagar rotina',
+          mensagem: apagou
+              ? 'Apaguei a rotina $nome e cancelei o alarme dela.'
+              : 'Não achei nenhuma rotina com esse nome.',
+        );
+      }
+      if (RegExp(r'\b(executa|executar|roda|rodar|comeca|comecar)\b')
+          .hasMatch(limpo)) {
+        final nome = _depoisDoMarcador(texto, RegExp(r'\b(rotina|ritual)\b'));
+        final loja = await _rotinas.store;
+        final rotina = loja.porNome(nome);
+        if (rotina == null) {
+          return ResultadoTarefa(
+            ok: false,
+            acao: 'executar rotina',
+            mensagem: 'Não achei nenhuma rotina com esse nome.',
+          );
+        }
+        final feito = await _rotinas.executarAgora(rotina);
+        return ResultadoTarefa(
+          ok: feito.ok,
+          acao: 'executar rotina ${rotina.nome}',
+          mensagem: feito.mensagem,
+        );
+      }
+      final criada = await _rotinas.criarPorVoz(texto);
+      if (criada == null) {
+        return ResultadoTarefa(
+          ok: false,
+          acao: 'criar rotina',
+          mensagem: 'Para criar a rotina eu preciso do nome e do horário. '
+              'Por exemplo: “cria uma rotina boa noite às 22h30 que fala boa '
+              'noite e pausa a música”.',
+        );
+      }
+      return ResultadoTarefa(
+        ok: true,
+        acao: 'criar rotina ${criada.nome}',
+        mensagem: 'Rotina ${criada.nome} criada para as ${criada.horario}, '
+            '${criada.quando}, com ${criada.passos.length} '
+            '${criada.passos.length == 1 ? 'passo' : 'passos'}. O alarme '
+            'toca mesmo com o app fechado; os passos rodam quando o app abrir '
+            'ou quando você tocar no aviso.',
+      );
+    } catch (_) {
+      return ResultadoTarefa(
+        ok: false,
+        acao: 'rotina',
+        mensagem: 'Não consegui falar com o agendador do Android agora.',
+      );
+    }
+  }
+
+  /// O que está tocando, playlist e fila — o resto da música fica no Spotify.
+  Future<ResultadoTarefa> _midia(PedidoDeMidia pedido) async {
+    switch (pedido.tipo) {
+      case TipoDeMidia.estado:
+        return _rodar(
+          acao: pedido.resumo,
+          chamada: _aparelho.midiaAtual,
+          recusa: 'O Android não informou o que está tocando.',
+        );
+      case TipoDeMidia.playlist:
+        return _rodar(
+          acao: pedido.resumo,
+          chamada: () => _aparelho.spotify(PedidoSpotify(AcaoSpotify.tocar,
+              faixa: 'playlist ${pedido.alvo}')),
+          recusa: 'O Spotify não abriu a playlist.',
+        );
+      case TipoDeMidia.enfileirar:
+        final nome = pedido.alvo.isEmpty ? 'essa música' : '"${pedido.alvo}"';
+        return ResultadoTarefa(
+          ok: false,
+          acao: pedido.resumo,
+          mensagem: 'O Android não deixa enfileirar música por fora do Spotify: '
+              'a fila é só do app. Se quiser, diga “toca $nome” que eu coloco '
+              'para tocar agora.',
+        );
+    }
+  }
+
   /// Pedido de núcleo no texto, se houver.
   static bool? pedidoDeNucleo(String texto) => pedidoNucleo(texto);
 
@@ -156,6 +374,19 @@ class TarefasDaVoz {
       final motivo = erro is AparelhoIndisponivel ? erro.mensagem : recusa;
       return ResultadoTarefa(ok: false, acao: acao, mensagem: motivo);
     }
+  }
+
+  /// Texto depois de “rotina”, sem artigo e sem pontuação.
+  static String _depoisDoMarcador(String texto, RegExp marcador) {
+    final achado = marcador.firstMatch(_semAcento(texto));
+    if (achado == null) return '';
+    final resto = texto.substring(
+        achado.end > texto.length ? texto.length : achado.end);
+    return resto
+        .replaceFirst(RegExp(r'^\s*(a|o|as|os)\s+', caseSensitive: false), '')
+        .replaceAll(RegExp(r'^\s*[,.;:!?]+\s*'), '')
+        .replaceAll(RegExp(r'[\s.!?,;]+$'), '')
+        .trim();
   }
 
   static String _semAcento(String texto) {

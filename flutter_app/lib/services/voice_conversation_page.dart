@@ -8,24 +8,29 @@ import '../core/circuito.dart';
 import '../core/circuito_em_uso.dart';
 import '../core/circuito_no_chat.dart';
 import '../core/clima.dart';
+import '../core/confirmacao_tela.dart';
 import '../core/edicao_circuito.dart';
 import '../core/conversa.dart';
 import '../core/especialidades.dart';
+import '../core/estado_voz.dart';
 import '../core/fala_em_fluxo.dart';
 import '../core/habilidades.dart';
 import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
 import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
+import '../core/memoria_conversa.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
 import '../core/personalidade.dart';
 import '../core/pessoas.dart';
 import '../core/stream_buffer.dart';
+import '../core/tela_assistida.dart';
 import '../nucleo/humor_nucleo.dart';
 import '../ui_common.dart';
 import 'abrir_app.dart';
 import 'apelido.dart';
+import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
 import 'circuito_page.dart';
@@ -40,6 +45,7 @@ import 'historico_page.dart';
 import 'kws_bridge.dart';
 import 'kws_controller.dart';
 import 'historico_voz_service.dart';
+import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
 import 'palco_page.dart';
 import 'personalidade_store.dart';
@@ -103,8 +109,18 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       widget.tela ?? AcessibilidadeService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
 
-  /// Toque aguardando “sim”: existe enquanto o usuário decide.
-  TocarNaTela? _telaPendente;
+  /// Memória das conversas: o que fica guardado no aparelho e volta como
+  /// contexto quando o assunto se repete (bloco 140).
+  late final Future<MemoriaConversaStore> _memoriaConversa =
+      MemoriaConversaStore.abrir();
+
+  /// Toque aguardando “sim”: guarda o alvo, a tela de quando perguntei e a hora.
+  ConfirmacaoDeToque? _confirmacaoTela;
+
+  /// O comando pendente, para a conversa separar “sim”, “não” e assunto novo.
+  TocarNaTela? get _telaPendente => _confirmacaoTela == null
+      ? null
+      : TocarNaTela(_confirmacaoTela!.alvo);
 
   /// Circuito montado ou editado nesta conversa, à espera do atalho do
   /// simulador.
@@ -137,6 +153,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
 
   /// Fish Audio quando ligado; a voz do aparelho quando ele não pode falar.
   late final FalaJarvis _fala = widget.fala ?? FalaJarvis(local: widget.voz);
+
+  /// Bateria, carga e rede para o plano de fala (economia automática).
+  Future<(int?, bool, String)> _lerEstadoDoAparelho() async {
+    final estado = await AparelhoService().status();
+    return (estado.bateria, estado.carregando, estado.rede);
+  }
 
   /// Texto parcial da resposta em streaming, já agrupado pelo buffer.
   String parcial = '';
@@ -174,6 +196,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
             agora: DateTime.now());
     ConversaStore.conversaAberta = conversa;
     unawaited(_preparar());
+    // Retrato de bateria/rede para a fala decidir economia sem perguntar ao
+    // Android a cada frase.
+    unawaited(EstadoVoz.atualizar(ler: _lerEstadoDoAparelho));
     _calarSub = KwsController.commandBus.listen((evento) {
       if (evento.type != 'calou' || !mounted) return;
       if (_assinatura != null) _parar();
@@ -385,8 +410,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       return;
     }
     // Mudou de assunto: a confirmação pendente morre sem executar nada.
-    if (_telaPendente != null) {
-      _telaPendente = null;
+    if (_confirmacaoTela != null) {
+      _confirmacaoTela = null;
       _pedidoPendente = '';
     }
     _sequenciaComandos = 0;
@@ -488,6 +513,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     // qualquer outro assunto segue com o prompt normal.
     final especialidade = blocoDaEspecialidade(especialidadeDe(texto));
     final contextoLocal = await _contextoDoLugar();
+    // Memória local das conversas: só entra o que tem assunto em comum com a
+    // pergunta, e falha de armazenamento não impede conversar.
+    var memoriaSessao = '';
+    try {
+      memoriaSessao = (await _memoriaConversa).contexto(texto);
+    } catch (_) {
+      memoriaSessao = '';
+    }
     _assinatura = service
         .streamComplete(
       escolhido.id,
@@ -499,6 +532,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         habilidades: blocoHabilidades(habilidadesUsadas),
         especialidade: especialidade,
         contextoLocal: contextoLocal,
+        memoriaSessao: memoriaSessao,
       ),
     )
         .listen(
@@ -543,11 +577,24 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         });
         if (recebido.trim().isNotEmpty) _encerrarFalaEmFluxo(recebido);
         unawaited(_persistir());
+        if (recebido.trim().isNotEmpty) {
+          unawaited(_guardarNaMemoria(texto, recebido));
+        }
         unawaited(memoria
                 ?.registrarUso(contextoMemoria.usados.map((nota) => nota.id)) ??
             Future<void>.value());
       },
     );
+  }
+
+  /// Guarda a troca na memória local, sem nuvem e sem travar a conversa.
+  Future<void> _guardarNaMemoria(String pergunta, String resposta) async {
+    try {
+      await (await _memoriaConversa)
+          .registrar(pergunta: pergunta, resposta: resposta);
+    } catch (_) {
+      // Memória indisponível não pode derrubar a resposta já dada.
+    }
   }
 
   /// Onde o aparelho está, em uma linha para o modelo.
@@ -716,6 +763,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   }
 
   /// Pede o “sim” antes de tocar. Sem consentimento no app, nem pergunta: recusa.
+  ///
+  /// Antes de perguntar, a tela é lida: é a impressão dela que faz o “sim”
+  /// valer para esta tela, e não para qualquer outra que apareça depois.
   Future<void> _pedirConfirmacaoTela(String texto, TocarNaTela comando) async {
     if (!await _tela.consentido()) {
       _concluirLocal(
@@ -726,22 +776,39 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       );
       return;
     }
+    final (vista, motivo) = await _tela.lerVista();
     if (!mounted) return;
+    if (vista == null) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Preciso ler a tela antes de pedir seu “sim”, e agora '
+            'não consegui. $motivo',
+        acao: comando.resumo,
+      );
+      return;
+    }
+    final confirmacao = ConfirmacaoDeToque(
+      alvo: comando.alvo,
+      impressao: vista.impressao,
+      pedido: texto,
+      criadaEm: DateTime.now(),
+    );
     unawaited(_fala.parar());
     _registrarPedido(texto);
-    final pergunta = ConversaDeTela.perguntaDeConfirmacao(comando);
-    conversa.adicionar(MensagemConversa(autor: 'assistant', texto: pergunta));
+    conversa.adicionar(MensagemConversa(
+        autor: 'assistant', texto: confirmacao.pergunta));
     composer.clear();
     unawaited(store?.limparRascunho());
     setState(() {
-      _telaPendente = comando;
+      _confirmacaoTela = confirmacao;
       _pedidoPendente = texto;
       enviando = false;
       erro = null;
       aviso = null;
       parcial = '';
     });
-    unawaited(_falar(pergunta));
+    unawaited(_falar(confirmacao.pergunta));
     unawaited(_persistir());
   }
 
@@ -750,10 +817,31 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     ComandoDeTela comando, {
     bool registrarPedido = true,
   }) async {
-    final resultado = await _tela.executar(comando);
+    final pendente = _confirmacaoTela;
+    ResultadoTela resultado;
+    if (comando is TocarNaTela && pendente != null) {
+      // O “sim” foi para a tela de quando perguntei. Antes de tocar, releio e
+      // confiro: prazo, mesma tela e leitura possível.
+      final (vista, motivo) = await _tela.lerVista();
+      final situacao = pendente.conferir(
+        agora: DateTime.now(),
+        impressaoAtual: vista?.impressao,
+      );
+      resultado = situacao == SituacaoDaConfirmacao.podeExecutar
+          ? await _tela.executar(comando)
+          : ResultadoTela(
+              ok: false,
+              acao: comando.resumo,
+              telaMudou: situacao == SituacaoDaConfirmacao.telaMudou,
+              mensagem: motivoDaRecusa(situacao,
+                  alvo: comando.alvo, leitura: vista == null ? motivo : ''),
+            );
+    } else {
+      resultado = await _tela.executar(comando);
+    }
     if (!mounted) return;
     setState(() {
-      _telaPendente = null;
+      _confirmacaoTela = null;
       _pedidoPendente = '';
     });
     _concluirLocal(
@@ -766,9 +854,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   }
 
   void _cancelarToque() {
-    final pendente = _telaPendente;
+    final pendente = _confirmacaoTela;
     final pedido = _pedidoPendente;
-    _telaPendente = null;
+    _confirmacaoTela = null;
     _pedidoPendente = '';
     if (pendente == null) return;
     const mensagem = 'Cancelado. Nada foi tocado na tela.';
@@ -1033,11 +1121,25 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                             style: const TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Nada é tocado antes do seu “sim”. Diga “cancelar” para desistir.',
-                          style: TextStyle(
+                        Text(
+                          'Nada é tocado antes do seu “sim”, e ele vale por 90 '
+                          'segundos nesta tela: se ela mudar, eu não toco. Diga '
+                          '“cancelar” para desistir.',
+                          style: const TextStyle(
                               color: Colors.grey, fontSize: 10, height: 1.4),
                         ),
+                        if (_confirmacaoTela != null &&
+                            riscoDaAcao(_confirmacaoTela!.alvo).isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            riscoDaAcao(_confirmacaoTela!.alvo),
+                            key: const ValueKey('aviso-toque-arriscado'),
+                            style: const TextStyle(
+                                color: Color(0xFFFFB86B),
+                                fontSize: 10,
+                                height: 1.4),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Row(children: [
                           FilledButton(

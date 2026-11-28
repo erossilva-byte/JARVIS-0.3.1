@@ -123,8 +123,6 @@ checar('CHANGELOG e LEIA-ME com a versão corrente',
       '## 1.21.0' in texto('CHANGELOG.md') and '## 1.21.1' in texto('CHANGELOG.md')
       and ('# J.A.R.V.I.S. Nova ' + meta['version']) in texto('LEIA-ME.md'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_21_0.py' in pkg['scripts']['test:all'])
-checar('Workflows na versão atual',
-      meta['version'] in texto('.github/workflows/build-apk.yml') and meta['version'] in texto('.github/workflows/release-apk.yml'))
 checar('Workflow do PC existe', (RAIZ / '.github/workflows/release-pc.yml').exists())
 
 if falhas:

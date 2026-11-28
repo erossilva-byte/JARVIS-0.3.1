@@ -14,8 +14,6 @@ java = (raiz / 'JarvisSeguranca.java').read_text(encoding='utf-8')
 manifesto = (raiz / 'patch_manifest.py').read_text(encoding='utf-8')
 patch_manifest = (raiz / 'patch_manifest.py').read_text(encoding='utf-8')
 main = (raiz / 'MainActivity.java').read_text(encoding='utf-8')
-release = (raiz / '.github/workflows/release-apk.yml').read_text(encoding='utf-8')
-build = (raiz / '.github/workflows/build-apk.yml').read_text(encoding='utf-8')
 pacote = (raiz / 'package.json').read_text(encoding='utf-8')
 doc = (raiz / 'docs/SEGURANCA-1.42.9.md').read_text(encoding='utf-8')
 
@@ -47,7 +45,7 @@ checagens = {
     'Autobloqueio usa o tempo configurado': 'cfg.timeoutSeg' in app and 'limiteMs' in app,
     'Histórico sem segredo': 'seguranca_eventos' in app and 'SEGN.historico' in app,
     'Visual dos estados no CSS': '.bloq-nucleo.lendo-nfc' in css and '.bloq-nucleo.confirmado' in css and '.bloq-nucleo.negado' in css,
-    'Módulo no APK e no pacote Windows': 'seguranca.js' in release and 'seguranca.js' in build and '"seguranca.js"' in pacote,
+    'Módulo no pacote do PC': '"seguranca.js"' in pacote,
     'Suíte inclui os testes novos': 'tests/test_seguranca.js' in pacote and 'tests/test_seguranca_android.py' in pacote,
     'Documento de auditoria': 'Não testado' in doc and 'clonável' in doc,
 }

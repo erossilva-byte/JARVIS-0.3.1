@@ -74,9 +74,6 @@ html = texto('index.html')
 assert '<script src="vendor/three.min.js"></script>' in html
 assert 'cdnjs' not in html and 'unpkg' not in html
 assert (RAIZ / 'vendor/three.min.js').exists()
-for wf in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    s = texto(wf)
-    assert 'cp vendor/three.min.js www/vendor/three.min.js' in s
 
 # ---------- 3. Arquivos .cad do CadSimu ----------
 script = r"""
@@ -175,13 +172,9 @@ assert 'python3 tests/test_v1_17_0.py' in pkg['scripts']['test:all']
 assert 'node --check cad.js' in pkg['scripts']['test:all']
 MODULOS_WWW = ('app.js', 'apps.js', 'hermes.js', 'plataforma.js', 'memoria.js', 'orbita.js',
                'cad.js', 'visao.js', 'pessoas.js')
-for wf in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    s = texto(wf)
-    copia = [l.strip() for l in s.splitlines() if l.strip().startswith('cp index.html')]
-    assert len(copia) == 1 and copia[0].endswith(' www/'), (wf, copia)
-    for mod in MODULOS_WWW:
-        assert mod in copia[0].split(), (wf, mod)
-    assert meta['version'] in s and '1.17.0' in texto('CHANGELOG.md')
+for mod in MODULOS_WWW:
+    assert mod in _pacote['build']['files'], mod
+assert '1.17.0' in texto('CHANGELOG.md')
 
 # Ordem dos scripts: cad.js depois dos módulos base e antes do app.
 ordem = [html.index('src="%s"' % n) for n in ['plataforma.js', 'memoria.js', 'vendor/three.min.js', 'orbita.js', 'cad.js', 'apps.js', 'hermes.js', 'app.js']]

@@ -46,7 +46,6 @@ check('Core não promete reiniciar serviço Android', 'não reinicia serviços A
 check('relatório 1.35 existe e classifica os recursos', (RAIZ / 'docs' / 'RECUPERACAO-1.35.0.md').is_file() and all(
     x in ler('docs/RECUPERACAO-1.35.0.md') for x in ['IMPLEMENTADO E TESTADO', 'IMPLEMENTADO, MAS NÃO TESTADO', 'PARCIALMENTE IMPLEMENTADO', 'NÃO IMPLEMENTADO']))
 check('suíte inclui o contrato 1.35', 'test_v1_35_0.py' in pkg['scripts']['test:all'] and 'node tests/test_core.js' in pkg['scripts']['test:all'])
-check('workflows na versão atual', all(meta.get('version') in ler(w) for w in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml')))
 check('build não é declarado sem artefato', (meta.get('build') or {}).get('resultado') in ('pendente', 'success'))
 check('núcleo antigo continua presente', all(x in app for x in ['function executarDiagnostico', 'function abrirPainel', 'function recuperarComCodigo']))
 
