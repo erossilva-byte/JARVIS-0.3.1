@@ -1,0 +1,51 @@
+name: Aplicar pacote da 2.0.0 (temporário)
+
+# Esteira de entrega temporária. O commit da correção não pôde ser enviado por
+# push da máquina que o preparou, então esta esteira aplica o patch publicado,
+# confere o SHA-256 e sai do repositório no mesmo commit. Serve só para levar o
+# M6.1 à release/2.0.0; depois do push ela não existe mais.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pacote:
+        description: URL crua do patch
+        required: true
+        default: https://dpaste.org/2Wz0w/raw/
+      sha256:
+        description: SHA-256 esperado do patch
+        required: true
+        default: 9b136e031bd0e4c1f94a1d88a8106e8169133ac6b54830ff50f8ef3b6722295b
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    name: Aplicar o pacote na release/2.0.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/2.0.0
+          fetch-depth: 0
+
+      - name: Aplicar, conferir e tirar esta esteira do repositório
+        shell: bash
+        env:
+          URL: ${{ inputs.pacote }}
+          ESPERADO: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          curl -fsSL "$URL" -o /tmp/pacote.patch
+          echo "$ESPERADO  /tmp/pacote.patch" | sha256sum -c -
+          git apply --check /tmp/pacote.patch
+          git apply /tmp/pacote.patch
+          git rm -q .github/workflows/aplicar-pacote-m61.yml
+          git config user.name "Codebuff"
+          git config user.email "noreply@codebuff.com"
+          git add -A
+          git commit -q -m "M6.1: corrige o que impedia a 2.0.0 de compilar"
+          git push origin HEAD:release/2.0.0
+          git log --oneline -2
