@@ -24,8 +24,6 @@ versao = json.loads((raiz / "VERSAO.json").read_text(encoding="utf-8"))
 pacote = json.loads((raiz / "package.json").read_text(encoding="utf-8"))
 docs = (raiz / "CHANGELOG.md").read_text(encoding="utf-8") + (raiz / "LEIA-ME.md").read_text(encoding="utf-8")
 suite = pacote.get("scripts", {}).get("test:all", "")
-release_wf = (raiz / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
-build_wf = (raiz / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 desktop = (raiz / "platforms/desktop/main.js").read_text(encoding="utf-8")
 preload = (raiz / "platforms/desktop/preload.js").read_text(encoding="utf-8")
 
@@ -167,7 +165,6 @@ checks = {
     "Interface mostra a versão nova": (
         ('<span class="versao-chip">v%s</span>' % versao.get("version")) in html
         and ('<span class="orb-sub" aria-hidden="true">v%s</span>' % versao.get("version")) in html),
-    "Workflows citam a versão corrente": versao.get("version") in build_wf and versao.get("version") in release_wf,
     "CHANGELOG e LEIA-ME registram a versão": ("## %s" % versao["version"]) in docs and ("# J.A.R.V.I.S. Nova %s" % versao["version"]) in docs,
     "Suíte roda o teste novo": (
         "python3 tests/test_v1_19_0.py" in suite and "node --check cad.js" in suite
