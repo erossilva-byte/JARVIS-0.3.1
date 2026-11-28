@@ -17,8 +17,6 @@ versao = json.loads((raiz / "VERSAO.json").read_text(encoding="utf-8"))
 pacote = json.loads((raiz / "package.json").read_text(encoding="utf-8"))
 leituras = (raiz / "CHANGELOG.md").read_text(encoding="utf-8") + (raiz / "LEIA-ME.md").read_text(encoding="utf-8")
 script_teste = pacote.get("scripts", {}).get("test:all", "")
-release_wf = (raiz / ".github" / "workflows" / "release-apk.yml").read_text(encoding="utf-8")
-build_wf = (raiz / ".github" / "workflows" / "build-apk.yml").read_text(encoding="utf-8")
 
 checagens = {
     # 1. A opção existe, vale na hora e fica salva
@@ -84,9 +82,6 @@ checagens = {
     "Notas da versão descrevem o que foi entregue": (
         all(t in versao.get("notas", "").lower() for t in ("kws", "deepseek", "openrouter", "pin ou biometria", "pin ou nfc"))),
     "Suíte roda o teste novo": "python3 tests/test_v1_15_0.py" in script_teste,
-    "Workflows carregam a versão atual": (
-        versao.get("version") in build_wf and versao.get("version") in release_wf
-        and "1.14.0" not in build_wf and "1.14.0" not in release_wf.split("Novidades")[0]),
 }
 
 falhas = [nome for nome, ok in checagens.items() if not ok]

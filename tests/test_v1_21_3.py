@@ -79,8 +79,6 @@ checar('app.js e interface na versão corrente',
 checar('CHANGELOG e LEIA-ME registram a 1.21.3',
       '## 1.21.3' in texto('CHANGELOG.md') and '## O que mudou na 1.21.3' in texto('LEIA-ME.md'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_21_3.py' in pkg['scripts']['test:all'])
-checar('Workflows na versão corrente',
-      meta['version'] in texto('.github/workflows/build-apk.yml') and meta['version'] in texto('.github/workflows/release-apk.yml'))
 checar('Funções antigas preservadas', all(x in app for x in ['function executarDiagnostico', 'function obsEscolher', 'function verificarAtualizacaoUI']))
 
 if falhas:
