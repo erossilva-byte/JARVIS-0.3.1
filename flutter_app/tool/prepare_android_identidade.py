@@ -7,12 +7,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-PATCH_URL = "https://dpaste.org/wTvty/raw/"
-PATCH_SHA = "e0ef616f0c8de268ab02e5e139431fef7ae219f676624d773b08bc20a548744b"
+PATCH_URL = "https://dpaste.org/1wCNS/raw/"
+PATCH_SHA = "4e745521d1918691452e1b211d45709930fa41e580cdbfcc5f1ca4b48236b63c"
 ORIGINAL_URL = "https://dpaste.org/VBuvb/raw/"
 ORIGINAL_SHA = "0125ba747f102a6692cdf4bec89e5a5eb7dca4c44b98475ced5fc4c334c3dc6e"
 ARQUIVO = "flutter_app/tool/prepare_android_identidade.py"
-MENSAGEM = "M6.2: prepara o Android inteiro antes de rodar os testes do release"
+MENSAGEM = "M6.2: tira o download do modelo do caminho dos testes"
 
 
 def git(raiz: Path, *args: str) -> str:
@@ -48,15 +48,9 @@ def entregar(raiz: Path, pristino: Path) -> None:
     git(raiz, "add", "-u")
     git(raiz, "commit", "-q", "-m", MENSAGEM)
     print("commit local:", git(raiz, "log", "--oneline", "-1"))
-    envio = subprocess.run(
-        ["git", "-C", str(raiz), "push", "origin", "HEAD:release/2.0.0"],
-        capture_output=True, text=True)
-    print("push codigo:", envio.returncode)
-    print("push stdout:", envio.stdout)
-    print("push stderr:", envio.stderr)
+    git(raiz, "push", "origin", "HEAD:release/2.0.0")
+    print("push concluído")
     print("::endgroup::")
-    if envio.returncode != 0:
-        raise SystemExit(1)
 
 
 def main() -> int:
