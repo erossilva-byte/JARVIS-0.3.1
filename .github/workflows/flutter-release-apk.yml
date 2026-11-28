@@ -1,15 +1,21 @@
 name: APK de release assinado (Flutter)
 
-# Esteira manual do APK que se distribui. Compila o Flutter em release para
+# Esteira única do APK que se distribui. Compila o Flutter em release para
 # arm64 e assina com a chave do projeto, guardada nos secrets do repositório —
 # nunca no código e nunca a chave de debug.
 #
 # Sem os quatro secrets o job para antes de compilar, em vez de publicar um APK
-# que o Android recusa atualizar por cima. A publicação de release do app
-# Capacitor antigo continua em release-apk.yml; esta esteira publica o artefato
+# que o Android recusa atualizar por cima. Esta esteira publica o artefato
 # (APK + SHA-256) na própria execução, com o commit já versionado.
+#
+# Disparo: tag `v<versão>` (v2.0.0) ou à mão no botão. A tag é conferida antes
+# de qualquer compilação: tag, `pubspec.yaml` e `VERSAO.json` precisam dizer a
+# mesma versão e o mesmo versionCode. Era o que faltava para lançar a 2.0.0 —
+# antes, a tag `v*` acionava a esteira do app Capacitor, que já não existe.
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 # `contents: write` serve só para publicar o Release com o APK e o SHA-256, que
@@ -40,6 +46,29 @@ jobs:
       - name: Instalar tokenizer oficial do sherpa-onnx
         run: python3 -m pip install --disable-pip-version-check sherpa-onnx==1.13.8 sentencepiece pypinyin
 
+      - name: Conferir a versão da tag, do pubspec e do VERSAO.json
+        # Antes de compilar: uma tag que não bate com a versão publicada gera
+        # um APK que o Android recusa atualizar por cima (versionCode menor) ou
+        # um Release com o nome errado. Aqui isso para o job.
+        shell: bash
+        run: |
+          set -euo pipefail
+          V=$(sed -n 's/^version: *\([0-9][0-9.]*\)+.*/\1/p' pubspec.yaml | head -1)
+          C=$(sed -n 's/^version: *[0-9][0-9.]*+\([0-9][0-9]*\).*/\1/p' pubspec.yaml | head -1)
+          test -n "$V" || { echo 'versão ausente no pubspec.yaml.'; exit 1; }
+          test -n "$C" || { echo 'versionCode ausente no pubspec.yaml.'; exit 1; }
+          JV=$(python3 -c "import json;print(json.load(open('../VERSAO.json'))['version'])")
+          JC=$(python3 -c "import json;print(json.load(open('../VERSAO.json'))['versionCode'])")
+          test "$V" = "$JV" || { echo "pubspec.yaml ($V) e VERSAO.json ($JV) divergem."; exit 1; }
+          test "$C" = "$JC" || { echo "versionCode divergente: pubspec ($C) e VERSAO.json ($JC)."; exit 1; }
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME#v}"
+            test "$TAG" = "$V" || {
+              echo "tag $GITHUB_REF_NAME não bate com a versão $V do pubspec.yaml." >&2
+              exit 1; }
+          fi
+          echo "Versão conferida: $V (versionCode $C)."
+
       - name: Gerar o runner Android
         run: flutter create --project-name jarvis_nova --platforms=android .
 
@@ -47,6 +76,13 @@ jobs:
         run: python3 tool/prepare_android_identidade.py android/app
 
       - run: flutter pub get
+
+      - name: Analisar e testar antes de compilar
+        # O que sai num Release não é "só mais um build": sem estes dois passos
+        # um teste quebrado poderia ir para o APK assinado.
+        run: |
+          flutter analyze
+          flutter test
 
       - name: Baixar o runtime de voz neural e preparar o KWS
         run: |
@@ -119,6 +155,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Escrever as notas do Release a partir do VERSAO.json
+        # As notas do Release são as mesmas que o app mostra em Atualizações:
+        # uma fonte só, sem texto de outra versão colado por engano.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c "import json;print(json.load(open('../VERSAO.json'))['notas'])" > "$RUNNER_TEMP/notas-release.md"
+          test -s "$RUNNER_TEMP/notas-release.md" || { echo 'VERSAO.json sem notas para o Release.'; exit 1; }
+          echo "NOTAS_RELEASE=$RUNNER_TEMP/notas-release.md" >> "$GITHUB_ENV"
+
       - name: Publicar o Release com o APK e o SHA-256
         # O app só encontra a atualização num Release. Artefato de execução
         # exige login e expira em 14 dias, então não serve para o OTA.
@@ -131,11 +177,14 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_ENTREGA" "$APK_ENTREGA.sha256" \
               --clobber --repo "$GITHUB_REPOSITORY"
-            echo "Release $TAG já existia: APK e SHA-256 substituídos."
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "J.A.R.V.I.S. Nova $VERSAO_APK (Android arm64)" \
+              --notes-file "$NOTAS_RELEASE"
+            echo "Release $TAG já existia: APK, SHA-256 e notas substituídos."
           else
             gh release create "$TAG" "$APK_ENTREGA" "$APK_ENTREGA.sha256" \
               --repo "$GITHUB_REPOSITORY" \
               --title "J.A.R.V.I.S. Nova $VERSAO_APK (Android arm64)" \
-              --notes-file "../docs/relatorios/2026-11-21_092-atualizacao-ota.md"
+              --notes-file "$NOTAS_RELEASE"
             echo "Release $TAG publicado com o APK e o SHA-256."
           fi
