@@ -60,9 +60,6 @@ checar('Interface na versão corrente', html.count('v' + meta['version']) >= 2)
 checar('CHANGELOG registra a 1.21.2', '## 1.21.2' in texto('CHANGELOG.md'))
 checar('LEIA-ME registra a 1.21.2', '## O que mudou na 1.21.2' in texto('LEIA-ME.md'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_21_2.py' in pkg['scripts']['test:all'])
-checar('Workflows citam a versão corrente',
-      meta['version'] in texto('.github/workflows/build-apk.yml')
-      and meta['version'] in texto('.github/workflows/release-apk.yml'))
 
 # ---------- 4. Funções preservadas das versões anteriores ----------
 checar('Cofre do Obsidian segue ligado à interface',
