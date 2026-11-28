@@ -1,0 +1,10 @@
+name: Sonda
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  oi:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo oi
