@@ -12,7 +12,6 @@ hermes = (raiz / "hermes.js").read_text(encoding="utf-8")
 app = (raiz / "app.js").read_text(encoding="utf-8")
 html = (raiz / "index.html").read_text(encoding="utf-8")
 css = (raiz / "style.css").read_text(encoding="utf-8")
-workflow = (raiz / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 historico = (raiz / "CHANGELOG.md").read_text(encoding="utf-8")
 leituras = (raiz / "LEIA-ME.md").read_text(encoding="utf-8")
 versao = json.loads((raiz / "VERSAO.json").read_text(encoding="utf-8"))
@@ -119,18 +118,10 @@ checagens = {
     "hermes.js é carregado antes de app.js": (
         '<script src="hermes.js"></script>' in html
         and html.index('hermes.js') < html.index('<script src="app.js"></script>')),
-    "hermes.js entra na cópia da web (build e release) e no pacote do desktop": (
-        # A linha de cópia cresce a cada módulo novo; o teste exige que TODOS os módulos
-        # carregados pelo index.html estejam nela, em vez de congelar o texto de uma versão.
-        all(
-            len([l for l in (raiz / wf).read_text(encoding="utf-8").splitlines()
-                 if "cp index.html style.css app.js" in l]) == 1
-            and all(mod in [l for l in (raiz / wf).read_text(encoding="utf-8").splitlines()
-                            if "cp index.html style.css app.js" in l][0]
-                    for mod in ("hermes.js", "visao.js", "pessoas.js", "cad.js"))
-            for wf in (".github/workflows/build-apk.yml", ".github/workflows/release-apk.yml"))
-        and all(mod in pacote.get("build", {}).get("files", [])
-                for mod in ("hermes.js", "visao.js", "pessoas.js"))),
+    "hermes.js entra no pacote do desktop": (
+        # O pacote do PC é quem embarca o núcleo web; a linha Android é Flutter e não copia .js.
+        all(mod in pacote.get("build", {}).get("files", [])
+            for mod in ("hermes.js", "visao.js", "pessoas.js", "cad.js"))),
     "Suíte roda o teste do núcleo": (
         "node tests/test_hermes.js" in pacote.get("scripts", {}).get("test:all", "")
         and "python3 tests/test_v1_12_0.py" in pacote.get("scripts", {}).get("test:all", "")),
