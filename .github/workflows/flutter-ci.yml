@@ -1,9 +1,9 @@
 name: Flutter CI — análise, testes e contratos
 
-# Esteira oficial da linha Flutter (bloco 102). `build-apk.yml` e
-# `ci-android-auditoria.yml` são da era JS/Capacitor e ficaram apenas para
-# execução manual: elas copiavam arquivos para www/ e geravam android/ com o
-# Capacitor, o que já não corresponde a esta árvore.
+# Esteira oficial da linha Flutter (bloco 102). As esteiras da era JS/Capacitor
+# (`build-apk.yml`, `ci-android-auditoria.yml` e `release-apk.yml`) foram
+# removidas: copiavam arquivos para www/ e geravam android/ com o Capacitor, o
+# que não corresponde mais a esta árvore.
 on:
   push:
     branches: [main]
@@ -14,9 +14,9 @@ on:
 permissions:
   contents: read
 
-# Um grupo por workflow. Antes as duas esteiras antigas dividiam
+# Um grupo por workflow. As esteiras antigas dividiam
 # `jarvis-nova-android-${{ github.ref }}` com cancel-in-progress e uma derrubava
-# a outra na fila; aqui o grupo é só desta esteira.
+# a outra na fila; restou só esta, e o grupo é dela.
 concurrency:
   group: flutter-ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true

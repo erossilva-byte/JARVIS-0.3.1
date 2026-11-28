@@ -5,8 +5,7 @@ name: APK de release assinado (Flutter)
 # nunca no código e nunca a chave de debug.
 #
 # Sem os quatro secrets o job para antes de compilar, em vez de publicar um APK
-# que o Android recusa atualizar por cima. A publicação de release do app
-# Capacitor antigo continua em release-apk.yml; esta esteira publica o artefato
+# que o Android recusa atualizar por cima. Esta esteira publica o artefato
 # (APK + SHA-256) na própria execução, com o commit já versionado.
 
 on:
