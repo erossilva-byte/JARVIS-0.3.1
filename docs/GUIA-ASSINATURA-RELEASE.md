@@ -141,7 +141,7 @@ Ela usa quatro secrets do repositório:
 1. Abra o repositório no GitHub → **Settings** → **Secrets and variables** →
    **Actions**.
 2. Clique em **New repository secret** e crie um por um, com os nomes exatos da
-   tabela (maiúsculas e `_` importam).
+tabela (maiúsculas e `_` importam).
 3. Para o primeiro, gere o base64 da sua chave **na sua máquina**:
 
    ```bash
@@ -173,9 +173,9 @@ na chave de debug. O keystore decodificado vive em `$RUNNER_TEMP`, fora do
 repositório, e é descartado no fim da execução; o `key.properties` temporário é
 apontado por `JARVIS_KEY_PROPERTIES`, com `storeFile` absoluto.
 
-O build do app Capacitor antigo (`release-apk.yml`) usa os mesmos quatro nomes e
-passa as propriedades `-PstoreFile=… -PstorePassword=… -PkeyAlias=… -PkeyPassword=…`;
-o `build.gradle.kts` do Flutter aceita as duas formas.
+O `build.gradle.kts` do Flutter aceita as propriedades `-PstoreFile=… -PstorePassword=…
+-PkeyAlias=… -PkeyPassword=…` além do `key.properties`, que é a forma usada pela
+esteira oficial.
 
 ## 7. O que nunca entra no repositório
 

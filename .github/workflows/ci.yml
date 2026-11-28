@@ -149,7 +149,8 @@ jobs:
       - name: Publicar APK como artefato de CI (não é Release)
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-nova-1.110.0-apk-ci
+          # Sem número de versão no nome: o artefato não envelhece a cada release.
+          name: jarvis-nova-apk-ci
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
