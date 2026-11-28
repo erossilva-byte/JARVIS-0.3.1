@@ -7,15 +7,6 @@ name: Aplicar pacote da 2.0.0 (temporário)
 
 on:
   workflow_dispatch:
-    inputs:
-      pacote:
-        description: URL crua do patch
-        required: true
-        default: https://dpaste.org/2Wz0w/raw/
-      sha256:
-        description: SHA-256 esperado do patch
-        required: true
-        default: 9b136e031bd0e4c1f94a1d88a8106e8169133ac6b54830ff50f8ef3b6722295b
 
 permissions:
   contents: write
@@ -34,15 +25,15 @@ jobs:
       - name: Aplicar, conferir e tirar esta esteira do repositório
         shell: bash
         env:
-          URL: ${{ inputs.pacote }}
-          ESPERADO: ${{ inputs.sha256 }}
+          URL: https://dpaste.org/2Wz0w/raw/
+          ESPERADO: 9b136e031bd0e4c1f94a1d88a8106e8169133ac6b54830ff50f8ef3b6722295b
         run: |
           set -euo pipefail
           curl -fsSL "$URL" -o /tmp/pacote.patch
           echo "$ESPERADO  /tmp/pacote.patch" | sha256sum -c -
           git apply --check /tmp/pacote.patch
           git apply /tmp/pacote.patch
-          git rm -q .github/workflows/aplicar-pacote-m61.yml
+          git rm -q .github/workflows/aplicar-pacote-m61.yml .github/workflows/sonda-teste.yml
           git config user.name "Codebuff"
           git config user.email "noreply@codebuff.com"
           git add -A
