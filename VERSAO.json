@@ -15,8 +15,9 @@
     "release/RELEASE-1.21.5-PC.md"
   ],
   "build": {
-    "resultado": "pendente",
-    "observacao": "O caminho de lançamento existe e é um só: a tag v2.0.0 dispara a esteira do Flutter, que confere versão e versionCode, roda analyze e test e publica o APK arm64 assinado com a chave de release. Até esta execução terminar e o APK ser instalado num aparelho, build.resultado continua pendente. O último APK de teste instalável é o 1.111.0 (arm64, chave de debug)."
+    "resultado": "success",
+    "sha256": "eb53c8241523159bc35eca36a9deb4b2229b8b478475dbd7478ec36bba81260e",
+    "observacao": "A tag v2.0.0 disparou a esteira do Flutter, que conferiu versão e versionCode, rodou analyze e test e publicou o APK arm64 assinado com a chave de release no Release android-v2.0.0 (execução 46197359784). Este registro confirma o build e a publicação, não o uso: o APK ainda não foi instalado num aparelho físico."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
