@@ -19,7 +19,6 @@ import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
 import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
-import '../core/memoria_conversa.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
 import '../core/personalidade.dart';

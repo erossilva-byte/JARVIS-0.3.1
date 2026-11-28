@@ -241,7 +241,10 @@ bool ehPedidoDeEsquecimento(String texto) {
   final limpo = _limpo(texto);
   return RegExp(r'\b(esquece|esqueca|apaga|limpa|apague|limpe)\b')
           .hasMatch(limpo) &&
-      RegExp(r'\b(conversa|conversas|memoria|historico|falamos|conversamos)\b')
+      // "o que a gente conversou", "nossa conversa", "a memória inteira":
+      // a mesma ideia dita de jeitos diferentes precisa cair aqui, senão o
+      // pedido é aceito pela conversa e nada é apagado.
+      RegExp(r'\b(convers\w*|memori\w*|historic\w*|falamos)\b')
           .hasMatch(limpo);
 }
 
@@ -254,7 +257,8 @@ List<TrocaDeConversa> trocasAEsquecer(
   final tempo = agora ?? DateTime.now();
   final limpo = _limpo(texto);
   if (!ehPedidoDeEsquecimento(texto)) return const [];
-  if (RegExp(r'\b(tudo|todas|todo o historico)\b').hasMatch(limpo)) {
+  if (RegExp(r'\b(tudo|todo|toda|todos|todas|inteira|inteiro)\b')
+      .hasMatch(limpo)) {
     return List.of(trocas);
   }
   if (RegExp(r'\bhoje\b').hasMatch(limpo)) {

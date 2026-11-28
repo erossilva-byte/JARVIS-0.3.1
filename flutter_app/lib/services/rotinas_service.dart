@@ -20,7 +20,7 @@ class RotinaExecutada {
 
   String get mensagem {
     final atraso = atrasoMinutos > 1
-        ? ' (${atrasoMinutos} min depois do horário)'
+        ? ' ($atrasoMinutos min depois do horário)'
         : '';
     return '${resumoDaExecucao(rotina, resultados)}$atraso';
   }

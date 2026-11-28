@@ -109,6 +109,15 @@
   `cap add android`, um app que não está mais no repositório. Os contratos que
   liam esses arquivos passaram a conferir a árvore real (a esteira do Flutter,
   os preparos do Android e a lista `build.files` do pacote Electron).
+- **Correções antes do primeiro APK**: a esteira reprovou o próprio código na
+  primeira tentativa. Seis avisos do `flutter analyze` (import errado na aba
+  Tutorial, interpolação sem efeito e comparação de lista vazia) foram
+  corrigidos, e a conversa tinha uma **recursão infinita** entre `TarefasDaVoz`
+  e `RotinasService` — cada um criava o outro — que estourava a pilha em 20
+  testes de tela. Agora o serviço de rotinas nasce só quando uma rotina é pedida
+  e já sabendo destas tarefas. Na memória, “apaga toda a memória” e “esquece o
+  que a gente conversou hoje” passaram a ser reconhecidos de verdade: antes o
+  pedido era aceito e nada era apagado.
 
 ## 1.111.0 — correções do uso real e pareamento por QR
 

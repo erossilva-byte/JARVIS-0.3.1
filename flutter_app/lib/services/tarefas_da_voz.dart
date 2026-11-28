@@ -4,7 +4,6 @@ import '../core/aparelho.dart';
 import '../core/entrega_mensagem.dart';
 import '../core/memoria_conversa.dart';
 import '../core/midia_voz.dart';
-import '../core/rotinas.dart';
 import '../core/pedido_app.dart';
 import '../core/pedido_nucleo.dart';
 import '../core/rota_voz.dart';
@@ -47,14 +46,20 @@ class TarefasDaVoz {
   })  : _aparelho = aparelho ?? AparelhoService(),
         _iniciarNucleo = iniciarNucleo ?? NucleoControle.iniciar,
         _pararNucleo = pararNucleo ?? NucleoControle.parar,
-        _rotinas = rotinas ?? RotinasService(),
+        _rotinas = rotinas,
         _abrirMemoria = memoria ?? MemoriaConversaStore.abrir;
 
   final AparelhoService _aparelho;
   final Future<NucleoEstado> Function() _iniciarNucleo;
   final Future<NucleoEstado> Function() _pararNucleo;
-  final RotinasService _rotinas;
+  RotinasService? _rotinas;
   final Future<MemoriaConversaStore> Function() _abrirMemoria;
+
+  /// Criado só quando uma rotina é pedida, e já sabendo destas tarefas: sem
+  /// isso o `RotinasService` criaria outro `TarefasDaVoz`, que criaria outro
+  /// `RotinasService`, e a conversa nunca começaria.
+  RotinasService get _servicoDeRotinas =>
+      _rotinas ??= RotinasService(tarefas: this);
 
   /// Devolve `null` quando o texto não é uma tarefa desta classe.
   Future<ResultadoTarefa?> executar(String texto) async {
@@ -265,13 +270,13 @@ class TarefasDaVoz {
         return ResultadoTarefa(
           ok: true,
           acao: 'listar rotinas',
-          mensagem: await _rotinas.listarComoTexto(),
+          mensagem: await _servicoDeRotinas.listarComoTexto(),
         );
       }
       if (RegExp(r'\b(apaga|apagar|remove|remover|exclui|excluir)\b')
           .hasMatch(limpo)) {
         final nome = _depoisDoMarcador(texto, RegExp(r'\b(rotina|ritual)\b'));
-        final apagou = await _rotinas.apagarPorNome(nome);
+        final apagou = await _servicoDeRotinas.apagarPorNome(nome);
         return ResultadoTarefa(
           ok: apagou,
           acao: 'apagar rotina',
@@ -283,7 +288,7 @@ class TarefasDaVoz {
       if (RegExp(r'\b(executa|executar|roda|rodar|comeca|comecar)\b')
           .hasMatch(limpo)) {
         final nome = _depoisDoMarcador(texto, RegExp(r'\b(rotina|ritual)\b'));
-        final loja = await _rotinas.store;
+        final loja = await _servicoDeRotinas.store;
         final rotina = loja.porNome(nome);
         if (rotina == null) {
           return ResultadoTarefa(
@@ -292,14 +297,14 @@ class TarefasDaVoz {
             mensagem: 'Não achei nenhuma rotina com esse nome.',
           );
         }
-        final feito = await _rotinas.executarAgora(rotina);
+        final feito = await _servicoDeRotinas.executarAgora(rotina);
         return ResultadoTarefa(
           ok: feito.ok,
           acao: 'executar rotina ${rotina.nome}',
           mensagem: feito.mensagem,
         );
       }
-      final criada = await _rotinas.criarPorVoz(texto);
+      final criada = await _servicoDeRotinas.criarPorVoz(texto);
       if (criada == null) {
         return ResultadoTarefa(
           ok: false,

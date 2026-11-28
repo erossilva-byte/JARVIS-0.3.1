@@ -6,7 +6,7 @@ import '../core/tutorial.dart';
 import '../ui_common.dart';
 import 'aparelho_service.dart';
 import 'permissao_contatos.dart';
-import 'provider_settings_page.dart';
+import '../provider_settings_page.dart';
 import 'sistema_android.dart';
 
 /// Aba Tutorial: as chaves de cada serviço, a lista de permissões que este APK
@@ -152,6 +152,14 @@ class _TutorialPageState extends State<TutorialPage> {
               style: const TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
           const SizedBox(height: 10),
           for (final link in linksDeChave) _linhaDeChave(link),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            key: const ValueKey('tutorial-abrir-provedores'),
+            onPressed: _abrirProvedores,
+            icon: const Icon(Icons.psychology_rounded, size: 16),
+            label: const Text('Abrir Provedores de IA e colar a chave',
+                style: TextStyle(fontSize: 10)),
+          ),
         ],
       ));
 

@@ -14,7 +14,12 @@ Future<void> abrir(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-List<MethodCall> instalarCanal({bool contatosLiberados = true}) {
+// `contatosLiberados` é o acesso de antes; `pedidoLiberado` é a resposta do
+// popup. Os dois são separados porque o caso mais comum é justamente este:
+// ainda não liberado, a pessoa autoriza e o Android concede.
+List<MethodCall> instalarCanal(
+    {bool contatosLiberados = true, bool? pedidoLiberado}) {
+  final concedeNoPedido = pedidoLiberado ?? contatosLiberados;
   final chamadas = <MethodCall>[];
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -47,8 +52,8 @@ List<MethodCall> instalarCanal({bool contatosLiberados = true}) {
         return {'concedida': contatosLiberados};
       case 'pedirPermissao':
         return {
-          'ok': contatosLiberados,
-          'mensagem': contatosLiberados
+          'ok': concedeNoPedido,
+          'mensagem': concedeNoPedido
               ? 'Permissão de contatos concedida.'
               : 'Permissão de contatos negada.',
         };
@@ -166,7 +171,8 @@ void main() {
 
   testWidgets('explica antes de pedir a permissão de contatos',
       (tester) async {
-    final chamadas = instalarCanal(contatosLiberados: false);
+    final chamadas =
+        instalarCanal(contatosLiberados: false, pedidoLiberado: true);
     await abrir(tester);
 
     await tester.tap(find.byKey(const ValueKey('contato-buscar')));

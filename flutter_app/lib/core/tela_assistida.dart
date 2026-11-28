@@ -217,9 +217,10 @@ String resumoDaTelaVista(TelaVista tela, {int amostra = 5}) {
       .take(amostra)
       .map((texto) => texto.length > 40 ? '${texto.substring(0, 40)}…' : texto)
       .join(' · ');
-  final base = '${titulo}Li ${tela.quantidade} $plural $onde: $vistos.';
+  final base = '$titulo'
+      'Li ${tela.quantidade} $plural $onde: $vistos.';
   final limite = tela.limitada
-      ? ' A leitura parou no limite de ${limiteNosTela} elementos.'
+      ? ' A leitura parou no limite de $limiteNosTela elementos.'
       : '';
   final proposta = tela.temAcoes
       ? ' ${propostaEmFrase(acoesPropostas(tela))}'

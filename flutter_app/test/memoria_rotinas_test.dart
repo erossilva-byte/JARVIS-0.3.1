@@ -13,7 +13,8 @@ void main() {
           'O condensador fica na unidade externa.'),
       _troca(DateTime(2026, 11, 27, 20), 'como era o nome do fornecedor?',
           'O fornecedor é a Refrigeração Sul.'),
-      _troca(DateTime(2026, 9, 1, 10), 'assunto velho', 'já passou do prazo'),
+      // Mais de 90 dias antes de `agora`: é o que a poda por idade tira.
+      _troca(DateTime(2026, 6, 1, 10), 'assunto velho', 'já passou do prazo'),
     ];
 
     test('poda por idade e mantém o que é recente', () {
@@ -69,7 +70,9 @@ void main() {
     });
 
     test('contexto fica dentro do orçamento', () {
-      final bloco = contextoDeConversa(trocas, 'condensador', orcamento: 80);
+      // 200 cabe a linha do condensador mais o cabeçalho, e ainda sobra
+      // margem: o corte por orçamento continua sendo o que manda.
+      final bloco = contextoDeConversa(trocas, 'condensador', orcamento: 200);
       expect(bloco.length, lessThan(260));
       expect(bloco, contains('memória local'));
     });

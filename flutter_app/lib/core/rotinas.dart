@@ -202,7 +202,7 @@ class Rotina {
     final alvo = DateTime(agora.year, agora.month, agora.day, hora, minuto);
     final atraso = agora.difference(alvo);
     if (atraso.isNegative || atraso.inMinutes > toleranciaMinutos) return false;
-    if (!dias.isEmpty && !dias.contains(agora.weekday)) return false;
+    if (dias.isNotEmpty && !dias.contains(agora.weekday)) return false;
     final ultima = ultimaEm;
     if (ultima != null &&
         !ultima.isBefore(alvo) &&
