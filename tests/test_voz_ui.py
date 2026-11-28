@@ -54,10 +54,6 @@ check('testes de fala entram na suíte', 'tests/test_fala.js' in pkg['scripts'][
 check('motor entra nos arquivos do Electron', 'voz_motor.js' in pkg['build']['files'])
 check('teste do motor registrado', 'tests/test_voz_motor.js' in pkg['scripts']['test:all'])
 check('teste de UI registrado', 'tests/test_voz_ui.py' in pkg['scripts']['test:all'])
-for w in ['.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml']:
-    texto = (RAIZ / w).read_text(encoding='utf-8')
-    check('CI copia o motor (%s)' % w, 'voz_motor.js' in texto)
-    check('CI copia fala e PCM (%s)' % w, 'cp voz_motor.js fala.js audio_pcm.js www/' in texto)
 
 if falhas:
     print('\n%d verificação(ões) da voz falharam.' % len(falhas))

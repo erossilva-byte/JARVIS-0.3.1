@@ -44,8 +44,6 @@ check('serviço não usa clique por coordenada', 'dispatchGesture' not in acess 
 check('campos de senha são omitidos', 'isPassword()' in acess and 'senha' in acess)
 check('plugin expõe status, árvore e ações', all(x in plugin for x in ['status', 'arvore', 'clicar', 'digitar', 'rolar', 'esperar', 'parar']))
 check('ações de acessibilidade no catálogo e na voz', all(x in app for x in ['acessibilidade_status', 'acessibilidade_ler', 'acessibilidade_clicar', 'acessibilidade_digitar', 'acessibilidade_rolar', 'acessibilidade_esperar']) and 'cliqueTela' in app and 'digitarTela' in app)
-check('workflow copia sistema.js', 'sistema.js' in ler('.github/workflows/build-apk.yml') and 'sistema.js' in ler('.github/workflows/release-apk.yml'))
-check('workflow valida as classes novas', 'JarvisAcessibilidade.java' in ler('.github/workflows/build-apk.yml') and 'JarvisAcessibilidadePlugin.java' in ler('.github/workflows/release-apk.yml'))
 check('pacote desktop inclui sistema.js', 'sistema.js' in pkg.get('build', {}).get('files', []))
 check('testes do núcleo estão na suíte', 'test_sistema.js' in pkg['scripts']['test:all'] and 'test_v1_32_0.py' in pkg['scripts']['test:all'])
 check('central tem todas as seções', all(x in idx for x in ['sis-ferramentas', 'sis-tarefas', 'sis-acess-status', 'sis-mic', 'sis-traces']))

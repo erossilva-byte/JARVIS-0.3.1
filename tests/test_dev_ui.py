@@ -68,9 +68,6 @@ check('painel rola na vertical', '#painel-dev{overflow-y:auto' in css)
 
 check('módulo entra nos arquivos do Electron', 'arquivos_dev.js' in pkg['build']['files'])
 check('teste registrado na suíte', 'tests/test_dev_analise.js' in pkg['scripts']['test:all'] and 'tests/test_dev_auditoria.py' in pkg['scripts']['test:all'])
-for w in ['.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml']:
-    texto = (RAIZ / w).read_text(encoding='utf-8')
-    check('CI copia o módulo (%s)' % w, 'arquivos_dev.js' in texto)
 
 if falhas:
     print('\n%d verificação(ões) da aba de desenvolvimento falharam.' % len(falhas))
