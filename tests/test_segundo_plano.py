@@ -11,7 +11,7 @@ boot = (ROOT / "JarvisBootReceiver.java").read_text(encoding="utf-8")
 plugin = (ROOT / "JarvisBackgroundPlugin.java").read_text(encoding="utf-8")
 ouvir = (ROOT / "JarvisOuvirReceiver.java").read_text(encoding="utf-8")
 manifesto = (ROOT / "patch_manifest.py").read_text(encoding="utf-8")
-workflow = (ROOT / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
+kws_nativo = (ROOT / "flutter_app/tool/prepare_android_kws.py").read_text(encoding="utf-8")
 css = (ROOT / "style.css").read_text(encoding="utf-8")
 
 checks = {
@@ -74,8 +74,9 @@ checks = {
     "Concluir/excluir cancela o lembrete": (
         "cancelarAvisoTarefa(x)" in app and "cancelarAvisoTarefa(t)" in app),
     # ---- Build ----
-    "Workflow copia as novas classes nativas": all(f in workflow for f in (
-        "JarvisPrefs.java", "JarvisWatchdog.java", "JarvisOuvirReceiver.java", "JarvisKwsEngine.java")),
+    "Preparo nativo do Flutter copia o motor KWS": (
+        "JarvisKwsEngine.java" in kws_nativo
+        and (ROOT / "flutter_app/android/KwsForegroundService.kt").is_file()),
 }
 
 falhas = [nome for nome, ok in checks.items() if not ok]
