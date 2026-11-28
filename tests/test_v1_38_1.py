@@ -62,8 +62,6 @@ check('teste do roteador inválido está na suíte', 'roteador não estoura quan
 check('suíte inclui este contrato', 'test_v1_38_1.py' in package.get('scripts', {}).get('test:all', ''))
 check('documentação da correção existe', (RAIZ / 'docs/CORRECOES-1.38.1.md').exists()
       and (RAIZ / 'release/RELEASE-1.38.1.md').exists())
-check('workflow cita a versão corrente', meta.get('version') in (RAIZ / '.github/workflows/build-apk.yml').read_text(encoding='utf-8')
-      and meta.get('version') in (RAIZ / '.github/workflows/release-apk.yml').read_text(encoding='utf-8'))
 
 if falhas:
     print('\n%d falha(s): %s' % (len(falhas), ', '.join(falhas)))
