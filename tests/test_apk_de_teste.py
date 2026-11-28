@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Contrato do APK de teste e dos consertos das esteiras de release.
 
-O release da tag não produzia APK: a esteira antiga (`release-apk.yml`) compila
-o projeto Capacitor, para nos testes estáticos e nunca chega ao Gradle do
-Flutter, e a esteira oficial (`flutter-release-apk.yml`) exige os quatro
-segredos da chave de release. Este contrato prende:
+A esteira oficial (`flutter-release-apk.yml`) exige os quatro segredos da chave
+de release; sem eles, quem só quer experimentar o app fica sem APK. Este
+contrato prende:
 
 - a esteira de APK de teste, que compila o Flutter e assina em debug;
 - o aviso honesto de que a assinatura de debug não recebe atualização por cima;
 - os fontes Kotlin que faltavam no checkout do CI (android/ é ignorado pelo Git);
-- o `setup-python` da esteira antiga sem cache de pip, que falhava na hora.
+- nenhuma esteira pedindo cache de pip sem arquivo de dependências.
 """
 
 from __future__ import annotations
@@ -32,7 +31,6 @@ def ler(caminho: str) -> str:
 
 esteira = ler(".github/workflows/flutter-apk-teste.yml")
 oficial = ler(".github/workflows/flutter-release-apk.yml")
-antiga = ler(".github/workflows/release-apk.yml")
 
 # A esteira de teste precisa ser disparável à mão e compilar o Flutter.
 for trecho, motivo in [
@@ -75,9 +73,11 @@ for fonte in ("JarvisAbrirTela.kt", "JarvisMensagens.kt"):
     if f"flutter_app/android/{fonte}" not in versionados:
         falhas.append(f"{fonte} precisa estar versionado: a esteira copia do checkout")
 
-# O setup-python da esteira antiga não pode pedir cache sem arquivo de dependências.
-if any(linha.strip() == "cache: pip" for linha in antiga.splitlines()):
-    falhas.append("release-apk.yml: setup-python com cache: pip falha sem requirements.txt")
+# Nenhuma esteira pode pedir cache de pip sem arquivo de dependências.
+for esteira_yml in sorted((RAIZ / ".github" / "workflows").glob("*.yml")):
+    texto = esteira_yml.read_text(encoding="utf-8")
+    if any(linha.strip() == "cache: pip" for linha in texto.splitlines()):
+        falhas.append(f"{esteira_yml.name}: setup-python com cache: pip falha sem requirements.txt")
 
 # O contrato entra na suíte.
 pacote = json.loads(ler("package.json") or "{}")

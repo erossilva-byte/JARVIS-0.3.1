@@ -50,8 +50,6 @@ check('documentação da cognição existe', (RAIZ / 'docs/COGNICAO-1.39.0.md').
 check('notas citam raciocínio e personalidade',
       all(x in meta.get('notas', '').lower() for x in ('raciocínio', 'personalidade', 'verifica')))
 check('módulo entra no pacote Electron', 'cognicao.js' in pkg.get('build', {}).get('files', []))
-for w in ('.github/workflows/build-apk.yml', '.github/workflows/release-apk.yml'):
-    check('CI copia a cognição (%s)' % w, 'cp cognicao.js www/' in (RAIZ / w).read_text(encoding='utf-8'))
 check('funções antigas preservadas',
       all(x in app for x in ('function turno', 'function executarDiagnostico', 'function responderCore')))
 
