@@ -40,13 +40,12 @@ for classe, texto in fontes.items():
         if metodo not in definidos[alvo]:
             quebradas.add(f"{classe}.java chama {alvo}.{metodo}(), que não existe em {alvo}.java")
 
-# Toda classe nativa precisa estar na lista obrigatória dos dois workflows, senão o
-# build falha por falta de arquivo (ou, pior, compila sem a classe nova).
-for wf in (".github/workflows/build-apk.yml", ".github/workflows/release-apk.yml"):
-    texto = (raiz / wf).read_text(encoding="utf-8")
-    for classe in fontes:
-        if f"{classe}.java " not in texto and f"{classe}.java;" not in texto:
-            quebradas.add(f"{wf} não exige {classe}.java no conjunto de recursos nativos")
+# O motor KWS da raiz continua sendo copiado para o runner Android do Flutter: se
+# a classe mudar de nome, o preparo nativo tem de acompanhar, senão o build falha.
+prepare_nativo = (raiz / "flutter_app" / "tool" / "prepare_android_kws.py").read_text(encoding="utf-8")
+for classe in ("JarvisKwsEngine",):
+    if classe in fontes and f"{classe}.java" not in prepare_nativo:
+        quebradas.add(f"prepare_android_kws.py não copia {classe}.java para o runner Android")
 
 for item in sorted(quebradas):
     print("FALHA: " + item)

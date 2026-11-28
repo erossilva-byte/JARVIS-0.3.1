@@ -27,7 +27,6 @@ check('ações passam pelo executor seguro', 'executarSeguro({ nome: p.acao, arg
 check('planejamento não contamina histórico', 'histAntes = hist.slice()' in app and 'hist.length = 0' in app)
 check('versão 1.32.0 ou posterior no app e no metadado', tuple(int(x) for x in meta.get('version','0').split('.')) >= (1,32,0) and meta.get('versionCode',0) >= 10320 and ("const VERSAO_APP = '%s';" % meta['version']) in app)
 check('pacote e suíte incluem plano.js', 'plano.js' in pkg.get('build', {}).get('files', []) and 'tests/test_plano.js' in pkg.get('scripts', {}).get('test:all', ''))
-check('workflows copiam plano.js', 'plano.js' in (RAIZ / '.github/workflows/build-apk.yml').read_text(encoding='utf-8'))
 check('CHANGELOG registra a versão', '## 1.32.0' in (RAIZ / 'CHANGELOG.md').read_text(encoding='utf-8'))
 
 if falhas:

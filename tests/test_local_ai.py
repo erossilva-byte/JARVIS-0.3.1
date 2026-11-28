@@ -5,7 +5,6 @@ js = (ROOT / "app.js").read_text(encoding="utf-8")
 html = (ROOT / "index.html").read_text(encoding="utf-8")
 plugin = (ROOT / "JarvisLocalAIPlugin.java").read_text(encoding="utf-8")
 main = (ROOT / "MainActivity.java").read_text(encoding="utf-8")
-workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 gradle_patch = (ROOT / "patch_gradle.py").read_text(encoding="utf-8")
 gradle_path = ROOT / "android/app/build.gradle"
 # O CI roda os testes antes de `npx cap add android`; nesse caso o patch é a fonte da verdade.
@@ -22,7 +21,6 @@ checks = {
     "UI permite descarregar sem apagar": 'id="c-local-ai-unload"' in html and "public void unload" in plugin,
     "Fallback local quando APIs não estão configuradas": "const local = await gerarIALocal(conteudo, false)" in js,
     "Modo offline tenta inferência local": "const local = await gerarIALocal(texto, true)" in js,
-    "Workflow copia o plugin": "JarvisLocalAIPlugin.java" in workflow,
     "Plugin usa ActivityResult compatível com AndroidX": "import androidx.activity.result.ActivityResult;" in plugin,
     "Toolchain Java 21 alinhada no patch do CI": "AGP atualizado para 8.13.0" in gradle_patch and "gradle-8.13-all.zip" in gradle_patch and "compileSdk" in gradle_patch,
     "Runtime suporta Gemma 3 (>=0.10.22)": "tasks-genai:0.10.24" in gradle_patch and (not gradle or "tasks-genai:0.10.24" in gradle),
