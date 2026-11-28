@@ -141,7 +141,7 @@ Ela usa quatro secrets do repositório:
 1. Abra o repositório no GitHub → **Settings** → **Secrets and variables** →
    **Actions**.
 2. Clique em **New repository secret** e crie um por um, com os nomes exatos da
-tabela (maiúsculas e `_` importam).
+   tabela (maiúsculas e `_` importam).
 3. Para o primeiro, gere o base64 da sua chave **na sua máquina**:
 
    ```bash
