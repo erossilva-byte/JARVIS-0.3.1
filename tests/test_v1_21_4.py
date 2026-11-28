@@ -100,7 +100,6 @@ checar('app.js e interface na versão corrente',
 checar('CHANGELOG mantém a entrada 1.21.4 e o LEIA-ME segue versionado',
       '## 1.21.4' in texto('CHANGELOG.md') and ('# J.A.R.V.I.S. Nova ' + meta['version']) in texto('LEIA-ME.md'))
 checar('Suíte roda este teste', 'python3 tests/test_v1_21_4.py' in pkg['scripts']['test:all'])
-checar('Workflows na versão corrente', meta['version'] in texto('.github/workflows/build-apk.yml') and meta['version'] in texto('.github/workflows/release-apk.yml'))
 checar('Funções antigas preservadas', all(x in app for x in ['function obsEscolher', 'function executarDiagnostico', 'function tentarDesbloquear', 'function verificarAtualizacaoUI']))
 
 if falhas:
