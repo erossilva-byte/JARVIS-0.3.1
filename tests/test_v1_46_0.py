@@ -17,7 +17,7 @@ service = (ROOT / "JarvisService.java").read_text(encoding="utf-8")
 engine = (ROOT / "JarvisKwsEngine.java").read_text(encoding="utf-8")
 html = (ROOT / "index.html").read_text(encoding="utf-8")
 pubspec = (ROOT / "flutter_app" / "pubspec.yaml").read_text(encoding="utf-8")
-release = (ROOT / ".github/workflows/release-apk.yml").read_text(encoding="utf-8")
+release = (ROOT / ".github/workflows/flutter-release-apk.yml").read_text(encoding="utf-8")
 ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 docs = (ROOT / "docs/DIAGNOSTICO-1.46-FLUTTER-DART.md").read_text(encoding="utf-8")
 
@@ -33,8 +33,8 @@ checks = {
     "KWS não usa SpeechRecognizer no serviço de wake": "SpeechRecognizer.create" not in service,
     "AudioRecord e sherpa estão conectados": "new AudioRecord(" in engine and "new KeywordSpotter(null, config)" in engine,
     "UI informa que o modelo KWS é inglês": "treinado em inglês" in html,
-    "workflow instala Python e tokenizer": "setup-python@v5" in release and "sherpa-onnx==1.13.8" in release,
-    "workflow prepara modelo e exige assets": "preparar_kws.py android/app" in release and "assets/kws/keywords.txt" in release,
+    "workflow instala o tokenizer": "sherpa-onnx==1.13.8" in release,
+    "workflow prepara o modelo KWS": "preparar_kws.py android/app" in release and "baixar_sherpa.py android/app" in release,
     "CI tem job de compilação Android": "android-build:" in ci and "./gradlew assembleDebug" in ci,
     "documentação não declara validação física concluída": "precisão PT-BR" in docs and "ainda precisa ser medida" in docs,
 }
