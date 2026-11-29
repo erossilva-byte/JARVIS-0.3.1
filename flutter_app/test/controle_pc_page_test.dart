@@ -5,6 +5,8 @@ import 'package:jarvis_nova/services/controle_pc_page.dart';
 import 'package:jarvis_nova/services/controle_pc_service.dart';
 import 'package:material_ui/material_ui.dart';
 
+const _impressao =
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const _token = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 RegistroPareamento _registro({bool comControle = true}) => RegistroPareamento(
@@ -14,7 +16,7 @@ RegistroPareamento _registro({bool comControle = true}) => RegistroPareamento(
       token: _token,
       criadoEm: DateTime.utc(2026, 11, 29),
       controle:
-          comControle ? const CredencialDeControle(porta: 47601, token: _token) : null,
+          comControle ? const CredencialDeControle(porta: 47601, token: _token, certificado: _impressao) : null,
     );
 
 /// Serviço de tela em memória: nenhuma rede, nenhuma espera.
@@ -22,7 +24,7 @@ class _ServicoFalso extends ControlePcService {
   _ServicoFalso(this.resposta)
       : super(
           host: '192.168.0.10',
-          credencial: const CredencialDeControle(porta: 47601, token: _token),
+          credencial: const CredencialDeControle(porta: 47601, token: _token, certificado: _impressao),
         );
 
   final RespostaDeControle resposta;
@@ -167,6 +169,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('controle-pc-limites')), findsOneWidget);
     expect(find.textContaining('lista fechada'), findsWidgets);
-    expect(find.textContaining('Sem TLS'), findsOneWidget);
+    expect(find.textContaining('HTTPS'), findsWidgets);
   });
 }

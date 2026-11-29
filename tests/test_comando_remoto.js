@@ -10,17 +10,20 @@
 
 const assert = require('assert');
 const fs = require('fs');
-const http = require('http');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
 const PAR = require('../platforms/desktop/pareamento.js');
+const CERT = require('../platforms/desktop/certificado.js');
 
 const prova = (codigo, desafio) =>
   crypto.createHmac('sha256', Buffer.from(codigo, 'utf8')).update(desafio, 'utf8').digest('hex');
 
 function celularFalso({ protocolo = 'jarvis/2', comando = true, intervaloMinimo = 0 } = {}) {
+  // Canal HTTPS de verdade: o PC recusa celular sem certificado.
+  const cert = CERT.gerarCertificado({ nome: 'Celular falso', ips: ['127.0.0.1'] });
   const estado = {
     oferta: { codigo: '123456', desafio: 'desafio-de-teste' },
     registro: null,
@@ -42,7 +45,9 @@ function celularFalso({ protocolo = 'jarvis/2', comando = true, intervaloMinimo 
     const cabecalho = pedido.headers.authorization || '';
     return Boolean(estado.registro) && !estado.revogado && cabecalho === 'Bearer ' + estado.registro.token;
   };
-  const servidor = http.createServer((pedido, resposta) => {
+  const servidor = https.createServer(
+    { key: cert.chavePem, cert: cert.certificadoPem },
+    (pedido, resposta) => {
     const url = new URL(pedido.url, 'http://127.0.0.1');
     if (pedido.method === 'GET' && url.pathname === '/jarvis/info') {
       if (!estado.oferta) return responder(resposta, 409, { erro: 'sem oferta' });
@@ -123,8 +128,9 @@ function celularFalso({ protocolo = 'jarvis/2', comando = true, intervaloMinimo 
       return responder(resposta, 200, { esquecido: true });
     }
     return responder(resposta, 404, { erro: 'rota desconhecida' });
-  });
-  return { servidor, estado };
+    }
+  );
+  return { servidor, estado, impressao: cert.impressao };
 }
 
 async function subir(celular) {
@@ -133,12 +139,28 @@ async function subir(celular) {
 }
 
 async function enviarCru(endereco, token, corpo) {
-  const resposta = await fetch('http://' + endereco + '/jarvis/comando', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify(corpo)
+  const alvo = new URL('https://' + endereco + '/jarvis/comando');
+  return new Promise((ok, falha) => {
+    const pedido = https.request({
+      host: alvo.hostname,
+      port: alvo.port,
+      path: alvo.pathname,
+      method: 'POST',
+      rejectUnauthorized: false,
+      agent: false,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }
+    }, (resposta) => {
+      let texto = '';
+      resposta.on('data', (parte) => { texto += parte; });
+      resposta.on('end', () => {
+        let lido = {};
+        try { lido = JSON.parse(texto || '{}'); } catch (_) { lido = {}; }
+        ok({ status: resposta.statusCode, corpo: lido });
+      });
+    });
+    pedido.on('error', falha);
+    pedido.end(JSON.stringify(corpo));
   });
-  return { status: resposta.status, corpo: await resposta.json() };
 }
 
 async function main() {
@@ -166,7 +188,11 @@ async function main() {
   // 2. Celular antigo (jarvis/1) continua pareando e lendo, sem comando.
   const antigo = celularFalso({ protocolo: 'jarvis/1', comando: false });
   const enderecoAntigo = await subir(antigo);
-  const pcAntigo = PAR.criarPareamento({ arquivo: path.join(pasta, 'antigo.json'), nome: 'PC antigo' });
+  const pcAntigo = PAR.criarPareamento({
+    arquivo: path.join(pasta, 'antigo.json'),
+    nome: 'PC antigo',
+    impressaoControle: antigo.impressao
+  });
   const pareadoAntigo = await pcAntigo.parear({ ip: enderecoAntigo, codigo: '123456' });
   assert.strictEqual(pareadoAntigo.protocolo, PAR.PROTOCOLO_LEGADO, 'celular sem negociação virou jarvis/2');
   assert.strictEqual(pareadoAntigo.podeComandar, false);
@@ -186,7 +212,11 @@ async function main() {
   // 3. Celular jarvis/2: negociação, comando, recusas e revogação.
   const celular = celularFalso();
   const endereco = await subir(celular);
-  const pc = PAR.criarPareamento({ arquivo, nome: 'PC de teste' });
+  const pc = PAR.criarPareamento({
+    arquivo,
+    nome: 'PC de teste',
+    impressaoControle: celular.impressao
+  });
   const pareado = await pc.parear({ ip: endereco, codigo: '123456' });
   assert.strictEqual(pareado.protocolo, 'jarvis/2');
   assert.deepStrictEqual(pareado.recursos, ['status', 'comando']);
@@ -254,7 +284,11 @@ async function main() {
   celular.servidor.close();
   const apressado = celularFalso({ intervaloMinimo: 1000 });
   const enderecoApressado = await subir(apressado);
-  const pcApressado = PAR.criarPareamento({ arquivo: path.join(pasta, 'apressado.json'), nome: 'PC apressado' });
+  const pcApressado = PAR.criarPareamento({
+    arquivo: path.join(pasta, 'apressado.json'),
+    nome: 'PC apressado',
+    impressaoControle: celular.impressao
+  });
   await pcApressado.parear({ ip: enderecoApressado, codigo: '123456' });
   await pcApressado.enviarComando({ acao: 'abrir_tela', argumentos: { tela: 'conversa' } });
   await assert.rejects(

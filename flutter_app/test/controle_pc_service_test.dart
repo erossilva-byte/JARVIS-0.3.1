@@ -5,7 +5,9 @@ import 'package:jarvis_nova/core/controle_pc.dart';
 import 'package:jarvis_nova/services/controle_pc_service.dart';
 
 const _token = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-const _credencial = CredencialDeControle(porta: 47601, token: _token);
+const _impressao = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const _credencial = CredencialDeControle(
+    porta: 47601, token: _token, certificado: _impressao);
 
 /// Transporte falso: responde a fila na ordem e guarda o que foi enviado.
 class _EnvioFalso {
@@ -54,7 +56,7 @@ void main() {
     expect(resultado.mensagem, 'volume: aumentar no PC');
     final pedido = envio.pedidos.single;
     expect(pedido.metodo, 'POST');
-    expect(pedido.endereco.toString(), 'http://192.168.0.10:47601/jarvis/controle');
+    expect(pedido.endereco.toString(), 'https://192.168.0.10:47601/jarvis/controle');
     expect(pedido.cabecalhos['Authorization'], 'Bearer $_token');
     final corpo = jsonDecode(pedido.corpo!) as Map<String, Object?>;
     expect(corpo['protocolo'], protocoloDoControle);

@@ -281,13 +281,16 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Pareamento Windows',
-    estado: EstadoModulo.parcial,
-    titulo: 'Canal de leitura com código de 6 dígitos',
-    detalhe: 'O celular abre um canal só na rede local e mostra um código de '
-        '6 dígitos; o PC prova que sabe o código, recebe um token para ler o '
-        'status e entrega a credencial de controle, que pode ser revogada. O '
-        'pareamento fica gravado no aparelho. Não descobre a rede sozinho e '
-        'não tem TLS: isso continua pendente.',
+    estado: EstadoModulo.pronto,
+    titulo: 'Canal HTTPS, código de 6 dígitos e descoberta na rede',
+    detalhe: 'O celular abre um canal só na rede local com certificado próprio '
+        '(HTTPS) e mostra um código de 6 dígitos; o PC prova que sabe o código, '
+        'confere a impressão do certificado e recebe um token para ler o status '
+        'e uma credencial de controle, que pode ser revogada. Enquanto o '
+        'pareamento está aberto, o celular se anuncia na rede e o PC preenche o '
+        'endereço sozinho. As duas telas mostram o mesmo código curto de canal. '
+        'Não há autoridade certificadora: a confiança é o pareamento e a '
+        'conferência do código.',
     tela: TelaModulo.pareamento,
   ),
   SituacaoModulo(

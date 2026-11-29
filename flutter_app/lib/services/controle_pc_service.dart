@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../core/certificado.dart';
 import '../core/controle_pc.dart';
 
 /// Tipo de envio HTTP, injetável para teste.
@@ -14,13 +15,31 @@ typedef EnvioAoPc = Future<({int status, Object? corpo})> Function(
 });
 
 /// Envio real, com prazo curto: rede local responde rápido ou não responde.
+///
+/// O canal é HTTPS com a impressão do PC presa: `badCertificateCallback` confere
+/// o SHA-256 do certificado apresentado e derruba o handshake quando é outro.
+/// Sem impressão gravada, nem tenta — é melhor recusar com explicação do que
+/// mandar um comando de desligar sem saber quem está do outro lado.
 Future<({int status, Object? corpo})> envioAoPcReal(
   Uri endereco, {
   String metodo = 'GET',
   Map<String, String> cabecalhos = const <String, String>{},
   String? corpo,
+  String? impressaoConfiada,
 }) async {
-  final cliente = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  final esperada = (impressaoConfiada ?? '').trim().toLowerCase();
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(esperada)) {
+    throw const _FalhaDeRede(
+        'Este pareamento não tem o certificado do PC. Pareie de novo para o '
+        'celular saber com quem está falando.');
+  }
+  var visto = '';
+  final cliente = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 5)
+    ..badCertificateCallback = (cert, host, porta) {
+      visto = impressaoDoDer(cert.der);
+      return visto == esperada;
+    };
   try {
     final pedido = await cliente.openUrl(metodo, endereco);
     pedido.headers.contentType = ContentType.json;
@@ -37,6 +56,12 @@ Future<({int status, Object? corpo})> envioAoPcReal(
       }
     }
     return (status: resposta.statusCode, corpo: lido);
+  } on HandshakeException {
+    throw _FalhaDeRede(visto.isEmpty
+        ? 'O PC respondeu por um canal que não é seguro. Confira se o JARVIS do '
+            'PC está atualizado.'
+        : 'O certificado do PC mudou. Se você reinstalou o JARVIS no PC, esqueça '
+            'o pareamento e pareie de novo.');
   } on SocketException {
     throw const _FalhaDeRede('O PC não respondeu. Confira se ele está ligado, '
         'com o JARVIS aberto e na mesma rede Wi-Fi.');
@@ -69,7 +94,18 @@ class ControlePcService {
     this.consultasMaximas = segundosDeConfirmacao + 5,
     Random? aleatorio,
     DateTime Function()? relogio,
-  })  : _envio = envio ?? envioAoPcReal,
+  })  : _envio = envio ??
+            ((endereco,
+                    {metodo = 'GET',
+                    cabecalhos = const <String, String>{},
+                    corpo}) =>
+                envioAoPcReal(
+                  endereco,
+                  metodo: metodo,
+                  cabecalhos: cabecalhos,
+                  corpo: corpo,
+                  impressaoConfiada: credencial.certificado,
+                )),
         _aleatorio = aleatorio ?? Random.secure(),
         _agora = relogio ?? DateTime.now;
 
@@ -86,10 +122,15 @@ class ControlePcService {
   final Random _aleatorio;
   final DateTime Function() _agora;
 
+  /// O canal é sempre HTTPS: a impressão do certificado é conferida no
+  /// handshake, e não há caminho HTTP alternativo.
   Uri get _base {
     final alvo = host.contains(':') ? '[$host]' : host;
-    return Uri.parse('http://$alvo:${credencial.porta}');
+    return Uri.parse('https://$alvo:${credencial.porta}');
   }
+
+  /// O PC mandou a impressão do certificado no pareamento?
+  bool get canalSeguro => credencial.canalSeguro;
 
   Map<String, String> get _cabecalhos => {
         'Authorization': credencial.cabecalho,

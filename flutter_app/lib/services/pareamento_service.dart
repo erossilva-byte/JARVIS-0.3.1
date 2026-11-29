@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../core/certificado.dart';
 import '../core/comando_remoto.dart';
 import '../core/controle_pc.dart';
 import '../core/pareamento.dart';
@@ -31,6 +32,8 @@ class PareamentoService {
     this.store,
     this.relogio,
     this.aleatorio,
+    this.certificado,
+    this.gerarCertificado,
   });
 
   /// Porta pedida; 0 deixa o sistema escolher (usado nos testes).
@@ -59,6 +62,23 @@ class PareamentoService {
   final DateTime Function()? relogio;
   final Random? aleatorio;
 
+  /// Certificado TLS do canal. A tela entrega o que está gravado no aparelho;
+  /// sem nenhum, o serviço gera um na primeira abertura (e o pareamento passa
+  /// a exigir confiança na impressão dele).
+  CertificadoDoCanal? certificado;
+
+  /// Injetável para teste; o padrão gera o certificado de verdade.
+  final CertificadoDoCanal Function()? gerarCertificado;
+
+  /// O canal está de pé com TLS? Sem certificado ele nem sobe.
+  bool get seguro => certificado != null;
+
+  /// Impressão do certificado servido, hexadecimal minúsculo.
+  String get impressao => certificado?.impressao ?? '';
+
+  /// Código curto para conferir com a tela do PC.
+  String get codigoCurto => certificado?.codigoCurto ?? '';
+
   HttpServer? _servidor;
   OfertaPareamento? oferta;
   RegistroPareamento? registro;
@@ -77,8 +97,16 @@ class PareamentoService {
   Future<int> iniciar() async {
     final atual = _servidor;
     if (atual != null) return atual.port;
-    final servidor =
-        await HttpServer.bind(InternetAddress.anyIPv4, porta, shared: false);
+    // Sem certificado não existe canal: gerar cedo é melhor do que servir
+    // HTTP puro “só desta vez”.
+    final cert = certificado ??= (gerarCertificado ??
+        () => gerarCertificadoDoCanal(nome: nome))();
+    final contexto = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(cert.certificadoPem))
+      ..usePrivateKeyBytes(utf8.encode(cert.chavePem));
+    final servidor = await HttpServer.bindSecure(
+        InternetAddress.anyIPv4, porta, contexto,
+        shared: false);
     _servidor = servidor;
     servidor.listen(_atender, onError: (_) {});
     return servidor.port;
@@ -186,6 +214,8 @@ class PareamentoService {
     await _responder(pedido, 200, {
       'nome': nome,
       'versao': versao,
+      'tls': true,
+      'impressao': impressao,
       ...negociacao(comando: executarComando != null),
       'desafio': aberta.desafio,
       'expiraEmSegundos': aberta.segundosRestantes(_agora()),
@@ -245,6 +275,8 @@ class PareamentoService {
       'dispositivo': registro!.dispositivo,
       'nome': nome,
       'versao': versao,
+      'tls': true,
+      'impressao': impressao,
       ...negociacao(comando: executarComando != null),
     });
   }

@@ -50,7 +50,6 @@ void main() {
     'Programação (sem execução)',
     'Avatar 3D',
     'Modo palco',
-    'Pareamento Windows',
   ]) {
     final situacao = situacaoDe(parcial);
     assert(situacao.estado == EstadoModulo.parcial,
@@ -69,6 +68,7 @@ void main() {
     'Perfis de timbre',
     'Backup e restauração',
     'Controle do Windows',
+    'Pareamento Windows',
   ]) {
     assert(situacaoDe(pronto).estado == EstadoModulo.pronto,
         '$pronto deveria estar como pronto');

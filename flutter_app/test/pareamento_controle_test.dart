@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
+import 'dart:io';
+
 import 'package:jarvis_nova/core/controle_pc.dart';
 import 'package:jarvis_nova/core/pareamento.dart';
 import 'package:jarvis_nova/services/pareamento_service.dart';
@@ -17,18 +18,27 @@ Future<PareamentoService> _servico() async {
   return servico;
 }
 
-Future<http.Response> _parear(PareamentoService servico,
+/// Cliente de teste do canal: aceita o certificado autoassinado do celular
+/// (quem prende impressão é o PC de verdade, no teste em Node).
+Future<({int status, String corpo})> _parear(PareamentoService servico,
     {String? controle}) async {
   final corpo = <String, Object?>{
     'dispositivo': 'PC de teste',
     'prova': provaDePareamento(servico.oferta!.codigo, servico.oferta!.desafio),
     if (controle != null) 'controle': jsonDecode(controle),
   };
-  return http.post(
-    Uri.parse('http://127.0.0.1:${servico.portaAtual}/jarvis/parear'),
-    headers: {'Content-Type': 'application/json'},
-    body: jsonEncode(corpo),
-  );
+  final cliente = HttpClient()
+    ..badCertificateCallback = (cert, host, porta) => true;
+  try {
+    final pedido = await cliente.postUrl(
+        Uri.parse('https://127.0.0.1:${servico.portaAtual}/jarvis/parear'));
+    pedido.headers.contentType = ContentType.json;
+    pedido.write(jsonEncode(corpo));
+    final resposta = await pedido.close();
+    return (status: resposta.statusCode, corpo: await resposta.transform(utf8.decoder).join());
+  } finally {
+    cliente.close(force: true);
+  }
 }
 
 /// Armazenamento em memória: prova o [PareamentoStore] sem tocar no aparelho.
@@ -55,10 +65,11 @@ void main() {
   test('pareamento com credencial de controle guarda porta e token', () async {
     final servico = await _servico();
     final resposta = await _parear(servico,
-        controle: '{"porta": 47601, "token": "$_token"}');
+        controle:
+            '{"porta": 47601, "token": "$_token", "certificado": "$_token"}');
     addTearDown(servico.fechar);
 
-    expect(resposta.statusCode, 200);
+    expect(resposta.status, 200);
     expect(servico.registro, isNotNull);
     final credencial = servico.registro!.controle;
     expect(credencial, isNotNull);
@@ -70,10 +81,11 @@ void main() {
   test('credencial torta não derruba o pareamento de leitura', () async {
     final servico = await _servico();
     final resposta = await _parear(servico,
-        controle: '{"porta": 80, "token": "curto"}');
+        controle:
+            '{"porta": 80, "token": "curto", "certificado": "curto"}');
     addTearDown(servico.fechar);
 
-    expect(resposta.statusCode, 200);
+    expect(resposta.status, 200);
     expect(servico.registro!.controle, isNull);
     expect(servico.registro!.podeControlarPc, isFalse);
   });
@@ -84,7 +96,7 @@ void main() {
     final resposta = await _parear(servico);
     addTearDown(servico.fechar);
 
-    expect(resposta.statusCode, 200);
+    expect(resposta.status, 200);
     expect(servico.registro!.controle, isNull);
   });
 
@@ -99,7 +111,8 @@ void main() {
       porta: 47600,
       token: _token,
       criadoEm: DateTime.utc(2026, 11, 29, 10),
-      controle: const CredencialDeControle(porta: 47601, token: _token),
+      controle: const CredencialDeControle(
+          porta: 47601, token: _token, certificado: _token),
     );
     expect(await store.salvar(registro), isTrue);
     final lido = store.carregar();
@@ -123,7 +136,8 @@ void main() {
       porta: 47600,
       token: _token,
       criadoEm: DateTime.utc(2026, 11, 29, 10),
-      controle: const CredencialDeControle(porta: 47601, token: _token),
+      controle: const CredencialDeControle(
+          porta: 47601, token: _token, certificado: _token),
     );
     final relido = RegistroPareamento.deMapa(original.paraMapa())!;
     expect(relido.dispositivo, 'PC da sala');

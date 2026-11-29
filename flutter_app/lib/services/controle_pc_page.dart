@@ -319,7 +319,8 @@ class _ControlePcPageState extends State<ControlePcPage> {
           Text('· O PC precisa estar ligado, com o JARVIS aberto e na mesma rede.',
               style: TextStyle(fontSize: 10.5, height: 1.4)),
           Text(
-            '· Sem TLS nesta etapa: use em rede local de confiança. Nenhuma ação '
+            '· Canal HTTPS com o certificado do PC preso: o celular recusa quem '
+            'apresentar outro certificado. Nenhuma ação '
             'fora da lista é aceita, e o pareamento pode ser esquecido a qualquer hora.',
             key: ValueKey('controle-pc-limites'),
             style: TextStyle(fontSize: 10.5, height: 1.4, color: muted),

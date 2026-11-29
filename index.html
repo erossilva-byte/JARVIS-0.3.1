@@ -584,7 +584,11 @@
 
     <h3>Status do celular</h3>
     <div class="pareamento" id="sc-pareamento-caixa">
-      <p class="dica">No celular, abra <b>Pareamento Windows</b> e toque em “Abrir pareamento”. Digite aqui o endereço e o código de 6 dígitos que aparecem lá. Nada sai da rede local.</p>
+      <p class="dica">No celular, abra <b>Pareamento Windows</b> e toque em “Abrir pareamento”. O JARVIS acha o celular sozinho nesta rede; se não achar, digite o endereço. Depois digite o código de 6 dígitos. O canal é HTTPS e o código curto do certificado aparece nas duas telas. Nada sai da rede local.</p>
+      <div id="sc-descoberta" hidden>
+        <p class="dica" id="sc-descoberta-titulo">Celulares encontrados nesta rede — toque para preencher o IP:</p>
+        <div class="botoes" id="sc-descoberta-lista"></div>
+      </div>
       <div class="pareamento-linha">
         <label for="sc-ip">IP do celular<input id="sc-ip" type="text" inputmode="decimal" autocomplete="off" placeholder="192.168.0.20" aria-describedby="sc-pareamento-erro"></label>
         <label for="sc-codigo">Código<input id="sc-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" aria-describedby="sc-pareamento-erro"></label>

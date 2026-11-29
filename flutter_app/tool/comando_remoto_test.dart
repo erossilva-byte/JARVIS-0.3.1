@@ -54,9 +54,12 @@ Future<Map<String, Object?>> chamar(
   String? token,
   Object? corpo,
 }) async {
-  final cliente = HttpClient();
+  // Canal HTTPS com certificado autoassinado: este cliente de teste aceita
+  // qualquer um; quem prende impressão é o PC de verdade (teste em Node).
+  final cliente = HttpClient()
+    ..badCertificateCallback = (cert, host, porta) => true;
   try {
-    final alvo = Uri.parse('http://127.0.0.1:$porta$caminho');
+    final alvo = Uri.parse('https://127.0.0.1:$porta$caminho');
     final pedido = await cliente.openUrl(metodo, alvo);
     if (token != null) pedido.headers.set('Authorization', 'Bearer $token');
     if (corpo != null) {

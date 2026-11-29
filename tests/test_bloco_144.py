@@ -115,7 +115,10 @@ for chave in ("controle-pc-estado", "controle-pc-sem-pareamento",
               "controle-pc-resultado", "controle-pc-pendente",
               "controle-pc-limites"):
     exigir(chave in pagina, f"tela de controle sem a chave {chave!r}")
-for texto in ("lista fechada", "Sem TLS", "aceite"):
+# O “Sem TLS” do bloco 144 virou “canal HTTPS com certificado preso” no bloco
+# 145: o limite que a tela precisa declarar é que a rede é local e o desconfiado
+# não passa. Não é afrouxamento — é a promessa do bloco seguinte.
+for texto in ("lista fechada", "certificado", "aceite"):
     exigir(texto in pagina, f"tela de controle não explica {texto!r}")
 exigir("showDialog<bool>" in pagina, "ação perigosa não confirma na tela do celular")
 

@@ -17,10 +17,12 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const https = require('https');
 
 // Servidor de controle (bloco 144): aqui só entram a porta e o gerador de
 // token. O módulo do servidor não depende deste arquivo, então não há ciclo.
 const CONTROLE = require(path.join(__dirname, 'controle.js'));
+const CERTIFICADO = require(path.join(__dirname, 'certificado.js'));
 
 const PORTA_PADRAO = 47600;
 const TEMPO_LIMITE_MS = 5000;
@@ -148,18 +150,107 @@ function erro(mensagem, codigo) {
   return e;
 }
 
-async function comTempoLimite(fetchImpl, url, opcoes = {}, ms = TEMPO_LIMITE_MS) {
-  const controle = new AbortController();
-  const relogio = setTimeout(() => controle.abort(), ms);
+/// Requisição HTTPS sem autoridade certificadora: o certificado do celular é
+/// autoassinado e a confiança vem da impressão presa no pareamento. Quando a
+/// impressão não bate, o handshake é derrubado antes de qualquer segredo.
+function requisitarHttps(url, opcoes = {}) {
+  return new Promise((ok, falha) => {
+    const alvo = new URL(url);
+    const esperada = String(opcoes.impressaoEsperada || '').trim().toLowerCase();
+    const ms = Number(opcoes.tempoLimiteMs) || TEMPO_LIMITE_MS;
+    let visto = '';
+    let concluido = false;
+    const terminar = (fn, valor) => {
+      if (concluido) return;
+      concluido = true;
+      clearTimeout(relogio);
+      fn(valor);
+    };
+    const pedido = https.request({
+      host: alvo.hostname,
+      port: alvo.port || 443,
+      path: alvo.pathname + alvo.search,
+      method: opcoes.method || 'GET',
+      headers: Object.assign({}, opcoes.headers || {}),
+      rejectUnauthorized: false,
+      // Sem reuso de conexão: cada pedido refaz o handshake, e a impressão do
+      // certificado é conferida de novo em vez de herdar a de outra sessão.
+      agent: false
+    }, (resposta) => {
+      // A impressão vale o que o socket desta resposta apresentou. (Conexão
+      // reaproveitada não dispara `secureConnect` outra vez.)
+      try {
+        const peer = resposta.socket && resposta.socket.getPeerCertificate
+          ? resposta.socket.getPeerCertificate()
+          : null;
+        if (peer && peer.raw) {
+          visto = crypto.createHash('sha256').update(peer.raw).digest('hex');
+        }
+      } catch (_) { /* sem certificado legível: segue o que o handshake viu */ }
+      let texto = '';
+      const tamanhoMaximo = 1024 * 256;
+      resposta.on('data', (parte) => {
+        texto += parte;
+        if (texto.length > tamanhoMaximo) {
+          pedido.destroy(erro('O celular respondeu grande demais.', 'http'));
+        }
+      });
+      resposta.on('end', () => {
+        terminar(ok, {
+          status: resposta.statusCode,
+          ok: resposta.statusCode >= 200 && resposta.statusCode < 300,
+          impressao: visto,
+          texto: texto,
+          json: async () => {
+            try { return JSON.parse(texto || '{}'); } catch (_) { return {}; }
+          }
+        });
+      });
+      resposta.on('error', (e) => terminar(falha, erro('A conexão com o celular caiu: ' + e.message, 'rede')));
+    });
+    const relogio = setTimeout(() => {
+      pedido.destroy(erro('O celular não respondeu em ' + Math.round(ms / 1000) + ' s. Confira se ele está na mesma rede e com o pareamento aberto.', 'tempo'));
+    }, ms);
+    pedido.on('socket', (soquete) => {
+      soquete.on('secureConnect', () => {
+        let bruto = null;
+        try { bruto = soquete.getPeerCertificate(); } catch (_) { bruto = null; }
+        if (!bruto || !bruto.raw) {
+          terminar(falha, erro('O celular respondeu sem certificado. Atualize o app do celular.', 'canal'));
+          pedido.destroy();
+          return;
+        }
+        visto = crypto.createHash('sha256').update(bruto.raw).digest('hex');
+        if (esperada && visto !== esperada) {
+          terminar(falha, erro('O certificado do celular mudou. Se você reinstalou o app, esqueça o pareamento e pareie de novo.', 'certificado-mudou'));
+          pedido.destroy();
+        }
+      });
+    });
+    pedido.on('error', (e) => {
+      if (e && e.codigo) return terminar(falha, e);
+      terminar(falha, erro('Não consegui falar com o celular em ' + alvo.host + '. Confira o IP e a rede local.', 'rede'));
+    });
+    if (opcoes.body) pedido.write(opcoes.body);
+    pedido.end();
+  });
+}
+
+/// Transporte injetável: o padrão é HTTPS com a impressão conferida.
+async function comTempoLimite(fetchImpl, url, opcoes = {}, ms = TEMPO_LIMITE_MS, impressaoEsperada = '') {
+  const pedido = Object.assign({}, opcoes, {
+    tempoLimiteMs: ms,
+    impressaoEsperada: impressaoEsperada || ''
+  });
   try {
-    return await fetchImpl(url, Object.assign({}, opcoes, { signal: controle.signal }));
+    return await fetchImpl(url, pedido);
   } catch (e) {
-    if (e && e.name === 'AbortError') {
+    if (e && e.codigo) throw e;
+    const nome = e && e.name;
+    if (nome === 'AbortError' || (e && e.name === 'TimeoutError')) {
       throw erro('O celular não respondeu em ' + Math.round(ms / 1000) + ' s. Confira se ele está na mesma rede e com o pareamento aberto.', 'tempo');
     }
     throw erro('Não consegui falar com o celular em ' + url + '. Confira o IP e a rede local.', 'rede');
-  } finally {
-    clearTimeout(relogio);
   }
 }
 
@@ -168,9 +259,18 @@ function normalizarControle(dados) {
   if (!dados || typeof dados !== 'object') return null;
   const porta = Number(dados.porta);
   const token = String(dados.token || '').trim().toLowerCase();
+  const certificado = String(dados.certificado || '').trim().toLowerCase();
   if (!Number.isInteger(porta) || porta < 1024 || porta > 65535) return null;
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
-  return { porta: porta, token: token };
+  // Sem a impressão do certificado do PC, o celular não sabe com quem fala:
+  // pareamento antigo continua só de leitura.
+  if (!/^[0-9a-f]{64}$/.test(certificado)) return null;
+  return { porta: porta, token: token, certificado: certificado };
+}
+
+/// Código curto da impressão, igual ao que as duas telas mostram.
+function codigoCurto(impressao) {
+  return CERTIFICADO.codigoCurto(impressao);
 }
 
 function normalizarRegistro(dados) {
@@ -179,8 +279,12 @@ function normalizarRegistro(dados) {
   const ip = String(dados.ip || '').trim();
   const token = String(dados.token || '').trim();
   const porta = Number(dados.porta);
+  const impressao = String(dados.impressao || '').trim().toLowerCase();
   if (!dispositivo || !ip || !token) return null;
   if (!Number.isInteger(porta) || porta <= 0 || porta > 65535) return null;
+  // Registro sem impressão é de antes do TLS (bloco 144): não dá para saber
+  // com quem se falava, então pede pareamento novo.
+  if (!/^[0-9a-f]{64}$/.test(impressao)) return null;
   // Pareamento gravado antes do protocolo 2 não tem estes campos: vira jarvis/1.
   const negociado = lerNegociacao(dados);
   return {
@@ -189,6 +293,7 @@ function normalizarRegistro(dados) {
     porta: porta,
     token: token,
     criadoEm: String(dados.criadoEm || ''),
+    impressao: impressao,
     protocolo: negociado.protocolo,
     recursos: negociado.recursos,
     controle: normalizarControle(dados.controle)
@@ -198,10 +303,15 @@ function normalizarRegistro(dados) {
 function criarPareamento(opcoes = {}) {
   const arquivo = opcoes.arquivo;
   if (!arquivo) throw erro('criarPareamento precisa de um arquivo de registro');
-  const buscar = opcoes.buscar || (typeof fetch === 'function' ? fetch : null);
-  if (!buscar) throw erro('este Node não tem fetch');
+  const buscar = opcoes.buscar || requisitarHttps;
   const nome = String(opcoes.nome || 'JARVIS no PC').slice(0, 80);
   const portaPadrao = Number(opcoes.portaPadrao) || PORTA_PADRAO;
+  // Impressão do certificado do servidor de controle deste PC. Vem do
+  // `certificado.js` (arquivo `canal-pc.json`) e vai junto do token para o
+  // celular saber a quem está mandando comando.
+  const impressaoControle = typeof opcoes.impressaoControle === 'function'
+    ? opcoes.impressaoControle
+    : () => String(opcoes.impressaoControle || '');
 
   function ler() {
     try {
@@ -228,15 +338,18 @@ function criarPareamento(opcoes = {}) {
     if (!alvo) {
       throw erro('Endereço fora da rede local. Use o IP que aparece no celular (192.168.x.x, 10.x.x.x ou 172.16–31.x.x).', 'endereco');
     }
-    const url = 'http://' + alvo.host + ':' + alvo.porta + '/jarvis/info';
-    const resposta = await comTempoLimite(buscar, url);
+    const url = 'https://' + alvo.host + ':' + alvo.porta + '/jarvis/info';
+    // Antes de parear não há impressão presa: o certificado é aceito no
+    // primeiro contato e passa a valer dali em diante.
+    const resposta = await comTempoLimite(buscar, url, {});
     if (resposta.status === 409) {
       throw erro('O celular não está com o pareamento aberto. Abra “Pareamento Windows” no aparelho e toque em “Abrir pareamento”.', 'oferta');
     }
     if (!resposta.ok) {
       throw erro('O celular respondeu HTTP ' + resposta.status + ' ao pedido de informações.', 'http');
     }
-    return resposta.json();
+    const corpo = await resposta.json();
+    return Object.assign({}, corpo, { impressaoTls: resposta.impressao || '' });
   }
 
   async function estado() {
@@ -249,11 +362,17 @@ function criarPareamento(opcoes = {}) {
       porta: registro.porta,
       endereco: registro.ip + ':' + registro.porta,
       desde: registro.criadoEm,
+      impressao: registro.impressao,
+      codigoCurto: codigoCurto(registro.impressao),
       protocolo: registro.protocolo,
       recursos: registro.recursos,
       podeComandar: aceitaComando(registro),
       podeControlarPc: Boolean(registro.controle),
-      controlePorta: registro.controle ? registro.controle.porta : 0
+      controlePorta: registro.controle ? registro.controle.porta : 0,
+      controleCodigoCurto: registro.controle
+        ? codigoCurto(registro.controle.certificado)
+        : '',
+      canalSeguro: true
     };
   }
 
@@ -265,14 +384,23 @@ function criarPareamento(opcoes = {}) {
     const dados = await info(pedido.ip);
     const desafio = String((dados && dados.desafio) || '');
     if (!desafio) throw erro('O celular não devolveu desafio de pareamento.', 'protocolo');
+    const impressaoCelular = String((dados && dados.impressaoTls) || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(impressaoCelular)) {
+      throw erro('O celular não apresentou certificado TLS. Atualize o app do celular para parear com canal seguro.', 'canal');
+    }
+    const certificadoDoServidor = String(impressaoControle() || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(certificadoDoServidor)) {
+      throw erro('Este PC ainda não tem certificado do canal de controle. Reinicie o JARVIS no PC e tente de novo.', 'canal');
+    }
 
     // O celular guarda esta credencial e passa a poder pedir ações ao PC
     // (bloco 144). Celular antigo ignora o campo e o pareamento segue de leitura.
     const credencialDeControle = {
       porta: CONTROLE.PORTA_CONTROLE,
-      token: CONTROLE.novoToken()
+      token: CONTROLE.novoToken(),
+      certificado: certificadoDoServidor
     };
-    const url = 'http://' + alvo.host + ':' + alvo.porta + '/jarvis/parear';
+    const url = 'https://' + alvo.host + ':' + alvo.porta + '/jarvis/parear';
     const resposta = await comTempoLimite(buscar, url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -305,6 +433,7 @@ function criarPareamento(opcoes = {}) {
       porta: alvo.porta,
       token: String(corpo.token),
       criadoEm: new Date().toISOString(),
+      impressao: impressaoCelular,
       protocolo: negociado.protocolo,
       recursos: negociado.recursos,
       controle: credencialDeControle
@@ -319,6 +448,11 @@ function criarPareamento(opcoes = {}) {
       endereco: registro.ip + ':' + registro.porta,
       protocolo: registro.protocolo,
       recursos: registro.recursos,
+      impressao: registro.impressao,
+      codigoCurto: codigoCurto(registro.impressao),
+      controleCodigoCurto: registro.controle
+        ? codigoCurto(registro.controle.certificado)
+        : '',
       podeComandar: aceitaComando(registro),
       podeControlarPc: Boolean(registro.controle)
     };
@@ -327,8 +461,8 @@ function criarPareamento(opcoes = {}) {
   async function status() {
     const registro = ler();
     if (!registro) throw erro('Nenhum celular pareado.', 'sem-pareamento');
-    const url = 'http://' + registro.ip + ':' + registro.porta + '/jarvis/status';
-    const resposta = await comTempoLimite(buscar, url, { headers: credenciais(registro) });
+    const url = 'https://' + registro.ip + ':' + registro.porta + '/jarvis/status';
+    const resposta = await comTempoLimite(buscar, url, { headers: credenciais(registro) }, TEMPO_LIMITE_MS, registro.impressao);
     if (resposta.status === 401) {
       throw erro('O celular não reconhece mais este PC. Esqueça o pareamento e pareie de novo.', 'revogado');
     }
@@ -349,7 +483,7 @@ function criarPareamento(opcoes = {}) {
     }
     const conferido = conferirPedidoDeComando(pedido);
     const id = crypto.randomBytes(16).toString('hex');
-    const url = 'http://' + registro.ip + ':' + registro.porta + '/jarvis/comando';
+    const url = 'https://' + registro.ip + ':' + registro.porta + '/jarvis/comando';
     const resposta = await comTempoLimite(buscar, url, {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, credenciais(registro)),
@@ -360,7 +494,7 @@ function criarPareamento(opcoes = {}) {
         acao: conferido.acao,
         argumentos: conferido.argumentos
       })
-    });
+    }, TEMPO_LIMITE_MS, registro.impressao);
     let corpo = {};
     try { corpo = await resposta.json(); } catch (_) { corpo = {}; }
     if (resposta.status === 401) {
@@ -382,12 +516,12 @@ function criarPareamento(opcoes = {}) {
     const registro = ler();
     if (registro) {
       // Avisa o celular; se ele não estiver na rede, o registro local sai do mesmo jeito.
-      const url = 'http://' + registro.ip + ':' + registro.porta + '/jarvis/esquecer';
+      const url = 'https://' + registro.ip + ':' + registro.porta + '/jarvis/esquecer';
       try {
         await comTempoLimite(buscar, url, {
           method: 'POST',
           headers: credenciais(registro)
-        }, 2000);
+        }, 2000, registro.impressao);
       } catch (_) { /* melhor esforço: o esquecimento local não depende disso */ }
     }
     try { fs.unlinkSync(arquivo); } catch (_) { /* já não existia */ }
@@ -406,6 +540,8 @@ module.exports = {
   ACOES_REMOTAS,
   normalizarCodigo,
   normalizarControle,
+  codigoCurto,
+  requisitarHttps,
   codigoUtilizavel,
   provaDePareamento,
   enderecoDaRedeLocal,

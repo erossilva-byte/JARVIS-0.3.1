@@ -23,6 +23,7 @@
 'use strict';
 
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -119,7 +120,10 @@ function perigosa(acao) {
   return ACOES_PERIGOSAS.includes(acao);
 }
 
-/// Servidor HTTP do controle. Só abre quando `tokenAtual()` devolve token.
+/// Servidor HTTPS do controle. Só abre quando `tokenAtual()` devolve token.
+///
+/// `opcoes.tls = {certificadoPem, chavePem}` liga o TLS. Sem isso o módulo cai
+/// em HTTP — usado só por teste antigo; o app sempre passa o certificado do PC.
 function criarServidorDeControle(opcoes = {}) {
   // `porta: 0` pede porta livre ao sistema (usado nos testes).
   const porta = opcoes.porta === 0 ? 0 : (Number(opcoes.porta) || PORTA_CONTROLE);
@@ -134,6 +138,9 @@ function criarServidorDeControle(opcoes = {}) {
     ? INTERVALO_MINIMO_MS
     : Number(opcoes.intervaloMinimo);
   const arquivoAuditoria = opcoes.arquivoAuditoria || '';
+  const tls = opcoes.tls && opcoes.tls.certificadoPem && opcoes.tls.chavePem
+    ? opcoes.tls
+    : null;
 
   const historico = [];
   const nonces = new Map();
@@ -329,13 +336,16 @@ function criarServidorDeControle(opcoes = {}) {
   function iniciar() {
     if (servidor) return Promise.resolve(servidor.address());
     return new Promise((ok, falha) => {
-      const s = http.createServer((pedido, resposta) => {
+      const atenderSemQuebrar = (pedido, resposta) => {
         try {
           atender(pedido, resposta);
         } catch (e) {
           responder(resposta, 500, { ok: false, erro: 'falha ao atender o pedido' });
         }
-      });
+      };
+      const s = tls
+        ? https.createServer({ key: tls.chavePem, cert: tls.certificadoPem }, atenderSemQuebrar)
+        : http.createServer(atenderSemQuebrar);
       s.once('error', falha);
       s.listen(porta, host, () => {
         s.removeListener('error', falha);
@@ -352,7 +362,15 @@ function criarServidorDeControle(opcoes = {}) {
     return new Promise((ok) => s.close(() => ok()));
   }
 
-  return { iniciar, fechar, historico, porta, pendentes };
+  return {
+    iniciar,
+    fechar,
+    historico,
+    porta,
+    pendentes,
+    seguro: Boolean(tls),
+    impressao: tls ? require(path.join(__dirname, 'certificado.js')).impressaoDoPem(tls.certificadoPem) : ''
+  };
 }
 
 module.exports = {

@@ -705,12 +705,39 @@ Object.assign(acoes, acoesPC2);
 
 // Pareamento PC ↔ celular (Etapa 3): cliente Node puro, testado fora da janela.
 const PAR_PC = require(path.join(__dirname, 'pareamento.js'));
+const CERT_CANAL = require(path.join(__dirname, 'certificado.js'));
+const DESCOBERTA = require(path.join(__dirname, 'descoberta.js'));
 let clientePareamento = null;
+let certificadoDoCanal = null;
+let radarDeCelulares = null;
+
+/* Certificado TLS do canal do PC (bloco 145). Gerado uma vez e guardado no
+ * disco do usuário: se mudasse a cada abertura, o celular recusaria o canal. */
+function certificadoDoPC() {
+  if (!certificadoDoCanal) {
+    certificadoDoCanal = CERT_CANAL.carregarOuCriar(
+      path.join(app.getPath('userData'), 'canal-pc.json'),
+      { nome: 'JARVIS no PC' }
+    );
+  }
+  return certificadoDoCanal;
+}
+
+/* Radar de celulares anunciando pareamento na rede local. O que ele acha é só
+ * atalho de digitação: a confiança continua sendo a impressão do certificado. */
+function descobertaDoPC() {
+  if (!radarDeCelulares) radarDeCelulares = DESCOBERTA.criarDescoberta();
+  return radarDeCelulares;
+}
+
 function pareamentoDoPC() {
   if (!clientePareamento) {
     clientePareamento = PAR_PC.criarPareamento({
       arquivo: path.join(app.getPath('userData'), 'pareamento-celular.json'),
-      nome: os.hostname() || 'JARVIS no PC'
+      nome: os.hostname() || 'JARVIS no PC',
+      // Vai junto do token: é assim que o celular fica sabendo a quem manda
+      // comando e passa a recusar qualquer outro certificado.
+      impressaoControle: () => certificadoDoPC().impressao
     });
   }
   return clientePareamento;
@@ -818,7 +845,11 @@ function controleDoPC() {
         });
         return escolha.response === 0;
       },
-      arquivoAuditoria: path.join(app.getPath('userData'), 'controle-auditoria.log')
+      arquivoAuditoria: path.join(app.getPath('userData'), 'controle-auditoria.log'),
+      tls: {
+        certificadoPem: certificadoDoPC().certificadoPem,
+        chavePem: certificadoDoPC().chavePem
+      }
     });
   }
   return servidorDeControle;
@@ -842,6 +873,7 @@ Object.assign(acoes, {
   memoria_esquecer_pasta: async () => cofreMemoriaDoPC().esquecer(),
   memoria_sincronizar: async ({ notas }) => cofreMemoriaDoPC().sincronizar(notas),
   pareamento_celular: async () => pareamentoDoPC().estado(),
+  pareamento_descoberta: async () => descobertaDoPC().listar(),
   parear_celular: async ({ ip, codigo }) => pareamentoDoPC().parear({ ip, codigo }),
   status_celular: async () => pareamentoDoPC().status(),
   comandar_celular: async ({ acao, argumentos }) => pareamentoDoPC().enviarComando({ acao, argumentos }),
@@ -858,6 +890,8 @@ Object.assign(acoes, {
       porta: servidor.porta,
       pareado: Boolean(registro),
       podeControlar: Boolean(registro && registro.controle),
+      seguro: servidor.seguro,
+      codigoCurto: certificadoDoPC().codigoCurto,
       historico: servidor.historico.slice(-10),
       acoes: Object.keys(CTRL.ACOES_DO_PC)
     };
@@ -941,6 +975,8 @@ app.whenReady().then(() => {
   // Servidor de controle só sobe quando houver pareamento com credencial; sem
   // isso ele fica de pé recusando tudo com 401, o que é o comportamento certo.
   controleDoPC().iniciar().catch(() => {});
+  // Escuta os anúncios de pareamento; sem rede, o IP digitado continua valendo.
+  descobertaDoPC().iniciar().catch(() => {});
   criarJanela();
 });
 app.on('window-all-closed', () => app.quit());

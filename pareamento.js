@@ -85,7 +85,21 @@
   function resumoPareado(estado) {
     if (!estadoPareado(estado)) return 'Sem conexão: nenhum celular pareado ainda.';
     const endereco = estado.endereco || (estado.ip + ':' + estado.porta);
-    return 'Pareado com ' + estado.dispositivo + ' · ' + endereco + '.';
+    const canal = estado.codigoCurto ? ' · canal ' + estado.codigoCurto : '';
+    return 'Pareado com ' + estado.dispositivo + ' · ' + endereco + canal + '.';
+  }
+
+  /// Celulares achados na rede, prontos para virar botão que preenche o IP.
+  /// A lista não prova nada: quem decide se o canal vale é o certificado.
+  function resumoDescoberta(lista) {
+    const itens = Array.isArray(lista) ? lista : [];
+    return itens
+      .filter((item) => item && item.endereco)
+      .map((item) => ({
+        endereco: String(item.endereco),
+        texto: String(item.nome || 'Celular') + ' · ' + String(item.endereco) +
+          (item.codigoCurto ? ' · canal ' + item.codigoCurto : '')
+      }));
   }
 
   /// `true` quando o celular anunciou o protocolo 2 com o recurso `comando`.
@@ -108,6 +122,7 @@
     validarDigitacao,
     estadoPareado,
     resumoPareado,
+    resumoDescoberta,
     podeComandar
   };
 })();

@@ -39,10 +39,12 @@ void main() {
 
   group('credencial de controle', () {
     test('lê porta e token válidos', () {
-      final credencial =
-          credencialDeControleDe({'porta': 47601, 'token': _token})!;
+      final credencial = credencialDeControleDe(
+          {'porta': 47601, 'token': _token, 'certificado': _token})!;
       expect(credencial.porta, 47601);
       expect(credencial.cabecalho, 'Bearer $_token');
+      expect(credencial.canalSeguro, isTrue);
+      expect(credencial.codigoCurto, '012-345');
     });
 
     test('campo torto devolve null em vez de meio pareado', () {
@@ -52,7 +54,14 @@ void main() {
       expect(credencialDeControleDe({'porta': 47601, 'token': 'curto'}), isNull);
       expect(
           credencialDeControleDe(
-              {'porta': 47601, 'token': _token.replaceAll('a', 'z')}),
+              {'porta': 47601, 'token': _token.replaceAll('a', 'z'), 'certificado': _token}),
+          isNull);
+      // Sem impressão do certificado não há canal seguro: pareamento antigo
+      // continua só de leitura.
+      expect(credencialDeControleDe({'porta': 47601, 'token': _token}), isNull);
+      expect(
+          credencialDeControleDe(
+              {'porta': 47601, 'token': _token, 'certificado': 'curto'}),
           isNull);
     });
   });

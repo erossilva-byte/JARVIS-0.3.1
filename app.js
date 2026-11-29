@@ -6875,6 +6875,37 @@ async function atualizarPareamentoCelular() {
   }
   if (esquecer) esquecer.hidden = !pareado;
   atualizarComandosCelular(pareado);
+  if (!pareado) await atualizarDescobertaCelular();
+}
+
+// Descoberta automática: o celular se anuncia enquanto o pareamento está
+// aberto. O botão só preenche o IP; o certificado é conferido depois.
+async function atualizarDescobertaCelular() {
+  const caixa = document.getElementById('sc-descoberta');
+  const lista = document.getElementById('sc-descoberta-lista');
+  if (!caixa || !lista || plataforma !== 'desktop') return;
+  let achados = [];
+  try {
+    achados = await nativo('pareamento_descoberta', {});
+  } catch (_) {
+    achados = [];
+  }
+  const P = window.Pareamento;
+  const prontos = P && P.resumoDescoberta ? P.resumoDescoberta(achados) : [];
+  lista.innerHTML = '';
+  caixa.hidden = prontos.length === 0;
+  for (const item of prontos) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'mini';
+    botao.textContent = item.texto;
+    botao.addEventListener('click', () => {
+      const ip = document.getElementById('sc-ip');
+      if (ip) { ip.value = item.endereco; ip.focus(); }
+      mostrarErroPareamento('');
+    });
+    lista.appendChild(botao);
+  }
 }
 
 // Comandos ao celular (protocolo jarvis/2). O botão só habilita quando o

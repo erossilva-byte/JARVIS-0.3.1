@@ -15,8 +15,10 @@
 /// - **um pedido, uma execução**: envelope com `id` de uso único e prazo de
 ///   [janelaDoControleSegundos].
 ///
-/// O que continua fora: TLS, descoberta automática e qualquer ação que não
-/// esteja na lista. A lista cresce por bloco, com teste para cada ação nova.
+/// O canal é **HTTPS com impressão presa** (bloco 145): a credencial traz o
+/// certificado do PC, e o celular recusa qualquer certificado diferente. O que
+/// continua fora: ação que não esteja na lista. A lista cresce por bloco, com
+/// teste para cada ação nova.
 library;
 
 import 'dart:math';
@@ -143,15 +145,43 @@ AcaoDoPc? acaoDoPc(String chave) {
 }
 
 /// Credencial que o PC entrega no pareamento para receber comandos.
+///
+/// Inclui a impressão do certificado TLS do PC: sem ela o celular não sabe a
+/// quem está falando, e o canal de controle não abre. Pareamento antigo (sem
+/// este campo) continua só de leitura — é melhor pedir para parear de novo do
+/// que mandar um comando de desligar sem saber quem recebe.
 class CredencialDeControle {
-  const CredencialDeControle({required this.porta, required this.token});
+  const CredencialDeControle({
+    required this.porta,
+    required this.token,
+    required this.certificado,
+  });
 
   final int porta;
 
   /// 32 bytes em hexadecimal.
   final String token;
 
+  /// SHA-256 do certificado do PC, em hexadecimal minúsculo.
+  final String certificado;
+
   String get cabecalho => 'Bearer $token';
+
+  /// O canal de controle é seguro quando a impressão está presa.
+  bool get canalSeguro => RegExp(r'^[0-9a-f]{64}$').hasMatch(certificado);
+
+  /// Código curto para conferir com a tela do PC: `A1B2-C3`.
+  String get codigoCurto {
+    if (!canalSeguro) return '';
+    return '${certificado.substring(0, 3)}-${certificado.substring(3, 6)}'
+        .toUpperCase();
+  }
+
+  Map<String, Object?> paraMapa() => {
+        'porta': porta,
+        'token': token,
+        'certificado': certificado,
+      };
 }
 
 /// Lê o bloco `controle` do corpo do pareamento.
@@ -167,7 +197,16 @@ CredencialDeControle? credencialDeControleDe(Object? bloco) {
   final numero = porta.toInt();
   if (numero < 1024 || numero > 65535) return null;
   if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(token)) return null;
-  return CredencialDeControle(porta: numero, token: token);
+  final certificado =
+      (bloco['certificado'] ?? '').toString().trim().toLowerCase();
+  // Sem impressão do certificado não há como saber com quem se fala: o bloco
+  // inteiro é recusado, e a tela pede pareamento novo.
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(certificado)) return null;
+  return CredencialDeControle(
+    porta: numero,
+    token: token,
+    certificado: certificado,
+  );
 }
 
 /// `id` do pedido: 16 bytes em hexadecimal, como o PC espera.

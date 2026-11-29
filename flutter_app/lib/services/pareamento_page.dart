@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/anuncio.dart';
+import '../core/certificado.dart';
 import '../core/comando_remoto.dart';
 import '../core/pareamento.dart';
 import '../core/pedido_abrir.dart';
 import '../ui_common.dart';
 import 'abrir_tela.dart';
 import 'aparelho_service.dart';
+import 'certificado_store.dart';
+import 'descoberta_service.dart';
 import 'pareamento_service.dart';
 import 'pareamento_store_prefs.dart';
 import 'qr_pareamento.dart';
@@ -18,11 +22,19 @@ import 'qr_pareamento.dart';
 /// quando o serviço recebeu a prova certa e guardou o token; antes disso ela
 /// diz que está esperando.
 class PareamentoPage extends StatefulWidget {
-  const PareamentoPage({super.key, this.servico, this.enderecos});
+  const PareamentoPage({
+    super.key,
+    this.servico,
+    this.enderecos,
+    this.certificado,
+    this.descoberta,
+  });
 
   /// Injetáveis para teste; nulos usam o serviço e as interfaces reais.
   final PareamentoService? servico;
   final Future<List<String>> Function()? enderecos;
+  final CertificadoDoCanal? certificado;
+  final DescobertaService? descoberta;
 
   @override
   State<PareamentoPage> createState() => _PareamentoPageState();
@@ -39,6 +51,10 @@ class _PareamentoPageState extends State<PareamentoPage> {
   late final Future<List<String>> Function() enderecos =
       widget.enderecos ?? PareamentoService.enderecosLocais;
 
+  /// Anúncio na rede enquanto houver oferta aberta.
+  late final DescobertaService _descoberta =
+      widget.descoberta ?? DescobertaService();
+
   OfertaPareamento? oferta;
   List<String> ips = const [];
   String? erro;
@@ -53,6 +69,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
     };
     _carregarIps();
     _carregarRegistro();
+    _carregarCertificado();
     _relogio = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (oferta != null && oferta!.expirou()) {
@@ -66,6 +83,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
   @override
   void dispose() {
     _relogio?.cancel();
+    _descoberta.parar();
     servico.aoMudar = null;
     if (widget.servico == null) {
       // Só o serviço criado por esta tela é encerrado com ela.
@@ -145,6 +163,39 @@ class _PareamentoPageState extends State<PareamentoPage> {
 
   /// Recupera o pareamento gravado: sem isso o PC “sumia” ao fechar a tela e
   /// a tela de controle não teria como pedir ações depois.
+  /// Carrega (ou gera) o certificado do canal e o entrega ao serviço.
+  ///
+  /// Sem certificado o serviço nem sobe: o canal deixou de ter HTTP puro. Se a
+  /// pasta do app não estiver disponível, o serviço gera um em memória e a tela
+  /// avisa que o PC vai ver um código novo a cada abertura.
+  Future<void> _carregarCertificado() async {
+    if (widget.certificado != null) {
+      servico.certificado = widget.certificado;
+      if (mounted) setState(() {});
+      return;
+    }
+    try {
+      final guardado = await CertificadoStore.abrir();
+      servico.certificado =
+          await guardado.abrirOuGerar(nome: 'JARVIS no celular');
+    } catch (_) {
+      // Sem pasta do app: o canal continua, com certificado só em memória.
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Diz à rede que este celular está com pareamento aberto.
+  Future<void> _anunciar() async {
+    final cert = servico.certificado;
+    if (cert == null) return;
+    await _descoberta.anunciar(AnuncioDePareamento(
+      nome: servico.nome,
+      porta: servico.portaAtual,
+      impressao: cert.impressao,
+      versao: servico.versao,
+    ));
+  }
+
   Future<void> _carregarRegistro() async {
     try {
       servico.store ??= await abrirPareamentoStore();
@@ -178,6 +229,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
         oferta = nova;
         ocupado = false;
       });
+      await _anunciar();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -189,6 +241,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
   }
 
   Future<void> _encerrar() async {
+    _descoberta.parar();
     await servico.fechar();
     if (!mounted) return;
     setState(() => oferta = null);
@@ -282,6 +335,20 @@ class _PareamentoPageState extends State<PareamentoPage> {
                     key: const ValueKey('pareamento-validade'),
                     style: const TextStyle(fontSize: 10.5, color: muted),
                   ),
+                  if (servico.codigoCurto.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Canal seguro: ${servico.codigoCurto}',
+                      key: const ValueKey('pareamento-canal-seguro'),
+                      style: const TextStyle(
+                          fontSize: 11, letterSpacing: 1, color: cyan),
+                    ),
+                    const Text(
+                      'O JARVIS do PC mostra o mesmo código ao parear. Se o '
+                      'código for outro, não aceite.',
+                      style: TextStyle(fontSize: 10, color: muted, height: 1.35),
+                    ),
+                  ],
                   if (ips.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Center(
@@ -324,8 +391,9 @@ class _PareamentoPageState extends State<PareamentoPage> {
                             fontSize: 12, height: 1.5, color: cyan)),
                 const SizedBox(height: 8),
                 const Text(
-                  'Digite este endereço e o código na seção “Status do celular” do JARVIS no PC. '
-                  'Nada disso sai da rede local.',
+                  'O JARVIS do PC encontra este celular sozinho enquanto o pareamento '
+                  'está aberto; digitar o endereço continua funcionando. Nada disso '
+                  'sai da rede local.',
                   style: TextStyle(fontSize: 10.5, color: muted, height: 1.4),
                 ),
               ],
@@ -346,7 +414,16 @@ class _PareamentoPageState extends State<PareamentoPage> {
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
                 Text('· Cinco erros fecham a oferta; o token pode ser revogado a qualquer hora.',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
-                Text('· Sem TLS: use em rede local de confiança. O código viaja só como prova HMAC.',
+                Text(
+                    '· Canal HTTPS com certificado próprio: o token e o código não viajam mais legíveis na rede.',
+                    style: TextStyle(fontSize: 10.5, height: 1.4)),
+                Text(
+                    '· O PC confere a impressão do certificado mostrada aqui (o código curto) antes de confiar no canal.',
+                    style: TextStyle(fontSize: 10.5, height: 1.4)),
+                Text(
+                    '· Enquanto o pareamento está aberto, o celular se anuncia na rede local para o PC achar o endereço sem digitar.',
+                    style: TextStyle(fontSize: 10.5, height: 1.4)),
+                Text('· Ainda é rede local de confiança: não há autoridade certificadora, e quem estiver na mesma rede pode tentar se anunciar.',
                     key: ValueKey('pareamento-limites'),
                     style: TextStyle(fontSize: 10.5, height: 1.4, color: muted)),
               ],

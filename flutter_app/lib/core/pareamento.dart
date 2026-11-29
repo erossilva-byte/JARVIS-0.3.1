@@ -5,9 +5,12 @@
 /// código com `HMAC-SHA256(codigo, desafio)` e recebe um token de leitura. O
 /// código nunca autentica duas vezes e não vai para o disco de nenhum dos dois.
 ///
-/// O que este arquivo **não** faz: TLS e descoberta automática (mDNS). A
-/// escolha desta etapa é lista manual de IP. O bloco 127 entregou a leitura do
-/// status; o bloco 144 (M8) acrescentou o bloco `controle`, que o PC entrega no
+/// O canal é **HTTPS** desde o bloco 145: cada aparelho tem certificado próprio
+/// e o outro lado prende a impressão (ver `core/certificado.dart`). A descoberta
+/// automática fica em `core/anuncio.dart`: o celular se anuncia na rede local
+/// enquanto a oferta está aberta, e o PC acha o endereço sem digitação. Quem
+/// não achar continua digitando o IP. O bloco 127 entregou a leitura do status;
+/// o bloco 144 (M8) acrescentou o bloco `controle`, que o PC entrega no
 /// pareamento e o celular usa para pedir ações — ver `core/controle_pc.dart`.
 library;
 
@@ -153,8 +156,7 @@ class RegistroPareamento {
         'porta': porta,
         'token': token,
         'criadoEm': criadoEm.toIso8601String(),
-        if (controle != null)
-          'controle': {'porta': controle!.porta, 'token': controle!.token},
+        if (controle != null) 'controle': controle!.paraMapa(),
       };
 
   /// Leitura tolerante: campo estranho vira nulo em vez de derrubar o registro.

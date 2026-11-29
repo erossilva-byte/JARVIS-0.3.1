@@ -9,18 +9,22 @@
 
 const assert = require('assert');
 const fs = require('fs');
-const http = require('http');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
 const PAR = require('../platforms/desktop/pareamento.js');
+const CERT = require('../platforms/desktop/certificado.js');
 
 function prova(codigo, desafio) {
   return crypto.createHmac('sha256', Buffer.from(codigo, 'utf8')).update(desafio, 'utf8').digest('hex');
 }
 
 function celularFalso({ codigo = '123456', desafio = 'desafio-de-teste' } = {}) {
+  // O celular falso tem certificado de verdade: o PC só fala HTTPS e confere a
+  // impressão, então um servidor sem TLS não serve para este teste.
+  const cert = CERT.gerarCertificado({ nome: 'Celular falso', ips: ['127.0.0.1'] });
   const estado = {
     oferta: { codigo, desafio, tentativas: 5 },
     registro: null,
@@ -28,7 +32,9 @@ function celularFalso({ codigo = '123456', desafio = 'desafio-de-teste' } = {}) 
     leituras: 0,
     esquecido: false,
   };
-  const servidor = http.createServer((pedido, resposta) => {
+  const servidor = https.createServer(
+    { key: cert.chavePem, cert: cert.certificadoPem },
+    (pedido, resposta) => {
     const url = new URL(pedido.url, 'http://127.0.0.1');
     const responder = (codigoHttp, corpo) => {
       resposta.writeHead(codigoHttp, { 'Content-Type': 'application/json' });
@@ -74,8 +80,9 @@ function celularFalso({ codigo = '123456', desafio = 'desafio-de-teste' } = {}) 
       return responder(200, { esquecido: true });
     }
     return responder(404, { erro: 'rota desconhecida' });
-  });
-  return { servidor, estado };
+    }
+  );
+  return { servidor, estado, impressao: cert.impressao, cert };
 }
 
 async function main() {
@@ -113,10 +120,13 @@ async function main() {
 
   // 3. Registro corrompido não vira pareamento.
   fs.writeFileSync(arquivo, '{quebrado', 'utf8');
-  const pc = PAR.criarPareamento({ arquivo, nome: 'PC de teste' });
+  const { servidor, estado, impressao } = celularFalso();
+  const pc = PAR.criarPareamento({
+    arquivo,
+    nome: 'PC de teste',
+    impressaoControle: impressao
+  });
   assert.deepStrictEqual(await pc.estado(), { pareado: false });
-
-  const { servidor, estado } = celularFalso();
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   const porta = servidor.address().port;
   const endereco = '127.0.0.1:' + porta;
@@ -138,7 +148,24 @@ async function main() {
     const gravado = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     assert.ok(gravado.registro.token && gravado.registro.token.length === 64, 'token não foi gravado');
     assert.strictEqual(gravado.registro.dispositivo, 'PC de teste');
-    assert.strictEqual((await pc.estado()).pareado, true);
+    const estadoPareado = await pc.estado();
+    assert.strictEqual(estadoPareado.pareado, true);
+    assert.strictEqual(estadoPareado.impressao, impressao, 'impressão do celular não foi presa');
+    assert.strictEqual(estadoPareado.codigoCurto, CERT.codigoCurto(impressao));
+    assert.strictEqual(gravado.registro.impressao, impressao);
+    assert.strictEqual(gravado.registro.controle.certificado, impressao,
+      'a credencial de controle saiu sem a impressão do PC');
+
+    // 5b. Certificado diferente do preso é recusado, sem trocar o registro.
+    const adulterado = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    adulterado.registro.impressao = 'f'.repeat(64);
+    fs.writeFileSync(arquivo, JSON.stringify(adulterado), 'utf8');
+    await assert.rejects(
+      () => pc.status(),
+      (e) => e.codigo === 'certificado-mudou' && /mudou/.test(e.message)
+    );
+    adulterado.registro.impressao = impressao;
+    fs.writeFileSync(arquivo, JSON.stringify(adulterado), 'utf8');
 
     // 6. Status usa o token e devolve os dados.
     const status = await pc.status();
@@ -159,7 +186,11 @@ async function main() {
     await assert.rejects(() => pc.status(), /Nenhum celular pareado/);
 
     // 9. Celular sem oferta aberta é explicado, não vira erro genérico.
-    const semOferta = PAR.criarPareamento({ arquivo, nome: 'PC de teste' });
+    const semOferta = PAR.criarPareamento({
+      arquivo,
+      nome: 'PC de teste',
+      impressaoControle: impressao
+    });
     await assert.rejects(
       () => semOferta.parear({ ip: endereco, codigo: '123456' }),
       (e) => e.codigo === 'oferta' && /pareamento aberto/.test(e.message)

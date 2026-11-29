@@ -4,13 +4,17 @@ import 'dart:io';
 import 'package:jarvis_nova/core/pareamento.dart';
 import 'package:jarvis_nova/services/pareamento_service.dart';
 
-/// PC simulado: só fala HTTP com o serviço do celular em 127.0.0.1.
+/// PC simulado: fala HTTPS com o serviço do celular em 127.0.0.1.
+///
+/// O certificado do celular é autoassinado, então este cliente de teste aceita
+/// qualquer um — quem prende impressão é o PC de verdade, no teste em Node.
 class PcSimulado {
   PcSimulado(this.host, this.porta);
 
   final String host;
   final int porta;
-  final HttpClient _cliente = HttpClient();
+  final HttpClient _cliente = HttpClient()
+    ..badCertificateCallback = (cert, origem, portaLigada) => true;
 
   Future<({int codigo, Map<String, dynamic> corpo})> pedir(
     String metodo,
@@ -19,7 +23,7 @@ class PcSimulado {
     String? token,
   }) async {
     final pedido = await _cliente.openUrl(
-        metodo, Uri.parse('http://$host:$porta$caminho'));
+        metodo, Uri.parse('https://$host:$porta$caminho'));
     if (token != null) {
       pedido.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
@@ -62,6 +66,8 @@ Future<void> main() async {
   );
   final porta = await servico.iniciar();
   final pc = PcSimulado('127.0.0.1', porta);
+  assert(servico.seguro, 'o canal subiu sem TLS');
+  assert(servico.impressao.length == 64, 'impressão do certificado ausente');
 
   try {
     // 1. Sem oferta, o PC é avisado — não recebe desafio inventado.
@@ -77,6 +83,9 @@ Future<void> main() async {
     assert(info.corpo['desafio'] == oferta.desafio, 'desafio diferente do aberto');
     assert(!info.corpo.containsKey('codigo'), 'o código vazou para a rede');
     assert((info.corpo['expiraEmSegundos'] as num) > 60, 'prazo não informado');
+    assert(info.corpo['tls'] == true, 'o celular não anunciou TLS');
+    assert(info.corpo['impressao'] == servico.impressao,
+        'a impressão anunciada difere do certificado servido');
 
     // 3. Código errado é recusado e gasta tentativa.
     final errado = await pc.pedir('POST', '/jarvis/parear', corpo: {
@@ -148,8 +157,8 @@ Future<void> main() async {
     });
     assert(certaDepois.codigo != 200, 'código certo valeu depois de queimar');
 
-    stdout.writeln('OK: pareamento em rede local — oferta, prova, token, leitura, '
-        'esquecimento, expiração e força bruta.');
+    stdout.writeln('OK: pareamento em rede local (HTTPS) — oferta, prova, token, '
+        'leitura, esquecimento, expiração e força bruta.');
   } finally {
     pc.fechar();
     await servico.fechar();
