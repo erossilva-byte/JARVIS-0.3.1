@@ -1,4 +1,33 @@
-# J.A.R.V.I.S. Nova 2.1.0
+# J.A.R.V.I.S. Nova 2.2.0
+
+## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
+
+**Versão 2.2.0**, `versionCode 220000` — maior que o 210000 da 2.1.0, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`), nada de dado perdido.
+
+### O que entrou
+
+- **Controle do Windows pelo celular (M8)**: ações fechadas — mídia
+  (tocar/pausar/próxima/anterior), volume (aumentar/diminuir/mudo), abrir
+  programa (navegador/explorador/calculadora), bloquear tela, dormir e
+desligar (estas duas com confirmação na janela do PC). Token separado do de
+leitura, prazo de 60 s, `id` de uso único por 5 min e teto de 20 pedidos por
+minuto; fora da tabela é recusado antes da rede e de novo no PC.
+- **TLS no canal (M9)**: os dois lados têm certificado autoassinado e prendem a
+  impressão SHA-256 do outro. Pareamento e controle (porta 47601) são HTTPS;
+  certificado mudado é recusado e a tela pede pareamento novo.
+- **Descoberta automática**: broadcast UDP (porta 47602) lista os celulares na
+  tela “Status do celular” e preenche o IP com um toque.
+- **Módulo “Pareamento Windows”** saiu de parcial para pronto.
+- **Pareamento persiste** no celular entre aberturas.
+
+### Limites
+
+- TLS autoassinado, sem autoridade certificadora: confiança no primeiro
+  pareamento e comparação do código curto de 6 caracteres.
+- Descoberta por broadcast: redes que bloqueiam broadcast exigem digitar o IP.
+- Nada testado em aparelho ou PC real.
 
 ## 2.1.0 — M7: backup e restauração completos
 

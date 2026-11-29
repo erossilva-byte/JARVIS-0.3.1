@@ -1,3 +1,48 @@
+## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
+
+### O que mudou
+
+- **Controle do Windows pelo celular (M8)**: o celular passa a pedir ações ao
+  computador pela direção que faltava. Lista fechada: `midia` (tocar, pausar,
+  próxima, anterior), `volume` (aumentar, diminuir, mudo), `abrir_programa`
+  (navegador, explorador, calculadora), `bloquear_tela`, `dormir` e
+  `desligar` — estas duas últimas com confirmação na janela do PC. Ação ou
+  argumento fora da tabela é recusado antes da rede e de novo no PC; não há
+  caminho livre, nome de programa digitado nem shell.
+- **Confirmação honesta**: o PC responde 202 e mostra “O celular pediu para
+  desligar este PC”; o celular diz “aguardando o computador” e só conclui
+  quando a pessoa aceita; sem resposta em 30 s o pedido vence e nada acontece.
+- **Proteções do canal de comando**: token separado do de leitura (gerado a
+  cada pareamento e revogado junto), prazo de 60 s por pedido, `id` de uso
+  único por 5 min, teto de 20 pedidos por minuto e 1 por segundo, recusa de
+  origem fora da LAN e registro local em `controle-auditoria.log`.
+- **Pareamento persiste** no celular (`jarvis.pareamento.v1`): antes o registro
+  vivia só na memória da tela.
+- **TLS no canal (M9)**: os dois lados geram certificado autoassinado e prendem
+  a impressão SHA-256 do outro. Pareamento e controle (porta 47601) são HTTPS;
+  certificado mudado é recusado e a tela pede pareamento novo. Sem impressão
+  (pareamento anterior) o controle não abre.
+- **Descoberta automática**: anúncio UDP em broadcast (porta 47602, a cada 2 s,
+  validade 20 s) com nome, porta, versão e impressão; o PC escuta, mostra os
+  celulares encontrados e preenche o IP com um toque. O anúncio não autentica
+  nada.
+- **Módulo “Pareamento Windows”** passou de parcial para pronto (20 prontos,
+  4 parciais, 2 ausentes).
+- **Código curto do canal**: 6 caracteres derivados da impressão do certificado
+  do celular, mostrado nas duas telas para conferência visual.
+
+### Limites declarados
+
+- TLS autoassinado, sem autoridade certificadora: confiança no primeiro
+  pareamento (quem estiver ativo na mesma rede no exato momento pode se passar
+  pelo celular) e comparação do código curto.
+- Descoberta por broadcast UDP, não mDNS: redes que bloqueiam broadcast não
+  mostram a lista; digitar o IP continua valendo. O celular não descobre o PC.
+- Nada testado em celular nem em PC reais; handshake, recusas e descoberta
+  presos por teste em loopback.
+- Servidor de controle só funciona com o PC ligado e o JARVIS aberto.
+- Versão 2.2.0, `versionCode 220000`.
+
 ## 2.1.0 — M7: backup e restauração completos
 
 ### O que mudou

@@ -190,7 +190,7 @@ relatorio = RAIZ / "docs" / "relatorios" / "2026-11-29_144-estado-do-app-e-proxi
 exigir(relatorio.is_file(), "falta o relatório 144")
 exigir("Controle do Windows" in ler(relatorio), "relatório não fala do próximo bloco")
 changelog = ler(RAIZ / "CHANGELOG.md")
-exigir(changelog.lstrip().startswith("## 2.1.0"),
+exigir(changelog.lstrip().startswith("## 2.2.0"),
        "o CHANGELOG não deve ganhar seção nova antes da publicação")
 
 print("ok — bloco 144: controle do Windows pelo celular (lista fechada, confirmação no PC)")

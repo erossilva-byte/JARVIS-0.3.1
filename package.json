@@ -1,6 +1,6 @@
 {
   "name": "jarvis-nova",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "J.A.R.V.I.S. Nova 2.0.0 — núcleo web compartilhado, app do PC com atualização assinada e app Flutter em paridade.",
   "main": "platforms/desktop/main.js",
   "scripts": {
