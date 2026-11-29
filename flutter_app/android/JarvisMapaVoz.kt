@@ -10,7 +10,7 @@ package com.jarvis.nova
 object JarvisMapaVoz {
 
     /** Mesmo número de telas da tabela Dart (`TelaJarvis`). */
-    const val TOTAL_TELAS = 37
+    const val TOTAL_TELAS = 38
 
     private val PEDE_LISTA = Regex(
         "\\b(quais|que|lista|listar|mostra|mostrar|mostre|ver|existe|existem)\\b"

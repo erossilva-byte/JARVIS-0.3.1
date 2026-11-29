@@ -47,6 +47,7 @@ enum TelaModulo {
   programacao,
   avatar,
   pareamento,
+  controlePc,
   backup,
 }
 
@@ -89,7 +90,7 @@ String rotuloEstado(EstadoModulo estado) {
   }
 }
 
-/// A tabela dos 25 módulos do catálogo, na mesma ordem de `catalog.dart`.
+/// A tabela dos 26 módulos do catálogo, na mesma ordem de `catalog.dart`.
 const situacoesModulos = <SituacaoModulo>[
   SituacaoModulo(
     nome: 'Hermes Agent',
@@ -283,17 +284,22 @@ const situacoesModulos = <SituacaoModulo>[
     estado: EstadoModulo.parcial,
     titulo: 'Canal de leitura com código de 6 dígitos',
     detalhe: 'O celular abre um canal só na rede local e mostra um código de '
-        '6 dígitos; o PC prova que sabe o código e recebe um token para ler o '
-        'status, que pode ser revogado. Não envia comando ao computador nem '
-        'descobre a rede sozinho: isso fica para a etapa do controle.',
+        '6 dígitos; o PC prova que sabe o código, recebe um token para ler o '
+        'status e entrega a credencial de controle, que pode ser revogada. O '
+        'pareamento fica gravado no aparelho. Não descobre a rede sozinho e '
+        'não tem TLS: isso continua pendente.',
     tela: TelaModulo.pareamento,
   ),
   SituacaoModulo(
     nome: 'Controle do Windows',
-    estado: EstadoModulo.ausente,
-    titulo: 'Depende do pareamento',
-    detalhe: 'Só faz sentido depois do pareamento autenticado, que ainda não '
-        'existe. Não há atalho que finja controlar o computador.',
+    estado: EstadoModulo.pronto,
+    titulo: 'Ações da lista fechada, com confirmação no PC',
+    detalhe: 'O celular pede mídia, volume, abrir um dos programas conhecidos, '
+        'bloquear a tela, dormir ou desligar — só isso. Cada pedido vale uma vez '
+        'e vence em 60 s; dormir e desligar só acontecem depois que alguém aceita '
+        'na tela do computador. Sem pareamento a tela explica o que falta, em vez '
+        'de fingir que controla o PC.',
+    tela: TelaModulo.controlePc,
   ),
   SituacaoModulo(
     nome: 'ESP32 e Home Assistant',

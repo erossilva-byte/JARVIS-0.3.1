@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:math';
 
 import '../core/comando_remoto.dart';
+import '../core/controle_pc.dart';
 import '../core/pareamento.dart';
+import 'pareamento_store.dart';
 
 /// Canal de pareamento do celular: um servidor HTTP só na rede local.
 ///
@@ -26,6 +28,7 @@ class PareamentoService {
     this.versao = '',
     this.status,
     this.executarComando,
+    this.store,
     this.relogio,
     this.aleatorio,
   });
@@ -45,6 +48,12 @@ class PareamentoService {
   final Future<Object?> Function(EnvelopeDeComando comando)? executarComando;
 
   final RegistroDeComandos _comandos = RegistroDeComandos();
+
+  /// Guarda o pareamento entre aberturas do app; nulo não grava nada.
+  ///
+  /// A tela abre o armazenamento de forma assíncrona e o entrega aqui depois
+  /// de criar o serviço — por isso não é `final`.
+  PareamentoStore? store;
 
   /// Injetáveis para teste: relógio e fonte de aleatoriedade.
   final DateTime Function()? relogio;
@@ -93,9 +102,21 @@ class PareamentoService {
     return nova;
   }
 
-  /// Esquece o PC: token deixa de valer na hora.
+  /// Lê o pareamento gravado, se a tela ainda não tiver um em memória.
+  Future<void> restaurar() async {
+    final guardado = store;
+    if (guardado == null || registro != null) return;
+    final lido = guardado.carregar();
+    if (lido == null) return;
+    registro = lido;
+    aoMudar?.call();
+  }
+
+  /// Esquece o PC: token e credencial de controle deixam de valer na hora.
   void esquecer() {
     registro = null;
+    final guardado = store;
+    if (guardado != null) unawaited(guardado.esquecer());
     aoMudar?.call();
   }
 
@@ -203,6 +224,8 @@ class PareamentoService {
       return;
     }
     final token = tokenDePareamento(_sorteio());
+    // O PC entrega a credencial de controle no mesmo corpo do pareamento. Se
+    // ela vier torta, o pareamento continua só de leitura — nunca meio ligado.
     registro = RegistroPareamento(
       dispositivo: dispositivo.length > 80
           ? dispositivo.substring(0, 80)
@@ -211,7 +234,10 @@ class PareamentoService {
       porta: pedido.connectionInfo?.remotePort ?? 0,
       token: token,
       criadoEm: _agora(),
+      controle: credencialDeControleDe(corpo['controle']),
     );
+    final guardado = store;
+    if (guardado != null) await guardado.salvar(registro!);
     oferta = null;
     aoMudar?.call();
     await _responder(pedido, 200, {

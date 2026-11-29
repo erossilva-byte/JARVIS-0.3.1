@@ -18,6 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+// Servidor de controle (bloco 144): aqui só entram a porta e o gerador de
+// token. O módulo do servidor não depende deste arquivo, então não há ciclo.
+const CONTROLE = require(path.join(__dirname, 'controle.js'));
+
 const PORTA_PADRAO = 47600;
 const TEMPO_LIMITE_MS = 5000;
 
@@ -159,6 +163,16 @@ async function comTempoLimite(fetchImpl, url, opcoes = {}, ms = TEMPO_LIMITE_MS)
   }
 }
 
+/// Credencial de controle gravada no pareamento; campo torto vira `null`.
+function normalizarControle(dados) {
+  if (!dados || typeof dados !== 'object') return null;
+  const porta = Number(dados.porta);
+  const token = String(dados.token || '').trim().toLowerCase();
+  if (!Number.isInteger(porta) || porta < 1024 || porta > 65535) return null;
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  return { porta: porta, token: token };
+}
+
 function normalizarRegistro(dados) {
   if (!dados || typeof dados !== 'object') return null;
   const dispositivo = String(dados.dispositivo || '').trim();
@@ -176,7 +190,8 @@ function normalizarRegistro(dados) {
     token: token,
     criadoEm: String(dados.criadoEm || ''),
     protocolo: negociado.protocolo,
-    recursos: negociado.recursos
+    recursos: negociado.recursos,
+    controle: normalizarControle(dados.controle)
   };
 }
 
@@ -236,7 +251,9 @@ function criarPareamento(opcoes = {}) {
       desde: registro.criadoEm,
       protocolo: registro.protocolo,
       recursos: registro.recursos,
-      podeComandar: aceitaComando(registro)
+      podeComandar: aceitaComando(registro),
+      podeControlarPc: Boolean(registro.controle),
+      controlePorta: registro.controle ? registro.controle.porta : 0
     };
   }
 
@@ -249,11 +266,21 @@ function criarPareamento(opcoes = {}) {
     const desafio = String((dados && dados.desafio) || '');
     if (!desafio) throw erro('O celular não devolveu desafio de pareamento.', 'protocolo');
 
+    // O celular guarda esta credencial e passa a poder pedir ações ao PC
+    // (bloco 144). Celular antigo ignora o campo e o pareamento segue de leitura.
+    const credencialDeControle = {
+      porta: CONTROLE.PORTA_CONTROLE,
+      token: CONTROLE.novoToken()
+    };
     const url = 'http://' + alvo.host + ':' + alvo.porta + '/jarvis/parear';
     const resposta = await comTempoLimite(buscar, url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dispositivo: nome, prova: provaDePareamento(codigo, desafio) })
+      body: JSON.stringify({
+        dispositivo: nome,
+        prova: provaDePareamento(codigo, desafio),
+        controle: credencialDeControle
+      })
     });
     let corpo = {};
     try { corpo = await resposta.json(); } catch (_) { corpo = {}; }
@@ -279,7 +306,8 @@ function criarPareamento(opcoes = {}) {
       token: String(corpo.token),
       criadoEm: new Date().toISOString(),
       protocolo: negociado.protocolo,
-      recursos: negociado.recursos
+      recursos: negociado.recursos,
+      controle: credencialDeControle
     };
     salvar(registro);
     return {
@@ -291,7 +319,8 @@ function criarPareamento(opcoes = {}) {
       endereco: registro.ip + ':' + registro.porta,
       protocolo: registro.protocolo,
       recursos: registro.recursos,
-      podeComandar: aceitaComando(registro)
+      podeComandar: aceitaComando(registro),
+      podeControlarPc: Boolean(registro.controle)
     };
   }
 
@@ -376,6 +405,7 @@ module.exports = {
   RECURSO_COMANDO,
   ACOES_REMOTAS,
   normalizarCodigo,
+  normalizarControle,
   codigoUtilizavel,
   provaDePareamento,
   enderecoDaRedeLocal,

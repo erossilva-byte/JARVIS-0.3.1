@@ -47,6 +47,7 @@ enum TelaJarvis {
   agentes('agentes', 'os agentes'),
   modelosLocais('modelos_locais', 'os modelos locais'),
   backup('backup', 'o backup e a restauração'),
+  controlePc('controle_pc', 'o controle do computador'),
   conversa('conversa', 'a conversa'),
   voz('voz', 'o modo voz');
 
@@ -159,6 +160,11 @@ const _aliases = <String, TelaJarvis>{
   'meus backups': TelaJarvis.backup,
   'restauracao': TelaJarvis.backup,
   'restaurar backup': TelaJarvis.backup,
+  'controle do pc': TelaJarvis.controlePc,
+  'controle do windows': TelaJarvis.controlePc,
+  'controlar o computador': TelaJarvis.controlePc,
+  'controle do computador': TelaJarvis.controlePc,
+  'controle': TelaJarvis.controlePc,
   'conversa': TelaJarvis.conversa,
   'chat': TelaJarvis.conversa,
   'modo voz': TelaJarvis.voz,

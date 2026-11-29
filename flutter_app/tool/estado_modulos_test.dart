@@ -38,7 +38,6 @@ void main() {
       .map((s) => s.nome)
       .toList();
   for (final esperado in [
-    'Controle do Windows',
     'ESP32 e Home Assistant',
     'Modelos locais',
   ]) {
@@ -69,6 +68,7 @@ void main() {
     'Segurança e privacidade',
     'Perfis de timbre',
     'Backup e restauração',
+    'Controle do Windows',
   ]) {
     assert(situacaoDe(pronto).estado == EstadoModulo.pronto,
         '$pronto deveria estar como pronto');

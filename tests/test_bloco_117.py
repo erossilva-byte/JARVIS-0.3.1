@@ -76,6 +76,7 @@ MAPA = {
     "cadesimu": "cadesimu",
     "circuito": "circuito",
     "comandos_android": "comandos",
+    "controle_pc": "controle_pc",
     "dispositivo": "dispositivo",
     "gestos": "gestos",
     "habilidades": "habilidades",

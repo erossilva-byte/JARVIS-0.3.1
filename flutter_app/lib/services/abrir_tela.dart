@@ -11,6 +11,7 @@ import '../services/arquivos_page.dart';
 import '../services/atualizacao_page.dart';
 import '../services/avatar_page.dart';
 import '../services/backup_page.dart';
+import '../services/controle_pc_page.dart';
 import '../services/backups_page.dart';
 import '../services/cadesimu_page.dart';
 import '../services/circuito_page.dart';
@@ -158,6 +159,8 @@ class AbrirTela {
         return BackupsPage(store: await MemoriaStore.abrir());
       case TelaJarvis.backup:
         return const BackupPage();
+      case TelaJarvis.controlePc:
+        return const ControlePcPage();
       case TelaJarvis.regrasPalco:
         return PalcoRegrasPage(
             regras: (await PalcoRegrasStore.abrir()).carregar());

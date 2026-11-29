@@ -9,6 +9,7 @@ import '../ui_common.dart';
 import 'abrir_tela.dart';
 import 'aparelho_service.dart';
 import 'pareamento_service.dart';
+import 'pareamento_store_prefs.dart';
 import 'qr_pareamento.dart';
 
 /// Tela do pareamento com o PC.
@@ -51,6 +52,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
       if (mounted) setState(() {});
     };
     _carregarIps();
+    _carregarRegistro();
     _relogio = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (oferta != null && oferta!.expirou()) {
@@ -139,6 +141,18 @@ class _PareamentoPageState extends State<PareamentoPage> {
       default:
         throw StateError('Este celular não sabe “${comando.acao}”.');
     }
+  }
+
+  /// Recupera o pareamento gravado: sem isso o PC “sumia” ao fechar a tela e
+  /// a tela de controle não teria como pedir ações depois.
+  Future<void> _carregarRegistro() async {
+    try {
+      servico.store ??= await abrirPareamentoStore();
+      await servico.restaurar();
+    } catch (_) {
+      // Sem armazenamento, o pareamento vale só enquanto a tela estiver aberta.
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _carregarIps() async {
@@ -324,7 +338,9 @@ class _PareamentoPageState extends State<PareamentoPage> {
               children: const [
                 Text('· O PC lê o status do celular (bateria, memória, disco, rede).',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
-                Text('· Nenhum comando é aceito nesta etapa: só leitura.',
+                Text(
+                    '· O PC também entrega uma credencial para o celular pedir ações '
+                    'a ele, sempre por uma lista fechada — ver “Controle do Windows”.',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
                 Text('· O código de 6 dígitos vale uma vez e expira em 2 minutos.',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),

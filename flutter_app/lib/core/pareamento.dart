@@ -5,15 +5,18 @@
 /// código com `HMAC-SHA256(codigo, desafio)` e recebe um token de leitura. O
 /// código nunca autentica duas vezes e não vai para o disco de nenhum dos dois.
 ///
-/// O que este arquivo **não** faz: TLS, descoberta automática (mDNS) e envio de
-/// comandos. A escolha desta etapa é lista manual de IP e canal só de leitura —
-/// a descoberta automática e o controle remoto ficam para a Etapa 6.
+/// O que este arquivo **não** faz: TLS e descoberta automática (mDNS). A
+/// escolha desta etapa é lista manual de IP. O bloco 127 entregou a leitura do
+/// status; o bloco 144 (M8) acrescentou o bloco `controle`, que o PC entrega no
+/// pareamento e o celular usa para pedir ações — ver `core/controle_pc.dart`.
 library;
 
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+
+import 'controle_pc.dart';
 
 /// Porta fixa do canal do celular. O PC aceita `ip` ou `ip:porta`.
 const portaPareamento = 47600;
@@ -117,6 +120,10 @@ class OfertaPareamento {
 }
 
 /// PC autorizado a ler o status deste celular.
+///
+/// Quando o PC entrega o bloco `controle` no pareamento, o registro também
+/// guarda a porta e o token que o celular usa para **pedir ações** ao PC. Sem
+/// esse bloco o pareamento continua válido, só de leitura.
 class RegistroPareamento {
   RegistroPareamento({
     required this.dispositivo,
@@ -124,6 +131,7 @@ class RegistroPareamento {
     required this.porta,
     required this.token,
     required this.criadoEm,
+    this.controle,
   });
 
   final String dispositivo;
@@ -132,7 +140,12 @@ class RegistroPareamento {
   final String token;
   final DateTime criadoEm;
 
+  /// Credencial de controle entregue pelo PC; nula em pareamento antigo.
+  final CredencialDeControle? controle;
+
   String get endereco => porta == 80 ? ip : '$ip:$porta';
+
+  bool get podeControlarPc => controle != null;
 
   Map<String, Object?> paraMapa() => {
         'dispositivo': dispositivo,
@@ -140,6 +153,8 @@ class RegistroPareamento {
         'porta': porta,
         'token': token,
         'criadoEm': criadoEm.toIso8601String(),
+        if (controle != null)
+          'controle': {'porta': controle!.porta, 'token': controle!.token},
       };
 
   /// Leitura tolerante: campo estranho vira nulo em vez de derrubar o registro.
@@ -158,6 +173,7 @@ class RegistroPareamento {
       porta: porta.toInt(),
       token: token,
       criadoEm: criadoEm ?? DateTime.now(),
+      controle: credencialDeControleDe(dados['controle']),
     );
   }
 }

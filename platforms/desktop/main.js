@@ -715,6 +715,115 @@ function pareamentoDoPC() {
   }
   return clientePareamento;
 }
+
+// Controle do PC pelo celular (bloco 144). O servidor é Node puro
+// (`controle.js`); aqui ficam só o executor real da plataforma, a confirmação
+// na janela e o registro local.
+const CTRL = require(path.join(__dirname, 'controle.js'));
+let servidorDeControle = null;
+
+function executarAcaoDeControle(acao, argumento) {
+  const rodar = (comando, args) => new Promise((ok, falha) => {
+    const processo = spawn(comando, args, { stdio: 'ignore' });
+    processo.once('error', falha);
+    processo.once('exit', (codigo) => {
+      if (codigo === 0) ok();
+      else falha(new Error(comando + ' saiu com código ' + codigo));
+    });
+  });
+  const abrir = (alvo) => {
+    if (plat === 'win32') return rodar('cmd', ['/c', 'start', '', alvo]);
+    if (plat === 'darwin') return rodar('open', [alvo]);
+    return rodar('xdg-open', [alvo]);
+  };
+  const teclaDeMidia = (valor) => {
+    const teclas = { tocar: 179, pausar: 179, proxima: 176, anterior: 177 };
+    const codigo = teclas[valor];
+    if (!codigo) throw new Error('Mídia desconhecida: ' + valor);
+    if (plat === 'win32') {
+      return rodar('powershell', ['-NoProfile', '-Command',
+        '$w=New-Object -ComObject WScript.Shell; $w.SendKeys([char]' + codigo + ')']);
+    }
+    if (plat === 'darwin') {
+      return rodar('osascript', ['-e', 'tell application "System Events" to key code ' + codigo]);
+    }
+    return rodar('playerctl', [valor === 'anterior' ? 'previous' : valor === 'proxima' ? 'next' : 'play-pause']);
+  };
+  const volume = (valor) => {
+    if (plat === 'win32') {
+      const tecla = valor === 'aumentar' ? 175 : valor === 'diminuir' ? 174 : 173;
+      return rodar('powershell', ['-NoProfile', '-Command',
+        '$w=New-Object -ComObject WScript.Shell; $w.SendKeys([char]' + tecla + ')']);
+    }
+    if (plat === 'darwin') {
+      const passo = valor === 'aumentar' ? 'output volume of (get volume settings) + 10'
+        : valor === 'diminuir' ? 'output volume of (get volume settings) - 10' : '0';
+      return rodar('osascript', ['-e', 'set volume ' + passo]);
+    }
+    const alvo = valor === 'aumentar' ? '5%+' : valor === 'diminuir' ? '5%-' : 'mute';
+    return rodar('pactl', ['set-sink-volume', '@DEFAULT_SINK@', alvo]);
+  };
+
+  switch (acao) {
+    case 'midia': return teclaDeMidia(argumento).then(() => 'mídia: ' + argumento + ' no PC');
+    case 'volume': return volume(argumento).then(() => 'volume: ' + argumento + ' no PC');
+    case 'abrir_programa': {
+      const alvos = {
+        navegador: { win32: 'https://', darwin: 'https://duckduckgo.com', linux: 'https://duckduckgo.com' },
+        explorador: { win32: 'explorer', darwin: os.homedir(), linux: os.homedir() },
+        calculadora: { win32: 'calc', darwin: '-a Calculator', linux: 'gnome-calculator' }
+      };
+      const alvo = (alvos[argumento] || {})[plat];
+      if (!alvo) throw new Error('Este PC não sabe abrir “' + argumento + '”.');
+      if (plat === 'darwin' && argumento === 'calculadora') return rodar('open', ['-a', 'Calculator']);
+      return abrir(alvo).then(() => 'abri ' + argumento + ' no PC');
+    }
+    case 'bloquear_tela': {
+      if (plat === 'win32') return rodar('rundll32.exe', ['user32.dll,LockWorkStation']).then(() => 'tela do PC bloqueada');
+      if (plat === 'darwin') return rodar('pmset', ['displaysleepnow']).then(() => 'tela do PC bloqueada');
+      return rodar('loginctl', ['lock-session']).then(() => 'tela do PC bloqueada');
+    }
+    case 'dormir': {
+      if (plat === 'win32') return rodar('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']).then(() => 'PC suspendendo');
+      if (plat === 'darwin') return rodar('pmset', ['sleepnow']).then(() => 'PC suspendendo');
+      return rodar('systemctl', ['suspend']).then(() => 'PC suspendendo');
+    }
+    case 'desligar': {
+      if (plat === 'win32') return rodar('shutdown', ['/s', '/t', '0']).then(() => 'PC desligando');
+      if (plat === 'darwin') return rodar('osascript', ['-e', 'tell application "System Events" to shut down']).then(() => 'PC desligando');
+      return rodar('systemctl', ['poweroff']).then(() => 'PC desligando');
+    }
+    default:
+      throw new Error('Ação fora da lista: ' + acao);
+  }
+}
+
+function controleDoPC() {
+  if (!servidorDeControle) {
+    servidorDeControle = CTRL.criarServidorDeControle({
+      tokenAtual: () => {
+        const registro = pareamentoDoPC().ler();
+        return registro && registro.controle ? registro.controle.token : null;
+      },
+      executar: executarAcaoDeControle,
+      pedirConfirmacao: async (acao, segundos) => {
+        const nomes = { dormir: 'dormir', desligar: 'desligar' };
+        const escolha = await dialog.showMessageBox({
+          type: 'warning',
+          buttons: ['Aceitar', 'Recusar'],
+          defaultId: 1, cancelId: 1,
+          title: 'Pedido do celular',
+          message: 'O celular pediu para ' + (nomes[acao] || acao) + ' este PC.',
+          detail: 'Sem resposta em ' + segundos + ' s, o pedido vence e nada acontece.'
+        });
+        return escolha.response === 0;
+      },
+      arquivoAuditoria: path.join(app.getPath('userData'), 'controle-auditoria.log')
+    });
+  }
+  return servidorDeControle;
+}
+
 // Cofre em pasta (Etapa 4): leitura e gravação de Markdown na pasta escolhida.
 const MEM_PASTA = require(path.join(__dirname, 'memoria_pasta.js'));
 let cofreMemoria = null;
@@ -737,6 +846,22 @@ Object.assign(acoes, {
   status_celular: async () => pareamentoDoPC().status(),
   comandar_celular: async ({ acao, argumentos }) => pareamentoDoPC().enviarComando({ acao, argumentos }),
   esquecer_celular: async () => pareamentoDoPC().esquecer(),
+
+  /* Controle do PC pelo celular (bloco 144): estado do canal de controle. O
+   * celular é quem pede; isto só informa se o servidor está de pé e o que já
+   * foi pedido, para o painel não inventar conexão. */
+  controle_pc_estado: async () => {
+    const registro = pareamentoDoPC().ler();
+    const servidor = controleDoPC();
+    return {
+      ativo: Boolean(registro && registro.controle),
+      porta: servidor.porta,
+      pareado: Boolean(registro),
+      podeControlar: Boolean(registro && registro.controle),
+      historico: servidor.historico.slice(-10),
+      acoes: Object.keys(CTRL.ACOES_DO_PC)
+    };
+  },
 
   /* Atualização assinada (Etapa 7). O app nunca baixa sozinho: ele confere o
    * pacote que a pessoa já baixou e diz, com todas as letras, por que recusou. */
@@ -812,5 +937,10 @@ ipcMain.handle('jarvis:run', async (_e, nome, args) => {
   }
 });
 
-app.whenReady().then(criarJanela);
+app.whenReady().then(() => {
+  // Servidor de controle só sobe quando houver pareamento com credencial; sem
+  // isso ele fica de pé recusando tudo com 401, o que é o comportamento certo.
+  controleDoPC().iniciar().catch(() => {});
+  criarJanela();
+});
 app.on('window-all-closed', () => app.quit());

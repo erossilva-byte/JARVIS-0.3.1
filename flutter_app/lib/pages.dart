@@ -11,6 +11,7 @@ import 'services/backup_page.dart';
 import 'services/cadesimu_page.dart';
 import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
+import 'services/controle_pc_page.dart';
 import 'services/dispositivo_page.dart';
 import 'services/gestos_page.dart';
 import 'services/habilidades_page.dart';
@@ -299,6 +300,13 @@ class ModulePage extends StatelessWidget {
         return [
           _botao(c, 'abrir-avatar-3d', Icons.view_in_ar_rounded,
               'Abrir o avatar 3D', () => const AvatarPage()),
+        ];
+      case TelaModulo.controlePc:
+        return [
+          _botao(c, 'abrir-controle-pc', Icons.desktop_windows_rounded,
+              'Controlar o computador', () => const ControlePcPage()),
+          _botao(c, 'abrir-pareamento', Icons.devices_rounded,
+              'Ver o pareamento', () => const PareamentoPage()),
         ];
       case TelaModulo.pareamento:
         return [
