@@ -15,8 +15,10 @@
     "release/RELEASE-1.21.5-PC.md"
   ],
   "build": {
-    "resultado": "pendente",
-    "observacao": "A tag v2.1.0 dispara a esteira do Flutter, que confere versão e versionCode, roda analyze e todos os testes antes de compilar e publicar o APK arm64 assinado no Release android-v2.1.0. O registro do SHA-256 e do tamanho é feito depois da publicação, com o arquivo baixado e conferido."
+    "resultado": "success",
+    "sha256": "5545e57d164ad63c29eb0198d97b15d8e0fdc7717b8d51b0fc7db6cd413ef748",
+    "bytes": 119158736,
+    "observacao": "A tag v2.1.0 disparou a esteira do Flutter, que conferiu versão e versionCode, rodou flutter analyze e todos os testes e publicou o APK arm64 assinado com a chave de release no Release android-v2.1.0 (execução 46270036626, tentativa 2). O primeiro attempt falhou na rede do runner: o Maven Central respondeu 429 (Too Many Requests) ao baixar o Kotlin; a repetição compilou e publicou. O SHA-256 e o tamanho acima são do arquivo baixado do Release e conferidos contra o .sha256 publicado. Este registro confirma o build e a publicação, não o uso: nenhum APK 2.1.0 foi instalado num aparelho físico."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
