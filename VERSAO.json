@@ -15,8 +15,10 @@
     "release/RELEASE-1.21.5-PC.md"
   ],
   "build": {
-    "resultado": "pendente",
-    "observacao": "Recompilação em andamento: a 2.0.0 já foi compilada, assinada e publicada uma vez, e está saindo de novo só para levar as notas corrigidas ao Release. O resultado e o SHA-256 do APK publicado são registrados assim que esta execução terminar."
+    "resultado": "success",
+    "sha256": "c014082e6ca678357d31686949b6bbb8b480a1613b64eb3c3b60872a1dbb3917",
+    "bytes": 119027388,
+    "observacao": "A tag v2.0.0 disparou a esteira do Flutter, que conferiu versão e versionCode, rodou analyze e todos os testes e publicou o APK arm64 assinado com a chave de release no Release android-v2.0.0 (execução 46260547650). O SHA-256 e o tamanho acima são do arquivo publicado e conferido. Este registro confirma o build e a publicação, não o uso: o APK ainda não foi instalado num aparelho físico."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
