@@ -72,7 +72,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-23_105-especialidades-palco-e-microfone.md")
 
 # 1. Versão e suíte.
-exigir("version: 2.0.0+200000" in pubspec, "pubspec sem a versão 2.0.0+200000")
+exigir("version: 2.1.0+210000" in pubspec, "pubspec sem a versão 2.1.0+210000")
 exigir("## 1.88.6" in changelog, "CHANGELOG sem o bloco 1.88.6")
 exigir(relatorio.is_file(), "relatório do bloco 105 ausente")
 for comando in ("python3 tests/test_palco_especialidades.py",

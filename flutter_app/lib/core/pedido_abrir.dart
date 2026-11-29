@@ -46,6 +46,7 @@ enum TelaJarvis {
   hermes('hermes', 'o Hermes'),
   agentes('agentes', 'os agentes'),
   modelosLocais('modelos_locais', 'os modelos locais'),
+  backup('backup', 'o backup e a restauração'),
   conversa('conversa', 'a conversa'),
   voz('voz', 'o modo voz');
 
@@ -153,6 +154,11 @@ const _aliases = <String, TelaJarvis>{
   'agentes': TelaJarvis.agentes,
   'agente': TelaJarvis.agentes,
   'modelos locais': TelaJarvis.modelosLocais,
+  'backup': TelaJarvis.backup,
+  'backups do app': TelaJarvis.backup,
+  'meus backups': TelaJarvis.backup,
+  'restauracao': TelaJarvis.backup,
+  'restaurar backup': TelaJarvis.backup,
   'conversa': TelaJarvis.conversa,
   'chat': TelaJarvis.conversa,
   'modo voz': TelaJarvis.voz,

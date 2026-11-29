@@ -7,6 +7,7 @@ import 'services/aparelho_page.dart';
 import 'services/arquivos_page.dart';
 import 'services/atualizacao_page.dart';
 import 'services/avatar_page.dart';
+import 'services/backup_page.dart';
 import 'services/cadesimu_page.dart';
 import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
@@ -281,6 +282,11 @@ class ModulePage extends StatelessWidget {
         return [
           _botao(c, 'abrir-atualizacoes', Icons.system_update_alt_rounded,
               'Abrir atualizações do app', () => const AtualizacaoPage()),
+        ];
+      case TelaModulo.backup:
+        return [
+          _botao(c, 'abrir-backup', Icons.backup_rounded,
+              'Criar e restaurar backup', () => const BackupPage()),
         ];
       case TelaModulo.programacao:
         return [

@@ -1,4 +1,16 @@
-# J.A.R.V.I.S. Nova 2.0.0
+# J.A.R.V.I.S. Nova 2.1.0
+
+## 2.1.0 — M7: backup e restauração completos
+
+O app agora tem **backup completo** (gaveta → Backup e restauração): um arquivo
+com as preferências, as fichas de pessoas, as tarefas/rotinas e as chaves de IA
+do cofre, cifrado com uma senha sua (AES-256-GCM, PBKDF2-SHA256). O arquivo é
+conferido por SHA-256 antes de restaurar e cada seção é relida do aparelho
+depois de gravada; antes de sobrescrever, o app guarda uma cópia do estado
+atual. Conversas, memória, histórico e bloqueio ficam de fora de propósito.
+
+**Versão 2.1.0**, `versionCode 210000` — maior que o 200000 da 2.0.0, então a
+instalação por cima continua aceita, com o mesmo pacote `com.jarvis.nova`.
 
 ## 2.0.0 — M1: versão nova e Contatos pedidos de verdade
 

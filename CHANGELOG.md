@@ -1,3 +1,33 @@
+## 2.1.0 — M7: backup e restauração completos
+
+### O que mudou
+- **Um arquivo com o que é seu**: “Backup e restauração” (gaveta) junta num
+  arquivo só as **preferências** do app (humor e personalidade, palavra de
+  ativação, voz externa, acessibilidade, Zero-Key, modelo por provedor e
+  consentimento de visão), as **fichas de pessoas**, as **tarefas, automações e
+  rotinas** e as **chaves de IA do cofre**.
+- **Fica claro o que não entra**: conversas, memória, histórico de eventos e a
+  configuração de bloqueio (PIN e biometria) continuam fora — a tela diz isso
+  antes de qualquer botão, e a restauração não toca neles.
+- **Cifrado de verdade**: o arquivo inteiro vai em AES-256-GCM com a chave
+  derivada da senha por PBKDF2-SHA256 (120000 repetições). Sem a senha ele não
+  abre; senha errada ou arquivo alterado são recusados antes de qualquer
+  escrita no aparelho. A senha nova precisa de 8 caracteres, e o app avisa que,
+  perdida a senha, o backup não abre nem por você.
+- **Conferência antes e depois**: cada seção tem SHA-256 próprio e o conjunto
+  tem um digest; um backup com seção adulterada, sem conferência ou de uma
+  versão mais nova do formato é recusado com o motivo na tela. Na restauração,
+  cada seção é **relida do aparelho** depois de gravada e comparada com o
+  digest do arquivo — o que não fica igual é reportado, não escondido.
+- **Cópia antes de sobrescrever**: restaurar grava primeiro um backup do estado
+  atual; a cópia nunca sobrescreve o arquivo original (ganha sufixo `-2`,
+  `-3`…), e o caminho dela aparece no fim.
+- **De outro aparelho**: além dos backups na pasta privada do app, dá para
+  colar o texto de um backup trazido de outro celular, conferir e restaurar.
+- **Versão 2.1.0 (versionCode 210000)**: funcionalidade nova, segundo número
+  andando. Os contratos antigos que fixavam a versão foram atualizados para a
+  atual, e a conferência de versão da tag continua valendo.
+
 ## 2.0.0 — M1: versão nova e Contatos pedidos de verdade
 
 ### O que mudou

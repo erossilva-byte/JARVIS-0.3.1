@@ -159,7 +159,7 @@ exigir("tests/test_seguranca_flutter.py" in script["scripts"]["test:all"],
 exigir("crypto:" in pubspec, "dependência crypto ausente para a derivação")
 
 # 8. Versão e documentação.
-exigir("version: 2.0.0+200000" in pubspec, "versão não atualizada para 1.65.0")
+exigir("version: 2.1.0+210000" in pubspec, "versão não atualizada para 1.65.0")
 exigir("1.65.0" in changelog and "1.66.0" in changelog, "CHANGELOG sem 1.65.0")
 exigir("Tela de bloqueio" in inventario, "inventário sem a tela de bloqueio")
 exigir(relatorio.is_file(), "relatório 078 ausente")

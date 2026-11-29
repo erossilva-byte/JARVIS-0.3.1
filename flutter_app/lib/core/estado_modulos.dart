@@ -47,6 +47,7 @@ enum TelaModulo {
   programacao,
   avatar,
   pareamento,
+  backup,
 }
 
 class SituacaoModulo {
@@ -303,13 +304,16 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Backup e restauração',
-    estado: EstadoModulo.parcial,
-    titulo: 'Backup de conflito; pacote completo ainda não',
+    estado: EstadoModulo.pronto,
+    titulo: 'Arquivo cifrado com preferências, pessoas, tarefas e cofre',
     detalhe:
-        'A memória guarda backup antes de sobrescrever em conflito. Exportar '
-        'e restaurar tudo — preferências, pessoas, tarefas e cofre — ainda não '
-        'tem tela.',
-    onde: 'Gaveta → Memória → Conflitos',
+        'Exporta preferências, fichas de pessoas, tarefas, rotinas, automações '
+        'e as chaves de IA num arquivo único, cifrado com a senha que você '
+        'digitar (AES-256-GCM). A restauração confere o SHA-256 de cada seção '
+        'antes de escrever e relê o aparelho depois, e guarda uma cópia do '
+        'estado anterior. Conversas, memória, histórico e bloqueio ficam fora '
+        'do arquivo de propósito.',
+    tela: TelaModulo.backup,
   ),
   SituacaoModulo(
     nome: 'Atualizações',

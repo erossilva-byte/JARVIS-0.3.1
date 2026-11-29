@@ -1,13 +1,14 @@
 name: jarvis_nova
 description: Interface nativa Flutter do J.A.R.V.I.S. Nova.
 publish_to: none
-version: 2.0.0+200000
+version: 2.1.0+210000
 environment:
   sdk: ">=3.4.0 <4.0.0"
   flutter: ">=3.47.0"
 dependencies:
   camera: ^0.12.2
   crypto: ^3.0.6
+  cryptography: ^2.7.0
   flutter:
     sdk: flutter
   flutter_secure_storage: ^9.2.4

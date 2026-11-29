@@ -76,6 +76,7 @@ object JarvisAbrirTela {
         "backups" to Pedido("backups", "os backups da memória"),
         "notas de backup" to Pedido("backups", "os backups da memória"),
         "versoes antigas" to Pedido("backups", "os backups da memória"),
+        "backup" to Pedido("backup", "o backup e a restauração"),
         "regras do palco" to Pedido("regras_palco", "as regras do palco"),
         "regras" to Pedido("regras_palco", "as regras do palco"),
         "palavra de ativacao" to Pedido("ativacao", "a palavra de ativação"),

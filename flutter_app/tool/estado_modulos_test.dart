@@ -68,6 +68,7 @@ void main() {
     'CADeSIMU e elétrica',
     'Segurança e privacidade',
     'Perfis de timbre',
+    'Backup e restauração',
   ]) {
     assert(situacaoDe(pronto).estado == EstadoModulo.pronto,
         '$pronto deveria estar como pronto');

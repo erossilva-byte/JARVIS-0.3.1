@@ -100,8 +100,8 @@ changelog = ler(RAIZ / "CHANGELOG.md")
 pacote = ler(RAIZ / "package.json")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_120-mascara-e-comandos.md")
-exigir("version: 2.0.0+200000" in pubspec,
-       "pubspec.yaml não está em 2.0.0+200000")
+exigir("version: 2.1.0+210000" in pubspec,
+       "pubspec.yaml não está em 2.1.0+210000")
 exigir("## 1.97.0" in changelog, "CHANGELOG.md não tem o bloco 1.97.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 120")
 exigir("test_bloco_120.py" in pacote, "package.json não roda o contrato 120")
