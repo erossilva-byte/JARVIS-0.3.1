@@ -11,6 +11,7 @@ sai da rede local.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -56,7 +57,10 @@ for trecho in [
     "'/jarvis/parear'",
     "'/jarvis/status'",
     "'/jarvis/esquecer'",
-    "HttpServer.bind(InternetAddress.anyIPv4",
+    # O M9 pôs TLS no canal: o servidor continua preso à LAN (anyIPv4), mas
+    # agora sobe com o certificado do pareamento.
+    "HttpServer.bindSecure(",
+    "InternetAddress.anyIPv4",
     "HttpHeaders.authorizationHeader",
     "iguaisEmTempoConstante",
     "enderecoDaRedeLocal(remoto)",
@@ -95,8 +99,10 @@ exigir("'Pareamento Windows'" in home and "PareamentoPage()" in home,
 estado = ler(LIB / "core" / "estado_modulos.dart")
 exigir("TelaModulo.pareamento" in estado,
        "o estado do módulo não aponta para a tela de pareamento")
-exigir("nome: 'Pareamento Windows',\n    estado: EstadoModulo.parcial" in estado,
-       "Pareamento Windows deveria estar como parcial")
+# O M8 fechou o módulo — pareamento por código, canal de comando conferido e
+# confirmação no PC — e o CHANGELOG declara a passagem de parcial para pronto.
+exigir("nome: 'Pareamento Windows',\n    estado: EstadoModulo.pronto" in estado,
+       "Pareamento Windows deveria estar como pronto")
 
 # 4. Lado do PC: regra no renderer, cliente no processo principal.
 regra_pc = ler(RAIZ / "pareamento.js")
@@ -125,8 +131,13 @@ for trecho in [
 if "/comando" in cliente:
     exigir("if (!aceitaComando(registro))" in cliente,
            "o cliente do PC manda comando sem conferir se o celular anuncia o recurso")
-exigir("https://" not in cliente,
-       "o cliente do PC passou a falar com a internet")
+# O M9 trocou HTTP por HTTPS na LAN, então "https://" passou a existir — mas
+# sempre colado ao host e à porta que vieram do pareamento ('https://' +
+# alvo.host). O que continua proibido é endereço fixo: "https://" seguido de
+# letra seria um domínio cravado no código, e aí o cliente falaria com a
+# internet. A promessa da Etapa 3 segue de pé.
+exigir(re.search(r"https://[A-Za-z]", cliente) is None,
+       "o cliente do PC passou a falar com um endereço fixo na internet")
 
 main = ler(RAIZ / "platforms" / "desktop" / "main.js")
 for acao in ["pareamento_celular", "parear_celular", "status_celular", "esquecer_celular"]:

@@ -28,7 +28,18 @@ checks = {
     "versionCode é pelo menos 10460": version["versionCode"] >= 10460,
     "app.js usa a mesma versão": ("const VERSAO_APP = '%s';" % version["version"]) in app,
     "interface mostra a mesma versão": ('v' + version["version"]) in html,
-    "APK continua pendente até build real": version["build"]["resultado"] == "pendente",
+    # Pendente ou publicado — mas publicado exige prova: o build real deixa
+    # SHA-256 (64 dígitos hexadecimais) e tamanho no VERSAO.json. Assim
+    # ninguém declara build concluído sem a esteira ter compilado e publicado.
+    "APK pendente ou publicado com prova":
+        version["build"]["resultado"] == "pendente"
+        or (
+            version["build"]["resultado"] == "success"
+            and re.fullmatch(
+                r"[0-9a-f]{64}", str(version["build"].get("sha256", ""))) is not None
+            and isinstance(version["build"].get("bytes"), int)
+            and version["build"]["bytes"] > 0
+        ),
     "Windows continua pendente até build real": version["pc"]["build"]["resultado"] == "pendente",
     "KWS não usa SpeechRecognizer no serviço de wake": "SpeechRecognizer.create" not in service,
     "AudioRecord e sherpa estão conectados": "new AudioRecord(" in engine and "new KeywordSpotter(null, config)" in engine,
