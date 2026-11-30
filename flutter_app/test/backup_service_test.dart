@@ -133,8 +133,19 @@ void main() {
     // O conteúdo não aparece em claro no arquivo: só a cifra e metadados.
     final texto = File(arquivo.caminho).readAsStringSync();
     expect(texto, isNot(contains('gsk_chave_de_teste')));
-    expect(texto, isNot(contains('Ana')));
+    // O nome é conferido entre aspas de propósito. A sequência solta "Ana"
+    // pode cair por acaso dentro do base64 da cifra (o alfabeto tem A, n e
+    // a), e aí o teste falhava sem haver vazamento nenhum. Aspas não fazem
+    // parte do base64: se elas aparecerem, o JSON está em claro de verdade.
+    expect(texto, isNot(contains('"Ana"')));
     expect(texto, contains(algoritmoDeBackup));
+
+    // A outra metade da prova: o nome está no backup, mas só atrás da senha.
+    final mapa = jsonDecode(texto) as Map<String, Object?>;
+    final envelope = EnvelopeCifrado.doMapa(mapa['protecao']);
+    expect(envelope, isNotNull, reason: 'arquivo sem envelope de proteção');
+    final claro = await cifra.decifrar(envelope!, _senha);
+    expect(claro, contains('"Ana"'));
   });
 
   test('conversa e bloqueio ficam fora das preferências do backup', () async {
