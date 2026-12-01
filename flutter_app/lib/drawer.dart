@@ -15,6 +15,8 @@ class JarvisDrawer extends StatelessWidget {
     required this.onTutorial,
     required this.kwsLabel,
     required this.kwsColor,
+    this.onUltron,
+    this.ultronLabel = 'MODO ULTRON',
   });
 
   final ValueChanged<int> onSelectTab;
@@ -28,12 +30,16 @@ class JarvisDrawer extends StatelessWidget {
   final String kwsLabel;
   final Color kwsColor;
 
+  /// Ativa ou desativa a persona ULTRON. Opcional para quem só monta a gaveta.
+  final VoidCallback? onUltron;
+  final String ultronLabel;
+
   @override
   Widget build(BuildContext context) => Drawer(
-        backgroundColor: const Color(0xFF080F1B),
+        backgroundColor: panel,
         child: SafeArea(
             child: Column(children: [
-          const Padding(
+          Padding(
               padding: EdgeInsets.fromLTRB(18, 24, 18, 18),
               child: Row(children: [
                 BrandMark(), SizedBox(width: 12),
@@ -69,6 +75,22 @@ class JarvisDrawer extends StatelessWidget {
               Navigator.pop(context);
               onNucleo();
             }),
+            if (onUltron != null)
+              ListTile(
+                key: const ValueKey('gaveta-ultron'),
+                dense: true,
+                leading: const Icon(Icons.warning_amber_rounded,
+                    color: Color(0xFFFF4D3D), size: 20),
+                title: Text(ultronLabel,
+                    style: const TextStyle(
+                        fontSize: 13, color: Color(0xFFFF8A80))),
+                trailing:
+                    Icon(Icons.chevron_right_rounded, color: muted, size: 18),
+                onTap: () {
+                  Navigator.pop(context);
+                  onUltron!();
+                },
+              ),
             _item(Icons.psychology_rounded, 'IA Core', () {
               Navigator.pop(context);
               onProviders();
@@ -152,7 +174,7 @@ class JarvisDrawer extends StatelessWidget {
               child: Row(children: [
                 Icon(Icons.circle, size: 8, color: kwsColor),
                 const SizedBox(width: 9),
-                const Expanded(
+                Expanded(
                     child: Text('VOZ LOCAL',
                         style: TextStyle(
                             fontSize: 9, color: muted, letterSpacing: 1.5))),
@@ -171,8 +193,7 @@ class JarvisDrawer extends StatelessWidget {
         dense: true,
         leading: Icon(icon, color: cyan, size: 20),
         title: Text(title, style: const TextStyle(fontSize: 13)),
-        trailing:
-            const Icon(Icons.chevron_right_rounded, color: muted, size: 18),
+        trailing: Icon(Icons.chevron_right_rounded, color: muted, size: 18),
         onTap: onTap,
       );
 }

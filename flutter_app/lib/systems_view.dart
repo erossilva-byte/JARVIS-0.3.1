@@ -32,7 +32,7 @@ class SystemsView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
       children: [
-        const Text('CENTRAL DE SISTEMAS',
+        Text('CENTRAL DE SISTEMAS',
             style: TextStyle(
                 color: cyan,
                 fontSize: 9,
@@ -42,7 +42,7 @@ class SystemsView extends StatelessWidget {
         const Text('Capacidades do J.A.R.V.I.S.',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w300)),
         const SizedBox(height: 6),
-        const Text('Acesse os módulos disponíveis no projeto.',
+        Text('Acesse os módulos disponíveis no projeto.',
             style: TextStyle(color: muted, fontSize: 12)),
         const SizedBox(height: 16),
         TextField(
@@ -50,7 +50,7 @@ class SystemsView extends StatelessWidget {
           onChanged: onQuery,
           decoration: InputDecoration(
             hintText: 'Buscar sistema ou função...',
-            prefixIcon: const Icon(Icons.search_rounded, color: cyan),
+            prefixIcon: Icon(Icons.search_rounded, color: cyan),
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(

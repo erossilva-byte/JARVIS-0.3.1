@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/diagnostico_voz.dart';
+import '../core/frases_offline.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
+import 'frases_offline_service.dart';
 import 'voz_externa_service.dart';
 
 /// Voz externa: o ID, a chave e o botão de teste.
@@ -10,9 +13,12 @@ import 'voz_externa_service.dart';
 /// desligada, e voz ligada. A chave é escrita no cofre do aparelho e nunca é
 /// relida para a tela.
 class VozExternaPage extends StatefulWidget {
-  const VozExternaPage({super.key, this.servico});
+  const VozExternaPage({super.key, this.servico, this.frasesOffline});
 
   final VozExternaService? servico;
+
+  /// Pacote de frases offline; testes e telas podem injetar outra pasta.
+  final FrasesOfflineService? frasesOffline;
 
   @override
   State<VozExternaPage> createState() => _VozExternaPageState();
@@ -20,6 +26,8 @@ class VozExternaPage extends StatefulWidget {
 
 class _VozExternaPageState extends State<VozExternaPage> {
   late final VozExternaService _servico = widget.servico ?? VozExternaService();
+  late final FrasesOfflineService _offline =
+      widget.frasesOffline ?? FrasesOfflineService(voz: _servico);
   final campoId = TextEditingController();
   final campoChave = TextEditingController();
   String id = idVozPadrao;
@@ -27,11 +35,16 @@ class _VozExternaPageState extends State<VozExternaPage> {
   bool temChave = false;
   String status = '';
   bool ocupado = false;
+  EstadoPacoteOffline? _pacote;
+  bool _gerando = false;
+  String _statusPacote = '';
 
   @override
   void initState() {
     super.initState();
     _carregar();
+    // Só LÊ o que já está no aparelho: nada é gerado nem baixado sozinho.
+    _carregarPacote();
   }
 
   Future<void> _carregar() async {
@@ -109,6 +122,109 @@ class _VozExternaPageState extends State<VozExternaPage> {
     });
   }
 
+  /// Mostra o que aconteceu de verdade na última tentativa — sem a chave.
+  void _abrirDiagnostico() {
+    final texto = resumoDoDiagnostico(
+      DiarioDaVoz.ultimo,
+      ativa: ativa,
+      temChave: temChave,
+      prazo: prazoVozExternaPadrao,
+    );
+    showDialog<void>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Diagnóstico da voz', style: TextStyle(fontSize: 16)),
+        content: SingleChildScrollView(
+          child: Text(texto,
+              key: const ValueKey('voz-externa-diagnostico-texto'),
+              style: const TextStyle(fontSize: 12, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(contexto).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _carregarPacote() async {
+    final estado = await _offline.estado();
+    if (!mounted) return;
+    setState(() => _pacote = estado);
+  }
+
+  Future<void> _gerarPacote() async {
+    setState(() {
+      _gerando = true;
+      _statusPacote = 'Gerando 0 de ${frasesOffline.length} frases…';
+    });
+    final resultado = await _offline.gerar(aoProgredir: (feitas, total) {
+      if (!mounted) return;
+      setState(() => _statusPacote = 'Gerando $feitas de $total frases…');
+    });
+    final estado = await _offline.estado();
+    if (!mounted) return;
+    final faltam = resultado.total - resultado.prontas;
+    setState(() {
+      _gerando = false;
+      _pacote = estado;
+      _statusPacote = faltam == 0 && resultado.total > 0
+          ? 'Pacote completo: ${estado.prontas} frases, '
+              '${formatarBytes(estado.bytes)}.'
+          : 'Ficaram $faltam frases de fora. ${resultado.motivo} '
+              'A voz do aparelho continua valendo.';
+    });
+  }
+
+  Future<void> _apagarPacote() async {
+    final apagou = await _offline.apagar();
+    final estado = await _offline.estado();
+    if (!mounted) return;
+    setState(() {
+      _pacote = estado;
+      _statusPacote = apagou
+          ? 'Pacote apagado. As frases voltam a precisar de internet.'
+          : 'Não consegui apagar o pacote neste aparelho.';
+    });
+  }
+
+  Future<void> _conferirVozAndroid() async {
+    final tem = await _offline.vozAndroidPtBr();
+    if (!mounted) return;
+    setState(() => _statusPacote = tem
+        ? 'O Android confirmou voz pt-BR instalada: ela fala offline '
+            'qualquer texto, com qualidade menor que a do ID.'
+        : 'O Android não confirmou voz pt-BR instalada. Abra a voz do Android '
+            'e baixe o pacote de português do Brasil.');
+  }
+
+  Future<void> _abrirVozAndroid() async {
+    final abriu = await _offline.abrirVozAndroid();
+    if (!mounted) return;
+    setState(() => _statusPacote = abriu
+        ? 'Abri a tela de voz do Android. O download do idioma é feito lá, '
+            'não pelo JARVIS.'
+        : 'O Android não abriu a tela de voz deste aparelho.');
+  }
+
+  String get _textoPacote {
+    final pacote = _pacote;
+    if (pacote == null) return 'Conferindo o pacote no aparelho…';
+    if (pacote.total == 0) return 'Nenhuma frase prevista no catálogo.';
+    final quando = pacote.atualizadoEm;
+    final data = quando == null
+        ? ''
+        : ' · atualizado em ${quando.day.toString().padLeft(2, '0')}/'
+            '${quando.month.toString().padLeft(2, '0')}';
+    final corrompidas = pacote.corrompidas > 0
+        ? ' · ${pacote.corrompidas} arquivo(s) corrompido(s)'
+        : '';
+    return '${pacote.prontas} de ${pacote.total} frases prontas · '
+        '${formatarBytes(pacote.bytes)}$data$corrompidas';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(
@@ -122,7 +238,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
         const SizedBox(height: 7),
         Text(resumoVozExterna(id, ativa: ativa, temChave: temChave),
             key: const ValueKey('voz-externa-resumo'),
-            style: const TextStyle(color: muted, height: 1.5, fontSize: 12)),
+            style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
         const SizedBox(height: 16),
         TextField(
           key: const ValueKey('voz-id-campo'),
@@ -170,7 +286,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Usar esta voz nas respostas',
               style: TextStyle(fontSize: 12.5)),
-          subtitle: const Text(
+          subtitle: Text(
               'Desligada, o JARVIS fala com a voz do aparelho.',
               style: TextStyle(color: muted, fontSize: 10.5)),
         ),
@@ -181,11 +297,105 @@ class _VozExternaPageState extends State<VozExternaPage> {
           icon: const Icon(Icons.play_circle_outline_rounded),
           label: Text(ocupado ? 'Testando…' : 'Testar voz'),
         ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-externa-diagnostico'),
+          onPressed: _abrirDiagnostico,
+          icon: const Icon(Icons.monitor_heart_outlined, size: 18),
+          label: const Text('Diagnóstico da voz'),
+        ),
         const SizedBox(height: 12),
         if (status.isNotEmpty)
           Text(status,
               key: const ValueKey('voz-externa-status'),
-              style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+              style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 18),
+        const Eyebrow('VOZ OFFLINE'),
+        const SizedBox(height: 6),
+        Text(
+          'A voz do ID é um clone na nuvem: os pesos não são baixáveis. Sem '
+          'internet, tocam apenas as frases previstas abaixo, geradas uma vez '
+          'com essa voz. Qualquer outro texto continua precisando da nuvem.',
+          key: const ValueKey('voz-offline-explicacao'),
+          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        Text(_textoPacote,
+            key: const ValueKey('voz-offline-estado'),
+            style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 4),
+        Text(
+          'Tamanho estimado do pacote: '
+          '${formatarBytes(bytesEstimadosDoPacote())}. Nada é baixado sozinho '
+          'e nada entra no APK.',
+          key: const ValueKey('voz-offline-estimativa'),
+          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        if (!temChave)
+           Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Sem chave salva, as frases não podem ser geradas agora. A voz '
+              'do aparelho continua valendo.',
+              key: ValueKey('voz-offline-sem-chave'),
+              style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
+            ),
+          ),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              key: const ValueKey('voz-offline-gerar'),
+              onPressed: (_gerando || !temChave) ? null : _gerarPacote,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text(_gerando ? 'Gerando…' : 'Gerar/atualizar'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('voz-offline-apagar'),
+            onPressed: _gerando ? null : _apagarPacote,
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Apagar'),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        const Text('Voz do Android (pt-BR)',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400)),
+        const SizedBox(height: 4),
+         Text(
+          'O próprio Android sintetiza qualquer texto sem internet, com '
+          'qualidade menor. O pacote de idioma é baixado na tela do sistema, '
+          'nunca pelo JARVIS.',
+          key: ValueKey('voz-offline-android-texto'),
+          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const ValueKey('voz-offline-android-abrir'),
+              onPressed: _abrirVozAndroid,
+              icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+              label: const Text('Abrir voz do Android'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('voz-offline-android-conferir'),
+            onPressed: _conferirVozAndroid,
+            icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+            label: const Text('Conferir'),
+          ),
+        ]),
+        if (_statusPacote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(_statusPacote,
+                key: const ValueKey('voz-offline-status'),
+                style:
+                     TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+          ),
         const SizedBox(height: 18),
         const Eyebrow('O QUE ISSO MUDA'),
         const SizedBox(height: 6),
@@ -193,12 +403,12 @@ class _VozExternaPageState extends State<VozExternaPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.info_outline_rounded, size: 14, color: muted),
+              Icon(Icons.info_outline_rounded, size: 14, color: muted),
               const SizedBox(width: 7),
               Expanded(
                   child: Text(limite,
                       key: const ValueKey('voz-externa-limite'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: muted, fontSize: 10.5, height: 1.45))),
             ]),
           ),

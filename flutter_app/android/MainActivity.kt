@@ -160,10 +160,11 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                 when (call.method) {
                     "falar" -> {
                         val texto = call.argument<String>("texto").orEmpty().trim()
+                        val persona = call.argument<String>("persona").orEmpty()
                         if (texto.isEmpty()) {
                             result.success(false)
                         } else {
-                            result.success(voz?.falar(texto) == true)
+                            result.success(voz?.falar(texto, persona) == true)
                         }
                     }
                     "parar" -> {
@@ -173,7 +174,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                     // Frase do fluxo: entra na fila sem cortar a anterior.
                     "falarEmFila" -> {
                         val texto = call.argument<String>("texto").orEmpty().trim()
-                        result.success(voz?.falarEmFila(texto) == true)
+                        val persona = call.argument<String>("persona").orEmpty()
+                        result.success(voz?.falarEmFila(texto, persona) == true)
                     }
                     // Voz externa: o MP3 já gerado é tocado pelo MediaPlayer.
                     "falarAudio" -> {
@@ -192,6 +194,9 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                         result.success(true)
                     }
                     "status" -> result.success(voz?.status() ?: mapOf("available" to false))
+                    // Voz offline do Android: conferir e abrir a tela do sistema.
+                    "vozPtBr" -> result.success(voz?.ptBrDisponivel() == true)
+                    "abrirAjustesVoz" -> result.success(voz?.abrirAjustesVoz() == true)
                     // Perfis de timbre: grave, natural e ágil.
                     "timbre" -> result.success(JarvisTimbre.estado(this))
                     "definirTimbre" -> {

@@ -110,7 +110,7 @@ class _CartaoAparelhoState extends State<CartaoAparelho> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                const Icon(Icons.phone_android_rounded, color: cyan, size: 18),
+                Icon(Icons.phone_android_rounded, color: cyan, size: 18),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('ESTE CELULAR',
@@ -172,7 +172,7 @@ class _CartaoAparelhoState extends State<CartaoAparelho> {
                 ],
               ),
               const SizedBox(height: 9),
-              const Text(
+              Text(
                 'Toque para abrir a Central do aparelho: notificações, localização e apps.',
                 style: TextStyle(color: muted, fontSize: 9.5, height: 1.4),
               ),

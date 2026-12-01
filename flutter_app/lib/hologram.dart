@@ -2,52 +2,115 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'ui_common.dart';
+import 'core/nucleo_visual.dart';
+import 'core/paleta.dart';
 
 enum HologramEstado { espera, ouvindo, processando, falando, erro }
 
 class HologramPainter extends CustomPainter {
   HologramPainter(this.t, this.pointer,
-      {this.estado = HologramEstado.espera, this.fundo = true});
+      {this.estado = HologramEstado.espera,
+      this.fundo = true,
+      this.estilo,
+      this.economico = false,
+      this.ciclo = const Duration(seconds: 20)})
+      : estiloEfetivo = estilo ?? estiloAtual;
 
   final double t;
   final Offset pointer;
+
+  /// Quanto tempo a animação leva para ir de `t` = 0 a `t` = 1. Serve para
+  /// converter a fração da animação em segundos de verdade — é o que dá aos
+  /// clarões um relógio real (0,22 s) em vez de uma fração de tela.
+  /// O padrão é o ciclo de 20 s da tela principal; telas com outro ciclo
+  /// (a prévia usa 9 s) dizem qual é o seu.
+  final Duration ciclo;
+
+  /// Tempo de animação em segundos de relógio.
+  double get segundos =>
+      t * ciclo.inMicroseconds / Duration.microsecondsPerSecond;
   final HologramEstado estado;
 
   /// Malha e vinheta de fundo; desligado na máscara flutuante, que é transparente.
   final bool fundo;
 
-  static final _Esfera _esfera = _criarEsfera();
+  /// Quem assina o desenho. Sem valor explícito, segue a persona ativa — é o
+  /// que faz a tela e a prévia trocarem junto com o tema, sem reiniciar.
+  final EstiloNucleo? estilo;
 
-  Color get _cor => switch (estado) {
-        HologramEstado.espera => cyan,
-        HologramEstado.ouvindo => const Color(0xFF8FF4FF),
-        HologramEstado.processando => const Color(0xFFB5E9FF),
-        HologramEstado.falando => const Color(0xFFD4FAFF),
-        HologramEstado.erro => const Color(0xFFFF7166),
+  /// Estilo resolvido na construção: o explícito ou o da persona naquele
+  /// instante. Guardado, e não relido a cada acesso, porque o [shouldRepaint]
+  /// precisa comparar o que cada painter **desenhou**: lendo a persona ao vivo
+  /// o painter antigo responderia com a persona nova, os dois lados ficariam
+  /// iguais e a troca de estilo nunca pediria redesenho.
+  final EstiloNucleo estiloEfetivo;
+
+  /// Menos partículas, menos fragmentos e sem clarões; o desenho continua
+  /// reconhecível, como manda o modo econômico.
+  final bool economico;
+
+  static final _Esfera _esfera = _criarEsfera();
+  static final MalhaAngular _casca = malhaCascaUltron;
+
+  /// Tabela de cadência e geometria do estilo em vigor.
+  DesenhoNucleo get _desenho => desenhoDe(estiloEfetivo);
+
+  /// Humor equivalente ao estado da tela (o erro usa a cadência calma).
+  static HumorNucleoVisual _humor(HologramEstado estado) => switch (estado) {
+        HologramEstado.espera => HumorNucleoVisual.espera,
+        HologramEstado.ouvindo => HumorNucleoVisual.ouvindo,
+        HologramEstado.processando => HumorNucleoVisual.pensando,
+        HologramEstado.falando => HumorNucleoVisual.falando,
+        HologramEstado.erro => HumorNucleoVisual.espera,
       };
+
+  /// Cores da paleta ativa: azul no JARVIS, vermelho no ULTRON.
+  Color get _cor {
+    final paleta = PaletaAtual.atual;
+    return switch (estado) {
+      HologramEstado.espera => Color(paleta.primaria),
+      HologramEstado.ouvindo => Color(paleta.nucleoOuvindo),
+      HologramEstado.processando => Color(paleta.nucleoPensando),
+      HologramEstado.falando => Color(paleta.nucleoFalando),
+      HologramEstado.erro => Color(paleta.erro),
+    };
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    final desenho = _desenho;
+    final cadencia = desenho.para(_humor(estado));
+    // O respiro vale para os dois formatos e conta em segundos de relógio, com
+    // a mesma frequência da janela flutuante — ver respiroDoNucleo().
+    final respiro = respiroDoNucleo(segundos, cadencia);
     final centro = Offset(
       size.width / 2 + pointer.dx * 20,
-      size.height / 2 + pointer.dy * 16,
+      size.height / 2 + pointer.dy * 16 + respiro,
     );
     final raio = size.shortestSide * .34;
-    final spin =
-        t * math.pi * 2 * (estado == HologramEstado.processando ? 1.7 : 1);
+    final spin = t * math.pi * 2 * cadencia.giro;
     final cor = _cor;
 
     if (fundo) {
       _fundo(canvas, size, centro, raio, cor);
       _vinheta(canvas, size, centro, raio);
     }
-    _esferaGeodesica(canvas, centro, raio, spin, cor);
-    _aneis(canvas, centro, raio, spin, cor);
-    _reator(canvas, centro, raio, spin, cor);
-    _particulas(canvas, centro, raio, spin, cor);
+
+    if (desenho.formato == FormatoNucleo.casca) {
+      _cascaAngular(canvas, centro, raio, spin, cor);
+      _aneisPartidos(canvas, centro, raio, spin, cor, desenho.fragmentos);
+      _nucleoInterno(canvas, centro, raio, spin, cor);
+    } else {
+      _esferaGeodesica(canvas, centro, raio, spin, cor);
+      _aneis(canvas, centro, raio, spin, cor);
+      _reator(canvas, centro, raio, spin, cor);
+    }
+
+    _particulas(canvas, centro, raio, spin, cor,
+        economico ? desenho.particulasEconomico : desenho.particulas);
     _marcas(canvas, centro, raio, spin, cor);
-    _estado(canvas, centro, raio, spin, cor);
+    _estado(canvas, centro, raio, spin, cor, desenho.formato);
+    if (desenho.clarao) _claros(canvas, centro, raio, segundos, cor);
   }
 
   void _fundo(Canvas canvas, Size size, Offset centro, double raio, Color cor) {
@@ -81,7 +144,7 @@ class HologramPainter extends CustomPainter {
       ..shader = RadialGradient(
         colors: [
           cor.withValues(alpha: estado == HologramEstado.erro ? .12 : .14),
-          const Color(0xFF368BFF).withValues(alpha: .035),
+          cor.withValues(alpha: .035),
           Colors.transparent,
         ],
       ).createShader(Rect.fromCircle(center: centro, radius: raio * 1.35));
@@ -228,9 +291,9 @@ class HologramPainter extends CustomPainter {
     }
   }
 
-  void _particulas(
-      Canvas canvas, Offset centro, double raio, double spin, Color cor) {
-    for (var i = 0; i < 58; i++) {
+  void _particulas(Canvas canvas, Offset centro, double raio, double spin,
+      Color cor, int quantas) {
+    for (var i = 0; i < quantas; i++) {
       final angulo = i * 2.39996 + spin * .22;
       final orbita = raio * (1.12 + .08 * math.sin(spin * 1.7 + i));
       final x = math.cos(angulo) * orbita;
@@ -268,40 +331,57 @@ class HologramPainter extends CustomPainter {
     }
   }
 
-  void _estado(
-      Canvas canvas, Offset centro, double raio, double spin, Color cor) {
+  /// Marcas de humor. A forma e os raios vêm do formato (`marcasDe`): na
+  /// esfera são círculos por dentro da malha; na casca são hexágonos fora das
+  /// pontas, para a marca não redesenhar a silhueta redonda que a casca não tem.
+  void _estado(Canvas canvas, Offset centro, double raio, double spin,
+      Color cor, FormatoNucleo formato) {
+    final marcas = marcasDe(formato);
     switch (estado) {
       case HologramEstado.espera:
-        _pulso(canvas, centro, raio, spin * .55, cor, .10);
+        _pulso(canvas, centro, raio, spin * .55, cor, .10, marcas);
       case HologramEstado.ouvindo:
         for (var i = 0; i < 3; i++) {
           final fase = (spin * .55 + i / 3) % 1;
-          canvas.drawCircle(
+          _anelMarca(
+            canvas,
             centro,
-            raio * (.56 + fase * .42),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.2
-              ..color = cor.withValues(alpha: (1 - fase) * .22),
+            raio,
+            marcas.ondasInicio + (marcas.ondasFim - marcas.ondasInicio) * fase,
+            marcas,
+            spin * .4,
+            1.2,
+            cor,
+            (1 - fase) * .22,
           );
         }
-        _pulso(canvas, centro, raio, spin * 1.4, cor, .09);
+        _pulso(canvas, centro, raio, spin * 1.4, cor, .09, marcas);
       case HologramEstado.processando:
-        _pulso(canvas, centro, raio, spin * 2.2, cor, .13);
-        final arco = Rect.fromCircle(center: centro, radius: raio * 1.1);
-        canvas.drawArc(
-          arco,
-          spin,
-          math.pi * .52,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..color = Colors.white.withValues(alpha: .50),
-        );
+        _pulso(canvas, centro, raio, spin * 2.2, cor, .13, marcas);
+        final tinta = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeJoin = StrokeJoin.round
+          ..color = Colors.white.withValues(alpha: .50);
+        if (marcas.forma == FormaMarca.hexagono) {
+          // Meio hexágono girando: o arco de raciocínio também é angular.
+          canvas.drawPath(
+            _caminhoPoligono(centro, raio * marcas.arco, spin,
+                lados: 6, ladosPintados: 3),
+            tinta,
+          );
+        } else {
+          canvas.drawArc(
+            Rect.fromCircle(center: centro, radius: raio * marcas.arco),
+            spin,
+            math.pi * .52,
+            false,
+            tinta,
+          );
+        }
       case HologramEstado.falando:
         for (var i = 0; i < 7; i++) {
-          final y = centro.dy + raio * .50 + i * 3.5;
+          final y = centro.dy + raio * marcas.boca + i * 3.5;
           final amplitude = 2 + 6 * math.sin(spin * 5 + i * .9).abs();
           canvas.drawLine(
             Offset(centro.dx - amplitude, y),
@@ -316,16 +396,67 @@ class HologramPainter extends CustomPainter {
     }
   }
 
-  void _pulso(Canvas canvas, Offset centro, double raio, double fase, Color cor,
+  /// Um anel de humor no raio relativo pedido: círculo na esfera, hexágono na
+  /// casca.
+  void _anelMarca(
+      Canvas canvas,
+      Offset centro,
+      double raio,
+      double relativo,
+      MarcasHumor marcas,
+      double giro,
+      double espessura,
+      Color cor,
       double alpha) {
+    final tinta = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = espessura
+      ..strokeJoin = StrokeJoin.round
+      ..color = cor.withValues(alpha: alpha);
+    if (marcas.forma == FormaMarca.hexagono) {
+      canvas.drawPath(
+        _caminhoPoligono(centro, raio * relativo, giro, lados: 6),
+        tinta,
+      );
+    } else {
+      canvas.drawCircle(centro, raio * relativo, tinta);
+    }
+  }
+
+  /// Caminho de [ladosPintados] lados de um polígono regular (0 = o polígono
+  /// inteiro, fechado), com o primeiro vértice em [giro].
+  Path _caminhoPoligono(Offset centro, double raio, double giro,
+      {int lados = 6, int ladosPintados = 0}) {
+    final pontos = pontosPoligono(lados: lados, giro: giro);
+    final quantos = ladosPintados <= 0 ? pontos.length : ladosPintados;
+    final path = Path();
+    for (var i = 0; i <= quantos; i++) {
+      final p = pontos[i % pontos.length];
+      final x = centro.dx + p[0] * raio;
+      final y = centro.dy + p[1] * raio;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    if (ladosPintados <= 0) path.close();
+    return path;
+  }
+
+  void _pulso(Canvas canvas, Offset centro, double raio, double fase, Color cor,
+      double alpha, MarcasHumor marcas) {
     final onda = (fase % 1);
-    canvas.drawCircle(
+    _anelMarca(
+      canvas,
       centro,
-      raio * (.60 + onda * .34),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = cor.withValues(alpha: alpha * (1 - onda)),
+      raio,
+      marcas.pulsoInicio + (marcas.pulsoFim - marcas.pulsoInicio) * onda,
+      marcas,
+      fase * .5,
+      1.4,
+      cor,
+      alpha * (1 - onda),
     );
   }
 
@@ -360,9 +491,213 @@ class HologramPainter extends CustomPainter {
     );
   }
 
+  /// Casca angular do ULTRON: duas pirâmides encaixadas (oito pontas) com um
+  /// octaedro dentro. Pontas, hastes e arestas — não é a esfera pintada.
+  void _cascaAngular(
+      Canvas canvas, Offset centro, double raio, double spin, Color cor) {
+    final ax = .48 + pointer.dy * .55;
+    final ay = spin + pointer.dx * .7;
+    final cy = math.cos(ay), sy = math.sin(ay);
+    final cx = math.cos(ax), sx = math.sin(ax);
+    final camera = raio * 3.2;
+    final pontos = <Offset>[];
+    final profundidade = <double>[];
+
+    for (final v in _casca.vertices) {
+      final x = v[0] * raio;
+      final y = v[1] * raio;
+      final z = v[2] * raio;
+      final x1 = x * cy + z * sy;
+      final z1 = -x * sy + z * cy;
+      final y1 = y * cx - z1 * sx;
+      final z2 = y * sx + z1 * cx;
+      final perspectiva = camera / (camera + z2);
+      pontos.add(
+          Offset(centro.dx + x1 * perspectiva, centro.dy + y1 * perspectiva));
+      profundidade.add(z2);
+    }
+
+    for (final aresta in _casca.arestas) {
+      final a = aresta[0];
+      final b = aresta[1];
+      final zMedio = (profundidade[a] + profundidade[b]) / 2;
+      final frente = ((-zMedio / raio) + 1) / 2;
+      canvas.drawLine(
+        pontos[a],
+        pontos[b],
+        Paint()
+          ..color = cor.withValues(alpha: .16 + frente * .30)
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        pontos[a],
+        pontos[b],
+        Paint()
+          ..color = Color.lerp(cor, Colors.white, frente * .55)!
+              .withValues(alpha: .22 + frente * .62)
+          ..strokeWidth = .7 + frente * 1.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // As pontas: haste de dentro para fora e um nó aceso na extremidade.
+    for (var i = 0; i < _casca.pontas; i++) {
+      final frente = ((-profundidade[i] / raio) + 1) / 2;
+      final ponta = pontos[i];
+      final base = Offset(
+        centro.dx + (ponta.dx - centro.dx) * .62,
+        centro.dy + (ponta.dy - centro.dy) * .62,
+      );
+      canvas.drawLine(
+        base,
+        ponta,
+        Paint()
+          ..color = cor.withValues(alpha: .18 + frente * .40)
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle(
+        ponta,
+        1.4 + frente * 1.8,
+        Paint()
+          ..color = Color.lerp(cor, Colors.white, frente * .65)!
+              .withValues(alpha: .25 + frente * .65),
+      );
+    }
+  }
+
+  /// Anéis partidos: arcos em três raios, girando em sentidos diferentes.
+  void _aneisPartidos(Canvas canvas, Offset centro, double raio, double spin,
+      Color cor, int fragmentos) {
+    if (fragmentos <= 0) return;
+    final passo = math.pi * 2 / fragmentos;
+    for (var i = 0; i < fragmentos; i++) {
+      final camada = i % 3;
+      final r = raio * (.80 + camada * .16);
+      final sentido = i.isEven ? 1.0 : -1.0;
+      final inclinacao = .22 + camada * .26;
+      canvas.save();
+      canvas.translate(centro.dx, centro.dy);
+      canvas.rotate(spin * sentido * (.10 + .05 * camada) + i * passo * .5);
+      final rect = Rect.fromCenter(
+        center: Offset.zero,
+        width: r * 2,
+        height: r * 2 * math.cos(inclinacao),
+      );
+      canvas.drawArc(
+        rect,
+        i * passo,
+        passo * .62,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .9 + camada * .4
+          ..strokeCap = StrokeCap.square
+          ..color = cor.withValues(alpha: .34),
+      );
+      canvas.restore();
+    }
+  }
+
+  /// Núcleo interno do ULTRON: massa pulsando e dois hexágonos contra-rotativos.
+  void _nucleoInterno(
+      Canvas canvas, Offset centro, double raio, double spin, Color cor) {
+    final pulso = .5 + .5 * math.sin(spin * 2.2);
+    final r = raio * (.26 + .04 * pulso);
+    canvas.drawCircle(
+      centro,
+      r * 1.9,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            cor.withValues(alpha: .30 + pulso * .18),
+            cor.withValues(alpha: .06),
+            Colors.transparent,
+          ],
+          stops: const [0, .55, 1],
+        ).createShader(Rect.fromCircle(center: centro, radius: r * 1.9)),
+    );
+    canvas.drawCircle(
+      centro,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: .55 + pulso * .30),
+            cor.withValues(alpha: .85),
+            cor.withValues(alpha: .20),
+          ],
+          stops: const [0, .55, 1],
+        ).createShader(Rect.fromCircle(center: centro, radius: r)),
+    );
+
+    for (var volta = 0; volta < 2; volta++) {
+      final lado = raio * (.46 + volta * .10);
+      final giro = spin * (volta == 0 ? .9 : -.7);
+      final p = Path();
+      for (var i = 0; i < 6; i++) {
+        final a = giro + i * math.pi / 3;
+        final x = centro.dx + math.cos(a) * lado;
+        final y = centro.dy + math.sin(a) * lado * .92;
+        if (i == 0) {
+          p.moveTo(x, y);
+        } else {
+          p.lineTo(x, y);
+        }
+      }
+      p.close();
+      canvas.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = cor.withValues(alpha: volta == 0 ? .45 : .24),
+      );
+    }
+  }
+
+  /// Clarões curtos: um anel que abre e seis raios que somem. `segundos` é o
+  /// relógio real da animação, não a fração 0..1: o clarão dura 0,22 s em
+  /// qualquer tela. No modo econômico não são desenhados.
+  void _claros(
+      Canvas canvas, Offset centro, double raio, double segundos, Color cor) {
+    if (economico) return;
+    final fase = faseDoClarao(segundos);
+    if (fase == null) return;
+    canvas.drawCircle(
+      centro,
+      raio * (1.02 + fase * .58),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6 * (1 - fase) + .4
+        ..color = Color.lerp(cor, Colors.white, .35)!
+            .withValues(alpha: .34 * (1 - fase)),
+    );
+    for (var i = 0; i < 6; i++) {
+      final a = i * math.pi / 3 + segundos * .4;
+      final r1 = raio * (1.08 + fase * .34);
+      final r2 = r1 + raio * .10 * (1 - fase);
+      canvas.drawLine(
+        Offset(centro.dx + math.cos(a) * r1, centro.dy + math.sin(a) * r1),
+        Offset(centro.dx + math.cos(a) * r2, centro.dy + math.sin(a) * r2),
+        Paint()
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round
+          ..color = cor.withValues(alpha: .42 * (1 - fase)),
+      );
+    }
+  }
+
   @override
   bool shouldRepaint(covariant HologramPainter old) =>
-      old.t != t || old.pointer != pointer || old.estado != estado;
+      old.t != t ||
+      old.pointer != pointer ||
+      old.estado != estado ||
+      old.fundo != fundo ||
+      old.economico != economico ||
+      old.ciclo != ciclo ||
+      old.estiloEfetivo != estiloEfetivo;
 }
 
 class _Esfera {

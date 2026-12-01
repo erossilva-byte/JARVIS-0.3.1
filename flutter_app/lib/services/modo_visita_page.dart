@@ -61,7 +61,7 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('J.A.R.V.I.S.',
@@ -145,11 +145,11 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
                   ),
                 ],
               ),
-              child: const Icon(Icons.person_outline_rounded,
+              child: Icon(Icons.person_outline_rounded,
                   color: cyan, size: 22),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -186,7 +186,7 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
             for (final sugestao in sugestoes)
               ActionChip(
                 key: ValueKey('visita-sugestao-$sugestao'),
-                avatar: const Icon(Icons.bolt_rounded, size: 14, color: cyan),
+                avatar: Icon(Icons.bolt_rounded, size: 14, color: cyan),
                 label: Text(sugestao, style: const TextStyle(fontSize: 10.5)),
                 backgroundColor: panel,
                 side: BorderSide(color: cyan.withValues(alpha: .22)),
@@ -213,7 +213,7 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
                   color: cyan.withValues(alpha: .12),
                   border: Border.all(color: cyan.withValues(alpha: .25)),
                 ),
-                child: const Icon(Icons.blur_on_rounded, size: 13, color: cyan),
+                child: Icon(Icons.blur_on_rounded, size: 13, color: cyan),
               ),
             ],
             Flexible(
@@ -265,7 +265,7 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
                   onSubmitted: _enviar,
                   textInputAction: TextInputAction.send,
                   style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Pergunte algo…',
                     hintStyle: TextStyle(fontSize: 12, color: muted),
                     border: InputBorder.none,
@@ -355,7 +355,7 @@ class _AjustesVisitaPage extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     child: Row(children: [
-                      const Icon(Icons.remove_circle_outline_rounded,
+                      Icon(Icons.remove_circle_outline_rounded,
                           size: 14, color: muted),
                       const SizedBox(width: 9),
                       Expanded(
@@ -363,7 +363,7 @@ class _AjustesVisitaPage extends StatelessWidget {
                             Text(item.$1, style: const TextStyle(fontSize: 12)),
                       ),
                       Text(item.$2,
-                          style: const TextStyle(fontSize: 11, color: muted)),
+                          style: TextStyle(fontSize: 11, color: muted)),
                     ]),
                   ),
               ],
@@ -387,7 +387,7 @@ class _AjustesVisitaPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: muted.withValues(alpha: .18)),
                   ),
-                  child: const Text(promptModoVisita,
+                  child: Text(promptModoVisita,
                       key: ValueKey('visita-prompt'),
                       style:
                           TextStyle(fontSize: 10.5, height: 1.5, color: muted)),
@@ -415,14 +415,14 @@ class _AjustesVisitaPage extends StatelessWidget {
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(top: 1, right: 8),
                             child: Icon(Icons.shield_outlined,
                                 size: 13, color: cyan),
                           ),
                           Expanded(
                             child: Text(limite,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 10.5,
                                     color: muted,
                                     height: 1.45)),
@@ -479,13 +479,13 @@ class _AjustesVisitaPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
-            Text(detalhe, style: const TextStyle(fontSize: 10, color: muted)),
+            Text(detalhe, style: TextStyle(fontSize: 10, color: muted)),
             const SizedBox(height: 10),
             child,
           ],

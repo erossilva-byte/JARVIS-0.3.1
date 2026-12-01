@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/core/voz_externa.dart';
 import 'package:jarvis_nova/services/voz_externa_page.dart';
 import 'package:jarvis_nova/services/voz_externa_service.dart';
@@ -41,7 +42,7 @@ class _ServicoFalso extends VozExternaService {
   }
 
   @override
-  Future<ResultadoVozExterna> gerar(String texto) async {
+  Future<ResultadoVozExterna> gerar(String texto, {Persona persona = personaPadrao}) async {
     testes++;
     if (!comChave) {
       return const ResultadoVozExterna(

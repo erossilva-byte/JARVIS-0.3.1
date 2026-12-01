@@ -326,10 +326,10 @@ class _ArquivosPageState extends State<ArquivosPage> {
   Widget _lista(ColorScheme colors) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('PASTA ISOLADA DO APP',
+          Text('PASTA ISOLADA DO APP',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Só arquivos de texto (.txt) criados aqui. Sem acesso a Downloads, à pasta do Obsidian '
             'ou a outras pastas, e nada é enviado para a rede.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -349,7 +349,7 @@ class _ArquivosPageState extends State<ArquivosPage> {
                 color: colors.surfaceContainerHighest.withValues(alpha: .2),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Column(
+              child: Column(
                 children: [
                   Icon(Icons.folder_open_rounded,
                       color: Color(0xFF55DFFF), size: 28),
@@ -381,15 +381,15 @@ class _ArquivosPageState extends State<ArquivosPage> {
                       style: const TextStyle(fontSize: 13)),
                   subtitle: Text(
                     '${arquivo.tamanhoLegivel}${arquivo.modificadoEm == null ? '' : ' · ${_data(arquivo.modificadoEm!)}'}',
-                    style: const TextStyle(fontSize: 10.5, color: muted),
+                    style: TextStyle(fontSize: 10.5, color: muted),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded,
+                  trailing: Icon(Icons.chevron_right_rounded,
                       size: 18, color: muted),
                   onTap: () => _abrir(arquivo),
                 ),
               ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Execução de código não existe nesta tela: não há sandbox de código, terminal nem '
             'permissão para rodar programas. O recorte desta fase é arquivo de texto isolado.',
             style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
@@ -445,7 +445,7 @@ class _ArquivosPageState extends State<ArquivosPage> {
                 label: const Text('Voltar à lista'),
               ),
               const Spacer(),
-              const Text('Salva no aparelho',
+              Text('Salva no aparelho',
                   style: TextStyle(color: muted, fontSize: 10)),
             ],
           ),

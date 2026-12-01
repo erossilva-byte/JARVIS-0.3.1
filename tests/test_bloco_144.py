@@ -185,12 +185,12 @@ exigir("node tests/test_controle_pc.js" in suite,
 exigir("python3 tests/test_bloco_144.py" in suite,
        "test:all não roda tests/test_bloco_144.py")
 
-# 8. Documentação do bloco (sem bump de versão, de propósito).
+# 8. Documentação do bloco (a seção 2.2.0 continua no CHANGELOG).
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-29_144-estado-do-app-e-proximo-bloco.md"
 exigir(relatorio.is_file(), "falta o relatório 144")
 exigir("Controle do Windows" in ler(relatorio), "relatório não fala do próximo bloco")
 changelog = ler(RAIZ / "CHANGELOG.md")
-exigir(changelog.lstrip().startswith("## 2.2.0"),
-       "o CHANGELOG não deve ganhar seção nova antes da publicação")
+exigir("\n## 2.2.0 " in changelog,
+       "CHANGELOG perdeu a seção 2.2.0")
 
 print("ok — bloco 144: controle do Windows pelo celular (lista fechada, confirmação no PC)")

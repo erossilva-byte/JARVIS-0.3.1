@@ -221,7 +221,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
           const Text('Do pedido ao código',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             'Criar, analisar, modificar e explicar erro, com uma área de código '
             'para colar e conferir. O JARVIS devolve texto; nada roda neste '
             'aparelho.',
@@ -258,7 +258,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
           const SizedBox(height: 8),
           Text(tarefa.descricao,
               key: const ValueKey('programacao-tarefa-descricao'),
-              style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
+              style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: const ValueKey('programacao-linguagem'),
@@ -365,7 +365,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
             const SizedBox(height: 10),
             Text(status,
                 key: const ValueKey('programacao-status'),
-                style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+                style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
           ],
           const SizedBox(height: 16),
           _limites(),
@@ -404,7 +404,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
               '$linhas linha${linhas == 1 ? '' : 's'} · '
               '${campoCodigo.text.length} caracteres',
               key: const ValueKey('programacao-contador'),
-              style: const TextStyle(color: muted, fontSize: 10),
+              style: TextStyle(color: muted, fontSize: 10),
             ),
             const Spacer(),
             TextButton.icon(
@@ -471,12 +471,12 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                         blocos[i].linguagem.isEmpty
                             ? 'código'
                             : blocos[i].linguagem,
-                        style: const TextStyle(color: cyan, fontSize: 10),
+                        style: TextStyle(color: cyan, fontSize: 10),
                       ),
                       const Spacer(),
                       Text('${blocos[i].linhas} linhas',
                           style:
-                              const TextStyle(color: muted, fontSize: 9.5)),
+                              TextStyle(color: muted, fontSize: 9.5)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -541,7 +541,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Salvar grava um .txt na pasta isolada do app. O arquivo não vira '
             'programa e não é executado por ninguém.',
             style: TextStyle(color: muted, fontSize: 9.5, height: 1.4),
@@ -561,7 +561,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('LIMITES DESTE MODO',
+            Text('LIMITES DESTE MODO',
                 style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
@@ -574,14 +574,14 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline_rounded,
+                    Icon(Icons.info_outline_rounded,
                         size: 13, color: muted),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         limite,
                         key: const ValueKey('programacao-limite'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: muted, fontSize: 10.5, height: 1.45),
                       ),
                     ),

@@ -80,7 +80,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Cada habilidade é um arquivo .md dentro de uma pasta Skills/ '
                   'ou Habilidades/. O cabeçalho (frontmatter) traz o nome e os '
                   'gatilhos; o corpo é o passo a passo. O JARVIS carrega do '
@@ -138,7 +138,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                           : 'Origem: pasta ${carregado.pastaNome} · '
                               '${carregado.lidas} arquivo(s) lido(s).',
                   key: const ValueKey('habilidades-origem'),
-                  style: const TextStyle(fontSize: 11, color: muted, height: 1.4),
+                  style: TextStyle(fontSize: 11, color: muted, height: 1.4),
                 ),
                 if (carregado != null && carregado.aviso.isNotEmpty)
                   Padding(
@@ -151,7 +151,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                             color: Color(0xFFFFC66D))),
                   ),
                 if (habilidades.isEmpty && carregado != null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Nenhuma habilidade carregada ainda.',
                         key: ValueKey('habilidades-vazio'),
@@ -177,7 +177,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
                             child: Text(habilidades[i].descricao,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 10.5,
                                     color: muted,
                                     height: 1.4)),
@@ -187,13 +187,13 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                                 'Ativa com: ${habilidades[i].gatilhos.join(', ')}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 10, color: cyan)),
                           ),
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(habilidades[i].origem,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 9.5, color: muted)),
                         ),
                       ],
@@ -220,7 +220,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

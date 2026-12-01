@@ -28,7 +28,7 @@ class MapaVozPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cyan.withValues(alpha: .2)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('FALE DO JEITO QUE QUISER',
@@ -57,7 +57,7 @@ class MapaVozPage extends StatelessWidget {
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(categoria.nota,
-                style: const TextStyle(
+                style: TextStyle(
                     color: muted, fontSize: 10, height: 1.4)),
             const SizedBox(height: 8),
             Container(
@@ -85,7 +85,7 @@ class MapaVozPage extends StatelessWidget {
           Text(
             'Telas: $totalDeTelasPorVoz. Contato: diga “o apelido do Murilo '
             'é Murilin” uma vez e o JARVIS passa a entender os dois nomes.',
-            style: const TextStyle(color: muted, fontSize: 10, height: 1.45),
+            style: TextStyle(color: muted, fontSize: 10, height: 1.45),
           ),
         ],
       ),

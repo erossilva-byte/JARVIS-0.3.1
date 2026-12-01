@@ -1,4 +1,34 @@
-# J.A.R.V.I.S. Nova 2.2.0
+# J.A.R.V.I.S. Nova 2.3.0
+
+## 2.3.0 — modo ULTRON, voz externa confiável e frases offline
+
+**Versão 2.3.0**, `versionCode 230000` — maior que o 220000 da 2.2.0, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`), nada de dado perdido.
+
+### O que entrou
+
+- **Modo ULTRON**: persona própria (ficção declarada, com recuo em assunto
+  sensível), ID de voz separado sobre a mesma chave do Fish Audio, timbre local
+  mais grave, tema vermelho imediato e núcleo de casca angular no app e na
+  janela flutuante. A cena de ativação é pulável e a volta ao JARVIS é direta.
+- **Voz externa confiável**: "Diagnóstico da voz" mostra status HTTP, latência,
+  motivo do fallback e voz usada; prazo de 6 s na conversa e fallback por frase
+  (a resposta seguinte volta a tentar a nuvem).
+- **Frases offline**: 12 frases fixas geradas uma vez com a voz do ID, com
+  SHA-256 por arquivo, mais o caminho para a voz pt-BR do Android. Nada baixa
+  sozinho e nada entra no APK.
+
+### Limites
+
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android
+  (pior, e a tela diz isso). Nenhum modelo neural é baixado.
+- O ULTRON é ficção; o recuo em assunto sensível não é filtro de conteúdo.
+- **Compilação Android real**: nenhum APK 2.3.0 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; o que existe é análise, testes e contratos
+  rodando em máquina de desenvolvimento.
 
 ## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
 

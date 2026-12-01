@@ -215,10 +215,10 @@ class _SegurancaPageState extends State<SegurancaPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('TELA DE BLOQUEIO',
+          Text('TELA DE BLOQUEIO',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Protege o acesso ao JARVIS com um PIN próprio, que não é o PIN do aparelho. '
             'O código não é guardado: fica só um resultado irreversível com sal aleatório.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -315,7 +315,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.fingerprint_rounded, color: cyan, size: 21),
+                    Icon(Icons.fingerprint_rounded, color: cyan, size: 21),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text('Desbloquear com biometria',
@@ -334,10 +334,10 @@ class _SegurancaPageState extends State<SegurancaPage> {
                 const SizedBox(height: 4),
                 Text(
                   bio.descricao,
-                  style: const TextStyle(color: muted, fontSize: 10.5, height: 1.35),
+                  style: TextStyle(color: muted, fontSize: 10.5, height: 1.35),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'O Android só devolve “confirmado” ou “não confirmado”. O app não recebe, '
                   'não guarda e não envia a sua digital ou o seu rosto.',
                   style: TextStyle(color: muted, fontSize: 10, height: 1.35),
@@ -370,7 +370,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                   },
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '“Imediatamente” pede o PIN a cada volta ao app. Um tempo maior evita pedir '
             'quando você só abriu a câmera ou atendeu uma ligação.',
             style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
@@ -406,7 +406,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.visibility_off_rounded,
+                      Icon(Icons.visibility_off_rounded,
                           color: cyan, size: 20),
                       const SizedBox(width: 8),
                       const Expanded(
@@ -437,7 +437,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                     Text(
                       'Último uso: ${_dataHora(usoCoacao!)}',
                       key: const ValueKey('seguranca-coacao-uso'),
-                      style: const TextStyle(fontSize: 10, color: muted),
+                      style: TextStyle(fontSize: 10, color: muted),
                     ),
                   ],
                   const SizedBox(height: 8),
@@ -469,7 +469,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                     ],
                   ),
                   const Divider(height: 20),
-                  const Text('PROMPT SUGERIDO',
+                  Text('PROMPT SUGERIDO',
                       style: TextStyle(
                           color: cyan, fontSize: 9, letterSpacing: 1.2)),
                   const SizedBox(height: 4),
@@ -478,7 +478,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                       style: TextStyle(
                           fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  const Text(promptModoVisita,
+                  Text(promptModoVisita,
                       key: ValueKey('seguranca-coacao-prompt'),
                       style: TextStyle(
                           fontSize: 10, height: 1.4, color: muted)),
@@ -494,7 +494,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text('· $limite',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 10, color: muted, height: 1.35)),
                     ),
                 ],
@@ -502,14 +502,14 @@ class _SegurancaPageState extends State<SegurancaPage> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text('O QUE FICA GUARDADO',
+          Text('O QUE FICA GUARDADO',
               style: TextStyle(
                   color: cyan,
                   fontSize: 9.5,
                   letterSpacing: 1.4,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '• O PIN em forma de código derivado (PBKDF2-HMAC-SHA256 com sal), no cofre '
             'seguro do aparelho.\n'
             '• A configuração: bloqueio ligado, biometria, tempo de espera e tentativas.\n'
@@ -521,7 +521,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
             'Depois de $tentativasAntesDeEspera erros seguidos, o desbloqueio fica '
             '${esperaPorTentativas.inSeconds} segundos em espera. A espera não revela o PIN '
             'e não apaga nada.',
-            style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4),
+            style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
           ),
           const SizedBox(height: 16),
           TextButton.icon(

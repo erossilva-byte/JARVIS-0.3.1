@@ -80,8 +80,8 @@ exigir('shutil.copy2(ANDROID / "JarvisSegredo.kt"' in preparo,
        "prepare_android_sistema.py não copia JarvisSegredo.kt")
 
 # 5. Versão, docs e registros.
-exigir("version: 2.2.0+220000" in pubspec,
-       "pubspec.yaml não está em 2.2.0+220000")
+exigir("version: 2.3.0+230000" in pubspec,
+       "pubspec.yaml não está em 2.3.0+230000")
 exigir("## 1.95.0" in changelog, "CHANGELOG.md não tem o bloco 1.95.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 118")
 exigir("test_bloco_118.py" in pacote, "package.json não roda o contrato 118")

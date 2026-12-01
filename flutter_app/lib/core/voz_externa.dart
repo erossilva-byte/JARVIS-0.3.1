@@ -11,6 +11,8 @@
 /// aparelho continua valendo. O ID sozinho não fala.
 library;
 
+import 'dart:convert';
+
 /// ID de voz do Fish Audio pedido pelo usuário e adotado como padrão.
 const idVozPadrao = '82d13948027e4be69892dd3d0104e681';
 
@@ -22,6 +24,28 @@ const enderecoVozExterna = 'https://api.fish.audio/v1/tts';
 
 /// Formato de saída: MP3 — o que o Android toca sem conversão.
 const formatoVozPadrao = 'mp3';
+
+/// Modelo de síntese pedido ao serviço, no cabeçalho `model`.
+///
+/// O Fish Audio usa `s2.1-pro` quando o cabeçalho falta, mas depender do
+/// padrão do provedor troca o timbre da voz sem aviso na próxima mudança dele.
+/// O app manda o modelo explícito para a voz soar sempre igual.
+const modeloVozPadrao = 's2.1-pro';
+
+/// Prazo padrão da voz externa antes de o aparelho falar a frase.
+///
+/// Seis segundos cabem numa geração normal na nuvem; três segundos derrubavam
+/// a voz em rede móvel e deixavam a resposta inteira na voz do aparelho.
+const prazoVozExternaPadrao = Duration(seconds: 6);
+
+/// O ULTRON tem ID próprio; quando ele falta, o app NÃO usa o ID do JARVIS.
+///
+/// Trocar a persona trocando de voz só por baixo seria pior do que não ter voz:
+/// o usuário ouviria o JARVIS falando com o nome do ULTRON. Sem ID próprio do
+/// ULTRON, a voz dele é o timbre local grave.
+const avisoSemIdUltron =
+    'O ULTRON ainda não tem ID de voz próprio. Ele fala com o timbre local dele '
+    'até você cadastrar um ID em Voz externa.';
 
 /// Aceita IDs alfanuméricos de 16 a 40 caracteres, com hífen e sublinhado.
 ///
@@ -51,6 +75,58 @@ Map<String, Object> corpoVozExterna(
       'reference_id': normalizarIdVoz(id),
       'format': formatoVozPadrao,
     };
+
+/// Cabeçalhos do pedido de síntese. A chave vai só no `Authorization`.
+Map<String, String> cabecalhosVozExterna(String chave) => {
+      'Content-Type': 'application/json',
+      'Accept': 'audio/mpeg',
+      'model': modeloVozPadrao,
+      'Authorization': 'Bearer ${chave.trim()}',
+    };
+
+/// Motivo legível de uma recusa do serviço, com o que ele respondeu.
+///
+/// O status sozinho não ajuda: 422 pode ser ID, modelo ou plano, e a mensagem
+/// do serviço é o que diz qual dos três. O texto do corpo é cortado para caber
+/// na tela.
+String mensagemDoErroVozExterna(int status, String corpo) {
+  final base = status == 401 || status == 403
+      ? 'A chave do $nomeServicoVoz foi recusada pelo serviço de voz. '
+          'Confira a credencial em vez de trocar o ID.'
+      : status == 402 || status == 429
+          ? 'A cota do serviço de voz acabou ou está limitada agora.'
+          : status == 422
+              ? 'O $nomeServicoVoz recusou o pedido (422).'
+              : 'O serviço respondeu $status e não devolveu áudio.';
+  final detalhe = detalheDoServico(corpo);
+  return detalhe.isEmpty ? base : '$base Resposta do serviço: $detalhe';
+}
+
+/// Trecho legível do corpo de erro do serviço (JSON `message`/`reason`/`detail`
+/// ou o texto cru), sem chave e sem URL.
+String detalheDoServico(String corpo) {
+  final limpo = corpo.trim();
+  if (limpo.isEmpty) return '';
+  try {
+    final dados = jsonDecode(limpo);
+    if (dados is Map) {
+      for (final campo in const ['message', 'reason', 'detail', 'error']) {
+        final valor = dados[campo];
+        if (valor is String && valor.trim().isNotEmpty) {
+          return _cortar(valor.trim());
+        }
+      }
+    }
+  } catch (_) {
+    // Corpo que não é JSON: o texto cru já serve.
+  }
+  return _cortar(limpo);
+}
+
+String _cortar(String texto) {
+  final limpo = texto.replaceAll(RegExp(r'\s+'), ' ');
+  return limpo.length <= 180 ? limpo : '${limpo.substring(0, 177)}…';
+}
 
 /// Resumo curto para a tela.
 String resumoVozExterna(String id,

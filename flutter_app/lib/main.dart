@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'core/persona.dart';
 import 'home_screen.dart';
 import 'services/abrir_tela.dart';
 import 'services/bloqueio_gate.dart';
 import 'services/ponte_ia_fundo.dart';
+import 'services/persona_store.dart';
 import 'services/rotinas_ao_abrir.dart';
 import 'services/voz_externa_service.dart';
-import 'ui_common.dart';
+import 'tema.dart';
 
 export 'catalog.dart';
 export 'ui_common.dart' show jarvisKwsController, cyan, bg, panel, muted;
@@ -18,6 +20,9 @@ Future<void> main() async {
   // Decide uma vez se as respostas usam o Fish Audio; a conversa não consulta
   // o cofre a cada frase.
   await VozExternaConfig.carregar();
+  // Persona ativa (JARVIS ou ULTRON): escolhe o prompt, o ID de voz e o timbre
+  // local. Lida uma vez; a troca na tela atualiza o mesmo ponto.
+  await PersonaAtual.carregar();
   // Rotinas: o alarme toca com o app fechado; aqui os passos que venceram
   // nesse meio-tempo rodam e o próximo toque é reprogramado.
   RotinasAoAbrir.iniciar();
@@ -37,23 +42,28 @@ Future<void> mainFundo() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A mesma decisão da tela: só tenta a rede com a voz ligada e a chave no cofre.
   await VozExternaConfig.carregar();
+  // O segundo plano respeita a persona ativa, inclusive na voz.
+  await PersonaAtual.carregar();
   PonteIaFundo.ligar();
 }
 
 class JarvisApp extends StatelessWidget {
   const JarvisApp({super.key});
+
+  /// O tema muda com a persona sem reiniciar: a raiz escuta a troca.
   @override
-  Widget build(BuildContext context) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      // Navegador único: uma tela pedida por voz abre por cima de qualquer
-      // outra, inclusive quando o pedido chega do serviço de segundo plano.
-      navigatorKey: AbrirTela.navegador,
-      title: 'J.A.R.V.I.S. Nova',
-      theme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: bg,
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: cyan, brightness: Brightness.dark),
-          useMaterial3: true),
-      home: const BloqueioGate(child: LegacyHomeScreen()));
+  Widget build(BuildContext context) => ValueListenableBuilder<Persona>(
+        valueListenable: PersonaAtual.mudancas,
+        builder: (_, persona, __) {
+          return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              // Navegador único: uma tela pedida por voz abre por cima de
+              // qualquer outra, inclusive quando o pedido chega do serviço de
+              // segundo plano.
+              navigatorKey: AbrirTela.navegador,
+              title: 'J.A.R.V.I.S. Nova',
+              theme: temaDoApp(persona),
+              home: const BloqueioGate(child: LegacyHomeScreen()));
+        },
+      );
 }

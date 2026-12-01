@@ -288,7 +288,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 child: Text(
                     '${visiveis[i].app}: ${visiveis[i].titulo} ${visiveis[i].texto}'
                         .trim(),
-                    style: const TextStyle(fontSize: 10.5, color: muted)),
+                    style: TextStyle(fontSize: 10.5, color: muted)),
               ),
               IconButton(
                 key: ValueKey('notificacao-$i-ler'),
@@ -402,7 +402,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 key: const ValueKey('resumo-texto'),
                 style: const TextStyle(fontSize: 11.5, height: 1.45)),
             if (!r.daIa)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
                     'Sem IA: triagem local por palavras de urgência e sinais de grupo.',
@@ -436,7 +436,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
             if (r.ruido.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text('Ruído de grupo filtrado (${r.ruido.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 9.5,
                       letterSpacing: 1.1,
                       color: muted,
@@ -445,13 +445,13 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text('· $item',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10.5, color: muted, height: 1.35)),
                 ),
             ],
             if (r.respostas.isNotEmpty) ...[
               const SizedBox(height: 10),
-              const Text('RESPOSTAS SUGERIDAS',
+              Text('RESPOSTAS SUGERIDAS',
                   style: TextStyle(
                       fontSize: 9.5,
                       letterSpacing: 1.2,
@@ -486,7 +486,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('Resumo via $provedorResumo',
-                    style: const TextStyle(fontSize: 9.5, color: muted)),
+                    style: TextStyle(fontSize: 9.5, color: muted)),
               ),
           ],
           if (erro != null) ...[
@@ -539,7 +539,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   acessoNotificacoes
                       ? 'Acesso concedido: o Jarvis lê as notificações deste aparelho.'
                       : 'Sem acesso. Autorize em Configurações → Notificações → JARVIS Nova.',
-                  style: const TextStyle(fontSize: 11, color: muted, height: 1.45),
+                  style: TextStyle(fontSize: 11, color: muted, height: 1.45),
                 ),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -589,7 +589,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   const SizedBox(height: 8),
                   ..._linhasNotificacoes(),
                 ] else if (acessoNotificacoes)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Nenhuma notificação guardada ainda.',
                         style: TextStyle(fontSize: 10.5, color: muted)),
@@ -606,7 +606,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 DropdownButtonFormField<AppMensagem>(
                   key: const ValueKey('mensagem-app'),
                   initialValue: appEscolhido,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'App',
                       filled: true,
                       fillColor: panel,
@@ -621,7 +621,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 TextField(
                   key: const ValueKey('mensagem-destino'),
                   controller: campoDestino,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'Para quem (nome ou número)',
                       filled: true,
                       fillColor: panel,
@@ -632,7 +632,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   key: const ValueKey('mensagem-texto'),
                   controller: campoTexto,
                   maxLines: 4,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'Texto exato da mensagem',
                       filled: true,
                       fillColor: panel,
@@ -646,7 +646,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   label: const Text('Enviar', style: TextStyle(fontSize: 10)),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'O WhatsApp, Discord, Instagram e Gmail não aceitam envio silencioso: '
                   'o Jarvis abre a conversa com o texto exato e você toca em enviar. '
                   'O SMS sai direto pelo aparelho.',
@@ -703,7 +703,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 TextField(
                   key: const ValueKey('spotify-faixa'),
                   controller: campoFaixa,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'Música pedida',
                       filled: true,
                       fillColor: panel,
@@ -720,7 +720,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   label: const Text('Tocar pedida', style: TextStyle(fontSize: 10)),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Tocar a faixa usa a busca de mídia do Android '
                   '(MEDIA_PLAY_FROM_SEARCH) e a sessão ativa: o Spotify escolhe o '
                   'melhor resultado e o Jarvis confere o título antes de dizer '
@@ -740,7 +740,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 TextField(
                   key: const ValueKey('contato-busca'),
                   controller: campoContato,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'Nome do contato',
                       filled: true,
                       fillColor: panel,
@@ -781,7 +781,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                           '${resultado!.detalhes['quantidade'] ?? 0} contato(s) '
                           'exportado(s) para ${resultado!.detalhes['nome']}.',
                           key: const ValueKey('contatos-exportados'),
-                          style: const TextStyle(fontSize: 10, color: muted),
+                          style: TextStyle(fontSize: 10, color: muted),
                         ),
                         TextButton.icon(
                           key: const ValueKey('contatos-compartilhar'),
@@ -830,7 +830,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ensinados por voz: “o apelido do Murilo é Murilin”. O JARVIS '
                   'entende os dois nomes em mensagem, ligação, e-mail e ao abrir '
                   'a conversa.',
@@ -838,7 +838,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 ),
                 const SizedBox(height: 8),
                 if (apelidos.isEmpty)
-                  const Text('Nenhum apelido ensinado ainda.',
+                  Text('Nenhum apelido ensinado ainda.',
                       key: ValueKey('apelidos-vazio'),
                       style: TextStyle(fontSize: 10, color: muted))
                 else
@@ -871,12 +871,12 @@ class _AparelhoPageState extends State<AparelhoPage> {
                               '${pessoas.take(8).map((p) => p.nome).join(', ')}'
                       : 'Lendo as fichas…',
                   key: const ValueKey('pessoas-resumo'),
-                  style: const TextStyle(fontSize: 11, color: muted, height: 1.45),
+                  style: TextStyle(fontSize: 11, color: muted, height: 1.45),
                 ),
                 if (fichaEmEdicao != null) ...[
                   const SizedBox(height: 10),
                   Text('FICHA NVA · ${fichaEmEdicao!.nome}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: cyan,
                           fontSize: 9,
                           letterSpacing: 1.4,
@@ -886,31 +886,31 @@ class _AparelhoPageState extends State<AparelhoPage> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text('• $pergunta',
-                          style: const TextStyle(fontSize: 10, color: muted)),
+                          style: TextStyle(fontSize: 10, color: muted)),
                     ),
                   const SizedBox(height: 6),
                   TextField(
                     key: const ValueKey('ficha-nome'),
                     controller: campoNomeFicha,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Nome ou apelido', filled: true, fillColor: panel),
                   ),
                   TextField(
                     key: const ValueKey('ficha-relacao'),
                     controller: campoRelacao,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Relação', filled: true, fillColor: panel),
                   ),
                   TextField(
                     key: const ValueKey('ficha-preferencias'),
                     controller: campoPreferencias,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Preferências', filled: true, fillColor: panel),
                   ),
                   TextField(
                     key: const ValueKey('ficha-observacoes'),
                     controller: campoObservacoes,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Observações', filled: true, fillColor: panel),
                   ),
                   Row(
@@ -957,7 +957,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                   style: const TextStyle(fontSize: 11.5, height: 1.45)),
             ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Limites reais: nenhum app de terceiro aceita enviar mensagem sem '
             'confirmação; o Jarvis preenche o texto exato e você toca em enviar. '
             'O Spotify é controlado pela sessão de mídia ativa, com o app aberto. '
@@ -981,7 +981,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     color: cyan,
                     fontSize: 9,
                     letterSpacing: 1.4,
@@ -1035,7 +1035,7 @@ class _DialogoRespostaState extends State<_DialogoResposta> {
                 labelText: 'Resposta', hintText: 'Ex.: chego em 10 minutos'),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'A resposta vai pelo campo da própria notificação; o aplicativo '
             'não é aberto.',
             style: TextStyle(fontSize: 10.5, color: muted, height: 1.35),

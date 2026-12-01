@@ -766,6 +766,15 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             result.success(erro("Não achei o número de $destino nos contatos."))
             return
         }
+        // Este APK não declara permissão de telefone de propósito (contrato do
+        // bloco 117). Pedir uma permissão que o manifesto não declara volta
+        // negada na hora, sem popup, e a pessoa ficava sem ligação e sem
+        // discador; sem a permissão declarada, o caminho certo é abrir o
+        // discador com o número pronto e deixar o toque final com ela.
+        if (!permissaoDeclarada(Manifest.permission.CALL_PHONE)) {
+            abrirDiscador(destino, numero, result)
+            return
+        }
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CALL_PHONE) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -782,6 +791,33 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             ))
         } catch (e: Exception) {
             result.success(erro("A ligação não começou: ${e.message ?: e.javaClass.simpleName}"))
+        }
+    }
+
+    /** A permissão está no manifesto do APK? Pedir sem declarar é negado na hora. */
+    private fun permissaoDeclarada(permissao: String): Boolean = try {
+        activity.packageManager
+            .getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains(permissao) == true
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Abre o discador com o número pronto; quem toca em ligar é a pessoa. */
+    private fun abrirDiscador(destino: String, numero: String, result: MethodChannel.Result) {
+        try {
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(numero)}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            result.success(mapOf(
+                "ok" to true,
+                "mensagem" to "Abri o discador com o número de $destino ($numero). " +
+                    "Falta tocar em ligar: o JARVIS não tem permissão de ligar sozinho."
+            ))
+        } catch (e: Exception) {
+            result.success(
+                erro("O Android não abriu o discador: ${e.message ?: e.javaClass.simpleName}")
+            )
         }
     }
 

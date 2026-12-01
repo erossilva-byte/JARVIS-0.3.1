@@ -37,6 +37,7 @@ import 'clima_service.dart';
 import 'comandos_android_service.dart';
 import 'localizacao_service.dart';
 import 'conversa_store.dart';
+import 'persona_store.dart';
 import 'executor_app.dart';
 import 'fala_jarvis.dart';
 import 'habilidades_service.dart';
@@ -435,7 +436,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     final escolhido = selecionado;
     provedorAtivo = escolhido;
     unawaited(_fala.parar());
-    // Resposta nova: a fala em fluxo recomeça do zero.
+    // Resposta nova: a fala em fluxo recomeça do zero e a voz externa tem
+    // direito a uma tentativa nova na nuvem.
+    _fala.comecarResposta();
     _falasEmFluxo = FalasEmFluxo();
     _falouEmFluxo = false;
     _geracaoFala++;
@@ -498,11 +501,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       // Preferência indisponível não impede conversar; fica o padrão equilibrado.
       _personalidade = const Personalidade();
     }
+    // A persona ativa entra no prompt de toda resposta da conversa: JARVIS e
+    // ULTRON mudam o texto, e o assunto sensível faz a persona recuar.
     final estilo = estiloDoTurno(
       _personalidade,
       texto,
       recentes: _angulosRecentes,
       semente: conversa.mensagens.length,
+      persona: PersonaAtual.atual,
     );
     if (estilo.angulo != null) {
       _angulosRecentes.add(estilo.angulo!);
@@ -795,8 +801,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     );
     unawaited(_fala.parar());
     _registrarPedido(texto);
-    conversa.adicionar(MensagemConversa(
-        autor: 'assistant', texto: confirmacao.pergunta));
+    conversa.adicionar(
+        MensagemConversa(autor: 'assistant', texto: confirmacao.pergunta));
     composer.clear();
     unawaited(store?.limparRascunho());
     setState(() {
@@ -963,24 +969,24 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   /// do texto na tela.
   void _enfileirarFala(String frase) {
     if (frase.trim().isEmpty) return;
-    final primeira = !_falouEmFluxo;
     _falouEmFluxo = true;
     _fala.preparar(frase);
     final geracao = _geracaoFala;
     _filaFala = _filaFala.then((_) async {
       if (!mounted || !vozAtiva || geracao != _geracaoFala) return;
-      await _falarFrase(frase, primeira: primeira);
+      await _falarFrase(frase);
     });
   }
 
   /// Fala uma frase do fluxo sem cortar a anterior: a voz externa espera o
   /// MP3 terminar e a local entra na fila do sintetizador.
-  Future<void> _falarFrase(String texto, {bool primeira = false}) async {
+  Future<void> _falarFrase(String texto) async {
     if (!vozAtiva || !mounted) return;
     HumorNucleoControle.iniciarFala();
     try {
-      await _fala.falarEmFluxo(texto,
-          prazo: primeira ? const Duration(milliseconds: 2500) : null);
+      // O prazo é o do FalaJarvis (configurável, 6 s por padrão): antes a
+      // primeira frase tinha 2,5 s e caía para a voz do aparelho quase sempre.
+      await _fala.falarEmFluxo(texto);
     } finally {
       HumorNucleoControle.terminarFala();
     }
@@ -1294,7 +1300,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         border: Border.all(color: cyan.withValues(alpha: .28)),
       ),
       child: Row(children: [
-        const Icon(Icons.science_outlined, color: cyan, size: 20),
+        Icon(Icons.science_outlined, color: cyan, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child:
@@ -1305,7 +1311,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
             Text(
                 '${circuito.elementos.length} trechos · '
                 '${simulado.calculado ? 'simulação fechada' : 'simulação falhou'}',
-                style: const TextStyle(color: muted, fontSize: 10)),
+                style: TextStyle(color: muted, fontSize: 10)),
           ]),
         ),
         TextButton(

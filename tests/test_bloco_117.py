@@ -103,6 +103,8 @@ MAPA = {
     "voz_tela_cheia": "voz",
 }
 EXCLUIDOS = {
+    "ativacao_ultron": "cena de troca de persona, aberta só pela gaveta com o aviso "
+        "lido; abrir por voz mudaria personalidade e voz sem a pessoa ver o que muda",
     "conflitos": "precisa da lista de conflitos e do cofre; aberta vazia não mostra nada",
     "modo_visita": "fluxo de segurança com PIN e bloqueio; não abre por voz",
     "pareamento": "mostra um código na tela para o PC digitar; abrir por voz não ajuda e "
@@ -182,8 +184,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 2.2.0+220000" in pubspec,
-       "pubspec.yaml não está em 2.2.0+220000")
+exigir("version: 2.3.0+230000" in pubspec,
+       "pubspec.yaml não está em 2.3.0+230000")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

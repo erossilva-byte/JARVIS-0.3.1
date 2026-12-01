@@ -118,10 +118,10 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('SEGUNDO PLANO DE VERDADE',
+          Text('SEGUNDO PLANO DE VERDADE',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Chame “Jarvis” com o app fechado: o serviço mostra na tela que está ativo, escuta '
             'sua fala e executa o que é de baixo risco — abrir um app, lanterna, volume e alarme. '
             'Se o que você disse não for comando, é tratado como pergunta e respondido pelo '
@@ -191,9 +191,9 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.phonelink_lock_rounded, color: cyan, size: 21),
+                Icon(Icons.phonelink_lock_rounded, color: cyan, size: 21),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -258,7 +258,7 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text('TESTAR UM COMANDO SEM FALAR',
+          Text('TESTAR UM COMANDO SEM FALAR',
               style: TextStyle(
                   color: cyan,
                   fontSize: 9.5,
@@ -340,7 +340,7 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
                 if (estado.ultimoResultado.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(estado.ultimoResultado,
-                      style: const TextStyle(color: muted, fontSize: 11)),
+                      style: TextStyle(color: muted, fontSize: 11)),
                 ],
                 if (estado.ultimaAcao.isNotEmpty)
                   TextButton(
@@ -371,7 +371,7 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
             label: const Text('Atualizar estado'),
           ),
           const SizedBox(height: 14),
-          const Text('O QUE ELE FAZ SEM A TELA',
+          Text('O QUE ELE FAZ SEM A TELA',
               style: TextStyle(
                   color: cyan,
                   fontSize: 9.5,
@@ -397,10 +397,10 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
               padding: const EdgeInsets.only(bottom: 5),
               child: Text('• $limite',
                   style:
-                      const TextStyle(color: muted, fontSize: 11, height: 1.4)),
+                      TextStyle(color: muted, fontSize: 11, height: 1.4)),
             ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'O microfone continua sendo processado no aparelho. Nenhum áudio é enviado para a '
             'nuvem e nenhum comando é executado sem passar por este registro fechado.',
             style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),

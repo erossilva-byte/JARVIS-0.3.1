@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../core/persona.dart';
 import '../core/timbre_voz.dart';
 
 /// Falha explicada do canal de voz quando o timbre não pôde ser lido ou salvo.
@@ -20,11 +21,19 @@ class VozJarvis {
 
   final MethodChannel channel;
 
-  Future<bool> falar(String texto) async {
+  /// A persona vai junto de cada fala: é ela que escolhe o timbre local.
+  ///
+  /// O ULTRON tem tom e ritmo próprios (`JarvisTimbre.ULTRON_*` no Android);
+  /// o JARVIS continua usando o perfil escolhido na tela de timbre.
+  Future<bool> falar(
+    String texto, {
+    Persona persona = personaPadrao,
+  }) async {
     final limpo = limparParaFala(texto);
     if (limpo.isEmpty) return false;
     try {
-      return await channel.invokeMethod<bool>('falar', {'texto': limpo}) ??
+      return await channel.invokeMethod<bool>(
+              'falar', {'texto': limpo, 'persona': persona.name}) ??
           false;
     } on MissingPluginException {
       return false;
@@ -35,12 +44,15 @@ class VozJarvis {
 
   /// Fala uma frase do fluxo sem cortar a anterior: entra na fila do
   /// sintetizador. Não espera o fim — a fila do próprio Android ordena o áudio.
-  Future<bool> falarEmFila(String texto) async {
+  Future<bool> falarEmFila(
+    String texto, {
+    Persona persona = personaPadrao,
+  }) async {
     final limpo = limparParaFala(texto);
     if (limpo.isEmpty) return false;
     try {
-      return await channel
-              .invokeMethod<bool>('falarEmFila', {'texto': limpo}) ??
+      return await channel.invokeMethod<bool>(
+              'falarEmFila', {'texto': limpo, 'persona': persona.name}) ??
           false;
     } on MissingPluginException {
       return false;
@@ -121,8 +133,7 @@ class VozJarvis {
         .replaceAll(RegExp(r'```[\s\S]*?```'), ' ')
         .replaceAllMapped(RegExp(r'`([^`]*)`'), (m) => m[1] ?? '')
         .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), ' ')
-        .replaceAllMapped(
-            RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1] ?? '')
+        .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1] ?? '')
         .replaceAll(RegExp(r'https?://\S+'), ' ')
         .replaceAll(RegExp(r'[*_#>]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')

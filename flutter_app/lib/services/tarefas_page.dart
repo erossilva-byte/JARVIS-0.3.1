@@ -299,7 +299,7 @@ class _TarefasPageState extends State<TarefasPage> {
                 key: const ValueKey('tarefa-prazo'),
                 controller: prazo,
                 style: const TextStyle(fontSize: 12),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Prazo (opcional)',
                   hintText: '19:30, 24/12 19:30 ou 24/12/2026 19:30',
                   hintStyle: TextStyle(fontSize: 10, color: muted),
@@ -553,7 +553,7 @@ class _TarefasPageState extends State<TarefasPage> {
                 ),
                 if (recorrencia == Recorrencia.semanal) ...[
                   const SizedBox(height: 8),
-                  const Align(
+                  Align(
                     alignment: Alignment.centerLeft,
                     child: Text('Dias da semana',
                         style: TextStyle(fontSize: 11, color: muted)),
@@ -585,7 +585,7 @@ class _TarefasPageState extends State<TarefasPage> {
                     controller: diaMes,
                     keyboardType: TextInputType.number,
                     style: const TextStyle(fontSize: 12),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Dia do mês (1 a 31)',
                         helperText:
                             'Mês sem esse dia usa o último dia do mês.',
@@ -670,7 +670,7 @@ class _TarefasPageState extends State<TarefasPage> {
                     labelText: 'Texto (aviso, tarefa ou mensagem)'),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Mensagem é ação sensível: a automação prepara a conversa e '
                 'espera o seu "Confirmar". Nada é enviado sozinho.',
                 style: TextStyle(fontSize: 10, color: muted, height: 1.4),
@@ -859,7 +859,7 @@ class _TarefasPageState extends State<TarefasPage> {
       ),
       const SizedBox(height: 14),
       if (_tarefas.isEmpty)
-        const Text('Nenhuma tarefa ainda.',
+        Text('Nenhuma tarefa ainda.',
             style: TextStyle(fontSize: 11, color: muted))
       else
         for (final tarefa in _tarefas)
@@ -895,7 +895,7 @@ class _TarefasPageState extends State<TarefasPage> {
                       '${tarefa.prioridade.rotulo} · ${tarefa.prazoRotulo}'
                       '${tarefa.atrasada(DateTime.now()) ? ' · atrasada' : ''}'
                       '${tarefa.origem == 'automacao' ? ' · criada por automação' : ''}',
-                      style: const TextStyle(fontSize: 10, color: muted),
+                      style: TextStyle(fontSize: 10, color: muted),
                     ),
                   ],
                 ),
@@ -915,7 +915,7 @@ class _TarefasPageState extends State<TarefasPage> {
             ]),
           ),
       const SizedBox(height: 12),
-      const Text(
+      Text(
         'O prazo aceita 19:30 (hoje ou amanhã), 24/12 19:30 ou '
         '24/12/2026 19:30. Com prazo, o Android recebe um alarme; sem prazo, '
         'a tarefa fica só na lista. Tarefas e prazos ficam neste aparelho.',
@@ -958,7 +958,7 @@ class _TarefasPageState extends State<TarefasPage> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text('Bateria lida agora: $_bateria%',
-              style: const TextStyle(fontSize: 10, color: muted)),
+              style: TextStyle(fontSize: 10, color: muted)),
         ),
       if (_alarmeHorarioOk == false)
         _aviso(
@@ -1014,7 +1014,7 @@ class _TarefasPageState extends State<TarefasPage> {
               '${item.descricao} · ${item.estado.rotulo} '
               '(${item.tentativas}/$maxTentativasFila)'
               '${item.ultimoErro.isEmpty ? '' : ' · ${item.ultimoErro}'}',
-              style: const TextStyle(fontSize: 10, color: muted, height: 1.4),
+              style: TextStyle(fontSize: 10, color: muted, height: 1.4),
             ),
           ),
         const SizedBox(height: 6),
@@ -1028,7 +1028,7 @@ class _TarefasPageState extends State<TarefasPage> {
       const SizedBox(height: 16),
       Eyebrow('AUTOMAÇÕES (${_automacoes.length})'),
       if (_automacoes.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text('Nenhuma automação criada.',
               style: TextStyle(fontSize: 11, color: muted)),
@@ -1059,14 +1059,14 @@ class _TarefasPageState extends State<TarefasPage> {
               ]),
               Text(
                 '${automacao.descricaoGatilho}\n${automacao.descricaoAcao}',
-                style: const TextStyle(fontSize: 10, color: muted, height: 1.4),
+                style: TextStyle(fontSize: 10, color: muted, height: 1.4),
               ),
               if (automacao.ultimaExecucaoEm != null)
                 Text(
                   'Última execução: ${automacao.ultimaExecucaoEm!.day.toString().padLeft(2, '0')}/'
                   '${automacao.ultimaExecucaoEm!.month.toString().padLeft(2, '0')} '
                   '${horarioRotulo(automacao.ultimaExecucaoEm!.hour, automacao.ultimaExecucaoEm!.minute)}',
-                  style: const TextStyle(fontSize: 10, color: muted),
+                  style: TextStyle(fontSize: 10, color: muted),
                 ),
               Row(children: [
                 TextButton(
@@ -1089,7 +1089,7 @@ class _TarefasPageState extends State<TarefasPage> {
                 TextButton(
                   key: ValueKey('automacao-apagar-${automacao.id}'),
                   onPressed: () => _apagarAutomacao(automacao),
-                  child: const Text('Apagar',
+                  child: Text('Apagar',
                       style: TextStyle(fontSize: 10, color: muted)),
                 ),
               ]),
@@ -1097,7 +1097,7 @@ class _TarefasPageState extends State<TarefasPage> {
           ),
         ),
       const SizedBox(height: 14),
-      const Text(
+      Text(
         'Automação de horário com aviso é entregue ao AlarmManager do '
         'Android, inclusive com o app fechado. A repetição escolhe os dias: '
         'diária e semanal o Android repete sozinho; mensal e anual são '
@@ -1115,7 +1115,7 @@ class _TarefasPageState extends State<TarefasPage> {
       Eyebrow('HISTÓRICO (${_historico.length})'),
       const SizedBox(height: 8),
       if (_historico.isEmpty)
-        const Text('Nenhuma execução registrada ainda.',
+        Text('Nenhuma execução registrada ainda.',
             style: TextStyle(fontSize: 11, color: muted))
       else
         for (final evento in _historico)
@@ -1131,12 +1131,12 @@ class _TarefasPageState extends State<TarefasPage> {
                 ),
                 if (evento.detalhe.isNotEmpty)
                   Text(evento.detalhe,
-                      style: const TextStyle(fontSize: 10, color: muted)),
+                      style: TextStyle(fontSize: 10, color: muted)),
               ],
             ),
           ),
       const SizedBox(height: 14),
-      const Text(
+      Text(
         'O histórico guarda as últimas $limiteHistorico execuções neste '
         'aparelho. Ele registra o que o Android respondeu — não uma promessa '
         'de que o efeito aconteceu.',

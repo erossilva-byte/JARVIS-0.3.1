@@ -1,12 +1,15 @@
 package com.jarvis.nova
 
 import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.provider.Settings
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -28,6 +31,9 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     private val principal = Handler(Looper.getMainLooper())
     /** MP3 da voz externa em reprodução; nulo quando a voz local é a que fala. */
     private var mp3: MediaPlayer? = null
+
+    /** Persona da última fala: escolhe o timbre local (o ULTRON é mais grave). */
+    private var personaAtual = ""
 
     /** Quem espera o fim do MP3 atual (a fala em fluxo espera para não cortar). */
     private var audioPendente: (() -> Unit)? = null
@@ -114,14 +120,17 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
      * sintetizador. É o caminho da voz do aparelho quando a resposta é falada
      * por partes.
      */
-    fun falarEmFila(texto: String): Boolean {
+    fun falarEmFila(texto: String, persona: String = ""): Boolean {
         val limpo = texto.trim()
         if (limpo.isEmpty()) return false
+        val alvo = personaDe(persona)
+        personaAtual = alvo
         if (!pronto) {
             pendente = limpo
             return erro.isEmpty()
         }
         val motor = tts ?: return false
+        aplicarTimbre(motor, alvo)
         val volume = if (JarvisSensores.modoNoturno(appContext)) {
             JarvisSensores.VOLUME_NOTURNO
         } else {
@@ -143,12 +152,18 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
      * `aoTerminar` roda na thread principal e também é chamado quando a síntese
      * falha, para o serviço nunca ficar parado esperando.
      */
-    fun falar(texto: String, aoTerminar: (() -> Unit)? = null): Boolean {
+    fun falar(
+        texto: String,
+        persona: String = "",
+        aoTerminar: (() -> Unit)? = null,
+    ): Boolean {
         val limpo = texto.trim()
         if (limpo.isEmpty()) {
             aoTerminar?.invoke()
             return false
         }
+        val alvo = personaDe(persona)
+        personaAtual = alvo
         if (!pronto) {
             pendente = limpo
             if (erro.isNotEmpty()) aoTerminar?.invoke()
@@ -159,6 +174,8 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             return false
         }
         motor.stop()
+        // Persona primeiro: o ULTRON fala mais grave mesmo sem internet.
+        aplicarTimbre(motor, alvo)
         val id = "jarvis-" + UUID.randomUUID().toString()
         if (aoTerminar != null) this.aoTerminar[id] = aoTerminar
         // Modo noturno: a mesma resposta sai mais baixa, sem silenciar de vez.
@@ -189,8 +206,16 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         return aplicarTimbre(motor)
     }
 
-    private fun aplicarTimbre(motor: TextToSpeech): Boolean {
-        val perfil = JarvisTimbre.perfil(JarvisTimbre.id(appContext))
+    private fun aplicarTimbre(motor: TextToSpeech): Boolean =
+        aplicarTimbre(motor, personaAtual)
+
+    /**
+     * Aplica o timbre da persona: o ULTRON tem o dele, o JARVIS usa o perfil
+     * escolhido na tela. Chamado antes de cada fala, então a troca de persona
+     * vale na resposta seguinte, sem reiniciar o app.
+     */
+    private fun aplicarTimbre(motor: TextToSpeech, persona: String): Boolean {
+        val perfil = JarvisTimbre.perfilDaPersona(appContext, persona)
         return try {
             motor.setPitch(perfil.pitch)
             motor.setSpeechRate(perfil.velocidade)
@@ -199,6 +224,10 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             false
         }
     }
+
+    /** Persona pedida na fala; sem argumento, usa a gravada no aparelho. */
+    private fun personaDe(argumento: String): String =
+        argumento.trim().ifEmpty { JarvisTimbre.personaAtiva(appContext) }
 
     /**
      * Toca um MP3 já baixado pelo serviço de voz externa.
@@ -281,6 +310,47 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             tts?.stop()
         } catch (_: Exception) {
         }
+    }
+
+    /** A voz pt-BR do motor está instalada? Sem ela não há fala offline. */
+    fun ptBrDisponivel(): Boolean {
+        val motor = tts ?: return false
+        return try {
+            motor.isLanguageAvailable(Locale("pt", "BR")) >= TextToSpeech.LANG_AVAILABLE
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Abre a tela do sistema onde a voz do idioma é baixada ou escolhida.
+     *
+     * O app não baixa nada: o pacote de voz é do Android e a pessoa decide na
+     * tela dele. Tenta as telas conhecidas até uma abrir.
+     */
+    fun abrirAjustesVoz(): Boolean {
+        val telas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            listOf(
+                Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+                Intent("com.android.settings.TTS_SETTINGS"),
+                Intent(Settings.ACTION_SETTINGS),
+            )
+        } else {
+            listOf(
+                Intent("com.android.settings.TTS_SETTINGS"),
+                Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+            )
+        }
+        for (intent in telas) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // Tenta a próxima tela até uma abrir.
+            }
+        }
+        return false
     }
 
     fun status(): Map<String, Any> = mapOf(

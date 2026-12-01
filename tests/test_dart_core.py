@@ -66,6 +66,12 @@ CASOS = (
     ("tool/hermes_plano_test.dart", "hermes: agentes, roteamento, planos e mensagens"),
     ("tool/projetista_test.dart", "projetista: famílias, montagem simulada e recusas"),
     ("tool/voz_externa_test.dart", "voz externa: ID padrão, validação, URL e limites"),
+    ("tool/frases_offline_test.dart",
+     "catálogo offline: ids, personas, nomes, estimativa e tamanho"),
+    ("tool/persona_test.dart",
+     "persona: JARVIS e ULTRON, proibições, recuo e timbre local"),
+    ("tool/paleta_test.dart",
+     "paleta: azul de hoje, vermelho legível e tema pela persona"),
     ("tool/modo_visita_test.dart", "modo de visita: prompt, respostas locais, ajustes vazios e limites"),
     ("tool/programacao_test.dart", "programação: tarefas, validação, blocos, arquivo e prompt"),
     ("tool/recorrencia_test.dart", "recorrência: dia da semana, mês, ano e próxima data"),
@@ -93,6 +99,7 @@ CASOS = (
     ("tool/pareamento_rede_test.dart", "pareamento em rede: oferta, token, leitura, esquecimento e expiração"),
     ("tool/clima_test.dart", "clima: endereço sem chave, leitura, frase e pedido"),
     ("tool/qr_pareamento_test.dart", "QR do pareamento: host, porta e código, sem segredo"),
+    ("tool/nucleo_visual_test.dart", "núcleo visual: estilos, cadência, casca e econômico"),
 )
 
 

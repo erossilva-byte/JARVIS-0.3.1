@@ -107,7 +107,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cyan.withValues(alpha: .2)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('O QUE FOI EXECUTADO NO APARELHO',
@@ -150,7 +150,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
                 color: colors.surfaceContainerHighest.withValues(alpha: .22),
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.history_toggle_off_rounded, color: muted, size: 24),
@@ -170,14 +170,14 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
           if (!carregando && registros.isNotEmpty) ...[
             Text(resumoExecucoes(registros),
                 key: const ValueKey('resumo-historico-voz'),
-                style: const TextStyle(
+                style: TextStyle(
                     color: cyan, fontSize: 10.5, letterSpacing: .4)),
             const SizedBox(height: 6),
             for (final item in _agrupados(agora)) ...[
               if (item.dia != null) ...[
                 const SizedBox(height: 10),
                 Text(item.dia!.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: muted,
                         fontSize: 9,
                         letterSpacing: 1.3,
@@ -261,7 +261,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
           if (registro.pedido != registro.titulo) ...[
             const SizedBox(height: 3),
             Text('Pedido: “${registro.pedido}”',
-                style: const TextStyle(color: muted, fontSize: 10.5)),
+                style: TextStyle(color: muted, fontSize: 10.5)),
           ],
           if (registro.mensagem.isNotEmpty) ...[
             const SizedBox(height: 5),

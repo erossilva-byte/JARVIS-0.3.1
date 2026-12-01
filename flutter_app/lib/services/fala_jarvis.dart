@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import '../core/diagnostico_voz.dart';
 import '../core/estado_voz.dart';
+import '../core/persona.dart';
 import '../core/plano_fala.dart';
+import '../core/voz_externa.dart';
+import 'persona_store.dart';
 import 'voz_externa_service.dart';
 import 'voz_jarvis.dart';
 
@@ -27,13 +31,14 @@ class FalaJarvis {
     bool Function()? externaPronta,
     EstadoDaVoz Function()? estado,
     bool Function()? microfoneAberto,
-    this.prazoExterna = const Duration(seconds: 3),
-  })  : _local = local ?? const VozJarvis(),
+    Persona Function()? persona,
+    this.prazoExterna = prazoVozExternaPadrao,
+  }) : _local = local ?? const VozJarvis(),
         _externa = externa ?? VozExternaService(),
         _externaPronta = externaPronta ?? (() => VozExternaConfig.pronta),
+        _persona = persona ?? (() => PersonaAtual.atual),
         _estado = estado ?? (() => EstadoVoz.atual),
-        _microfoneAberto = microfoneAberto ??
-            (() => EstadoVoz.microfoneAberto);
+        _microfoneAberto = microfoneAberto ?? (() => EstadoVoz.microfoneAberto);
 
   final VozJarvis _local;
   final VozExternaService _externa;
@@ -47,6 +52,9 @@ class FalaJarvis {
   /// Anti-eco: com o microfone captando, a fala espera.
   final bool Function() _microfoneAberto;
 
+  /// Persona ativa: escolhe o ID de voz e o timbre local (ULTRON é mais grave).
+  final Persona Function() _persona;
+
   /// Quem falou a última resposta e por que, para a tela poder explicar.
   VozDaFala ultimaVoz = VozDaFala.nenhuma;
 
@@ -58,10 +66,11 @@ class FalaJarvis {
   /// falou ou quando está desligada.
   String? ultimoErro;
 
-  /// Gerações já pedidas e ainda não tocadas, por texto falável.
+  /// Gerações já pedidas e ainda não tocadas, por persona + texto falável.
   ///
   /// É o que faz a fala acompanhar o texto: enquanto a frase atual toca, a
-  /// próxima já está sendo gerada.
+  /// próxima já está sendo gerada. A persona entra na chave para trocar de
+  /// ULTRON não tocar o áudio que o JARVIS gerou da mesma frase.
   final Map<String, Future<ResultadoVozExterna>> _preparadas = {};
 
   /// Máximo de frases adiantadas; o resto volta a ser gerado na hora.
@@ -69,17 +78,31 @@ class FalaJarvis {
 
   /// A voz externa passou do prazo nesta resposta: o resto fala no aparelho,
   /// para não trocar de voz no meio da mesma resposta.
+  ///
+  /// Vale só para a resposta atual: [comecarResposta] zera, então uma resposta
+  /// nova volta a tentar a nuvem sem precisar reiniciar o app.
   bool _externaDesistiu = false;
+
+  /// Resposta nova: a voz externa ganha uma tentativa nova.
+  ///
+  /// Sem isto, uma única frase que estourasse o prazo — ou um 422 do serviço —
+  /// deixava todas as respostas seguintes na voz do aparelho até alguém
+  /// interromper a fala.
+  void comecarResposta() {
+    _externaDesistiu = false;
+  }
 
   /// Começa a gerar o áudio de [texto] antes de ser a vez dele.
   ///
   /// Não espera nada e não fala: só deixa a geração pronta para quando a frase
   /// entrar na fila. Falha da rede só aparece no momento de falar.
-  void preparar(String texto) {
+  void preparar(String texto, {Persona? persona}) {
+    final ativa = persona ?? _persona();
     if (_externaDesistiu || !_externaPronta()) return;
     final limpo = VozJarvis.limparParaFala(texto);
-    if (limpo.isEmpty || _preparadas.containsKey(limpo)) return;
-    _preparadas[limpo] = _externa.gerar(limpo);
+    final chave = '${ativa.name}|$limpo';
+    if (limpo.isEmpty || _preparadas.containsKey(chave)) return;
+    _preparadas[chave] = _externa.gerar(limpo, persona: ativa);
     while (_preparadas.length > _maximoAdiantadas) {
       _preparadas.remove(_preparadas.keys.first);
     }
@@ -88,7 +111,8 @@ class FalaJarvis {
   /// O plano usa o retrato do aparelho e a voz externa que já está carregada.
   EstadoDaVoz _estadoAtual() {
     final base = _estado();
-    return base.copiarCom(externaPronta: base.externaPronta || _externaPronta());
+    return base.copiarCom(
+        externaPronta: base.externaPronta || _externaPronta());
   }
 
   /// `true` se alguma voz falou (externa ou local).
@@ -96,31 +120,37 @@ class FalaJarvis {
   /// A decisão passa pelo [planejarFala]: economia (rede móvel, bateria baixa
   /// ou modo essencial) deixa a voz externa de fora e encurta a fala; com o
   /// microfone aberto a resposta espera, em vez de se ouvir e se reativar.
-  Future<bool> falar(String texto) async {
+  Future<bool> falar(String texto, {Persona? persona}) async {
+    final ativa = persona ?? _persona();
     ultimoErro = null;
+    // Fala a resposta inteira: é uma resposta nova, com direito a tentar a nuvem.
+    _externaDesistiu = false;
     final limpoBase = VozJarvis.limparParaFala(texto);
     final plano = planejarFala(_estadoAtual(),
         caracteres: limpoBase.length, microfoneAberto: _microfoneAberto());
     if (!plano.falar) {
       ultimaVoz = VozDaFala.nenhuma;
       if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+      DiarioDaVoz.registrarFala(VozDaFala.nenhuma, motivo: plano.aviso);
       return false;
     }
     final limpo = recortarParaFala(limpoBase, plano.limiteCaracteres).texto;
 
     if (plano.voz == VozDaFala.externa &&
-        await _falarExterna(limpo, fluxo: false)) {
+        await _falarExterna(limpo, persona: ativa, fluxo: false)) {
       ultimaVoz = VozDaFala.externa;
+      DiarioDaVoz.registrarFala(VozDaFala.externa);
       return true;
     }
     ultimaVoz = VozDaFala.aparelho;
     if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
-    final falou = await _local.falar(limpo);
+    final falou = await _local.falar(limpo, persona: ativa);
     if (!falou) {
       ultimoErro = 'A voz do aparelho não iniciou. A resposta ficou na tela: '
           'em Voz › Testar voz do JARVIS dá para ver se falta motor de síntese '
           'ou voz em português.';
     }
+    DiarioDaVoz.registrarFala(VozDaFala.aparelho, motivo: ultimoErro ?? '');
     return falou;
   }
 
@@ -128,7 +158,9 @@ class FalaJarvis {
   ///
   /// A voz externa espera o MP3 terminar (a frase seguinte não corta esta) e a
   /// voz do aparelho entra na fila do sintetizador.
-  Future<bool> falarEmFluxo(String texto, {Duration? prazo}) async {
+  Future<bool> falarEmFluxo(String texto,
+      {Duration? prazo, Persona? persona}) async {
+    final ativa = persona ?? _persona();
     ultimoErro = null;
     final limpoBase = VozJarvis.limparParaFala(texto);
     final plano = planejarFala(_estadoAtual(),
@@ -136,38 +168,45 @@ class FalaJarvis {
     if (!plano.falar) {
       ultimaVoz = VozDaFala.nenhuma;
       if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
+      DiarioDaVoz.registrarFala(VozDaFala.nenhuma, motivo: plano.aviso);
       return false;
     }
     final limpo = recortarParaFala(limpoBase, plano.limiteCaracteres).texto;
 
     if (plano.voz == VozDaFala.externa &&
-        await _falarExterna(limpo, fluxo: true, prazo: prazo)) {
+        await _falarExterna(limpo, persona: ativa, fluxo: true, prazo: prazo)) {
       ultimaVoz = VozDaFala.externa;
+      DiarioDaVoz.registrarFala(VozDaFala.externa);
       return true;
     }
     ultimaVoz = VozDaFala.aparelho;
     if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
-    return _local.falarEmFila(limpo);
+    final falou = await _local.falarEmFila(limpo, persona: ativa);
+    DiarioDaVoz.registrarFala(VozDaFala.aparelho, motivo: ultimoErro ?? '');
+    return falou;
   }
 
   /// Tenta a voz externa com prazo; devolve `false` quando o aparelho deve falar.
   Future<bool> _falarExterna(
     String limpo, {
+    required Persona persona,
     required bool fluxo,
     Duration? prazo,
   }) async {
     if (_externaDesistiu || !_externaPronta()) return false;
-    final futuro = _preparadas.remove(limpo) ?? _externa.gerar(limpo);
+    final futuro = _preparadas.remove('${persona.name}|$limpo') ??
+        _externa.gerar(limpo, persona: persona);
     final limite = prazo ?? prazoExterna;
     ResultadoVozExterna resultado;
     try {
       resultado = await futuro.timeout(limite);
     } on TimeoutException {
       // A geração continua em segundo plano e é descartada: nada toca depois.
+      // O resto DESTA resposta fala no aparelho; a próxima tenta a nuvem de novo.
       _externaDesistiu = true;
       ultimoErro = 'A voz externa passou do prazo de '
-          '${limite.inMilliseconds} ms. Falei com a voz do aparelho para não '
-          'atrasar a resposta.';
+          '${limite.inMilliseconds} ms. Esta frase foi falada com a voz do '
+          'aparelho; a próxima resposta tenta a nuvem de novo.';
       return false;
     }
     if (resultado.ok) {
@@ -180,6 +219,9 @@ class FalaJarvis {
       return false;
     }
     ultimoErro = resultado.erro;
+    // Recusa do serviço (chave, cota, ID/modelo) não se resolve no meio da
+    // resposta: o resto dela fala no aparelho e a próxima tenta de novo.
+    if (resultado.recusaDefinitiva) _externaDesistiu = true;
     return false;
   }
 

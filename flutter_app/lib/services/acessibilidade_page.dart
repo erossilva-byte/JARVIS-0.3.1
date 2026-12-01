@@ -116,7 +116,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cyan.withValues(alpha: .2)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('ESCOPO ESTREITO',
@@ -154,7 +154,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                   consentido
                       ? 'Ligado neste app. O JARVIS só age quando você pede.'
                       : 'Desligado. Nenhuma ação de tela é executada.',
-                  style: const TextStyle(color: muted, fontSize: 10, height: 1.4),
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4),
                 ),
                 Row(
                   children: [
@@ -194,7 +194,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                           'acessibilidade. Só age com a sua autorização acima.'
                       : 'Desligado. O JARVIS abre a conversa com o texto e você '
                           'toca em enviar.',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: muted, fontSize: 10, height: 1.4),
                 ),
                 Row(
@@ -243,10 +243,10 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                       ? 'A leitura só acontece com o interruptor acima ligado.'
                       : 'Sem o serviço autorizado, o Android não entrega o conteúdo '
                           'da tela. Abra as configurações e procure “JARVIS Nova”.',
-                  style: const TextStyle(color: muted, fontSize: 10, height: 1.4),
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4),
                 ),
                 if (carregando)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Conferindo o serviço…',
                         style: TextStyle(color: muted, fontSize: 9)),
@@ -311,7 +311,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
           ],
           if (resultado != null && resultado!.elementos.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text('O QUE A TELA MOSTROU',
+            Text('O QUE A TELA MOSTROU',
                 style: TextStyle(
                     color: cyan,
                     fontSize: 9,
@@ -323,7 +323,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   '${elemento.campo ? '▪' : '·'} ${elemento.texto}',
-                  style: const TextStyle(color: muted, fontSize: 10),
+                  style: TextStyle(color: muted, fontSize: 10),
                 ),
               ),
           ],

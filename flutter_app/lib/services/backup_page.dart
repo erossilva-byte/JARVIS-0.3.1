@@ -84,7 +84,7 @@ class _BackupPageState extends State<BackupPage> {
                       'Escolha uma senha de pelo menos 8 caracteres: sem ela o '
                       'arquivo não abre, nem por você.'
                   : 'Digite a senha usada quando este backup foi criado.',
-              style: const TextStyle(fontSize: 12, color: muted, height: 1.45),
+              style: TextStyle(fontSize: 12, color: muted, height: 1.45),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -228,7 +228,7 @@ class _BackupPageState extends State<BackupPage> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text('• $problema',
                     key: const ValueKey('backup-problema'),
-                    style: const TextStyle(fontSize: 12, color: muted)),
+                    style: TextStyle(fontSize: 12, color: muted)),
               ),
           ]),
           actions: [
@@ -255,7 +255,7 @@ class _BackupPageState extends State<BackupPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(children: [
-                const Icon(Icons.check_circle_outline,
+                Icon(Icons.check_circle_outline,
                     size: 14, color: cyan),
                 const SizedBox(width: 6),
                 Expanded(
@@ -263,11 +263,11 @@ class _BackupPageState extends State<BackupPage> {
                         '${nomesDasSecoes[secao]}: '
                         '${conferencia.contagens[secao] ?? conferencia.contagens['pessoas'] ?? 0} '
                         'item(ns) verificados',
-                        style: const TextStyle(fontSize: 12, color: muted))),
+                        style: TextStyle(fontSize: 12, color: muted))),
               ]),
             ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
               'Uma cópia do estado atual deste aparelho é gravada antes de '
               'sobrescrever. Conversas, memória e bloqueio não são tocados.',
               key: ValueKey('backup-aviso-copia'),
@@ -324,7 +324,7 @@ class _BackupPageState extends State<BackupPage> {
             Text(
                 'Cópia do estado anterior: '
                 '${resultado.snapshot!.split('/').last}',
-                style: const TextStyle(fontSize: 11, color: muted)),
+                style: TextStyle(fontSize: 11, color: muted)),
           ],
         ]),
         actions: [
@@ -380,7 +380,7 @@ class _BackupPageState extends State<BackupPage> {
           const Text('Seus dados num arquivo, com senha',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             'Entram no arquivo: preferências do app (humor, palavra de '
             'ativação, voz externa, acessibilidade, Zero-Key, modelo por '
             'provedor), fichas de pessoas, tarefas, rotinas e automações, e as '
@@ -391,7 +391,7 @@ class _BackupPageState extends State<BackupPage> {
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'O arquivo sai cifrado (AES-256-GCM) com a senha que você digitar. '
             'Sem essa senha ele não abre — nem por você, nem por ninguém. '
             'Guarde-a junto do arquivo; se perder a senha, o backup é lixo.',
@@ -430,7 +430,7 @@ class _BackupPageState extends State<BackupPage> {
           const Eyebrow('BACKUPS NESTE APARELHO'),
           const SizedBox(height: 8),
           if (_arquivos.isEmpty)
-            const Text(
+            Text(
               'Nenhum backup nesta pasta ainda. A pasta é privada do app: para '
               'levar o arquivo a outro celular, use “Copiar o texto” e cole lá.',
               key: ValueKey('backup-lista-vazia'),
@@ -445,7 +445,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 26),
           const Eyebrow('DE OUTRO APARELHO'),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Cole aqui o conteúdo de um backup trazido de outro celular. O '
             'texto inteiro, do abre e fecha chaves até o fim.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -525,11 +525,11 @@ class _CartaoExportacao extends StatelessWidget {
           const SizedBox(height: 4),
           Text(resumo,
               key: const ValueKey('backup-arquivo-resumo'),
-              style: const TextStyle(fontSize: 12, color: muted, height: 1.45)),
+              style: TextStyle(fontSize: 12, color: muted, height: 1.45)),
           const SizedBox(height: 4),
           Text('${(arquivo.tamanho / 1024).toStringAsFixed(1)} kB · '
               'SHA-256 ${digest.substring(0, digest.length < 16 ? digest.length : 16)}…',
-              style: const TextStyle(fontSize: 11, color: muted)),
+              style: TextStyle(fontSize: 11, color: muted)),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const ValueKey('backup-copiar-texto'),
@@ -559,7 +559,7 @@ class _LinhaBackup extends StatelessWidget {
         decoration: BoxDecoration(
             color: panel, borderRadius: BorderRadius.circular(10)),
         child: Row(children: [
-          const Icon(Icons.inventory_2_outlined, size: 16, color: cyan),
+          Icon(Icons.inventory_2_outlined, size: 16, color: cyan),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -569,7 +569,7 @@ class _LinhaBackup extends StatelessWidget {
               Text(
                   '${dataLegivel(arquivo.modificado.toIso8601String())} · '
                   '${(arquivo.tamanho / 1024).toStringAsFixed(1)} kB',
-                  style: const TextStyle(fontSize: 10.5, color: muted)),
+                  style: TextStyle(fontSize: 10.5, color: muted)),
             ]),
           ),
           TextButton(

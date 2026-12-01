@@ -322,7 +322,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
                   Text(
                     formatarCodigoPareamento(oferta!.codigo),
                     key: const ValueKey('pareamento-codigo'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 34,
                         letterSpacing: 6,
                         fontWeight: FontWeight.w500,
@@ -333,17 +333,17 @@ class _PareamentoPageState extends State<PareamentoPage> {
                     'Vale por ${oferta!.segundosRestantes()} s · '
                     '${oferta!.tentativasRestantes} tentativa(s).',
                     key: const ValueKey('pareamento-validade'),
-                    style: const TextStyle(fontSize: 10.5, color: muted),
+                    style: TextStyle(fontSize: 10.5, color: muted),
                   ),
                   if (servico.codigoCurto.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
                       'Canal seguro: ${servico.codigoCurto}',
                       key: const ValueKey('pareamento-canal-seguro'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11, letterSpacing: 1, color: cyan),
                     ),
-                    const Text(
+                    Text(
                       'O JARVIS do PC mostra o mesmo código ao parear. Se o '
                       'código for outro, não aceite.',
                       style: TextStyle(fontSize: 10, color: muted, height: 1.35),
@@ -361,7 +361,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'No PC, toque em “Ler o QR do celular” e aponte a câmera '
                       'para este código. Se preferir, digite o endereço e o '
                       'código acima.',
@@ -387,10 +387,10 @@ class _PareamentoPageState extends State<PareamentoPage> {
                   for (final ip in ips)
                     Text('$ip:${servico.portaAtual}',
                         key: ValueKey('pareamento-endereco-$ip'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12, height: 1.5, color: cyan)),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'O JARVIS do PC encontra este celular sozinho enquanto o pareamento '
                   'está aberto; digitar o endereço continua funcionando. Nada disso '
                   'sai da rede local.',
@@ -403,7 +403,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
             titulo: 'O QUE ESTE CANAL FAZ',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text('· O PC lê o status do celular (bateria, memória, disco, rede).',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
                 Text(
@@ -446,7 +446,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

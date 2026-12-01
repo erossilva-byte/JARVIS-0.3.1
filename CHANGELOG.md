@@ -1,3 +1,74 @@
+## 2.3.0 — modo ULTRON, voz externa confiável e frases offline
+
+### O que mudou
+
+- **Modo ULTRON (persona)**: o app passa a ter duas personas de verdade. JARVIS
+  é o padrão; o ULTRON é um personagem de ficção declarada, com pensamento
+  próprio, ironia e teatralidade — e **recuo obrigatório** em assunto sensível
+  (saúde, luto, violência, emergência, dinheiro perdido): aí ele larga o
+  personagem e responde com informação e segurança. O prompt proíbe ameaça
+  real, instrução de dano, incentivo a autoagressão, pedido de senha e qualquer
+  capacidade que o app não tem. A persona entra nos dois caminhos de resposta
+  (conversa e voz de fundo) por um bloco só, em `core/persona.dart`.
+- **Voz própria do ULTRON**: ID de voz separado (`jarvis.voz.externa.id.ultron`)
+  usando a **mesma** chave do Fish Audio já guardada no cofre — sem segundo
+  campo de chave e sem duplicar o segredo. Sem ID ou sem rede, ele fala com o
+  timbre local próprio (mais grave e mais rápido), nunca com a voz do JARVIS. O
+  cache de áudio é por voz e texto, então as duas personas não se misturam.
+- **Tema vermelho de verdade**: as cores saíram de constantes e passaram a ser
+  uma paleta única (`core/paleta.dart`), com os nomes de antes (`cyan`, `bg`,
+  `panel`, `muted`) lidos em tempo de execução. A troca é imediata, sem
+  reiniciar, vale para `ThemeData`, gaveta, telas, preview do núcleo e janela
+  flutuante do Android, e fica gravada para a próxima abertura. Quem não ativou
+  o ULTRON continua vendo exatamente o azul da 2.2.0.
+- **Núcleo do ULTRON**: outra geometria, não a esfera pintada de vermelho. O
+  app e a janela flutuante desenham a **casca angular** (8 pontas, 14 vértices,
+  32 arestas, contra 42 vértices e 120 arestas da esfera), com anéis partidos,
+  núcleo interno, clarões de 0,22 s a cada 2,6 s de relógio, giro mais rápido em
+  todos os humores e respiro próprio. Modo econômico, medição de quadros e
+  partículas continuam valendo dos dois lados.
+- **Sequência de ativação**: na primeira vez que a pessoa escolhe o ULTRON,
+  uma cena cinematográfica (terminal, fumaça vermelha, "Finalmente ativo
+  novamente" e a fala do personagem) roda antes de o tema virar. Tem botão de
+  pular, respeita "reduzir animações" do sistema e não trava a navegação. Se a
+  nuvem falhar, a fala sai no timbre local do ULTRON; se a frase estiver no
+  pacote offline, toca dele.
+- **Menu e volta**: "MODO ULTRON" e "VOLTAR AO JARVIS" também no menu do
+  **núcleo flutuante** do Android, lendo a mesma preferência de persona da
+  gaveta (gravação síncrona, aviso quando o aparelho recusa), e o app relê a
+  escolha ao voltar ao primeiro plano. Na gaveta, a explicação do que muda (tema,
+  voz, personalidade) só na primeira vez — decisão do dono — e "VOLTAR AO
+  JARVIS" sempre direto. A escolha sobrevive a fechar o app e o motor sem tela
+  respeita a persona ativa.
+- **Voz externa confiável**: botão "Diagnóstico da voz" mostra o que
+  aconteceu na última tentativa (status HTTP, latência, motivo do fallback,
+  voz usada) sem mostrar chave nenhuma. O prazo da nuvem subiu de 3 s para 6 s
+  na conversa, e o fallback passou a ser **por frase**: se uma frase estourar o
+  prazo, só ela vai para a voz do aparelho e a resposta seguinte volta a tentar
+  a nuvem, sem reiniciar o app. Nunca se troca de voz no meio da mesma frase, e
+  a escolha fica registrada no diagnóstico.
+- **Pacote de frases offline**: catálogo fechado de 12 frases (8 do JARVIS e 4
+  do ULTRON, incluindo "Finalmente ativo novamente"), geradas uma vez com a voz
+  do ID e tocadas sem internet, com nome determinístico e SHA-256 por arquivo.
+  Seção "Voz offline" na tela de voz: o que está baixado, quanto ocupa, gerar,
+  apagar e o caminho para a voz pt-BR do Android. Nada baixa sozinho e nada
+  entra no APK. (bloco 147, 148, 149, 150 e 151)
+
+### Limites declarados
+
+- **A voz do ID não existe offline**: é um clone na nuvem e os pesos não são
+  baixáveis. O que toca sem internet são as 12 frases previstas, geradas uma
+  vez; qualquer texto fora da lista continua precisando de rede. A voz pt-BR do
+  Android fala livre, com qualidade pior — e a tela diz isso.
+- **O ULTRON é ficção** com recuo automático em assunto sensível; não é um
+  filtro de conteúdo e não foi avaliado com o modelo real em aparelho físico.
+- **Nada foi medido em aparelho físico** nesta versão: análise, testes e
+  contratos rodam em máquina de desenvolvimento, e número de máquina não vale
+  como consumo de celular.
+- **Build pendente**: nenhum APK 2.3.0 foi compilado, assinado ou publicado até
+  agora; a esteira só roda com a tag e a ordem do dono, e o `VERSAO.json` diz
+  exatamente isso.
+
 ## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
 
 ### O que mudou

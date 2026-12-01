@@ -51,7 +51,7 @@ relatorio = (
 )
 
 # 1. Versão, suíte e relatório.
-exigir("version: 2.2.0+220000" in pubspec,
+exigir("version: 2.3.0+230000" in pubspec,
        "versão não atualizada para 1.80.0")
 exigir("1.80.0" in changelog and "modelos" in changelog.lower(),
        "CHANGELOG sem o bloco 1.80.0 da descoberta de modelos")

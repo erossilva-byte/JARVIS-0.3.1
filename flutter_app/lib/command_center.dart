@@ -45,7 +45,7 @@ class CommandCenter extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         Row(children: [
-          const Expanded(
+          Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -64,11 +64,11 @@ class CommandCenter extends StatelessWidget {
             Text(clock,
                 style:
                     const TextStyle(fontSize: 25, fontWeight: FontWeight.w300)),
-            Text(data, style: const TextStyle(fontSize: 9, color: muted)),
+            Text(data, style: TextStyle(fontSize: 9, color: muted)),
           ]),
         ]),
         const SizedBox(height: 8),
-        const Text('Inteligência em movimento. Sempre ao seu comando.',
+        Text('Inteligência em movimento. Sempre ao seu comando.',
             style: TextStyle(color: muted, fontSize: 11)),
         Center(
             child: RepaintBoundary(
@@ -79,7 +79,7 @@ class CommandCenter extends StatelessWidget {
                               context: context,
                               backgroundColor: panel,
                               showDragHandle: true,
-                              builder: (_) => const Padding(
+                              builder: (_) => Padding(
                                   padding: EdgeInsets.fromLTRB(24, 12, 24, 28),
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
@@ -115,7 +115,7 @@ class CommandCenter extends StatelessWidget {
                                     style: TextStyle(
                                         letterSpacing: 3.5, fontSize: 16)),
                                 const SizedBox(height: 4),
-                                const Text('NÚCLEO HOLOGRÁFICO',
+                                Text('NÚCLEO HOLOGRÁFICO',
                                     style: TextStyle(
                                         color: cyan,
                                         fontSize: 8,
@@ -163,7 +163,7 @@ class CommandCenter extends StatelessWidget {
             'Conte uma piada'
           ])
             ActionChip(
-              avatar: const Icon(Icons.bolt_rounded, size: 15, color: cyan),
+              avatar: Icon(Icons.bolt_rounded, size: 15, color: cyan),
               label: Text(command, style: const TextStyle(fontSize: 11)),
               onPressed: () => _atalhoRapido(context, command),
               backgroundColor: panel,
@@ -200,7 +200,7 @@ class CommandCenter extends StatelessWidget {
                         mudo
                             ? 'O JARVIS não escuta nem fala enquanto o mudo estiver ligado.'
                             : 'A palavra de ativação e o botão de voz ficam disponíveis.',
-                        style: const TextStyle(color: muted, fontSize: 10)),
+                        style: TextStyle(color: muted, fontSize: 10)),
                   ]),
             ),
             const SizedBox(width: 8),
@@ -252,11 +252,11 @@ class CommandCenter extends StatelessWidget {
                   composer.clear();
                   onConversation(text);
                 },
-                icon: const Icon(Icons.send_rounded, color: cyan)),
+                icon: Icon(Icons.send_rounded, color: cyan)),
             IconButton(
                 tooltip: 'Iniciar escuta por voz',
                 onPressed: onVoiceStart,
-                icon: const Icon(Icons.mic_rounded, color: cyan)),
+                icon: Icon(Icons.mic_rounded, color: cyan)),
           ]),
         ),
         const SizedBox(height: 14),
@@ -317,7 +317,7 @@ class CommandCenter extends StatelessWidget {
         const Spacer(),
         Text(trailing,
             style:
-                const TextStyle(fontSize: 8, letterSpacing: 1.1, color: muted)),
+                TextStyle(fontSize: 8, letterSpacing: 1.1, color: muted)),
       ]);
 
   Widget _statusCard(IconData icon, String title, String detail, String state,
@@ -342,7 +342,7 @@ class CommandCenter extends StatelessWidget {
                               fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 3),
                       Text(detail,
-                          style: const TextStyle(fontSize: 10, color: muted)),
+                          style: TextStyle(fontSize: 10, color: muted)),
                     ])),
                 Text(state,
                     style: TextStyle(

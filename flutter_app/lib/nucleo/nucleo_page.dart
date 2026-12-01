@@ -276,10 +276,10 @@ class _NucleoPageState extends State<NucleoPage> {
             const Text('Um núcleo 3D solto na tela',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            const Text(
+            Text(
               'Como os mascotes de desktop: ele fica pequeno por cima dos '
               'outros apps, gira, brilha e some para reaparecer em outro ponto. '
-              'A esfera é calculada no aparelho — não é vídeo nem imagem.',
+              'O núcleo é calculado no aparelho — não é vídeo nem imagem.',
               style: TextStyle(color: muted, height: 1.5, fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -295,7 +295,7 @@ class _NucleoPageState extends State<NucleoPage> {
               child: const NucleoPrevia(tamanho: 190),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Prévia no app. No sistema ele aparece com o tamanho escolhido '
               'abaixo.',
               style: TextStyle(color: muted, fontSize: 11),
@@ -315,7 +315,7 @@ class _NucleoPageState extends State<NucleoPage> {
                     : pausado
                         ? 'Ativo · pausado, parado neste ponto'
                         : 'Ativo · teletransporta a cada ~$intervalo s',
-                style: const TextStyle(color: muted, fontSize: 11),
+                style: TextStyle(color: muted, fontSize: 11),
               ),
             ),
             OutlinedButton.icon(
@@ -360,7 +360,7 @@ class _NucleoPageState extends State<NucleoPage> {
               activeThumbColor: cyan,
               title:
                   const Text('Modo econômico', style: TextStyle(fontSize: 14)),
-              subtitle: const Text(
+              subtitle: Text(
                 '20 quadros por segundo, brilho menor, para de desenhar com a '
                 'tela apagada e teletransporta com o dobro do intervalo.',
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
@@ -402,7 +402,7 @@ class _NucleoPageState extends State<NucleoPage> {
             const SizedBox(height: 12),
             const Eyebrow('CONSUMO REAL'),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'O Android não entrega energia por janela sobreposta. Medimos o CPU '
               'do processo e a variação da bateria do aparelho: serve para '
               'comparar os modos, não para prometer watts por núcleo.',
@@ -416,7 +416,7 @@ class _NucleoPageState extends State<NucleoPage> {
                 '${consumo.modoAtual == "economico" ? "econômico" : "normal"}. '
                 'Pare para calcular.',
                 key: const ValueKey('nucleo-consumo-medindo'),
-                style: const TextStyle(color: cyan, fontSize: 12),
+                style: TextStyle(color: cyan, fontSize: 12),
               ),
             ],
             Wrap(
@@ -472,7 +472,7 @@ class _NucleoPageState extends State<NucleoPage> {
             ),
             if (pausado) ...[
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Pausado: o núcleo continua visível e abre o app no toque, mas '
                 'não gira nem troca de lugar. Retome para voltar ao movimento.',
                 key: ValueKey('nucleo-pausado-aviso'),
@@ -516,9 +516,9 @@ class _NucleoPageState extends State<NucleoPage> {
                       color: Color(0xFFFFB4A9), fontSize: 12, height: 1.45)),
             ],
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'O núcleo roda enquanto o JARVIS estiver em execução e gasta '
-              'bateria: ele redesenha a esfera para girar. Toque nele para '
+              'bateria: ele redesenha o núcleo para girar. Toque nele para '
               'abrir o app; arraste para mudar de lugar.',
               style: TextStyle(color: muted, fontSize: 11, height: 1.55),
             ),

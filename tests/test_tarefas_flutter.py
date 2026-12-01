@@ -6,10 +6,19 @@ import sys
 
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
+ANDROID = APP / "android"
+_KOTLIN_GERADO = ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
+# Num checkout sem `flutter create` a pasta gerada não existe: os fontes em
+# flutter_app/android são exatamente os que o build copia.
+_KOTLIN = _KOTLIN_GERADO if _KOTLIN_GERADO.is_dir() else ANDROID
 
 
 def ler(caminho: str) -> str:
     return (APP / caminho).read_text(encoding="utf-8")
+
+
+def ler_kotlin(nome: str) -> str:
+    return (_KOTLIN / nome).read_text(encoding="utf-8")
 
 
 falhas: list[str] = []
@@ -25,9 +34,16 @@ store = ler("lib/services/tarefas_store.dart")
 agenda = ler("lib/services/agenda_service.dart")
 pagina = ler("lib/services/tarefas_page.dart")
 pages = ler("lib/pages.dart")
-kotlin = ler("android/app/src/main/kotlin/com/jarvis/nova/JarvisAparelho.kt")
-agenda_kt = ler("android/app/src/main/kotlin/com/jarvis/nova/JarvisAgenda.kt")
-manifesto = ler("android/app/src/main/AndroidManifest.xml")
+kotlin = ler_kotlin("JarvisAparelho.kt")
+agenda_kt = ler_kotlin("JarvisAgenda.kt")
+_MANIFESTO_GERADO = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
+# Sem `flutter create` o manifesto só existe no build: quem repõe o receptor da
+# agenda e a permissão de boot é o preparo do Android.
+manifesto = (
+    _MANIFESTO_GERADO.read_text(encoding="utf-8")
+    if _MANIFESTO_GERADO.is_file()
+    else (APP / "tool" / "prepare_android_sistema.py").read_text(encoding="utf-8")
+)
 prepare = APP / "tool" / "prepare_android_sistema.py"
 prepare_txt = prepare.read_text(encoding="utf-8")
 teste_puro = APP / "tool" / "tarefas_test.dart"
@@ -97,7 +113,7 @@ exigir(teste_tela.is_file(), "teste de tela de tarefas ausente")
 if teste_puro.is_file():
     exigir(teste_puro.read_text(encoding="utf-8").count("ok(") >= 15,
            "teste puro com menos de 15 grupos")
-exigir("version: 2.2.0+220000" in pubspec, "versão não atualizada")
+exigir("version: 2.3.0+230000" in pubspec, "versão não atualizada")
 exigir("1.63.1" in changelog, "CHANGELOG sem 1.63.1")
 exigir("1.64.0" in changelog, "CHANGELOG sem 1.64.0")
 exigir("1.63.0" in changelog, "CHANGELOG sem 1.63.0")

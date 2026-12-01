@@ -272,7 +272,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
                 ),
               const SizedBox(height: 6),
               Text(acao.detalhe,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 9.5, height: 1.35, color: muted)),
             ],
           ],
@@ -306,7 +306,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
     );
   }
 
-  Widget _limites() => const Column(
+  Widget _limites() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('· O celular pede; quem executa é o PC, pela lista fechada acima.',
@@ -340,7 +340,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

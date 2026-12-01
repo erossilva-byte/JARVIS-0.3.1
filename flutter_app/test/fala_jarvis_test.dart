@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/services/fala_jarvis.dart';
 import 'package:jarvis_nova/services/voz_externa_service.dart';
 import 'package:jarvis_nova/services/voz_jarvis.dart';
@@ -15,14 +16,14 @@ class _LocalFalso extends VozJarvis {
   String ultimoTexto = '';
 
   @override
-  Future<bool> falar(String texto) async {
+  Future<bool> falar(String texto, {Persona persona = personaPadrao}) async {
     falas++;
     ultimoTexto = texto;
     return true;
   }
 
   @override
-  Future<bool> falarEmFila(String texto) async {
+  Future<bool> falarEmFila(String texto, {Persona persona = personaPadrao}) async {
     filas++;
     ultimoTexto = texto;
     return true;
@@ -53,7 +54,7 @@ class _ExternaFalsa extends VozExternaService {
   }
 
   @override
-  Future<ResultadoVozExterna> gerar(String texto) async {
+  Future<ResultadoVozExterna> gerar(String texto, {Persona persona = personaPadrao}) async {
     gerados++;
     ultimoTexto = texto;
     if (erro != null) return ResultadoVozExterna(erro: erro);
@@ -78,7 +79,7 @@ class _ExternaLenta extends VozExternaService {
   final pendentes = <Completer<ResultadoVozExterna>>[];
 
   @override
-  Future<ResultadoVozExterna> gerar(String texto) {
+  Future<ResultadoVozExterna> gerar(String texto, {Persona persona = personaPadrao}) {
     gerados++;
     final espera = Completer<ResultadoVozExterna>();
     pendentes.add(espera);

@@ -1,12 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'catalog.dart';
+import 'core/paleta.dart';
 import 'services/kws_controller.dart';
 
-/// Cores oficiais da interface.
-const cyan = Color(0xFF55DFFF),
-    bg = Color(0xFF050A12),
-    panel = Color(0xFF0B1725),
-    muted = Color(0xFF8CA5B9);
+/// Cores oficiais da interface, lidas da paleta do tema ativo.
+///
+/// Deixaram de ser `const`: o tema muda com a persona (JARVIS azul, ULTRON
+/// vermelho) sem reiniciar o app. Os nomes são os mesmos de antes, então nenhuma
+/// tela precisou aprender cor nova — e quem usa estas cores dentro de um widget
+/// `const` precisou perder o `const`, porque paleta é lida em tempo de execução.
+Color get cyan => Color(PaletaAtual.atual.primaria);
+Color get bg => Color(PaletaAtual.atual.fundo);
+Color get panel => Color(PaletaAtual.atual.painel);
+Color get muted => Color(PaletaAtual.atual.fraco);
+Color get erroDoTema => Color(PaletaAtual.atual.erro);
 
 /// Controlador único do detector local, compartilhado por todas as telas.
 final jarvisKwsController = KwsController();
@@ -23,7 +30,7 @@ class BrandMark extends StatelessWidget {
           boxShadow: [
             BoxShadow(color: cyan.withValues(alpha: .18), blurRadius: 13)
           ]),
-      child: const Icon(Icons.all_inclusive_rounded, color: cyan, size: 19));
+      child: Icon(Icons.all_inclusive_rounded, color: cyan, size: 19));
 }
 
 class Eyebrow extends StatelessWidget {
@@ -31,7 +38,7 @@ class Eyebrow extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext c) => Text(text,
-      style: const TextStyle(
+      style: TextStyle(
           color: cyan,
           letterSpacing: 2,
           fontSize: 9,
@@ -71,11 +78,10 @@ class ModuleTile extends StatelessWidget {
                       Text(module.description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: muted))
+                          style: TextStyle(fontSize: 10, color: muted))
                     ])),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 12, color: muted),
+                Icon(Icons.arrow_forward_ios_rounded, size: 12, color: muted),
               ]))));
 }
 
@@ -115,7 +121,7 @@ class SettingCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: cyan.withValues(alpha: .25))),
                   child: Text(badge!,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: cyan,
                           fontSize: 7,
                           letterSpacing: .8,
@@ -123,7 +129,7 @@ class SettingCard extends StatelessWidget {
           ]),
           const SizedBox(height: 5),
           Text(detail,
-              style: const TextStyle(color: muted, fontSize: 10, height: 1.45))
+              style: TextStyle(color: muted, fontSize: 10, height: 1.45))
         ])),
       ]));
 }

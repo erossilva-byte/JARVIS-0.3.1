@@ -78,7 +78,7 @@ class _ComandosAndroidPageState extends State<ComandosAndroidPage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cyan.withValues(alpha: .2)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('AÇÕES LOCAIS VERIFICADAS',
@@ -158,7 +158,7 @@ class _ComandosAndroidPageState extends State<ComandosAndroidPage> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text('EXEMPLOS RÁPIDOS',
+          Text('EXEMPLOS RÁPIDOS',
               style: TextStyle(
                   color: cyan,
                   fontSize: 9,
@@ -178,7 +178,7 @@ class _ComandosAndroidPageState extends State<ComandosAndroidPage> {
               ),
           ]),
           const SizedBox(height: 18),
-          const Text('REGISTRO DE AÇÕES',
+          Text('REGISTRO DE AÇÕES',
               style: TextStyle(
                   color: cyan,
                   fontSize: 9,
@@ -195,7 +195,7 @@ class _ComandosAndroidPageState extends State<ComandosAndroidPage> {
                       style: const TextStyle(
                           fontSize: 12, fontWeight: FontWeight.w700)),
                   Text(acao.descricao,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: muted, fontSize: 10.5, height: 1.4)),
                   Text('risco: ${acao.risco.name} · ${acao.permissao}',
                       style: const TextStyle(
@@ -204,7 +204,7 @@ class _ComandosAndroidPageState extends State<ComandosAndroidPage> {
               ),
             ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Limites reais: fechar outros apps, alternar Wi-Fi/dados, bloquear a tela e enviar SMS/ligações não estão nesta etapa. Nada de root, ADB, Shizuku ou permissão de todos os arquivos.',
             style: TextStyle(color: muted, fontSize: 10, height: 1.5),
           ),

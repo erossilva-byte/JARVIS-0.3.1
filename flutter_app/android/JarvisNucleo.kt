@@ -28,6 +28,7 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -378,10 +379,13 @@ object JarvisNucleo {
         val painel = LinearLayout(base).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(10))
+            // Painel e borda seguem o tema ativo (azul do JARVIS, vermelho do
+            // ULTRON), lido da mesma preferência de persona do Flutter.
+            val tema = JarvisTema.atual(base)
             background = GradientDrawable().apply {
-                setColor(0xF208111C.toInt())
+                setColor(tema.painel)
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), 0x5535E6FF)
+                setStroke(dp(1), JarvisTema.borda(base))
             }
         }
         painel.addView(tituloMenu(base))
@@ -411,6 +415,18 @@ object JarvisNucleo {
             }
         )
         painel.addView(linhaTamanhos(base))
+        // MODO ULTRON / VOLTAR AO JARVIS: a MESMA preferência da gaveta do app,
+        // gravada pelo JarvisTema. O rótulo mostra o que o toque faz.
+        painel.addView(
+            itemMenu(
+                base,
+                if (JarvisTema.ehUltron(base)) "VOLTAR AO JARVIS" else "MODO ULTRON",
+                destaque = JarvisTema.ehUltron(base),
+            ) {
+                fecharMenu()
+                alternarPersona()
+            }
+        )
         painel.addView(
             itemMenu(base, "Abrir o JARVIS") {
                 fecharMenu()
@@ -510,8 +526,8 @@ object JarvisNucleo {
     }
 
     private fun tituloMenu(base: Context): TextView = TextView(base).apply {
-        text = "JARVIS · núcleo"
-        setTextColor(0xFF7DE9FF.toInt())
+        text = if (JarvisTema.ehUltron(base)) "ULTRON · núcleo" else "JARVIS · núcleo"
+        setTextColor(JarvisTema.atual(base).primaria)
         textSize = 11f
         setPadding(dp(8), dp(2), dp(8), dp(6))
     }
@@ -525,11 +541,12 @@ object JarvisNucleo {
     ): TextView = TextView(base).apply {
         text = rotulo
         textSize = 13f
+        val tema = JarvisTema.atual(base)
         setTextColor(
             when {
-                !habilitado -> 0x55E6F7FF
-                destaque -> 0xFFFFB4A9.toInt()
-                else -> 0xFFE6F7FF.toInt()
+                !habilitado -> (tema.fraco and 0x00FFFFFF) or 0x55000000
+                destaque -> tema.erro
+                else -> if (JarvisTema.ehUltron(base)) tema.falando else 0xFFE6F7FF.toInt()
             }
         )
         setPadding(dp(8), dp(10), dp(8), dp(10))
@@ -546,7 +563,7 @@ object JarvisNucleo {
         linha.addView(
             TextView(base).apply {
                 text = "Tamanho"
-                setTextColor(0xFF9FB6C6.toInt())
+                setTextColor(JarvisTema.atual(base).fraco)
                 textSize = 12f
                 setPadding(dp(8), dp(8), dp(6), dp(8))
             }
@@ -558,7 +575,8 @@ object JarvisNucleo {
                     gravity = Gravity.CENTER
                     textSize = 13f
                     setTextColor(
-                        if (tamanhoDp == valor) 0xFF35E6FF.toInt()
+                        if (tamanhoDp == valor) JarvisTema.atual(base).primaria
+                        else if (JarvisTema.ehUltron(base)) JarvisTema.atual(base).falando
                         else 0xFFE6F7FF.toInt()
                     )
                     setPadding(dp(6), dp(8), dp(6), dp(8))
@@ -688,6 +706,35 @@ object JarvisNucleo {
         return if (id > 0) contexto.resources.getDimensionPixelSize(id) else 0
     }
 
+    /**
+     * Troca de persona pelo menu do núcleo, na preferência compartilhada com o
+     * app. Tema, voz e desenho mudam juntos porque todos leem a mesma chave;
+     * a escolha sobrevive a fechar o app.
+     *
+     * Não existe atalho concorrente: é a mesma chave que a gaveta grava. Se o
+     * aparelho recusar a gravação, a troca vale nesta sessão e o aviso diz que
+     * ela não vai sobreviver — o app continua sendo a fonte do estado.
+     */
+    private fun alternarPersona() {
+        val base = app ?: return
+        val nova = if (JarvisTema.ehUltron(base)) JarvisTema.JARVIS else JarvisTema.ULTRON
+        val gravou = JarvisTema.definirPersona(base, nova)
+        // O desenho relê a persona (no máximo 1x por segundo); pedir agora evita
+        // esperar o próximo ciclo para o tema virar.
+        vista?.recarregarTema()
+        val aviso = when {
+            !gravou -> "Não consegui gravar no aparelho: a troca vale por agora, mas o " +
+                "app pode voltar à persona anterior ao ser reaberto."
+            nova == JarvisTema.ULTRON -> "ULTRON ativo: tema, voz e personalidade."
+            else -> "JARVIS de volta: tema, voz e personalidade restaurados."
+        }
+        try {
+            Toast.makeText(base, aviso, Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            // Sem toast (janela sobre outro app), a troca em si já aconteceu.
+        }
+    }
+
     private fun abrirApp() {
         val base = app ?: return
         try {
@@ -716,6 +763,7 @@ private class NucleoView(contexto: Context) : View(contexto) {
 
     private val densidade = resources.displayMetrics.density
     private val malha = malhaGeodesica()
+    private val malhaCasca = malhaCascaAngular()
     private val tintaAresta = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tintaAnel = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tintaHalo = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -731,7 +779,14 @@ private class NucleoView(contexto: Context) : View(contexto) {
     private var suspenso = false
     private var economico = false
     private var humor = HumorNucleo.ESPERA
-    private val corAtual = HumorNucleo.cor(HumorNucleo.ESPERA)
+
+    /**
+     * Persona em vigor. É relida uma vez por segundo, não a cada quadro: a
+     * preferência vem do disco e o desenho roda a 60 por segundo.
+     */
+    private var ultron = JarvisTema.ehUltron(context)
+    private var ultimoTemaMs = 0L
+    private val corAtual = JarvisTema.corHumor(ultron, HumorNucleo.ESPERA)
     private var tempoAcumulado = 0f
     private var ultimoQuadroEconomico = 0L
     private var quadrosNormal = 0L
@@ -824,6 +879,13 @@ private class NucleoView(contexto: Context) : View(contexto) {
     }
 
     /** Cancela um teletransporte no meio e devolve o tamanho normal. */
+    /** Relê a persona agora (o menu acabou de trocá-la) e redesenha. */
+    fun recarregarTema() {
+        ultimoTemaMs = 0L
+        ultron = JarvisTema.ehUltron(context)
+        if (!pausado) postInvalidateOnAnimation()
+    }
+
     fun reiniciarAnimacao() {
         animate().cancel()
         alpha = 1f
@@ -833,6 +895,10 @@ private class NucleoView(contexto: Context) : View(contexto) {
 
     override fun onDraw(canvas: Canvas) {
         val agora = SystemClock.uptimeMillis()
+        if (agora - ultimoTemaMs > 1_000L) {
+            ultimoTemaMs = agora
+            ultron = JarvisTema.ehUltron(context)
+        }
         if (suspenso) {
             ultimoQuadro = agora
             return
@@ -867,20 +933,22 @@ private class NucleoView(contexto: Context) : View(contexto) {
         }
 
         // A cor caminha até a do estado em vez de saltar: parece respiração.
-        val alvo = HumorNucleo.cor(humor)
+        // O tema escolhe a paleta: azul no JARVIS, vermelho no ULTRON.
+        val alvo = JarvisTema.corHumor(ultron, humor)
         if (!pausado) {
             val passo = (delta * 6f).coerceIn(0f, 1f)
             for (canal in 0..2) {
                 corAtual[canal] += (alvo[canal] - corAtual[canal]) * passo
             }
         }
-        val ritmo = HumorNucleo.giro(humor)
-        val respiro = HumorNucleo.respiro(humor)
+        val cadencia = DesenhoNucleo.cadencia(ultron, humor)
+        val ritmo = cadencia.giro
+        val respiro = cadencia.respiro
 
         val tempo = tempoAcumulado
         val raio = min(width, height) * 0.30f
         val centroX = width / 2f
-        val amplitude = if (humor == HumorNucleo.FALANDO) 5f else 3f
+        val amplitude = cadencia.amplitude
         val centroY =
             height / 2f + sin(tempo * 1.6f * respiro) * amplitude * densidade
 
@@ -888,11 +956,23 @@ private class NucleoView(contexto: Context) : View(contexto) {
             canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), 210)
         }
         desenharHalo(canvas, centroX, centroY, raio)
-        desenharEsfera(canvas, centroX, centroY, raio, tempo, ritmo)
-        desenharAneis(canvas, centroX, centroY, raio, tempo, ritmo)
+        if (ultron) {
+            desenharCasca(canvas, centroX, centroY, raio, tempo, ritmo)
+            desenharAneisPartidos(canvas, centroX, centroY, raio, tempo, ritmo)
+            desenharNucleoInterno(canvas, centroX, centroY, raio, tempo, ritmo)
+        } else {
+            desenharEsfera(canvas, centroX, centroY, raio, tempo, ritmo)
+            desenharAneis(canvas, centroX, centroY, raio, tempo, ritmo)
+        }
         desenharRitmo(canvas, centroX, centroY, raio, tempo, respiro)
-        desenharParticulas(canvas, centroX, centroY, raio, tempo, ritmo)
+        val particulas = when {
+            !ultron -> DesenhoNucleo.PARTICULAS_JARVIS
+            economico -> DesenhoNucleo.PARTICULAS_ULTRON_ECONOMICO
+            else -> DesenhoNucleo.PARTICULAS_ULTRON
+        }
+        desenharParticulas(canvas, centroX, centroY, raio, tempo, ritmo, particulas)
         desenharClarao(canvas, centroX, centroY, raio)
+        if (ultron) desenharClaraoUltron(canvas, centroX, centroY, raio, tempo)
         if (economico) canvas.restore()
 
         if (!pausado) postInvalidateOnAnimation()
@@ -1056,9 +1136,10 @@ private class NucleoView(contexto: Context) : View(contexto) {
         raio: Float,
         tempo: Float,
         ritmo: Float,
+        quantas: Int,
     ) {
         tintaParticula.color = tom(190, 80)
-        for (indice in 0 until 14) {
+        for (indice in 0 until quantas) {
             val fase = indice * 0.449f
             val orbita = 0.65f + (indice % 5) * 0.12f
             val angulo = tempo * (0.5f + indice % 3 * 0.22f) * ritmo + fase
@@ -1066,6 +1147,192 @@ private class NucleoView(contexto: Context) : View(contexto) {
             val y = cy + sin(angulo * 1.3f) * raio * orbita * 0.62f
             val tamanho = if (indice % 3 == 0) 1.9f else 1.2f
             canvas.drawCircle(x, y, tamanho * densidade, tintaParticula)
+        }
+    }
+
+    /**
+     * Casca angular do ULTRON: duas pirâmides encaixadas (oito pontas) com um
+     * octaedro dentro. É outra geometria, não a esfera geodésica repintada.
+     */
+    private fun desenharCasca(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        raio: Float,
+        tempo: Float,
+        ritmo: Float,
+    ) {
+        val giro = tempo * 0.7f * ritmo
+        val inclinacao = 0.42f + sin(tempo * 0.38f * ritmo) * 0.10f
+        val cosG = cos(giro)
+        val sinG = sin(giro)
+        val cosI = cos(inclinacao)
+        val sinI = sin(inclinacao)
+        val camera = raio * 3.2f
+        val pontos = FloatArray(malhaCasca.pontos.size)
+        val profundidade = FloatArray(malhaCasca.pontos.size / 3)
+        for (i in 0 until malhaCasca.pontos.size / 3) {
+            val x = malhaCasca.pontos[i * 3].toDouble()
+            val y = malhaCasca.pontos[i * 3 + 1].toDouble()
+            val z = malhaCasca.pontos[i * 3 + 2].toDouble()
+            val x1 = x * cosG + z * sinG
+            val z1 = -x * sinG + z * cosG
+            val y1 = y * cosI - z1 * sinI
+            val z2 = y * sinI + z1 * cosI
+            val perspectiva = camera / (camera + z2 * raio)
+            pontos[i * 3] = cx + (x1 * raio * perspectiva).toFloat()
+            pontos[i * 3 + 1] = cy - (y1 * raio * perspectiva).toFloat()
+            profundidade[i] = z2.toFloat()
+        }
+
+        val arestas = malhaCasca.arestas
+        var i = 0
+        while (i < arestas.size) {
+            val a = arestas[i]
+            val b = arestas[i + 1]
+            val frente = ((-(profundidade[a] + profundidade[b]) / 2f) + 1f) / 2f
+            val opacidade = (44 + frente.coerceIn(0f, 1f) * 168f).toInt()
+            tintaAresta.color = tom(opacidade)
+            tintaAresta.strokeWidth =
+                (0.6f + frente.coerceIn(0f, 1f) * 2.2f) * densidade
+            canvas.drawLine(
+                pontos[a * 3], pontos[a * 3 + 1],
+                pontos[b * 3], pontos[b * 3 + 1],
+                tintaAresta,
+            )
+            i += 2
+        }
+
+        // Hastes das pontas, com nó aceso na extremidade.
+        tintaParticula.color = tom(210, 60)
+        for (indice in 0 until DesenhoNucleo.PONTAS_CASCA) {
+            val frente = ((-profundidade[indice]) + 1f) / 2f
+            val px = pontos[indice * 3]
+            val py = pontos[indice * 3 + 1]
+            val bx = cx + (px - cx) * 0.62f
+            val by = cy + (py - cy) * 0.62f
+            tintaAresta.color = tom((70 + frente * 120f).toInt())
+            tintaAresta.strokeWidth = 1.4f * densidade
+            canvas.drawLine(bx, by, px, py, tintaAresta)
+            canvas.drawCircle(
+                px, py,
+                (1.4f + frente * 1.8f) * densidade,
+                tintaParticula,
+            )
+        }
+    }
+
+    /** Anéis partidos: arcos em três raios, girando em sentidos diferentes. */
+    private fun desenharAneisPartidos(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        raio: Float,
+        tempo: Float,
+        ritmo: Float,
+    ) {
+        val fragmentos = if (economico)
+            DesenhoNucleo.FRAGMENTOS_ULTRON_ECONOMICO
+        else DesenhoNucleo.FRAGMENTOS_ULTRON
+        if (fragmentos <= 0) return
+        val passo = 360f / fragmentos
+        tintaAnel.strokeWidth = 1.2f * densidade
+        for (indice in 0 until fragmentos) {
+            val camada = indice % 3
+            val sentido = if (indice % 2 == 0) 1f else -1f
+            tintaAnel.color = tom(96 + camada * 28)
+            canvas.save()
+            canvas.rotate(
+                (tempo * 34f * ritmo * sentido * (0.4f + 0.2f * camada)) % 360f +
+                    indice * passo * 0.5f,
+                cx,
+                cy,
+            )
+            val largura = raio * (0.80f + camada * 0.16f)
+            val altura = largura * (0.86f - camada * 0.14f)
+            oval.set(cx - largura, cy - altura, cx + largura, cy + altura)
+            canvas.drawArc(oval, indice * passo, passo * 0.62f, false, tintaAnel)
+            canvas.restore()
+        }
+    }
+
+    /** Núcleo interno do ULTRON: massa pulsando e dois hexágonos contrários. */
+    private fun desenharNucleoInterno(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        raio: Float,
+        tempo: Float,
+        ritmo: Float,
+    ) {
+        val pulso = 0.5f + 0.5f * sin(tempo * 2.2f * ritmo)
+        val nucleo = raio * (0.26f + 0.04f * pulso)
+        tintaNucleo.shader = RadialGradient(
+            cx, cy, nucleo * 1.9f,
+            intArrayOf(
+                tom((76 + (pulso * 46f).toInt())),
+                tom(18),
+                Color.TRANSPARENT,
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, nucleo * 1.9f, tintaNucleo)
+
+        tintaNucleo.shader = RadialGradient(
+            cx, cy, nucleo,
+            intArrayOf(
+                Color.WHITE,
+                tom(235),
+                tom(60),
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, nucleo, tintaNucleo)
+
+        tintaAnel.color = tom(120)
+        tintaAnel.strokeWidth = 1f * densidade
+        for (volta in 0..1) {
+            val lado = raio * (0.46f + volta * 0.10f)
+            val giro = tempo * ritmo * (if (volta == 0) 0.9f else -0.7f)
+            val caminho = Path()
+            for (i in 0..5) {
+                val angulo = giro + i * PI.toFloat() / 3f
+                val x = cx + cos(angulo) * lado
+                val y = cy + sin(angulo) * lado * 0.92f
+                if (i == 0) caminho.moveTo(x, y) else caminho.lineTo(x, y)
+            }
+            caminho.close()
+            canvas.drawPath(caminho, tintaAnel)
+        }
+    }
+
+    /** Clarões curtos do ULTRON; no modo econômico não são desenhados. */
+    private fun desenharClaraoUltron(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        raio: Float,
+        tempo: Float,
+    ) {
+        if (economico) return
+        val ciclo = (tempo / 2.6f) % 1f
+        if (ciclo > 0.22f) return
+        val fase = ciclo / 0.22f
+        tintaClarao.color = tom(((1f - fase) * 88f).toInt(), 70)
+        tintaClarao.strokeWidth = (1.6f * (1f - fase) + 0.4f) * densidade
+        canvas.drawCircle(cx, cy, raio * (1.02f + fase * 0.58f), tintaClarao)
+        tintaParticula.color = tom(((1f - fase) * 108f).toInt(), 50)
+        for (indice in 0..5) {
+            val angulo = indice * PI.toFloat() / 3f + tempo * 0.4f
+            val r1 = raio * (1.08f + fase * 0.34f)
+            val r2 = r1 + raio * 0.10f * (1f - fase)
+            canvas.drawLine(
+                cx + cos(angulo) * r1, cy + sin(angulo) * r1,
+                cx + cos(angulo) * r2, cy + sin(angulo) * r2,
+                tintaParticula,
+            )
         }
     }
 
@@ -1152,20 +1419,47 @@ internal object HumorNucleo {
     }
 
     /** Quanto mais pensa, mais rápido gira; ouvindo, gira devagar e atento. */
-    fun giro(estado: String): Float = when (estado) {
-        OUVINDO -> 0.85f
-        PENSANDO -> 2.1f
-        FALANDO -> 1.3f
-        else -> 1f
-    }
+    fun giro(estado: String): Float = DesenhoNucleo.cadencia(false, estado).giro
 
     /** Frequência da respiração; falando, acompanha o ritmo da boca. */
-    fun respiro(estado: String): Float = when (estado) {
-        OUVINDO -> 1.5f
-        PENSANDO -> 2.2f
-        FALANDO -> 5.2f
-        else -> 1f
-    }
+    fun respiro(estado: String): Float = DesenhoNucleo.cadencia(false, estado).respiro
+}
+
+/**
+ * Cadência e geometria de cada estilo de núcleo, com os MESMOS números de
+ * `flutter_app/lib/core/nucleo_visual.dart`. O JARVIS gira e respira como
+ * sempre; o ULTRON gira mais rápido em todos os humores, respira diferente e
+ * usa amplitude maior. O contrato do bloco 150 confere a paridade.
+ */
+internal object DesenhoNucleo {
+    const val PARTICULAS_JARVIS = 14
+    const val PARTICULAS_ULTRON = 26
+    const val PARTICULAS_ULTRON_ECONOMICO = 10
+    const val FRAGMENTOS_ULTRON = 7
+    const val FRAGMENTOS_ULTRON_ECONOMICO = 5
+    const val PONTAS_CASCA = 8
+    const val VERTICES_CASCA = 14
+    const val ARESTAS_CASCA = 32
+
+    /** Giro, respiro e amplitude do desenho. */
+    data class Cadencia(val giro: Float, val respiro: Float, val amplitude: Float)
+
+    private val JARVIS = mapOf(
+        HumorNucleo.ESPERA to Cadencia(1f, 1f, 3f),
+        HumorNucleo.OUVINDO to Cadencia(0.85f, 1.5f, 3f),
+        HumorNucleo.PENSANDO to Cadencia(2.1f, 2.2f, 3f),
+        HumorNucleo.FALANDO to Cadencia(1.3f, 5.2f, 5f),
+    )
+
+    private val ULTRON = mapOf(
+        HumorNucleo.ESPERA to Cadencia(1.35f, 1.7f, 4f),
+        HumorNucleo.OUVINDO to Cadencia(1.6f, 1.9f, 4f),
+        HumorNucleo.PENSANDO to Cadencia(3.1f, 2.6f, 4f),
+        HumorNucleo.FALANDO to Cadencia(2.2f, 5.8f, 6.5f),
+    )
+
+    fun cadencia(ultron: Boolean, humor: String): Cadencia =
+        (if (ultron) ULTRON else JARVIS)[humor] ?: (if (ultron) ULTRON else JARVIS).getValue(HumorNucleo.ESPERA)
 }
 
 /**
@@ -1202,6 +1496,87 @@ internal object PosicaoMenu {
         )
         return Ponto(x, y, cabeDireita)
     }
+}
+
+/**
+ * Casca angular do ULTRON, igual à de `core/nucleo_visual.dart`: 8 pontas
+ * (cantos de um cubo) em dois tetraedros, um octaedro interno de 6 vértices e
+ * uma haste por ponta. 14 vértices e 32 arestas — bem diferente da esfera
+ * geodésica de 42 e 120.
+ */
+private fun malhaCascaAngular(): Malha {
+    val raiz3 = sqrt(3.0)
+    val pontas = mutableListOf<DoubleArray>()
+    for (sx in listOf(-1.0, 1.0)) {
+        for (sy in listOf(-1.0, 1.0)) {
+            for (sz in listOf(-1.0, 1.0)) {
+                pontas.add(doubleArrayOf(sx / raiz3, sy / raiz3, sz / raiz3))
+            }
+        }
+    }
+    // A ordem das pontas acompanha a do Dart: (-1,-1,-1), (-1,-1,1),
+    // (-1,1,-1), (-1,1,1), (1,-1,-1), (1,-1,1), (1,1,-1), (1,1,1).
+    val interno = 0.62
+    val octaedro = listOf(
+        doubleArrayOf(interno, 0.0, 0.0),
+        doubleArrayOf(-interno, 0.0, 0.0),
+        doubleArrayOf(0.0, interno, 0.0),
+        doubleArrayOf(0.0, -interno, 0.0),
+        doubleArrayOf(0.0, 0.0, interno),
+        doubleArrayOf(0.0, 0.0, -interno),
+    )
+    val vertices = (pontas + octaedro).toMutableList()
+
+    val arestas = LinkedHashSet<Long>()
+    fun ligar(a: Int, b: Int) {
+        val menor = min(a, b)
+        val maior = max(a, b)
+        arestas.add((menor.toLong() shl 32) or maior.toLong())
+    }
+
+    val tetraA = intArrayOf(0, 3, 5, 6)
+    val tetraB = intArrayOf(1, 2, 4, 7)
+    for (tetra in listOf(tetraA, tetraB)) {
+        for (i in tetra.indices) {
+            for (j in i + 1 until tetra.size) ligar(tetra[i], tetra[j])
+        }
+    }
+    val opostos = setOf(8 to 9, 10 to 11, 12 to 13)
+    for (i in octaedro.indices) {
+        for (j in i + 1 until octaedro.size) {
+            if ((8 + i to 8 + j) in opostos) continue
+            ligar(8 + i, 8 + j)
+        }
+    }
+    for (i in pontas.indices) {
+        var melhor = 0
+        var menorDistancia = Double.MAX_VALUE
+        for (j in octaedro.indices) {
+            val dx = pontas[i][0] - octaedro[j][0]
+            val dy = pontas[i][1] - octaedro[j][1]
+            val dz = pontas[i][2] - octaedro[j][2]
+            val distancia = dx * dx + dy * dy + dz * dz
+            if (distancia < menorDistancia) {
+                menorDistancia = distancia
+                melhor = j
+            }
+        }
+        ligar(i, 8 + melhor)
+    }
+
+    val pontos = FloatArray(vertices.size * 3)
+    for (i in vertices.indices) {
+        pontos[i * 3] = vertices[i][0].toFloat()
+        pontos[i * 3 + 1] = vertices[i][1].toFloat()
+        pontos[i * 3 + 2] = vertices[i][2].toFloat()
+    }
+    val saida = IntArray(arestas.size * 2)
+    var posicao = 0
+    for (codigo in arestas) {
+        saida[posicao++] = (codigo ushr 32).toInt()
+        saida[posicao++] = codigo.toInt()
+    }
+    return Malha(pontos, saida)
 }
 
 private class Malha(val pontos: FloatArray, val arestas: IntArray)

@@ -75,7 +75,7 @@ class _AvatarPageState extends State<AvatarPage>
             const Text('Um busto, girado por você',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            const Text(
+            Text(
               'Geometria, perspectiva, luz e expressões são calculadas neste '
               'aparelho. Arraste para os lados para girar, dê dois toques para '
               'centralizar e escolha um estado para ver a reação.',
@@ -117,15 +117,15 @@ class _AvatarPageState extends State<AvatarPage>
             ListTile(
               key: const ValueKey('avatar-nucleo-flutuante'),
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.blur_on_rounded, color: cyan),
+              leading: Icon(Icons.blur_on_rounded, color: cyan),
               title: const Text('Núcleo flutuante',
                   style: TextStyle(fontSize: 14)),
-              subtitle: const Text(
+              subtitle: Text(
                 'Um núcleo 3D pequeno que se move e se teletransporta por cima '
                 'dos outros apps.',
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
-              trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+              trailing: Icon(Icons.chevron_right_rounded, color: muted),
               onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const NucleoPage())),
             ),
@@ -178,7 +178,7 @@ class _AvatarPageState extends State<AvatarPage>
               contentPadding: EdgeInsets.zero,
               title:
                   const Text('Girar sozinho', style: TextStyle(fontSize: 12.5)),
-              subtitle: const Text(
+              subtitle: Text(
                 'Um balanço lento em volta do busto. Desligado, o avatar só '
                 'gira com o dedo.',
                 style: TextStyle(color: muted, fontSize: 10.5),
@@ -195,7 +195,7 @@ class _AvatarPageState extends State<AvatarPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('O QUE ESTE AVATAR É',
+                  Text('O QUE ESTE AVATAR É',
                       style: TextStyle(
                           fontSize: 9.5,
                           letterSpacing: 1.3,
@@ -208,14 +208,14 @@ class _AvatarPageState extends State<AvatarPage>
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.info_outline_rounded,
+                          Icon(Icons.info_outline_rounded,
                               size: 13, color: muted),
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
                               linha,
                               key: const ValueKey('avatar-limite'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: muted, fontSize: 10.5, height: 1.45),
                             ),
                           ),

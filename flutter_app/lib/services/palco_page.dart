@@ -187,7 +187,7 @@ class _PalcoPageState extends State<PalcoPage> {
             'Peça uma imagem, um vídeo ou uma notícia. A pesquisa acontece '
             'agora, sem chave: imagens da Wikimedia Commons, notícias do '
             'Google Notícias e vídeos do Dailymotion.',
-            style: const TextStyle(color: muted, height: 1.5, fontSize: 11.5),
+            style: TextStyle(color: muted, height: 1.5, fontSize: 11.5),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -237,7 +237,7 @@ class _PalcoPageState extends State<PalcoPage> {
           if (carregando && ultimoPedido != null) ...[
             const SizedBox(height: 8),
             Text(descricaoDoPedido(ultimoPedido!),
-                style: const TextStyle(color: muted, fontSize: 11)),
+                style: TextStyle(color: muted, fontSize: 11)),
           ],
           if (erro != null) ...[
             const SizedBox(height: 12),
@@ -253,7 +253,7 @@ class _PalcoPageState extends State<PalcoPage> {
             const SizedBox(height: 10),
             Text(aviso!,
                 key: const ValueKey('palco-aviso'),
-                style: const TextStyle(color: cyan, fontSize: 11)),
+                style: TextStyle(color: cyan, fontSize: 11)),
           ],
           if (item != null) ...[
             const SizedBox(height: 14),
@@ -266,12 +266,12 @@ class _PalcoPageState extends State<PalcoPage> {
             const SizedBox(height: 4),
             Text(
               [item.fonte, item.detalhe].where((t) => t.isNotEmpty).join(' · '),
-              style: const TextStyle(color: cyan, fontSize: 10.5),
+              style: TextStyle(color: cyan, fontSize: 10.5),
             ),
             if (item.resumo.isNotEmpty) ...[
               const SizedBox(height: 7),
               Text(item.resumo,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: muted, fontSize: 11.5, height: 1.5)),
             ],
             const SizedBox(height: 10),
@@ -298,16 +298,16 @@ class _PalcoPageState extends State<PalcoPage> {
             const SizedBox(height: 8),
             Text(item.url,
                 key: const ValueKey('palco-url'),
-                style: const TextStyle(color: muted, fontSize: 10)),
+                style: TextStyle(color: muted, fontSize: 10)),
             Text(item.tipo.comoExibe,
                 style:
-                    const TextStyle(color: muted, fontSize: 10, height: 1.4)),
+                    TextStyle(color: muted, fontSize: 10, height: 1.4)),
             if (itens.length > 1) ...[
               const SizedBox(height: 14),
               Row(
                 children: [
                   Text('${atual + 1} de ${itens.length}',
-                      style: const TextStyle(color: muted, fontSize: 11)),
+                      style: TextStyle(color: muted, fontSize: 11)),
                   const Spacer(),
                   TextButton.icon(
                     key: const ValueKey('palco-anterior'),
@@ -341,7 +341,7 @@ class _PalcoPageState extends State<PalcoPage> {
                       [itens[i].fonte, itens[i].detalhe]
                           .where((t) => t.isNotEmpty)
                           .join(' · '),
-                      style: const TextStyle(color: muted, fontSize: 9.5)),
+                      style: TextStyle(color: muted, fontSize: 9.5)),
                   onTap: () => _selecionar(i),
                 ),
             ],
@@ -351,7 +351,7 @@ class _PalcoPageState extends State<PalcoPage> {
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
                 color: panel, borderRadius: BorderRadius.circular(14)),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Limites do palco',
@@ -507,7 +507,7 @@ class _Cartao extends StatelessWidget {
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 3),
                   Text(texto,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: muted, fontSize: 10.5, height: 1.45)),
                 ],
               ),

@@ -139,7 +139,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     color: cyan,
                     fontSize: 9,
                     letterSpacing: 1.4,
@@ -153,7 +153,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
   List<Widget> _cartaoRelease() {
     final r = release;
     if (r == null) {
-      return const [
+      return [
         Text(
             'Nada foi consultado ainda. O app só fala com o GitHub quando você toca em procurar.',
             style: TextStyle(fontSize: 11, color: muted, height: 1.45)),
@@ -170,7 +170,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
         Text(
             'Publicado: ${r.versao.isEmpty ? '—' : r.versao} · '
             'instalado: ${r.versaoInstalada.isEmpty ? '—' : r.versaoInstalada}',
-            style: const TextStyle(fontSize: 10, color: muted)),
+            style: TextStyle(fontSize: 10, color: muted)),
       ];
     }
     return [
@@ -181,7 +181,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
       ),
       const SizedBox(height: 6),
       Text('${r.nomeArquivo} · $_tamanho',
-          style: const TextStyle(fontSize: 10, color: muted)),
+          style: TextStyle(fontSize: 10, color: muted)),
       const SizedBox(height: 8),
       Text(
         r.temDigestoPublicado
@@ -219,13 +219,13 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
                 estado.pacote.isEmpty
                     ? 'Pacote não informado por esta plataforma.'
                     : estado.pacote,
-                style: const TextStyle(fontSize: 10, color: muted)),
+                style: TextStyle(fontSize: 10, color: muted)),
             const SizedBox(height: 8),
             Text(
               estado.instaladorAutorizado
                   ? 'O Android já autoriza este app a abrir o instalador de APK.'
                   : 'O Android ainda não autorizou instalar por esta origem: a tela de permissão abre no primeiro Instalar.',
-              style: const TextStyle(fontSize: 10.5, color: muted, height: 1.4),
+              style: TextStyle(fontSize: 10.5, color: muted, height: 1.4),
             ),
           ]),
           _cartao('RELEASE PUBLICADO', [
@@ -257,7 +257,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
                 ),
                 const SizedBox(height: 6),
                 Text('$pct% recebido',
-                    style: const TextStyle(fontSize: 10, color: muted)),
+                    style: TextStyle(fontSize: 10, color: muted)),
                 const SizedBox(height: 8),
               ],
               FilledButton.icon(
@@ -272,12 +272,12 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
                 'O download vai para a pasta privada do app e o SHA-256 é '
                 'calculado durante a cópia. Arquivo com digesto diferente do '
                 'publicado é apagado, não oferecido para instalar.',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5, color: muted, height: 1.45),
               ),
               if (baixado != null) ...[
                 const SizedBox(height: 10),
-                const Text('SHA-256 DO ARQUIVO BAIXADO',
+                Text('SHA-256 DO ARQUIVO BAIXADO',
                     style: TextStyle(
                         fontSize: 9,
                         letterSpacing: 1.1,
@@ -348,7 +348,7 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
               child: Text(erro!,
                   style: const TextStyle(fontSize: 11.5, height: 1.45)),
             ),
-          const Text(
+          Text(
             'Limites reais: a atualização só instala por cima se o APK vier '
             'assinado com a mesma chave do instalado; o APK da esteira é arm64. '
             'O Android sempre pede confirmação — não há instalação silenciosa, '

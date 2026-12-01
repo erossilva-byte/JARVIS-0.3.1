@@ -138,7 +138,7 @@ class _GestosPageState extends State<GestosPage> {
                     semSensor
                         ? 'Sem acelerômetro neste aparelho.'
                         : 'Para a fala na hora; a resposta escrita continua.',
-                    style: const TextStyle(fontSize: 10, color: muted),
+                    style: TextStyle(fontSize: 10, color: muted),
                   ),
                   ),
                 ),
@@ -162,7 +162,7 @@ class _GestosPageState extends State<GestosPage> {
                           _aplicar(() => servico.definirModoNoturno(ativo)),
                   title: const Text('Brilho baixo e voz mais suave',
                       style: TextStyle(fontSize: 12)),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'Vale só na janela do JARVIS; a voz sai em 45% do volume.',
                     style: TextStyle(fontSize: 10, color: muted),
                   ),
@@ -201,7 +201,7 @@ class _GestosPageState extends State<GestosPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('· $limite',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5, color: muted, height: 1.4)),
                   ),
               ],
@@ -224,7 +224,7 @@ class _GestosPageState extends State<GestosPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

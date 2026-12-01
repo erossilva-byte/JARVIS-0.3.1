@@ -444,7 +444,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
                                               : 'Pasta do Obsidian conectada · permissão guardada pelo sistema',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: muted),
+                          style: TextStyle(fontSize: 10, color: muted),
                         ),
                       ],
                     ),
@@ -493,7 +493,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
             return Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
               child: Text('${notas.length} nota(s) · mais recentes primeiro',
-                  style: const TextStyle(color: muted, fontSize: 11)),
+                  style: TextStyle(color: muted, fontSize: 11)),
             );
           }
           return _cartao(notas[indice - 1], colors, motivo: null);

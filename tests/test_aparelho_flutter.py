@@ -16,13 +16,23 @@ SERVICO = APP / "lib" / "services" / "aparelho_service.dart"
 PAGINA = APP / "lib" / "services" / "aparelho_page.dart"
 PAGES = APP / "lib" / "pages.dart"
 HOME = APP / "lib" / "home_screen.dart"
-KOTLIN = (APP / "android" / "app" / "src" / "main" / "kotlin" / "com" /
-          "jarvis" / "nova" / "JarvisAparelho.kt")
-LISTENER = (APP / "android" / "app" / "src" / "main" / "kotlin" / "com" /
-            "jarvis" / "nova" / "JarvisNotificacaoListener.kt")
-MAIN = (APP / "android" / "app" / "src" / "main" / "kotlin" / "com" /
-        "jarvis" / "nova" / "MainActivity.kt")
-MANIFEST = APP / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+ANDROID = APP / "android"
+_KOTLIN_GERADO = ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
+# Num checkout sem `flutter create` a pasta gerada não existe: os fontes em
+# flutter_app/android são exatamente os que o build copia.
+KOTLIN = (_KOTLIN_GERADO if _KOTLIN_GERADO.is_dir() else ANDROID) / "JarvisAparelho.kt"
+LISTENER = (_KOTLIN_GERADO if _KOTLIN_GERADO.is_dir()
+            else ANDROID) / "JarvisNotificacaoListener.kt"
+MAIN = (_KOTLIN_GERADO if _KOTLIN_GERADO.is_dir() else ANDROID) / "MainActivity.kt"
+_MANIFESTO_GERADO = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
+# Sem `flutter create` o manifesto também só existe no build: ele é escrito por
+# patch_manifest.py (raiz) e pelos preparos do Flutter. Conferir os geradores é o
+# mesmo contrato, sem depender da árvore gerada.
+MANIFESTOS = (
+    [_MANIFESTO_GERADO]
+    if _MANIFESTO_GERADO.is_file()
+    else [RAIZ / "patch_manifest.py", APP / "tool" / "prepare_android_sistema.py"]
+)
 TESTE_PURO = APP / "tool" / "aparelho_test.dart"
 TESTE_TELA = APP / "test" / "aparelho_page_test.dart"
 CHANGELOG = RAIZ / "CHANGELOG.md"
@@ -36,7 +46,7 @@ RELATORIO_SPOTIFY = (RAIZ / "docs" / "relatorios" /
 def problemas() -> list[str]:
     falhas: list[str] = []
     for caminho in (CORE, SERVICO, PAGINA, PAGES, HOME, KOTLIN, LISTENER, MAIN,
-                    MANIFEST, TESTE_PURO, TESTE_TELA, CHANGELOG, INVENTARIO,
+                    *MANIFESTOS, TESTE_PURO, TESTE_TELA, CHANGELOG, INVENTARIO,
                     RELATORIO, RELATORIO_SPOTIFY):
         if not caminho.is_file():
             return [f"{caminho.name} não encontrado"]
@@ -49,7 +59,7 @@ def problemas() -> list[str]:
     kotlin = KOTLIN.read_text(encoding="utf-8")
     listener = LISTENER.read_text(encoding="utf-8")
     main = MAIN.read_text(encoding="utf-8")
-    manifest = MANIFEST.read_text(encoding="utf-8")
+    manifest = "\n".join(c.read_text(encoding="utf-8") for c in MANIFESTOS)
     teste_puro = TESTE_PURO.read_text(encoding="utf-8")
     teste_tela = TESTE_TELA.read_text(encoding="utf-8")
     changelog = CHANGELOG.read_text(encoding="utf-8")
@@ -115,10 +125,14 @@ def problemas() -> list[str]:
         falhas.append("MainActivity não registra o canal do aparelho")
 
     # 5. Permissões declaradas no manifesto.
-    for permissao in ("READ_CONTACTS", "CALL_PHONE", "SEND_SMS",
+    for permissao in ("READ_CONTACTS", "CALL_PHONE",
                       "BIND_NOTIFICATION_LISTENER_SERVICE"):
         if permissao not in manifest:
             falhas.append(f"manifesto sem {permissao}")
+    # SMS não sai pelo JARVIS: o manifesto não pede SEND_SMS de propósito (o
+    # caminho de envio só deixa o texto pronto). Ver LEIA-ME.md e CHANGELOG.
+    if "SEND_SMS" in manifest:
+        falhas.append("manifesto pede SEND_SMS, que fica fora de propósito")
 
     # 6. Testes e documentação.
     if teste_puro.count("ok(") < 18:

@@ -19,6 +19,22 @@ object JarvisTimbre {
 
     const val PADRAO = "grave"
 
+    /**
+     * Voz local do ULTRON: tom mais grave e ritmo próprio, aplicado só com a
+     * persona ULTRON ativa.
+     *
+     * São os mesmos valores de `pitchUltronLocal` e `velocidadeUltronLocal` em
+     * `core/persona.dart`; o contrato do bloco confere a paridade. Não é um
+     * perfil da lista: a tela de timbre continua sendo do JARVIS.
+     */
+    const val PERSONA_ULTRON = "ultron"
+    const val ULTRON_PITCH = 0.55f
+    const val ULTRON_VELOCIDADE = 1.02f
+
+    /** Preferências do Flutter: é onde a persona ativa fica gravada. */
+    private const val PREFS_FLUTTER = "FlutterSharedPreferences"
+    private const val CHAVE_PERSONA = "flutter.jarvis.persona.ativa"
+
     data class Perfil(
         val id: String,
         val nome: String,
@@ -36,8 +52,39 @@ object JarvisTimbre {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Perfil do ULTRON, para a voz local dele não soar como o JARVIS. */
+    fun perfilUltron(): Perfil =
+        Perfil(PERSONA_ULTRON, "ULTRON", ULTRON_PITCH, ULTRON_VELOCIDADE)
+
+    /**
+     * Persona ativa gravada pelo app (`jarvis.persona.ativa`).
+     *
+     * O serviço de segundo plano fala sem o Flutter de pé: sem esta leitura, o
+     * ULTRON responderia no timbre do JARVIS quando o app estivesse fechado.
+     * Valor ausente ou ilegível vira JARVIS — nunca começar em ULTRON.
+     */
+    fun personaAtiva(context: Context): String = try {
+        val salvo = context
+            .getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+            .getString(CHAVE_PERSONA, "")
+            .orEmpty()
+            .trim()
+            .lowercase()
+        if (salvo == PERSONA_ULTRON) PERSONA_ULTRON else "jarvis"
+    } catch (_: Exception) {
+        "jarvis"
+    }
+
     fun perfil(id: String?): Perfil =
         PERFIS.firstOrNull { it.id == id?.trim()?.lowercase() } ?: PERFIS.first()
+
+    /** Perfil de uma persona: o ULTRON tem timbre próprio, o JARVIS o escolhido. */
+    fun perfilDaPersona(context: Context, persona: String?): Perfil =
+        if (persona?.trim()?.lowercase() == PERSONA_ULTRON) {
+            perfilUltron()
+        } else {
+            perfil(id(context))
+        }
 
     /** Perfil gravado no aparelho (padrão quando nunca escolheram). */
     fun id(context: Context): String =

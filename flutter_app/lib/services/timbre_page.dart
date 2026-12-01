@@ -164,7 +164,7 @@ class _TimbrePageState extends State<TimbrePage> {
                         '${perfil.velocidade.toStringAsFixed(2)} — '
                         '${perfil.descricao}',
                         style:
-                            const TextStyle(fontSize: 10, color: muted),
+                            TextStyle(fontSize: 10, color: muted),
                       ),
                     ),
                   ),
@@ -180,7 +180,7 @@ class _TimbrePageState extends State<TimbrePage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('· $limite',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5, color: muted, height: 1.4)),
                   ),
               ],
@@ -203,7 +203,7 @@ class _TimbrePageState extends State<TimbrePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

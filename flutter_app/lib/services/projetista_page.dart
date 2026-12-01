@@ -46,7 +46,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
             const Text('Do texto ao esquema',
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            const Text(
+            Text(
                 'Diga tensão, carga e o que deve acontecer. O JARVIS monta o '
                 'circuito e roda a simulação antes de entregar; se não fechar, '
                 'ele diz o motivo em vez de desenhar errado.',
@@ -83,9 +83,9 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                   child: ListTile(
                     dense: true,
                     title: Text(exemplo,
-                        style: const TextStyle(fontSize: 11.5, color: muted)),
+                        style: TextStyle(fontSize: 11.5, color: muted)),
                     trailing:
-                        const Icon(Icons.north_west_rounded, size: 16, color: cyan),
+                        Icon(Icons.north_west_rounded, size: 16, color: cyan),
                     onTap: () {
                       setState(() {
                         campo.text = exemplo;
@@ -96,7 +96,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                 ),
               ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
                 'Limites: o simulador é de corrente contínua; trifásico, '
                 'transistor, CI e o .cad nativo do CADeSIMU não são montados '
                 'aqui.',
@@ -127,7 +127,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Text(projeto.motivo,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: muted, fontSize: 11, height: 1.45)),
                 ])),
           ]),
@@ -149,23 +149,23 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Text(projeto.explicacao,
-              style: const TextStyle(color: muted, fontSize: 11.5, height: 1.45)),
+              style: TextStyle(color: muted, fontSize: 11.5, height: 1.45)),
           const SizedBox(height: 8),
           Text(
               '${circuito.elementos.length} trecho(s) · '
               '${simulado.calculado ? 'simulação fechada' : 'simulação falhou'} · '
               '${formatarNumero(simulado.potenciaTotal)} W no total',
               key: const ValueKey('projetista-simulacao'),
-              style: const TextStyle(color: cyan, fontSize: 11)),
+              style: TextStyle(color: cyan, fontSize: 11)),
           for (final aviso in projeto.avisos)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.info_outline_rounded, size: 14, color: muted),
+                Icon(Icons.info_outline_rounded, size: 14, color: muted),
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(aviso,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: muted, fontSize: 10.5, height: 1.4))),
               ]),
             ),

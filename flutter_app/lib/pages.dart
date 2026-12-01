@@ -89,7 +89,7 @@ class ModulePage extends StatelessWidget {
                   const TextStyle(fontSize: 27, fontWeight: FontWeight.w300)),
           const SizedBox(height: 9),
           Text(module.description,
-              style: const TextStyle(color: muted, height: 1.5)),
+              style: TextStyle(color: muted, height: 1.5)),
           const SizedBox(height: 22),
           Container(
               key: const ValueKey('estado-modulo'),
@@ -113,13 +113,13 @@ class ModulePage extends StatelessWidget {
                               color: cor, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
                       Text(situacao.detalhe,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: muted, fontSize: 11, height: 1.45)),
                       if (situacao.onde.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(situacao.onde,
                             style:
-                                const TextStyle(color: cyan, fontSize: 10.5)),
+                                TextStyle(color: cyan, fontSize: 10.5)),
                       ],
                     ])),
               ])),
@@ -332,7 +332,7 @@ class SettingsPage extends StatelessWidget {
         const Text('Central de ajustes',
             style: TextStyle(fontSize: 27, fontWeight: FontWeight.w300)),
         const SizedBox(height: 7),
-        const Text(
+        Text(
             'Credenciais dos provedores são protegidas pelo armazenamento seguro da plataforma. Outros serviços serão habilitados quando suas pontes nativas estiverem validadas.',
             style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
         const SizedBox(height: 18),
@@ -340,13 +340,13 @@ class SettingsPage extends StatelessWidget {
             color: panel,
             borderRadius: BorderRadius.circular(14),
             child: ListTile(
-              leading: const Icon(Icons.key_rounded, color: cyan),
+              leading: Icon(Icons.key_rounded, color: cyan),
               title: const Text('Provedores de IA',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              subtitle: const Text(
+              subtitle: Text(
                   'Cadastrar, testar e remover chaves com armazenamento seguro',
                   style: TextStyle(color: muted, fontSize: 10)),
-              trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+              trailing: Icon(Icons.chevron_right_rounded, color: muted),
               onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => const ProviderSettingsPage())),
             )),
@@ -355,13 +355,13 @@ class SettingsPage extends StatelessWidget {
             color: panel,
             borderRadius: BorderRadius.circular(14),
             child: ListTile(
-              leading: const Icon(Icons.graphic_eq_rounded, color: cyan),
+              leading: Icon(Icons.graphic_eq_rounded, color: cyan),
               title: const Text('Voz e palavra de ativação',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              subtitle: const Text(
+              subtitle: Text(
                   'Controlar KWS sherpa-onnx local, testar e consultar diagnóstico',
                   style: TextStyle(color: muted, fontSize: 10)),
-              trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+              trailing: Icon(Icons.chevron_right_rounded, color: muted),
               onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => KwsSettingsPage(controller: controller))),
             )),

@@ -12,6 +12,7 @@ import '../core/personalidade.dart';
 import 'executor_app.dart';
 import 'habilidades_service.dart';
 import 'personalidade_store.dart';
+import 'persona_store.dart';
 import 'provider_service.dart';
 import 'voz_externa_service.dart';
 
@@ -82,8 +83,10 @@ class PonteIaFundo {
       final servico = VozExternaService();
       // Com o app fechado ninguém vê o texto aparecer: a nuvem tem pouco tempo
       // para entregar o áudio antes de a voz do aparelho assumir a resposta.
+      // A voz de fundo respeita a persona ativa: o ULTRON não fala com o
+      // ID do JARVIS nem o JARVIS com o do ULTRON.
       final resultado = await servico
-          .gerar(limpo)
+          .gerar(limpo, persona: PersonaAtual.atual)
           .timeout(prazoVozExternaFundo,
               onTimeout: () => const ResultadoVozExterna(
                   erro: 'A voz externa passou do prazo em segundo plano.'));
@@ -155,8 +158,8 @@ class PonteIaFundo {
     } catch (_) {
       // Preferência indisponível não impede responder; fica o padrão.
     }
-    final estilo =
-        estiloDoTurno(personalidade, texto, recentes: const [], semente: 0);
+    final estilo = estiloDoTurno(personalidade, texto,
+        recentes: const [], semente: 0, persona: PersonaAtual.atual);
     // Habilidades do aparelho: só as que casam com a pergunta entram no pedido.
     var bloco = '';
     try {

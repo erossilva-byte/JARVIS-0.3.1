@@ -1287,7 +1287,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
             ),
         ]),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Toque num trecho vazio para inserir a ferramenta escolhida. Toque '
           'num componente para selecioná-lo, mudar o valor, abrir o '
           'interruptor ou removê-lo.',
@@ -1319,7 +1319,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
         const SizedBox(height: 16),
         _engenharia(),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Limites declarados: corrente contínua, elementos lineares, fontes '
           'ideais e comando por contator (bobina puxa acima de 70% da tensão e '
           'solta abaixo de 50%, contatos de selo e NF de intertravamento, tudo '
@@ -1350,7 +1350,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Eyebrow('ENGENHARIA'),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Verificação de ligações, lista de materiais, arquivo .circ e '
           'dimensionamento de condutor e disjuntor (tabela resumida NBR 5410).',
           style: TextStyle(color: muted, fontSize: 10, height: 1.45),
@@ -1668,7 +1668,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   Text(
                     'Ciclos até estabilizar: ${r.ciclos}'
                     '${r.estabilizou ? '' : ' (não estabilizou)'}',
-                    style: const TextStyle(fontSize: 10, color: muted),
+                    style: TextStyle(fontSize: 10, color: muted),
                   ),
                 ],
               ),
@@ -1738,7 +1738,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   labelText: _unidade(elemento),
-                  labelStyle: const TextStyle(fontSize: 10, color: muted),
+                  labelStyle: TextStyle(fontSize: 10, color: muted),
                   filled: true,
                   fillColor: bg,
                   border: OutlineInputBorder(
@@ -1765,7 +1765,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                       TipoElemento.motor => 'tensão do motor (V)',
                       _ => 'tensão da bobina (V)',
                     },
-                    labelStyle: const TextStyle(fontSize: 10, color: muted),
+                    labelStyle: TextStyle(fontSize: 10, color: muted),
                     filled: true,
                     fillColor: bg,
                     border: OutlineInputBorder(
@@ -1839,7 +1839,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
             elemento.tipo == TipoElemento.contatoNf ||
             elemento.tipo == TipoElemento.contatoPotencia) ...[
           const SizedBox(height: 6),
-          const Text('Contato comandado pela bobina:',
+          Text('Contato comandado pela bobina:',
               style: TextStyle(fontSize: 10, color: muted)),
           const SizedBox(height: 4),
           Wrap(spacing: 7, runSpacing: 7, children: [
@@ -1867,7 +1867,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
         ],
         if (elemento.tipo == TipoElemento.contatoRele) ...[
           const SizedBox(height: 6),
-          const Text('Contato 95/96 do relé:',
+          Text('Contato 95/96 do relé:',
               style: TextStyle(fontSize: 10, color: muted)),
           const SizedBox(height: 4),
           Wrap(spacing: 7, runSpacing: 7, children: [
@@ -1913,7 +1913,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
               elemento.tipo == TipoElemento.contatoTemporizadoNf
                   ? 'Contato 67/68 NF do temporizador:'
                   : 'Contato 67/68 do temporizador:',
-              style: const TextStyle(fontSize: 10, color: muted)),
+              style: TextStyle(fontSize: 10, color: muted)),
           const SizedBox(height: 4),
           Wrap(spacing: 7, runSpacing: 7, children: [
             for (final timer in circuito.elementos
@@ -1943,7 +1943,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
               ),
             ),
           const SizedBox(height: 6),
-          const Text('Tipo deste contato (cada contato escolhe o dele):',
+          Text('Tipo deste contato (cada contato escolhe o dele):',
               style: TextStyle(fontSize: 10, color: muted)),
           const SizedBox(height: 4),
           Wrap(spacing: 7, runSpacing: 7, children: [
@@ -1972,7 +1972,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
             '${formatarNumero(circuito.atrasoDoContato(elemento), casas: 0)} s '
             '${elemento.atraso > 0 ? '(próprio)' : '(o do temporizador)'}',
             key: const ValueKey('atraso-contato'),
-            style: const TextStyle(fontSize: 10, color: muted),
+            style: TextStyle(fontSize: 10, color: muted),
           ),
           const SizedBox(height: 4),
           Row(children: [
@@ -1986,7 +1986,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   labelText: 'atraso próprio (s, 0 = o do temporizador)',
-                  labelStyle: const TextStyle(fontSize: 10, color: muted),
+                  labelStyle: TextStyle(fontSize: 10, color: muted),
                   filled: true,
                   fillColor: bg,
                   border: OutlineInputBorder(
@@ -2008,7 +2008,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
             '${formatarNumero(circuito.atrasoQuedaDoContato(elemento), casas: 0)} s '
             '${elemento.atrasoQueda > 0 ? '(próprio)' : '(o do temporizador)'}',
             key: const ValueKey('queda-contato'),
-            style: const TextStyle(fontSize: 10, color: muted),
+            style: TextStyle(fontSize: 10, color: muted),
           ),
           const SizedBox(height: 4),
           Row(children: [
@@ -2022,7 +2022,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   labelText: 'queda própria (s, 0 = a do temporizador)',
-                  labelStyle: const TextStyle(fontSize: 10, color: muted),
+                  labelStyle: TextStyle(fontSize: 10, color: muted),
                   filled: true,
                   fillColor: bg,
                   border: OutlineInputBorder(
@@ -2046,7 +2046,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
             '${formatarNumero(tempos[elemento.id] ?? 0, casas: 0)} s de '
             '${formatarNumero(elemento.atraso, casas: 0)} s (ajuste base)',
             key: const ValueKey('relogio-temporizador'),
-            style: const TextStyle(fontSize: 10, color: muted),
+            style: TextStyle(fontSize: 10, color: muted),
           ),
           if (elemento.atrasoQueda > 0) ...[
             Text(
@@ -2054,7 +2054,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
               '${formatarNumero(temposQueda[elemento.id] ?? 0, casas: 0)} s de '
               '${formatarNumero(elemento.atrasoQueda, casas: 0)} s',
               key: const ValueKey('relogio-queda'),
-              style: const TextStyle(fontSize: 10, color: muted),
+              style: TextStyle(fontSize: 10, color: muted),
             ),
             const SizedBox(height: 4),
             Row(children: [
@@ -2068,7 +2068,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   decoration: InputDecoration(
                     isDense: true,
                     labelText: 'retardo na queda (s)',
-                    labelStyle: const TextStyle(fontSize: 10, color: muted),
+                    labelStyle: TextStyle(fontSize: 10, color: muted),
                     filled: true,
                     fillColor: bg,
                     border: OutlineInputBorder(
@@ -2148,7 +2148,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
         ] else ...[
           Text(
             'Potência nas cargas: ${formatarNumero(calculo.potenciaTotal)} W',
-            style: const TextStyle(fontSize: 11, color: muted),
+            style: TextStyle(fontSize: 11, color: muted),
           ),
           const SizedBox(height: 6),
           for (final elemento in circuito.elementos)
@@ -2250,7 +2250,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
               style: const TextStyle(fontSize: 10.5),
             ),
             Text(texto,
-                style: const TextStyle(color: muted, fontSize: 10)),
+                style: TextStyle(color: muted, fontSize: 10)),
           ]),
         ),
       ]),
@@ -2300,7 +2300,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
           const SizedBox(width: 9),
           Expanded(
             child: Text(texto,
-                style: const TextStyle(color: muted, fontSize: 11, height: 1.45)),
+                style: TextStyle(color: muted, fontSize: 11, height: 1.45)),
           ),
         ]),
       );

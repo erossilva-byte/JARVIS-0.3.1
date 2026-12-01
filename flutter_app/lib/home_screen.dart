@@ -13,8 +13,11 @@ import 'ui_common.dart';
 import 'services/kws_bridge.dart';
 import 'services/kws_controller.dart';
 import 'services/abrir_tela.dart';
+import 'core/persona.dart';
 import 'services/aparelho_service.dart';
 import 'services/arquivos_page.dart';
+import 'services/ativacao_ultron_page.dart';
+import 'services/persona_store.dart';
 import 'services/atualizacao_page.dart';
 import 'services/conversa_store.dart';
 import 'services/dispositivo_page.dart';
@@ -49,7 +52,7 @@ class LegacyHomeScreen extends StatefulWidget {
 }
 
 class _LegacyHomeScreenState extends State<LegacyHomeScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController motion = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 20),
@@ -78,6 +81,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _updateClock();
     clockTimer =
         Timer.periodic(const Duration(seconds: 1), (_) => _updateClock());
@@ -214,9 +218,19 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     await _startVoice();
   }
 
+  /// O menu do núcleo flutuante troca a persona por fora do Flutter: ao voltar
+  /// ao primeiro plano, o app relê a preferência e muda tema, voz e desenho.
   @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado != AppLifecycleState.resumed) return;
+    unawaited(PersonaAtual.recarregar().then((_) {
+      if (mounted) setState(() {});
+    }));
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     clockTimer?.cancel();
     localTimer?.cancel();
     ativoTimer?.cancel();
@@ -487,8 +501,88 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   }
 
   /// Tutorial: chaves, permissões e o estado de cada função, num lugar só.
-  void _openTutorial() => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+  void _openTutorial() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+
+  /// Ativa o ULTRON (com a cena) ou volta ao JARVIS, direto.
+  ///
+  /// A explicação da troca aparece só na primeira vez, como o dono decidiu;
+  /// depois disso a gaveta troca sem perguntar e a volta é sempre imediata.
+  Future<void> _abrirUltron() async {
+    if (PersonaAtual.atual == Persona.ultron) {
+      final gravou = await PersonaAtual.definir(Persona.jarvis);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(gravou
+            ? 'JARVIS de volta: persona, voz e núcleo restaurados.'
+            : 'JARVIS ativo nesta sessão, mas o aparelho não gravou a escolha.'),
+      ));
+      return;
+    }
+    var avisar = true;
+    try {
+      avisar = !(await PersonaStore.abrir()).confirmacaoVista();
+    } catch (_) {
+      // Sem preferências, a explicação aparece: nunca trocar em silêncio.
+      avisar = true;
+    }
+    if (avisar) {
+      if (!mounted) return;
+      final confirmou = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          key: const ValueKey('confirmar-ultron'),
+          backgroundColor: panel,
+          title: const Text('Ativar o ULTRON?',
+              style: TextStyle(color: Color(0xFFFF8A80))),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final linha in oQueMudaNoUltron)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('· $linha',
+                      style: TextStyle(fontSize: 12, color: muted)),
+                ),
+              Text(
+                  'Ele é um personagem de ficção: recua em assunto '
+                  'sensível e nunca ameaça de verdade.',
+                  style: TextStyle(fontSize: 11, color: muted)),
+            ],
+          ),
+          actions: [
+            TextButton(
+                key: const ValueKey('cancelar-ultron'),
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Agora não')),
+            FilledButton(
+                key: const ValueKey('confirmar-ultron-sim'),
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Ativar ULTRON')),
+          ],
+        ),
+      );
+      if (confirmou != true) return;
+      try {
+        await (await PersonaStore.abrir()).marcarConfirmacaoVista(true);
+      } catch (_) {
+        // Não gravar o aviso só faz a explicação aparecer de novo.
+      }
+    }
+    if (!mounted) return;
+    final gravou = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const AtivacaoUltronPage()));
+    if (!mounted) return;
+    setState(() {});
+    if (gravou == false) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('ULTRON ativo nesta sessão, mas o aparelho não gravou '
+            'a escolha: ao reabrir, ele volta ao JARVIS.'),
+      ));
+    }
+  }
 
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -502,7 +596,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       appBar: AppBar(
         backgroundColor: bg,
         titleSpacing: 12,
-        title: const Row(children: [
+        title: Row(children: [
           BrandMark(),
           SizedBox(width: 9),
           Expanded(
@@ -530,29 +624,29 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
                   MaterialPageRoute<void>(
                       builder: (_) =>
                           KwsSettingsPage(controller: jarvisKwsController))),
-              icon: const Icon(Icons.graphic_eq_rounded, color: cyan)),
+              icon: Icon(Icons.graphic_eq_rounded, color: cyan)),
           IconButton(
               tooltip: 'Modo voz em tela cheia',
               onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                       builder: (_) =>
                           VozTelaCheiaPage(controller: jarvisKwsController))),
-              icon: const Icon(Icons.fullscreen_rounded, color: cyan)),
+              icon: Icon(Icons.fullscreen_rounded, color: cyan)),
           IconButton(
               key: const ValueKey('abrir-dispositivo-central'),
               tooltip: 'Status do celular',
               onPressed: _abrirDispositivo,
-              icon: const Icon(Icons.phone_android_rounded, color: cyan)),
+              icon: Icon(Icons.phone_android_rounded, color: cyan)),
           IconButton(
               key: const ValueKey('historico-button'),
               tooltip: 'Histórico de conversas',
               onPressed: _abrirHistorico,
-              icon: const Icon(Icons.history_rounded, color: cyan)),
+              icon: Icon(Icons.history_rounded, color: cyan)),
           IconButton(
               key: const ValueKey('settings-button'),
               tooltip: 'Configurações',
               onPressed: _openSettings,
-              icon: const Icon(Icons.tune_rounded, color: cyan)),
+              icon: Icon(Icons.tune_rounded, color: cyan)),
           const SizedBox(width: 6),
         ],
       ),
@@ -565,6 +659,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         onModule: _openModule,
         onSettings: _openSettings,
         onTutorial: _openTutorial,
+        onUltron: _abrirUltron,
+        ultronLabel: PersonaAtual.atual == Persona.ultron
+            ? 'VOLTAR AO JARVIS'
+            : 'MODO ULTRON',
         kwsLabel: _kwsLabel,
         kwsColor: _kwsColor,
       ),
@@ -593,7 +691,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             color: cyan.withValues(alpha: .14),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.mic_rounded, color: cyan, size: 16),
               SizedBox(width: 8),
               Expanded(
@@ -635,7 +733,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         indicatorColor: cyan.withValues(alpha: .13),
         selectedIndex: tab,
         onDestinationSelected: (value) => setState(() => tab = value),
-        destinations: const [
+        destinations: [
           NavigationDestination(
               icon: Icon(Icons.blur_circular_rounded),
               selectedIcon: Icon(Icons.blur_on_rounded, color: cyan),

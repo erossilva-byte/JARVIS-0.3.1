@@ -275,7 +275,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Eyebrow('PRIORIDADE DE ROTEAMENTO'),
           const SizedBox(height: 7),
-          const Text(
+          Text(
               'Groq é o provedor principal. Os demais ficam disponíveis como alternativas configuradas individualmente. O Zero-Key fica por último: só responde quando nenhum provedor com chave está disponível.',
               style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
           const SizedBox(height: 14),
@@ -315,7 +315,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
                           'Modelo em uso: ${modelos[provider.id] ?? provider.model}'
                           '${modelos[provider.id] == null ? ' (padrão do app)' : ' (escolhido)'}',
                           key: ValueKey('modelo-atual-${provider.id}'),
-                          style: const TextStyle(fontSize: 9, color: muted)),
+                          style: TextStyle(fontSize: 9, color: muted)),
                       if (configured[provider.id] == true &&
                           !provider.semChave)
                         Text(
@@ -341,7 +341,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
                                   ? null
                                   : (valor) => _alternarZeroKey(provider, valor)),
                         ]),
-                        const Text(
+                        Text(
                             'A pergunta e o histórico recente da conversa saem do aparelho para um serviço público, sem cadastro e identificados apenas pelo IP. O limite é de cerca de uma resposta a cada 45 segundos e pode falhar. Sem este botão ligado, nada sai sem uma chave sua.',
                             style: TextStyle(
                                 fontSize: 10, height: 1.45, color: muted)),
@@ -489,7 +489,7 @@ class _SeletorDeModelosState extends State<_SeletorDeModelos> {
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close, size: 18)),
               ])),
-          const Padding(
+          Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Text(
                   'A lista vem do provedor. Ela não garante que a sua chave alcança todos os modelos; o teste de conexão é que confirma.',
@@ -523,10 +523,10 @@ class _SeletorDeModelosState extends State<_SeletorDeModelos> {
                   dense: true,
                   title: const Text('Usar o padrão do app',
                       style: TextStyle(fontSize: 12)),
-                  subtitle: const Text('Descarta a escolha guardada neste provedor',
+                  subtitle: Text('Descarta a escolha guardada neste provedor',
                       style: TextStyle(fontSize: 9, color: muted)),
                   trailing: widget.atual == null
-                      ? const Icon(Icons.check, size: 18, color: cyan)
+                      ? Icon(Icons.check, size: 18, color: cyan)
                       : null,
                   onTap: () => Navigator.pop(context, ''),
                 );
@@ -544,9 +544,9 @@ class _SeletorDeModelosState extends State<_SeletorDeModelos> {
                 subtitle: modelo.nome == null || modelo.nome == modelo.id
                     ? null
                     : Text(modelo.nome!,
-                        style: const TextStyle(fontSize: 9, color: muted)),
+                        style: TextStyle(fontSize: 9, color: muted)),
                 trailing:
-                    atual ? const Icon(Icons.check, size: 18, color: cyan) : null,
+                    atual ? Icon(Icons.check, size: 18, color: cyan) : null,
                 onTap: () => Navigator.pop(context, modelo.id),
               );
             },

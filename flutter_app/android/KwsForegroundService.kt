@@ -941,6 +941,8 @@ class KwsForegroundService : Service() {
         }
         val construtor = NotificationCompat.Builder(this, CHANNEL_ATIVO)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            // A notificação acompanha o tema (azul no JARVIS, vermelho no ULTRON).
+            .setColor(JarvisTema.atual(this).primaria)
             .setContentTitle(titulo)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
@@ -1079,6 +1081,7 @@ class KwsForegroundService : Service() {
     private fun buildNotification(message: String): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setColor(JarvisTema.atual(this).primaria)
             .setContentTitle("J.A.R.V.I.S. Nova")
             .setContentText(message)
             .setOngoing(true)

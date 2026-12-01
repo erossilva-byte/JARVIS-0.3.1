@@ -155,7 +155,7 @@ class _PalcoRegrasPageState extends State<PalcoRegrasPage> {
           const Text('Você decide como a mídia aparece',
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.w300)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Cada tipo de mídia tem a sua regra: quanto da tela ocupa e se '
             'mostra a imagem inteira ou recorta para preencher. A prévia abaixo '
             'é desenhada no aparelho — funciona sem internet e não baixa nada.',
@@ -176,7 +176,7 @@ class _PalcoRegrasPageState extends State<PalcoRegrasPage> {
                   '${(regra.alturaLimitada * 100).round()}% da tela · '
                   '${regra.cabeInteira ? 'inteira' : 'recortada'}',
                   key: const ValueKey('previa-legenda'),
-                  style: const TextStyle(fontSize: 11, color: cyan),
+                  style: TextStyle(fontSize: 11, color: cyan),
                 ),
                 const SizedBox(height: 8),
                 PreviaMoldura(
@@ -243,7 +243,7 @@ class _PalcoRegrasPageState extends State<PalcoRegrasPage> {
               '${atual.limiarLargo.toStringAsFixed(1)}:1 — em pé até '
               '${atual.limiarEstreito.toStringAsFixed(2)}:1. Entre os dois, a '
               'foto usa a moldura quase quadrada.',
-              style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4),
+              style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
             ),
             Slider(
               key: const ValueKey('regra-limiar-largo'),
@@ -281,7 +281,7 @@ class _PalcoRegrasPageState extends State<PalcoRegrasPage> {
             label: const Text('Voltar ao padrão'),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'As regras valem para o palco deste aparelho e ficam guardadas '
             'aqui. A altura nunca passa de 62% da tela; a prévia mostra o '
             'tamanho relativo, não o tamanho exato em centímetros.',
