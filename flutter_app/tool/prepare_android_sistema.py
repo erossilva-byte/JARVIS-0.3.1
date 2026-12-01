@@ -295,6 +295,7 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisTelaVoz.kt", kotlin / "JarvisTelaVoz.kt")
     shutil.copy2(ANDROID / "JarvisPalco.kt", kotlin / "JarvisPalco.kt")
     shutil.copy2(ANDROID / "JarvisNucleo.kt", kotlin / "JarvisNucleo.kt")
+    shutil.copy2(ANDROID / "JarvisTema.kt", kotlin / "JarvisTema.kt")
     shutil.copy2(ANDROID / "JarvisAgenda.kt", kotlin / "JarvisAgenda.kt")
     shutil.copy2(ANDROID / "KwsForegroundService.kt", kotlin / "KwsForegroundService.kt")
     shutil.copy2(ANDROID / "JarvisAbrirTela.kt", kotlin / "JarvisAbrirTela.kt")
@@ -408,7 +409,7 @@ def verificar(app: Path) -> None:
                  "JarvisBiometria.kt", "JarvisLocalizacao.kt", "JarvisAparelho.kt",
                  "JarvisNotificacaoListener.kt", "JarvisPonteIa.kt",
                  "JarvisSensores.kt", "JarvisTimbre.kt", "JarvisAtualizacao.kt",
-                 "JarvisAcessibilidade.kt", "JarvisTelaVoz.kt", "JarvisAgenda.kt"):
+                 "JarvisAcessibilidade.kt",                  "JarvisTelaVoz.kt", "JarvisAgenda.kt", "JarvisTema.kt"):
         if not (kotlin / nome).is_file():
             falhar(f"{nome} não copiado")
     provedores = [n for n in manifesto.iter("provider")

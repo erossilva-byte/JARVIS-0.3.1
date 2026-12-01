@@ -26,6 +26,7 @@ PACKAGE_DIR.mkdir(parents=True, exist_ok=True)
 JAVA_DIR.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ROOT / "JarvisKwsEngine.java", JAVA_DIR / "JarvisKwsEngine.java")
 shutil.copy2(ROOT / "flutter_app/android/KwsForegroundService.kt", PACKAGE_DIR / "KwsForegroundService.kt")
+shutil.copy2(ROOT / "flutter_app/android/JarvisTema.kt", PACKAGE_DIR / "JarvisTema.kt")
 shutil.copy2(ROOT / "flutter_app/android/MainActivity.kt", PACKAGE_DIR / "MainActivity.kt")
 for extra in ("JarvisFundo.kt", "JarvisFundoCanal.kt", "JarvisEscutaFundo.kt"):
     shutil.copy2(ROOT / "flutter_app/android" / extra, PACKAGE_DIR / extra)
