@@ -24,11 +24,21 @@ abstract interface class VozExternaStore {
 
   Future<bool> ativa();
   Future<void> definirAtiva(bool ativa);
+
+  /// “Sempre externa”: a economia (rede móvel, bateria baixa) não troca a voz.
+  Future<bool> sempre();
+  Future<void> definirSempre(bool sempre);
+
+  /// Prazo, em segundos, para a voz externa responder antes do aparelho falar.
+  Future<int> prazoSegundos();
+  Future<void> definirPrazoSegundos(int segundos);
 }
 
 const chaveVozExternaId = chaveVozExternaJarvis;
 const chaveVozExternaIdUltron = chaveVozExternaUltron;
 const chaveVozExternaAtiva = 'jarvis.voz.externa.ativa';
+const chaveVozExternaSempre = 'jarvis.voz.externa.sempre';
+const chaveVozExternaPrazo = 'jarvis.voz.externa.prazo';
 
 /// Chave do serviço dentro do `PlatformSecretStore` (`jarvis.ai.<chave>`).
 const chaveSegredoVozExterna = 'vozExterna';
@@ -84,6 +94,40 @@ class PreferencesVozExterna implements VozExternaStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(chaveVozExternaAtiva, ativa);
   }
+
+  @override
+  Future<bool> sempre() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(chaveVozExternaSempre) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> definirSempre(bool sempre) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(chaveVozExternaSempre, sempre);
+  }
+
+  @override
+  Future<int> prazoSegundos() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(chaveVozExternaPrazo) ??
+          prazoVozExternaPadrao.inSeconds;
+    } catch (_) {
+      return prazoVozExternaPadrao.inSeconds;
+    }
+  }
+
+  @override
+  Future<void> definirPrazoSegundos(int segundos) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+        chaveVozExternaPrazo, prazoDeSegundos(segundos).inSeconds);
+  }
 }
 
 /// Configuração da voz externa carregada uma vez na abertura do app.
@@ -97,6 +141,8 @@ class VozExternaConfig {
   static bool _carregada = false;
   static bool _ativa = false;
   static bool _temChave = false;
+  static bool _sempre = false;
+  static Duration _prazo = prazoVozExternaPadrao;
 
   /// Só tenta a rede quando a voz está ligada e existe chave guardada.
   static bool get pronta => _carregada && _ativa && _temChave;
@@ -104,21 +150,40 @@ class VozExternaConfig {
   static bool get ativa => _ativa;
   static bool get temChave => _temChave;
 
+  /// “Sempre externa”: a fala usa a nuvem mesmo em rede móvel ou bateria baixa.
+  static bool get sempre => _sempre;
+
+  /// Quanto a voz externa pode segurar a frase antes de o aparelho assumir.
+  static Duration get prazo => _prazo;
+
   static Future<void> carregar({VozExternaService? servico}) async {
     final alvo = servico ?? VozExternaService();
     try {
       _ativa = await alvo.ativa();
       _temChave = await alvo.lerChave() != null;
+      _sempre = await alvo.sempre();
+      _prazo = prazoDeSegundos(await alvo.prazoSegundos());
     } catch (_) {
       _ativa = false;
       _temChave = false;
+      _sempre = false;
+      _prazo = prazoVozExternaPadrao;
     }
     _carregada = true;
   }
 
-  static void definir({required bool ativa, required bool temChave}) {
+  static void definir({
+    required bool ativa,
+    required bool temChave,
+    bool? sempre,
+    int? prazoSegundos,
+  }) {
     _ativa = ativa;
     _temChave = temChave;
+    if (sempre != null) _sempre = sempre;
+    if (prazoSegundos != null) {
+      _prazo = prazoDeSegundos(prazoSegundos);
+    }
     _carregada = true;
   }
 
@@ -126,6 +191,8 @@ class VozExternaConfig {
     _carregada = false;
     _ativa = false;
     _temChave = false;
+    _sempre = false;
+    _prazo = prazoVozExternaPadrao;
   }
 }
 
@@ -212,7 +279,9 @@ class VozExternaService {
   Future<String?> idDaPersona(Persona persona) async {
     if (persona == Persona.jarvis) return _loja.id();
     final salvo = ((await _loja.idUltron()) ?? '').trim();
-    return idVozValido(salvo) ? salvo : null;
+    if (idVozValido(salvo)) return salvo;
+    // O ULTRON já tem um ID próprio por padrão: não herda o do JARVIS.
+    return idVozPadraoUltron;
   }
 
   /// Grava o ID da persona no campo dela (um campo por persona).
@@ -222,6 +291,16 @@ class VozExternaService {
   Future<bool> ativa() => _loja.ativa();
 
   Future<void> definirAtiva(bool ativa) => _loja.definirAtiva(ativa);
+
+  /// “Sempre externa” e prazo: o retrato que a fala lê a cada resposta.
+  Future<bool> sempre() => _loja.sempre();
+
+  Future<void> definirSempre(bool sempre) => _loja.definirSempre(sempre);
+
+  Future<int> prazoSegundos() => _loja.prazoSegundos();
+
+  Future<void> definirPrazoSegundos(int segundos) =>
+      _loja.definirPrazoSegundos(segundos);
 
   Future<void> gravarId(String id) => _loja.gravarId(id);
 
@@ -254,7 +333,8 @@ class VozExternaService {
     }
     // A mesma frase com a mesma voz já foi gerada? Então não há por que gastar
     // cota nem tempo de nuvem de novo.
-    final chaveCache = chaveCacheFala('$id|$limpo');
+    // Cache por perfil: o ID da voz faz parte da chave.
+    final chaveCache = chaveCacheFala(limpo, voz: id);
     final relogio = Stopwatch()..start();
     final emCache = await _lerCache(chaveCache);
     if (emCache != null) {

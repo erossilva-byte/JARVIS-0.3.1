@@ -63,6 +63,11 @@ object JarvisEnvioSemToque {
         esperaMs: Long = 9000L,
     ): Resultado {
         if (!ativo(contexto)) return Resultado(false, false, "desligado")
+        // No Autopilot "Perguntar" (o padrão) o envio assistido não toca em
+        // nada: abrir a conversa com o texto pronto já é o pedido inteiro.
+        if (!JarvisTelaVoz.executaSozinho(contexto)) {
+            return Resultado(false, false, "autopilot")
+        }
         if (!JarvisAcessibilidade.servicoLigado()) {
             return Resultado(false, false, "sem_servico")
         }
@@ -108,7 +113,20 @@ object JarvisEnvioSemToque {
                                             no.text?.toString().orEmpty()
                                         ).contains(corpo.take(40))
                                     }
-                                    if (!aindaNoCampo) return Resultado(true, true)
+                                    if (!aindaNoCampo) {
+                                        // Mais forte que "saiu do campo":
+                                        // o texto precisa aparecer na conversa,
+                                        // fora de campo editável.
+                                        val confirmado = restantes.any { outro ->
+                                            !outro.isEditable && !outro.isPassword &&
+                                                normalizar(outro.text?.toString().orEmpty())
+                                                    .contains(corpo.take(40))
+                                        }
+                                        return Resultado(
+                                            true, true,
+                                            if (confirmado) "confirmado" else ""
+                                        )
+                                    }
                                 } else {
                                     return Resultado(true, true)
                                 }
@@ -136,6 +154,8 @@ object JarvisEnvioSemToque {
     /** Texto para o alto-falante quando o toque não aconteceu. */
     fun explicar(resultado: Resultado): String = when (resultado.motivo) {
         "desligado" -> "O envio sem toque está desligado nas configurações de acessibilidade."
+        "autopilot" -> "O Autopilot está em Perguntar: abri a conversa e não " +
+            "toquei em Enviar."
         "sem_servico" -> "O serviço de acessibilidade do JARVIS não está autorizado no Android."
         "recusado" -> "Achei o botão Enviar, mas o app recusou o toque."
         "sem_botao" -> "O texto está na conversa, mas não achei o botão Enviar."

@@ -250,22 +250,29 @@ class PedidoSpotify {
 PedidoSpotify? interpretarSpotify(String texto) {
   final limpo = _limpar(texto);
   if (limpo.isEmpty) return null;
+  // "pesquisa e toca X" e "quero ouvir X" são música: sem estas palavras o
+  // pedido de tocar caía na conversa em vez de chegar ao Spotify.
   final falaDeMusica = RegExp(
-          r'\b(musica|spotify|faixa|som|playlist|album|tocando|tocar)\b')
+          r'\b(musica|spotify|faixa|som|playlist|album|tocando|tocar|toca|toque|ouvir|escutar|escuta|escute|ouve|ouca|coloca|colocar|poe|poem|bota|pesquisa|pesquisar|procura|procurar|busca|buscar)\b')
       .hasMatch(limpo);
   final citouSpotify = limpo.contains('spotify');
 
-  if (RegExp(r'\b(pausa|pausar|pause|para a musica|parar a musica)\b')
+  // Pausa: os mesmos verbos de "interromper" que faltavam — "interrompa a
+  // música" era conversa e não parava nada.
+  if (RegExp(
+          r'\b(pausa|pausar|pause|para a musica|parar a musica|interrompe|interromper|interrompa|silencia|silenciar)\b')
       .hasMatch(limpo) &&
       (falaDeMusica || limpo.length <= 16)) {
     return const PedidoSpotify(AcaoSpotify.pausar);
   }
-  if (RegExp(r'\b(continua|continuar|retoma|retomar|volta a tocar|despausa)\b')
+  if (RegExp(
+          r'\b(continua|continuar|continue|retoma|retomar|retome|volta a tocar|despausa|segue|seguir|prossiga)\b')
           .hasMatch(limpo) &&
       falaDeMusica) {
     return const PedidoSpotify(AcaoSpotify.continuar);
   }
-  if (RegExp(r'\b(proxima|proximo|avanca|avancar|pula|pular|passa a musica)\b')
+  if (RegExp(
+          r'\b(proxima|proximo|seguinte|avanca|avancar|pula|pular|passa a musica|passe a musica)\b')
           .hasMatch(limpo) &&
       (falaDeMusica || limpo.length <= 16)) {
     return const PedidoSpotify(AcaoSpotify.proxima);
@@ -275,18 +282,20 @@ PedidoSpotify? interpretarSpotify(String texto) {
       .hasMatch(limpo)) {
     return const PedidoSpotify(AcaoSpotify.anterior);
   }
-  if (RegExp(r'\b(reinicia|reiniciar|recomeca|recomecar|do comeco)\b')
+  if (RegExp(
+          r'\b(reinicia|reiniciar|recomeca|recomecar|do comeco|toca de novo|repete|repetir|volta pro comeco)\b')
           .hasMatch(limpo) &&
       (falaDeMusica || limpo.length <= 16)) {
     return const PedidoSpotify(AcaoSpotify.reiniciar);
   }
-  if (RegExp(r'\b(toca|tocar|toque|coloca|colocar|poe|poem|bota|reproduz)\b')
+  if (RegExp(
+          r'\b(toca|tocar|toque|coloca|colocar|poe|poem|bota|reproduz|escuta|escute|ouve|ouca)\b')
           .hasMatch(limpo) &&
       (citouSpotify || falaDeMusica)) {
     final uri = uriSpotify(texto);
     var faixa = texto.trim();
     final corte = RegExp(
-        r'\b(toca|tocar|toque|coloca|colocar|poe|poem|bota|reproduz)\b',
+        r'\b(toca|tocar|toque|coloca|colocar|poe|poem|bota|reproduz|escuta|escute|ouve|ouca)\b',
         caseSensitive: false);
     final achado = corte.firstMatch(faixa);
     if (achado != null) faixa = faixa.substring(achado.end);
@@ -350,28 +359,59 @@ class PedidoLigacao {
   String get resumo => 'ligar para $destino';
 }
 
+/// Verbos de ligação reconhecidos aqui e no segundo plano.
+///
+/// A mesma lista vive em `JarvisMensagens.kt` (`VERBO_LIGACAO`); o teste
+/// `intencao_paridade_test.dart` confere que os dois lados não divergem.
+const verbosDeLigacao =
+    'liga|ligar|ligue|disca|discar|disque|chama|chamar|telefona|telefonar|telefone';
+
+final _verboDeLigacao = RegExp('\\b($verbosDeLigacao)\\b');
+
+/// "faz uma chamada para…" e "ligação para…": pedido pelo substantivo.
+///
+/// Só no começo da frase ou com verbo de comando antes: "recebi uma chamada da
+/// Ana" é conversa e não pode discar.
+final _chamadaImperativa = RegExp(
+    r'^(?:faz|faca|fazer|inicia|iniciar|comeca|comecar)\b.*\b(?:chamada|ligacao)\b');
+final _chamadaNoInicio =
+    RegExp(r'^(?:chamada|ligacao)\s+(?:para|pra|pro|ao|a|o)\b');
+
 PedidoLigacao? interpretarLigacao(String texto) {
   final limpo = _limpar(texto);
   if (limpo.isEmpty) return null;
   // Pergunta não disca: “como liga o bluetooth” é conversa, como no segundo plano.
   if (limpo.startsWith('como ') || limpo.startsWith('por que ')) return null;
-  if (!RegExp(r'\b(liga|ligar|ligue|disca|discar|chama|chamar)\b')
-      .hasMatch(limpo)) {
-    return null;
-  }
+  final pede = _verboDeLigacao.hasMatch(limpo) ||
+      _chamadaImperativa.hasMatch(limpo) ||
+      _chamadaNoInicio.hasMatch(limpo);
+  if (!pede) return null;
   // Mesma guarda do segundo plano (`JarvisMensagens`): lanterna, volume e alarme
   // são comandos do aparelho, não ligação — “liga o volume” não disca para ninguém.
+  if (RegExp(r'\b(desliga|desligar)\b').hasMatch(limpo)) return null;
+  if (RegExp(r'\b(lanterna|volume|alarme|nucleo)\b').hasMatch(limpo)) {
+    return null;
+  }
+  // "liga a lanterna" / "ligue o brilho" ligam aparelho, não chamam pessoa —
+  // mas "liga a Bia" agora chama, porque o objeto é uma pessoa.
   if (RegExp(
-          r'\b(desliga|desligar|lanterna|volume|alarme|ligar a|ligar o|ligue a|ligue o)\b')
+          r'\b(?:liga|ligar|ligue)\s+(?:a|o|as|os)\s+(?:lanterna|volume|brilho|alarme|wifi|bluetooth|tela|modo)\b')
       .hasMatch(limpo)) {
     return null;
   }
   var alvo = texto.trim();
-  final achado = RegExp(
-          r'\b(liga|ligar|ligue|disca|discar|chama|chamar)\b',
-          caseSensitive: false)
-      .firstMatch(alvo);
-  if (achado != null) alvo = alvo.substring(achado.end).trim();
+  final achado = _verboDeLigacao.firstMatch(limpo);
+  if (achado != null) {
+    alvo = alvo.substring(achado.end).trim();
+  } else {
+    // Pedido pelo substantivo: corta depois de "chamada"/"ligação".
+    final marcador =
+        RegExp(r'\b(?:chamada|ligacao)\b', caseSensitive: false)
+            .firstMatch(limpo);
+    if (marcador != null && marcador.end <= alvo.length) {
+      alvo = alvo.substring(marcador.end).trim();
+    }
+  }
   alvo = alvo
       .replaceFirst(
           RegExp(r'^(?:para|pra|pro|a|ao|no|na)\s+', caseSensitive: false), '')

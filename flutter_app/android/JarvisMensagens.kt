@@ -82,10 +82,26 @@ object JarvisMensagens {
     private val VERBO_MENSAGEM = Regex(
         "\\b(manda|mandar|mande|envia|enviar|envie|escreve|escrever|fala|falar)\\b"
     )
-    // Mesmos verbos do Dart (`interpretarLigacao` em `core/aparelho.dart`):
+    // Mesmos verbos do Dart (`verbosDeLigacao` em `core/aparelho.dart`):
     // “chama o Murilo” liga tanto com a tela aberta quanto em segundo plano.
-    private val VERBO_LIGACAO =
-        Regex("\\b(liga|ligar|ligue|disca|discar|chama|chamar)\\b")
+    // O teste `intencao_paridade_test.dart` confere que as listas não divergem.
+    private val VERBO_LIGACAO = Regex(
+        "\\b(liga|ligar|ligue|disca|discar|disque|chama|chamar|telefona|telefonar|telefone)\\b"
+    )
+
+    /** Pedido pelo substantivo: “faz uma chamada para…” e “ligação para…”. */
+    private val CHAMADA_IMPERATIVA = Regex(
+        "^(faz|faca|fazer|inicia|iniciar|comeca|comecar)\\b.*\\b(chamada|ligacao)\\b"
+    )
+    private val CHAMADA_NO_INICIO = Regex(
+        "^(chamada|ligacao)\\s+(para|pra|pro|ao|a|o)\\b"
+    )
+
+    /** Aparelho não é ligação, mas pessoa é: “liga a Bia” chama. */
+    private val OBJETO_DO_APARELHO = Regex(
+        "\\b(liga|ligar|ligue)\\s+(a|o|as|os)\\s+" +
+            "(lanterna|volume|brilho|alarme|wifi|bluetooth|tela|modo)\\b"
+    )
     private val MARCADOR_TEXTO = Regex(
         "\\b(?:dizendo(?:\\s+que)?|falando(?:\\s+que)?|com\\s+o\\s+texto|texto|que)\\b"
     )
@@ -104,15 +120,23 @@ object JarvisMensagens {
 
         val app = appCitado(limpo)
 
-        // Ligação: "liga para a Ana". Não confundir com lanterna ("liga a").
-        if (app == null &&
-            VERBO_LIGACAO.containsMatchIn(limpo) &&
-            !Regex("\\b(desliga|desligar|lanterna|volume|alarme|ligar a|ligar o|ligue a|ligue o)\\b")
-                .containsMatchIn(limpo)
+        // Ligação: "liga para a Ana", "disque para a Bia", "faz uma chamada
+        // para o Murilo". Não confundir com lanterna ("liga a lanterna").
+        val pedeLigacao = VERBO_LIGACAO.containsMatchIn(limpo) ||
+            CHAMADA_IMPERATIVA.containsMatchIn(limpo) ||
+            CHAMADA_NO_INICIO.containsMatchIn(limpo)
+        if (app == null && pedeLigacao &&
+            !Regex("\\b(desliga|desligar|lanterna|volume|alarme|nucleo)\\b")
+                .containsMatchIn(limpo) &&
+            !OBJETO_DO_APARELHO.containsMatchIn(limpo)
         ) {
-            val achado = VERBO_LIGACAO.find(original) ?: return null
-            val destino = limparDestino(original.substring(achado.range.last + 1))
-            if (destino.isNotEmpty()) return Pedido(Tipo.LIGACAO, destino = destino)
+            val corte = VERBO_LIGACAO.find(original)?.range?.last
+                ?: Regex("\\b(chamada|ligacao)\\b").find(limpo)?.range?.last
+                ?: -1
+            if (corte >= 0) {
+                val destino = limparDestino(original.substring(corte + 1))
+                if (destino.isNotEmpty()) return Pedido(Tipo.LIGACAO, destino = destino)
+            }
         }
 
         if (!VERBO_MENSAGEM.containsMatchIn(limpo)) return null
@@ -162,12 +186,20 @@ object JarvisMensagens {
                 "ligar para $destino",
             )
         }
+        val digitos = destino.filter { it.isDigit() || it == '+' }
         val numero = escolha.contato?.primeiroTelefone.orEmpty()
-            .ifBlank { if (destino.any { it.isDigit() }) destino else "" }
+            .ifBlank { if (digitos.count { it.isDigit() } >= 8) digitos else "" }
         if (numero.isBlank()) {
+            val nome = escolha.contato?.nome.orEmpty()
             return Resultado(
                 false,
-                "Não achei o número de $destino nos contatos. Diga o número ou salve o contato.",
+                if (nome.isNotEmpty()) {
+                    "Achei $nome nos contatos, mas o contato não tem telefone salvo. " +
+                        "Diga o número ou salve o contato."
+                } else {
+                    "Não achei o número de $destino nos contatos. " +
+                        "Diga o número ou salve o contato."
+                },
                 "ligar para $destino",
             )
         }
@@ -175,17 +207,30 @@ object JarvisMensagens {
         val podeLigar = ContextCompat.checkSelfPermission(
             contexto, Manifest.permission.CALL_PHONE
         ) == PackageManager.PERMISSION_GRANTED
-        val intent = if (podeLigar) {
-            Intent(Intent.ACTION_CALL, acao)
-        } else {
-            Intent(Intent.ACTION_DIAL, acao)
-        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return abrirIntent(
+        if (!podeLigar) {
+            val intent = Intent(Intent.ACTION_DIAL, acao)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return abrirIntent(
+                contexto,
+                intent,
+                "Abri o discador com o número de $destino ($numero). Falta tocar em ligar: " +
+                    "o JARVIS não tem permissão de ligar sozinho.",
+                "ligar para $destino",
+            )
+        }
+        val abertura = abrirIntent(
             contexto,
-            intent,
-            if (podeLigar) "Discando para $destino ($numero)."
-            else "Abri o discador com o número de $destino ($numero). Falta tocar em ligar: " +
-                "o JARVIS não tem permissão de ligar sozinho.",
+            Intent(Intent.ACTION_CALL, acao).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            "Discando para $destino ($numero).",
+            "ligar para $destino",
+        )
+        if (!abertura.ok) return abertura
+        // Discar é uma coisa; a chamada ter começado é outra. A tela do
+        // telefone é quem dá a prova, e sem prova a frase diz que discou.
+        val confirmacao = JarvisConfirmacao.chamada()
+        return Resultado(
+            true,
+            JarvisConfirmacao.frase(destino, numero, confirmacao),
             "ligar para $destino",
         )
     }
@@ -362,12 +407,27 @@ object JarvisMensagens {
         val envio = JarvisEnvioSemToque.tentar(contexto, pacote, texto, 5000L)
         return when {
             envio.enviado -> Resultado(
-                true, "Mensagem enviada para $destino no $nome, sem toque.", acao
+                true,
+                "Mensagem enviada para $destino no $nome" +
+                    if (envio.motivo == "confirmado") " e confirmada na tela." else ", sem toque.",
+                acao
             )
             envio.tentou -> Resultado(
                 true,
                 "Abri o $nome para $destino com o texto exato. " +
                     JarvisEnvioSemToque.explicar(envio) + " Falta tocar em enviar.",
+                acao,
+            )
+            envio.motivo == "autopilot" -> Resultado(
+                true,
+                "Abri o $nome para $destino com o texto exato e não toquei em Enviar: " +
+                    "o Autopilot está em Perguntar.",
+                acao,
+            )
+            envio.motivo == "sem_servico" -> Resultado(
+                true,
+                "Abri o $nome para $destino com o texto exato. Falta tocar em enviar: " +
+                    "o serviço de acessibilidade não está autorizado.",
                 acao,
             )
             else -> Resultado(

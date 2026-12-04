@@ -11,6 +11,8 @@
 ///    manda calar, para o JARVIS não se ouvir e se ativar de novo.
 library;
 
+import 'voz_externa.dart';
+
 /// Quem fala a resposta.
 enum VozDaFala {
   /// Voz neural do serviço externo (Fish Audio), quando está configurada.
@@ -34,6 +36,7 @@ class EstadoDaVoz {
     this.bateria = 100,
     this.carregando = true,
     this.modoEssencial = false,
+    this.forcarExterna = false,
   });
 
   /// O motor de síntese do aparelho iniciou e aceitou falar.
@@ -57,6 +60,13 @@ class EstadoDaVoz {
   /// “Falar só o essencial” ligado à mão.
   final bool modoEssencial;
 
+  /// “Sempre externa”: a economia não troca a voz da nuvem pela do aparelho.
+  ///
+  /// Vale o que o usuário pediu: com ele ligado, rede móvel e bateria baixa
+  /// deixam de ser motivo para falar com a voz do aparelho — só falta de
+  /// chave, de rede ou o prazo estourado trocam a voz.
+  final bool forcarExterna;
+
   bool get bateriaBaixa => bateria <= 20 && !carregando;
 
   /// Modo econômico: voz externa desligada e fala mais curta.
@@ -78,6 +88,7 @@ class EstadoDaVoz {
     int? bateria,
     bool? carregando,
     bool? modoEssencial,
+    bool? forcarExterna,
   }) =>
       EstadoDaVoz(
         motorPronto: motorPronto ?? this.motorPronto,
@@ -87,6 +98,7 @@ class EstadoDaVoz {
         bateria: bateria ?? this.bateria,
         carregando: carregando ?? this.carregando,
         modoEssencial: modoEssencial ?? this.modoEssencial,
+        forcarExterna: forcarExterna ?? this.forcarExterna,
       );
 }
 
@@ -140,12 +152,23 @@ PlanoDeFala planejarFala(
   if (caracteres <= 0) return PlanoDeFala.silencioSemTexto;
   if (microfoneAberto) return PlanoDeFala.silencioMicrofone;
 
-  final limite = estado.modoEssencial
-      ? limiteFalaEssencial
-      : (estado.economico ? limiteFalaEconomico : limiteFalaNormal);
+  // Com “sempre externa”, a economia não encurta a fala: quem escolheu a voz
+  // da nuvem escolheu também o texto inteiro nela.
+  final limite = estado.forcarExterna
+      ? limiteFalaNormal
+      : estado.modoEssencial
+          ? limiteFalaEssencial
+          : (estado.economico ? limiteFalaEconomico : limiteFalaNormal);
 
-  if (estado.externaPronta && !estado.economico) {
-    return PlanoDeFala(voz: VozDaFala.externa, limiteCaracteres: limite);
+  if (estado.externaPronta && (estado.forcarExterna || !estado.economico)) {
+    return PlanoDeFala(
+      voz: VozDaFala.externa,
+      limiteCaracteres: limite,
+      aviso: estado.forcarExterna && estado.economico
+          ? 'Voz externa sempre: a economia (${estado.motivoEconomia}) não '
+              'troca a voz.'
+          : '',
+    );
   }
   if (estado.motorPronto) {
     return PlanoDeFala(
@@ -197,14 +220,31 @@ RecorteDeFala recortarParaFala(String texto, int limite) {
   return RecorteDeFala(texto2, cortou: true);
 }
 
+/// Prazos oferecidos para a voz externa, em segundos.
+///
+/// Curto para rede boa, longo para quem aceita esperar a nuvem em vez de ouvir
+/// o aparelho.
+const prazosDeVozExterna = <int>[3, 6, 10];
+
+/// Prazo válido: o pedido, ou o padrão quando o valor salvo não está na lista.
+Duration prazoDeSegundos(int segundos) => Duration(
+      seconds: prazosDeVozExterna.contains(segundos)
+          ? segundos
+          : prazoVozExternaPadrao.inSeconds,
+    );
+
 /// Chave estável do cache de áudio: texto + voz, sem guardar o texto em claro
 /// no nome do arquivo.
 ///
+/// **Por perfil**: a voz entra na conta (`voz: id`), então trocar o ID — JARVIS,
+/// ULTRON, outra voz do serviço — nunca reaproveita o MP3 gerado com o timbre
+/// anterior. Mesma voz + mesmo texto continua caindo no mesmo arquivo.
+///
 /// FNV-1a de 32 bits em hexadecimal. Não é criptografia — é só um nome curto e
-/// determinístico para o mesmo pedido cair no mesmo arquivo.
-String chaveCacheFala(String texto) {
+/// determinístico.
+String chaveCacheFala(String texto, {String voz = ''}) {
   var hash = 0x811c9dc5;
-  for (final unidade in texto.trim().runes) {
+  for (final unidade in '${voz.trim()}|${texto.trim()}'.runes) {
     hash ^= unidade;
     hash = (hash * 0x01000193) & 0xFFFFFFFF;
   }

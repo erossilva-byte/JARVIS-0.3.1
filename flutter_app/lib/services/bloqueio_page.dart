@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/identidade_do_assistente.dart';
 import '../core/seguranca.dart';
 import '../ui_common.dart';
 import 'biometria_service.dart';
@@ -225,7 +226,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                   Icon(Icons.shield_rounded, color: cyan, size: 26),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('J.A.R.V.I.S. BLOQUEADO',
+                    child: Text('${nomeDoAssistente()} BLOQUEADO',
                         style: TextStyle(
                             color: cyan,
                             fontSize: 11,

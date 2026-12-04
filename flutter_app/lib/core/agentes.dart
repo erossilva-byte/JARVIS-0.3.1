@@ -6,6 +6,7 @@
 /// Arquivos, não do Dispositivo — e por isso ela está presa no teste.
 library;
 
+import 'identidade_do_assistente.dart';
 import 'texto_ptbr.dart';
 
 /// Um domínio de trabalho com o texto que o define.
@@ -151,7 +152,7 @@ AgenteEspecializado agentePorId(String? id) {
 ///
 /// Não promete ferramenta que o app não tem: manda dizer o que falta.
 String instrucaoDoAgente(AgenteEspecializado agente) {
-  return 'Você é o J.A.R.V.I.S. Nova, no domínio ${agente.nome}: ${agente.dominio}. '
+  return 'Você é o ${nomeDoAssistente()}, no domínio ${agente.nome}: ${agente.dominio}. '
       'Responda em português do Brasil, curto e direto. Não invente dado, '
       'número nem efeito que não possa ser verificado no aparelho. Se o pedido '
       'depender de algo que o app não tem, diga o que falta em uma frase.';

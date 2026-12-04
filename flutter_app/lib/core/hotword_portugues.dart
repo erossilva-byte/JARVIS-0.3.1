@@ -260,4 +260,5 @@ class HotwordPortugues {
     if (lista.isEmpty) return 'nenhuma frase ligada';
     return lista.join(', ');
   }
+
 }

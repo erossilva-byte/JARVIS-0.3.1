@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/identidade_do_assistente.dart';
 import '../core/personalidade.dart';
 import '../ui_common.dart';
 import 'personalidade_store.dart';
@@ -71,7 +72,7 @@ class _PersonalidadePageState extends State<PersonalidadePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('COMO O J.A.R.V.I.S. FALA',
+          Text('COMO O ${nomeDoAssistente()} FALA',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
           Text(

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/identidade_do_assistente.dart';
 import '../core/modo_visita.dart';
 import '../ui_common.dart';
 
@@ -64,7 +65,7 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('J.A.R.V.I.S.',
+            Text(nomeDoAssistente(),
                 style: TextStyle(fontSize: 15, letterSpacing: 2)),
             Text('Assistente',
                 style:

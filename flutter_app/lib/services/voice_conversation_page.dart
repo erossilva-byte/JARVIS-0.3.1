@@ -12,6 +12,7 @@ import '../core/confirmacao_tela.dart';
 import '../core/edicao_circuito.dart';
 import '../core/conversa.dart';
 import '../core/especialidades.dart';
+import '../core/identidade_do_assistente.dart';
 import '../core/estado_voz.dart';
 import '../core/fala_em_fluxo.dart';
 import '../core/habilidades.dart';
@@ -28,6 +29,7 @@ import '../core/tela_assistida.dart';
 import '../nucleo/humor_nucleo.dart';
 import '../ui_common.dart';
 import 'abrir_app.dart';
+import 'autopilot_store.dart';
 import 'apelido.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
@@ -391,8 +393,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       _concluirEdicao(texto, edicao);
       return;
     }
-    // Pedido de tela: ler e rolar executam direto; tocar só depois do “sim”.
-    final decisao = ConversaDeTela.decidir(texto, pendente: _telaPendente);
+    // Pedido de tela: ler e rolar executam direto. O toque depende do nível do
+    // Autopilot: no “Perguntar” espera o “sim”; no “Executar e contar” e no
+    // “Silencioso” sai na hora e o resultado é dito pelo _concluirLocal.
+    final decisao = ConversaDeTela.decidir(
+      texto,
+      pendente: _telaPendente,
+      nivel: AutopilotConfig.nivel,
+    );
     if (decisao is PedirConfirmacao) {
       await _pedirConfirmacaoTela(texto, decisao.comando);
       return;
@@ -1001,7 +1009,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
 
   Future<void> _compartilhar() async {
     final texto = conversa.mensagens
-        .map((m) => '${m.doUsuario ? 'Você' : 'J.A.R.V.I.S.'}: ${m.texto}')
+        .map((m) => '${m.doUsuario ? 'Você' : nomeDoAssistente()}: ${m.texto}')
         .join('\n\n');
     if (texto.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1179,7 +1187,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                     ),
                   ),
                 if (enviando)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(16),
                     child: Row(children: [
                       SizedBox(
@@ -1187,7 +1195,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2)),
                       SizedBox(width: 10),
-                      Text('J.A.R.V.I.S. está processando…',
+                      Text('${nomeDoAssistente()} está processando…',
                           style: TextStyle(fontSize: 11)),
                     ]),
                   ),

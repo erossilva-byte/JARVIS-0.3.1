@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/nucleo/nucleo_controle.dart';
+import 'package:jarvis_nova/services/hud_service.dart';
 import 'package:jarvis_nova/nucleo/nucleo_page.dart';
 import 'package:jarvis_nova/nucleo/nucleo_previa.dart';
 import 'package:material_ui/material_ui.dart';
@@ -312,5 +313,100 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
 
     expect(chamadas.any((c) => c.method == 'abrirAjusteSobreposicao'), isTrue);
+  });
+
+  group('HUD', () {
+    final hudChamadas = <String>[];
+
+    void responderHud({bool permissao = true, bool abriu = true}) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(HudControle.canal, (call) async {
+        hudChamadas.add(call.method);
+        switch (call.method) {
+          case 'estado':
+            return {
+              'ativo': false,
+              'permissao': permissao,
+              'hora': '10:00',
+              'mudo': false,
+              'faixa': '',
+              'tocando': false,
+            };
+          case 'mostrar':
+            return {
+              'ativo': abriu,
+              'permissao': permissao,
+              'hora': '10:00',
+              'mudo': false,
+              'faixa': 'Será',
+              'tocando': true,
+              'motivo': abriu ? '' : 'sem_permissao',
+            };
+          default:
+            return {'ativo': false, 'permissao': permissao};
+        }
+      });
+    }
+
+    setUp(() {
+      hudChamadas.clear();
+      HudConfig.reiniciarParaTeste();
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(HudControle.canal, null);
+      HudConfig.reiniciarParaTeste();
+    });
+
+    testWidgets('liga a pílula no switch e grava a escolha', (tester) async {
+      responderHud();
+      await abrir(tester);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      await tester.ensureVisible(find.byKey(const ValueKey('hud-ativo')));
+      final antes = tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('hud-ativo')));
+      expect(antes.value, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('hud-ativo')));
+      await tester.pump(const Duration(milliseconds: 60));
+
+      expect(hudChamadas, contains('mostrar'));
+      final depois = tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('hud-ativo')));
+      expect(depois.value, isTrue);
+      expect(HudConfig.ativo, isTrue);
+      expect(find.textContaining('toque nela para os'), findsOneWidget);
+
+      // Desligar tira a pílula da tela.
+      await tester.tap(find.byKey(const ValueKey('hud-ativo')));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(hudChamadas, contains('esconder'));
+      expect(HudConfig.ativo, isFalse);
+    });
+
+    testWidgets('sem “Exibir sobre outros apps”, avisa e não finge',
+        (tester) async {
+      responderHud(permissao: false, abriu: false);
+      await abrir(tester);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      await tester.ensureVisible(find.byKey(const ValueKey('hud-ativo')));
+      await tester.tap(find.byKey(const ValueKey('hud-ativo')));
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final depois = tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('hud-ativo')));
+      expect(depois.value, isFalse);
+      expect(HudConfig.ativo, isFalse);
+      expect(find.textContaining('precisa de “Exibir sobre outros apps”'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('hud-permissao')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('hud-permissao')));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(hudChamadas, contains('abrirAjusteSobreposicao'));
+    });
   });
 }

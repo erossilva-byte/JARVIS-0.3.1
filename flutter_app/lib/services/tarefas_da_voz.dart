@@ -2,12 +2,12 @@ import 'package:flutter/services.dart';
 
 import '../core/aparelho.dart';
 import '../core/entrega_mensagem.dart';
+import '../core/intencao.dart';
 import '../core/memoria_conversa.dart';
 import '../core/midia_voz.dart';
-import '../core/pedido_app.dart';
 import '../core/pedido_nucleo.dart';
-import '../core/rota_voz.dart';
 import '../nucleo/nucleo_controle.dart';
+import 'acessibilidade_service.dart';
 import 'aparelho_service.dart';
 import 'memoria_conversa_store.dart';
 import 'rotinas_service.dart';
@@ -43,7 +43,10 @@ class TarefasDaVoz {
     Future<NucleoEstado> Function()? pararNucleo,
     RotinasService? rotinas,
     Future<MemoriaConversaStore> Function()? memoria,
-  })  : _aparelho = aparelho ?? AparelhoService(),
+  })  : _aparelho = aparelho ??
+            // A ligação é conferida lendo a tela do telefone: o aparelho
+            // recebe a mesma ponte de acessibilidade que a conversa usa.
+            AparelhoService(acessibilidade: AcessibilidadeService()),
         _iniciarNucleo = iniciarNucleo ?? NucleoControle.iniciar,
         _pararNucleo = pararNucleo ?? NucleoControle.parar,
         _rotinas = rotinas,
@@ -90,45 +93,38 @@ class TarefasDaVoz {
     final daRotina = await _rotina(texto);
     if (daRotina != null) return daRotina;
 
-    final midia = interpretarMidia(texto);
-    if (midia != null) return _midia(midia);
-
-    final rota = interpretarRota(texto);
-    if (rota != null) {
-      return _rodar(
-        acao: rota.resumo,
-        chamada: () => _aparelho.abrirComAcao(PedidoAppAcao(
-          app: rota.app == AppDeRota.waze ? AppComAcao.waze : AppComAcao.maps,
-          acao: TipoAcaoApp.navegar,
-          alvo: rota.destino,
-        )),
-        recusa: 'O Android não abriu o app de rota.',
-      );
+    // Daqui para baixo, quem decide o que a frase pede é o interpretador único
+    // (`core/intencao.dart`): a ordem das áreas mora lá, com teste próprio, e
+    // não neste serviço.
+    final intencao = InterpretadorUnico.interpretar(texto);
+    switch (intencao) {
+      case IntencaoDeMidia(:final pedido):
+        return _midia(pedido);
+      case IntencaoDeRota(:final rota):
+        // `navegar` abre a rota e confere na tela do mapa: a frase só diz
+        // "rota aberta" com o destino aparecendo.
+        return _rodar(
+          acao: rota.resumo,
+          chamada: () => _aparelho.navegar(rota),
+          recusa: 'O Android não abriu o app de rota.',
+        );
+      case IntencaoDeMusica(:final pedido):
+        return _rodar(
+          acao: pedido.resumo,
+          chamada: () => _aparelho.spotify(pedido),
+          recusa: 'O Android não deixou controlar a música.',
+        );
+      case IntencaoDeMensagem(:final pedido):
+        return _mensagem(pedido);
+      case IntencaoDeLigacao(:final pedido):
+        return _rodar(
+          acao: pedido.resumo,
+          chamada: () => _aparelho.ligar(pedido.destino),
+          recusa: 'O Android não deixou iniciar a ligação.',
+        );
+      default:
+        return null;
     }
-
-    final musica = interpretarSpotify(texto);
-    if (musica != null) {
-      return _rodar(
-        acao: musica.resumo,
-        chamada: () => _aparelho.spotify(musica),
-        recusa: 'O Android não deixou controlar a música.',
-      );
-    }
-
-    final mensagem = interpretarMensagem(texto);
-    if (mensagem != null && mensagem.pronto) {
-      return _mensagem(mensagem);
-    }
-
-    final ligacao = interpretarLigacao(texto);
-    if (ligacao != null && !limpo.contains('musica')) {
-      return _rodar(
-        acao: ligacao.resumo,
-        chamada: () => _aparelho.ligar(ligacao.destino),
-        recusa: 'O Android não deixou iniciar a ligação.',
-      );
-    }
-    return null;
   }
 
   /// Ativa ou desativa o núcleo flutuante pelo texto, com a resposta real.

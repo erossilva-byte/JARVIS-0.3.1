@@ -24,6 +24,14 @@ const linhasTerminalAtivacao = <String>[
 /// A frase da ativação. É a mesma do catálogo offline do ULTRON.
 const textoAtivacaoUltron = 'Finalmente ativo novamente.';
 
+/// Frase falada ao voltar para o JARVIS: a transição de ida e volta é falada
+/// nos dois sentidos, não só na entrada.
+const textoDesativacaoUltron = 'JARVIS de volta. Modo ULTRON encerrado.';
+
+/// Mesmo texto, com o nome que o home usa para a volta.
+const textoVoltaJarvis = textoDesativacaoUltron;
+const textoTransicaoJarvis = textoDesativacaoUltron;
+
 /// Id da frase no catálogo de voz offline (`frases_offline.dart`).
 const idFraseAtivacaoUltron = 'ultron_ativacao';
 

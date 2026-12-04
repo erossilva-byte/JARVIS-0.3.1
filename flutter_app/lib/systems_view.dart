@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'core/identidade_do_assistente.dart';
 import 'catalog.dart';
 import 'ui_common.dart';
 
@@ -39,7 +41,7 @@ class SystemsView extends StatelessWidget {
                 letterSpacing: 2,
                 fontWeight: FontWeight.w700)),
         const SizedBox(height: 7),
-        const Text('Capacidades do J.A.R.V.I.S.',
+        Text('Capacidades do ${nomeDoAssistente()}',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w300)),
         const SizedBox(height: 6),
         Text('Acesse os módulos disponíveis no projeto.',

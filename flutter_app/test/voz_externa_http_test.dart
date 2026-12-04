@@ -47,6 +47,22 @@ class _Loja implements VozExternaStore {
 
   @override
   Future<void> definirAtiva(bool ativa) async => ligada = ativa;
+
+  @override
+  Future<bool> sempre() async => sempreSalvo;
+
+  @override
+  Future<void> definirSempre(bool sempre) async => sempreSalvo = sempre;
+
+  @override
+  Future<int> prazoSegundos() async => prazoSalvo;
+
+  @override
+  Future<void> definirPrazoSegundos(int segundos) async =>
+      prazoSalvo = segundos;
+
+  bool sempreSalvo = false;
+  int prazoSalvo = 6;
 }
 
 VozExternaService _servico(

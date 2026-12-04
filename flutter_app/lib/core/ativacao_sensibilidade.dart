@@ -14,6 +14,9 @@ class AtivacaoSensibilidade {
   /// sensibilidade era fixa no código.
   static const int padrao = 75;
 
+  /// Sensibilidade padrão do ULTRON: própria, não a do JARVIS.
+  static const int padraoUltron = 75;
+
   /// Passo do controle na tela.
   static const int passo = 5;
 

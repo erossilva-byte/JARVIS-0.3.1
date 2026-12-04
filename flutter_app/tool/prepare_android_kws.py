@@ -70,6 +70,7 @@ permissions = [
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.CALL_PHONE",
 ]
 for permission in permissions:
     marker = f'    <uses-permission android:name="{permission}" />'

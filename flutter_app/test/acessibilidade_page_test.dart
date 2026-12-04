@@ -1,8 +1,28 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/autopilot.dart';
 import 'package:jarvis_nova/services/acessibilidade_page.dart';
 import 'package:jarvis_nova/services/acessibilidade_service.dart';
 import 'package:jarvis_nova/services/acessibilidade_store.dart';
+import 'package:jarvis_nova/services/autopilot_store.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Autopilot de mentira: não escreve no aparelho.
+class AutopilotFalso implements PreferenciasAutopilot {
+  AutopilotFalso([this.valor = nivelAutopilotPadrao]);
+
+  NivelAutopilot valor;
+  final gravados = <NivelAutopilot>[];
+
+  @override
+  Future<NivelAutopilot> nivel() async => valor;
+
+  @override
+  Future<NivelAutopilot> definir(NivelAutopilot novo) async {
+    valor = novo;
+    gravados.add(novo);
+    return novo;
+  }
+}
 
 class ConsentimentoFalso implements ConsentimentoAcessibilidade {
   ConsentimentoFalso(this.valor);
@@ -35,7 +55,8 @@ class CanalFalso {
   }
 }
 
-Future<CanalFalso> abrir(WidgetTester tester, ConsentimentoFalso consentimento) async {
+Future<CanalFalso> abrir(WidgetTester tester, ConsentimentoFalso consentimento,
+    {AutopilotFalso? autopilot}) async {
   tester.view.physicalSize = const Size(430, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -43,6 +64,7 @@ Future<CanalFalso> abrir(WidgetTester tester, ConsentimentoFalso consentimento) 
   final canal = CanalFalso();
   await tester.pumpWidget(MaterialApp(
       home: AcessibilidadePage(
+          autopilot: autopilot ?? AutopilotFalso(),
           servico: AcessibilidadeService(
               chamada: canal.chamar, consentimento: consentimento))));
   await tester.pumpAndSettle();
@@ -90,6 +112,27 @@ void main() {
     expect(canal.chamadas, contains('tocar'));
     expect(canal.argumentos.last['texto'], 'Enviar');
     expect(find.textContaining('Toquei em'), findsOneWidget);
+  });
+
+  testWidgets('o Autopilot começa em Perguntar e grava a escolha',
+      (tester) async {
+    AutopilotConfig.reiniciarParaTeste();
+    addTearDown(AutopilotConfig.reiniciarParaTeste);
+    final autopilot = AutopilotFalso();
+    await abrir(tester, ConsentimentoFalso(true), autopilot: autopilot);
+
+    expect(find.byKey(const ValueKey('autopilot-nivel')), findsOneWidget);
+    expect(autopilot.valor, NivelAutopilot.perguntar);
+
+    final contar = find.byKey(const ValueKey('autopilot-contar'));
+    await tester.ensureVisible(contar);
+    await tester.tap(contar);
+    await tester.pumpAndSettle();
+
+    expect(autopilot.gravados, [NivelAutopilot.executarEContar]);
+    expect(AutopilotConfig.nivel, NivelAutopilot.executarEContar);
+    expect(find.textContaining('Autopilot em "Executar e contar"'),
+        findsOneWidget);
   });
 
   testWidgets('texto que não é comando de tela não vai para o Android',

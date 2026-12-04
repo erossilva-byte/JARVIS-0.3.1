@@ -10,8 +10,15 @@ import android.content.Context
  * tocar e rolar. O consentimento é o mesmo do app, lido da preferência
  * `jarvis.acessibilidade.ativo` (o Flutter grava com o prefixo `flutter.`).
  *
- * Tocar nunca executa sozinho: quem chama ([KwsForegroundService]) pergunta em
- * voz alta e só executa depois de um “confirmar”.
+ * Tocar executa sozinho ou não conforme o Autopilot escolhido no app:
+ *
+ * * `perguntar` (padrão): quem chama ([KwsForegroundService]) pergunta em voz
+ *   alta e só executa depois de um “confirmar”;
+ * * `contar` e `silencioso`: o toque sai direto e o resultado vai para o
+ *   histórico. As ações de [ACOES_SENSIVEIS] continuam pedindo confirmação.
+ *
+ * O nível é a mesma preferência que `core/autopilot.dart` grava (`contar` é o
+ * identificador de “executar e contar”).
  */
 object JarvisTelaVoz {
     /** Arquivo de preferências do Flutter no Android. */
@@ -20,7 +27,33 @@ object JarvisTelaVoz {
     /** Chave de `jarvis.acessibilidade.ativo` como o Flutter grava. */
     const val CHAVE_CONSENTIMENTO = "flutter.jarvis.acessibilidade.ativo"
 
+    /** Chave de `jarvis.autopilot.nivel` como o Flutter grava. */
+    const val CHAVE_NIVEL_AUTOPILOT = "flutter.jarvis.autopilot.nivel"
+    const val NIVEL_PERGUNTAR = "perguntar"
+    const val NIVEL_CONTAR = "contar"
+    const val NIVEL_SILENCIOSO = "silencioso"
+
     const val LIMITE_LEITURA = 40
+
+    /**
+     * Ações que nunca rodam sozinhas, mesmo no Autopilot.
+     *
+     * É a mesma lista de `acoesQueNuncaRodamSozinhas` em `core/autopilot.dart`;
+     * o teste de paridade confere as duas.
+     */
+    val ACOES_SENSIVEIS = listOf(
+        "apagar", "apaga", "apague",
+        "excluir", "exclui", "exclua",
+        "remover", "remove", "remova",
+        "desinstalar", "desinstala", "desinstale",
+        "formatar", "formata",
+        "comprar", "compra", "compre",
+        "pagar", "paga", "pague",
+        "transferir", "transfere", "pix",
+        "denunciar", "denuncia",
+        "bloquear", "bloqueia", "bloqueie",
+        "deslogar", "sair da conta", "encerrar sessao", "marcar todas",
+    )
 
     sealed class Pedido {
         data class Ler(val limite: Int = LIMITE_LEITURA) : Pedido()
@@ -58,13 +91,47 @@ object JarvisTelaVoz {
         "^(nao|n|cancela|cancelar|deixa|deixa pra la|nao quero|pare|para)\\b"
     )
 
+    private fun prefs(contexto: Context) =
+        contexto.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+
     /** Consentimento gravado pelo app; ausente ou ilegível vale “desligado”. */
     fun consentido(contexto: Context): Boolean = try {
-        contexto.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
-            .getBoolean(CHAVE_CONSENTIMENTO, false)
+        prefs(contexto).getBoolean(CHAVE_CONSENTIMENTO, false)
     } catch (_: Exception) {
         false
     }
+
+    /** Nível do Autopilot gravado pelo app; ausente vale o conservador. */
+    fun nivel(contexto: Context): String = try {
+        prefs(contexto).getString(CHAVE_NIVEL_AUTOPILOT, NIVEL_PERGUNTAR)
+            ?: NIVEL_PERGUNTAR
+    } catch (_: Exception) {
+        NIVEL_PERGUNTAR
+    }
+
+    /** Este nível dispensa o “confirmar” falado? */
+    fun executaSozinho(contexto: Context): Boolean =
+        nivel(contexto) != NIVEL_PERGUNTAR
+
+    /** O alvo é uma ação que continua exigindo o “sim”? */
+    fun acaoSensivel(alvo: String): Boolean {
+        val limpo = normalizar(alvo)
+        if (limpo.isEmpty()) return false
+        return ACOES_SENSIVEIS.any { acao ->
+            Regex("(^|[^a-z0-9])" + Regex.escape(acao) + "($|[^a-z0-9])")
+                .containsMatchIn(limpo)
+        }
+    }
+
+    /**
+     * O toque precisa da confirmação falada?
+     *
+     * Ler, rolar e parar nunca precisaram. Para tocar, o nível manda — mas a
+     * ação sensível sempre pergunta, em qualquer nível.
+     */
+    fun precisaConfirmacao(pedido: Pedido, contexto: Context): Boolean =
+        pedido is Pedido.Tocar &&
+            (!executaSozinho(contexto) || acaoSensivel(pedido.texto))
 
     /** Devolve `null` quando o texto é conversa normal e deve seguir para a IA. */
     fun interpretar(texto: String): Pedido? {

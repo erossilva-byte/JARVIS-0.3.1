@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/backup.dart';
+import '../core/identidade_do_assistente.dart';
 import '../core/backup_cifra.dart';
 import '../core/pessoas.dart';
 import '../core/rotinas.dart';
@@ -304,7 +305,7 @@ class BackupService {
       'versao': versaoBackup,
       'gerado': gerado.toUtc().toIso8601String(),
       'app': <String, Object?>{
-        'nome': 'J.A.R.V.I.S. Nova',
+        'nome': nomeCompletoDoAssistente(),
         'version': versaoApp,
         'versionCode': versionCode,
       },

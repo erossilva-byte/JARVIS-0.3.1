@@ -85,6 +85,12 @@ extension PersonaDados on Persona {
 /// Persona usada quando ninguém escolheu nada.
 const personaPadrao = Persona.jarvis;
 
+/// Persona ativa no app, para quem não pode esperar uma leitura de preferência.
+///
+/// [PersonaAtual] mantém este ponto sincronizado; a identidade do assistente
+/// lê daqui para não depender de `SharedPreferences` em cada frase.
+Persona personaAtivaDoApp = personaPadrao;
+
 /// Nome desconhecido cai no JARVIS: nunca começar em ULTRON por acidente.
 Persona personaDe(String? nome) {
   final limpo = (nome ?? '').trim().toLowerCase();
