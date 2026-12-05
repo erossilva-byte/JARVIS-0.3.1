@@ -7,6 +7,8 @@
 /// Escopo estreito de propósito: ler, tocar e rolar. Nada de digitar.
 library;
 
+import 'autopilot.dart';
+
 /// Teto de nós por leitura, igual ao do serviço nativo. Serve para a frase da
 /// leitura poder dizer onde parou.
 const limiteNosTela = 120;
@@ -191,6 +193,10 @@ class CancelarNaTela extends DecisaoDeTela {
 
 /// Liga o interpretador de tela à conversa: decide quando perguntar, quando
 /// executar e quando a resposta é só conversa.
+///
+/// O "sim" continua mandando: quando há uma confirmação pendente e a pessoa
+/// responde "sim", o toque sai — independente do nível do Autopilot. O nível
+/// só decide o toque **novo**.
 class ConversaDeTela {
   const ConversaDeTela._();
 
@@ -199,7 +205,14 @@ class ConversaDeTela {
   static final _nao = RegExp(
       r'^(nao|n|cancela|cancelar|deixa|deixa pra la|nao quero|pare|para)\b');
 
-  static DecisaoDeTela decidir(String texto, {TocarNaTela? pendente}) {
+  /// [nivel] é o Autopilot escolhido no aparelho. O padrão é o nível
+  /// conservador, para nenhum chamador antigo passar a tocar sem "sim" por
+  /// acidente.
+  static DecisaoDeTela decidir(
+    String texto, {
+    TocarNaTela? pendente,
+    NivelAutopilot nivel = nivelAutopilotPadrao,
+  }) {
     final limpo = _limpar(texto);
     if (limpo.isEmpty) return const SemTela();
     if (pendente != null) {
@@ -208,7 +221,12 @@ class ConversaDeTela {
     }
     final comando = InterpretadorTela.interpretar(texto);
     if (comando == null) return const SemTela();
-    if (comando is TocarNaTela) return PedirConfirmacao(comando);
+    if (comando is TocarNaTela) {
+      final decisao = decidirToque(nivel: nivel, alvo: comando.alvo);
+      return decisao.executa
+          ? ExecutarNaTela(comando)
+          : PedirConfirmacao(comando);
+    }
     return ExecutarNaTela(comando);
   }
 

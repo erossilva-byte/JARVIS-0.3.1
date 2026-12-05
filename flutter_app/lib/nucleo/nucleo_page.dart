@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/hud_service.dart';
 import '../ui_common.dart';
 import 'consumo_nucleo.dart';
 import 'medicao_nucleo.dart';
@@ -25,6 +26,8 @@ class _NucleoPageState extends State<NucleoPage> {
   bool permissao = false;
   bool pausado = false;
   bool economico = false;
+  bool hudAtivo = false;
+  bool hudPermissao = true;
   int tamanho = 112;
   int intervalo = 7;
   String aviso = '';
@@ -35,6 +38,25 @@ class _NucleoPageState extends State<NucleoPage> {
   void initState() {
     super.initState();
     unawaited(Future<void>.microtask(_carregar));
+    unawaited(Future<void>.microtask(_carregarHud));
+  }
+
+  /// HUD à parte: a pílula não atrasa o núcleo, e fora do Android (teste,
+  /// desktop) o canal falha sem atrapalhar o resto da tela.
+  Future<void> _carregarHud() async {
+    await HudConfig.carregar();
+    var ligado = HudConfig.ativo;
+    var permitido = true;
+    try {
+      final hud = await HudControle.estado();
+      ligado = hud.ativo || HudConfig.ativo;
+      permitido = hud.permissao;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      hudAtivo = ligado;
+      hudPermissao = permitido;
+    });
   }
 
   Future<void> _carregar() async {
@@ -59,6 +81,38 @@ class _NucleoPageState extends State<NucleoPage> {
         carregando = false;
         aviso = 'Este aparelho não expõe o núcleo flutuante.';
       });
+    }
+  }
+
+  /// Liga e desliga a pílula. Sem “Exibir sobre outros apps” ela não abre, e
+  /// o aviso diz o que autorizar — em vez de fingir que ligou.
+  Future<void> _alternarHud(bool ligar) async {
+    try {
+      if (ligar) {
+        final estado = await HudControle.mostrar();
+        if (!estado.ativo) {
+          if (!mounted) return;
+          setState(() {
+            hudPermissao = estado.permissao;
+            aviso = estado.motivo == 'sem_permissao'
+                ? 'O HUD precisa de “Exibir sobre outros apps”.'
+                : 'O Android não abriu a pílula do HUD.';
+          });
+          return;
+        }
+      } else {
+        await HudControle.esconder();
+      }
+      await HudConfig.definir(ligar);
+      if (!mounted) return;
+      setState(() {
+        hudAtivo = ligar;
+        hudPermissao = true;
+        aviso = '';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => aviso = 'Este aparelho não expõe o HUD flutuante.');
     }
   }
 
@@ -366,6 +420,36 @@ class _NucleoPageState extends State<NucleoPage> {
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
             ),
+            const SizedBox(height: 8),
+            const Eyebrow('HUD'),
+            SwitchListTile(
+              key: const ValueKey('hud-ativo'),
+              contentPadding: EdgeInsets.zero,
+              value: hudAtivo,
+              onChanged: carregando ? null : _alternarHud,
+              activeThumbColor: cyan,
+              title: const Text('Pílula fixa (HUD)',
+                  style: TextStyle(fontSize: 14)),
+              subtitle: Text(
+                hudAtivo
+                    ? 'Hora, silêncio e música na pílula; toque nela para os '
+                        '12 botões.'
+                    : 'Hora, silêncio e música na pílula, com 12 botões. Precisa '
+                        'de “Exibir sobre outros apps”.',
+                style: TextStyle(color: muted, fontSize: 11, height: 1.4),
+              ),
+            ),
+            if (!hudPermissao)
+              TextButton.icon(
+                key: const ValueKey('hud-permissao'),
+                onPressed: () async {
+                  try {
+                    await HudControle.abrirAjusteSobreposicao();
+                  } catch (_) {}
+                },
+                icon: const Icon(Icons.layers_rounded, size: 16),
+                label: const Text('Autorizar “Exibir sobre outros apps”'),
+              ),
             const SizedBox(height: 8),
             const Eyebrow('MEDIÇÃO'),
             const SizedBox(height: 6),

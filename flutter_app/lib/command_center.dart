@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'core/identidade_do_assistente.dart';
 import 'hologram.dart';
 import 'services/cartao_aparelho.dart';
 import 'ui_common.dart';
@@ -111,7 +113,7 @@ class CommandCenter extends StatelessWidget {
                                     child: const SizedBox.expand(),
                                   ),
                                 ),
-                                const Text('J.A.R.V.I.S.',
+                                Text(nomeDoAssistente(),
                                     style: TextStyle(
                                         letterSpacing: 3.5, fontSize: 16)),
                                 const SizedBox(height: 4),
@@ -237,8 +239,8 @@ class CommandCenter extends StatelessWidget {
                 composer.clear();
                 onConversation(text);
               },
-              decoration: const InputDecoration(
-                  hintText: 'Fale com J.A.R.V.I.S....',
+              decoration: InputDecoration(
+                  hintText: 'Fale com ${nomeDoAssistente()}....',
                   border: InputBorder.none,
                   isDense: true),
             )),

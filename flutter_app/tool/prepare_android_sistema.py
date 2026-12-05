@@ -39,6 +39,9 @@ PERMISSOES = (
     # nenhum, e a tela de permissões do app nem lista “Contatos”. É a agenda que
     # o Jarvis usa para achar um nome e mandar mensagem/ligar.
     ("android.permission.READ_CONTACTS", ""),
+    # Ligar de verdade (F2): com esta permissão o JARVIS usa ACTION_CALL e
+    # confere a tela do telefone; sem ela cai no discador e diz que caiu.
+    ("android.permission.CALL_PHONE", ""),
     # Ligar e mandar SMS ficam de fora de propósito: o app abre o discador com o
     # número pronto e deixa o texto na tela. O toque final é sempre da pessoa
     # (contrato do bloco 117).
@@ -302,6 +305,9 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisMensagens.kt", kotlin / "JarvisMensagens.kt")
     shutil.copy2(ANDROID / "JarvisAbrirApp.kt", kotlin / "JarvisAbrirApp.kt")
     shutil.copy2(ANDROID / "JarvisEnvioSemToque.kt", kotlin / "JarvisEnvioSemToque.kt")
+    shutil.copy2(ANDROID / "JarvisConfirmacao.kt", kotlin / "JarvisConfirmacao.kt")
+    shutil.copy2(ANDROID / "JarvisBuscaNaTela.kt", kotlin / "JarvisBuscaNaTela.kt")
+    shutil.copy2(ANDROID / "JarvisHud.kt", kotlin / "JarvisHud.kt")
     shutil.copy2(ANDROID / "JarvisContatos.kt", kotlin / "JarvisContatos.kt")
     shutil.copy2(ANDROID / "JarvisApelidos.kt", kotlin / "JarvisApelidos.kt")
     shutil.copy2(ANDROID / "JarvisMapaVoz.kt", kotlin / "JarvisMapaVoz.kt")
@@ -409,7 +415,8 @@ def verificar(app: Path) -> None:
                  "JarvisBiometria.kt", "JarvisLocalizacao.kt", "JarvisAparelho.kt",
                  "JarvisNotificacaoListener.kt", "JarvisPonteIa.kt",
                  "JarvisSensores.kt", "JarvisTimbre.kt", "JarvisAtualizacao.kt",
-                 "JarvisAcessibilidade.kt",                  "JarvisTelaVoz.kt", "JarvisAgenda.kt", "JarvisTema.kt"):
+                 "JarvisAcessibilidade.kt",                  "JarvisTelaVoz.kt", "JarvisAgenda.kt", "JarvisTema.kt",
+                 "JarvisConfirmacao.kt", "JarvisBuscaNaTela.kt", "JarvisHud.kt"):
         if not (kotlin / nome).is_file():
             falhar(f"{nome} não copiado")
     provedores = [n for n in manifesto.iter("provider")

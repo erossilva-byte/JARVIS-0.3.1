@@ -7,6 +7,7 @@
 /// é gerado no formato proprietário `.cad` e nada de código é executado.
 library;
 
+import 'identidade_do_assistente.dart';
 import 'texto_ptbr.dart';
 
 /// Uma área de especialização: o que cobre, o que recusa e como responder.
@@ -161,7 +162,7 @@ Especialidade? especialidadePorId(String? id) {
 String instrucaoDaEspecialidade(Especialidade especialidade) {
   final focos = especialidade.focos.map((foco) => '- $foco').join('\n');
   final limites = especialidade.limites.map((limite) => '- $limite').join('\n');
-  return 'Você é o J.A.R.V.I.S. Nova, especializado em ${especialidade.nome}. '
+  return 'Você é o ${nomeDoAssistente()}, especializado em ${especialidade.nome}. '
       'Domínio: ${especialidade.dominio}. Responda em português do Brasil, '
       'direto, com o detalhe técnico que a pergunta pede.\n'
       'O que você cobre:\n$focos\n'

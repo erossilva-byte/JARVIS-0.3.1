@@ -13,10 +13,13 @@ import 'ui_common.dart';
 import 'services/kws_bridge.dart';
 import 'services/kws_controller.dart';
 import 'services/abrir_tela.dart';
+import 'core/identidade_do_assistente.dart';
 import 'core/persona.dart';
+import 'core/sequencia_ativacao.dart';
 import 'services/aparelho_service.dart';
 import 'services/arquivos_page.dart';
 import 'services/ativacao_ultron_page.dart';
+import 'services/fala_jarvis.dart';
 import 'services/persona_store.dart';
 import 'services/atualizacao_page.dart';
 import 'services/conversa_store.dart';
@@ -513,6 +516,14 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       final gravou = await PersonaAtual.definir(Persona.jarvis);
       if (!mounted) return;
       setState(() {});
+      // Transição falada nos dois sentidos: a volta ao JARVIS também fala.
+      try {
+        await FalaJarvis().falar(textoDesativacaoUltron,
+            persona: Persona.jarvis);
+      } catch (_) {
+        // A voz não é obrigatória para a troca valer.
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(gravou
             ? 'JARVIS de volta: persona, voz e núcleo restaurados.'
@@ -603,7 +614,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Text('J.A.R.V.I.S. NOVA',
+                Text(nomeDoAssistenteEmCaixa(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

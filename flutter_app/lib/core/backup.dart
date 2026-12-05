@@ -14,6 +14,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'identidade_do_assistente.dart';
+
 /// Marca do formato — arquivo de outra coisa não é aceito por engano.
 const formatoBackup = 'jarvis-backup';
 
@@ -107,7 +109,7 @@ String montarCargaBackup({
     'versao': versaoBackup,
     'gerado': gerado.toUtc().toIso8601String(),
     'app': <String, Object?>{
-      'nome': 'J.A.R.V.I.S. Nova',
+      'nome': nomeCompletoDoAssistente(),
       'version': versaoApp,
       'versionCode': versionCode,
     },

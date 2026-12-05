@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/hotword_portugues.dart';
+import '../core/hotword_ultron.dart';
+import '../core/persona.dart';
 
 /// Quais frases acordam o JARVIS, escolhidas pela pessoa.
 ///
@@ -16,43 +18,69 @@ abstract interface class PreferenciasHotword {
 
 const chaveHotwordAtivos = 'jarvis.hotword.ativos';
 const chaveHotwordLinhas = 'jarvis.hotword.linhas';
+const chaveHotwordAtivosUltron = 'jarvis.hotword.ativos.ultron';
+const chaveHotwordLinhasUltron = 'jarvis.hotword.linhas.ultron';
 
 class HotwordStore implements PreferenciasHotword {
+  HotwordStore({this.persona = Persona.jarvis});
+
+  /// Persona do conjunto: JARVIS ou ULTRON. Escolhe as chaves e o padrão.
+  final Persona persona;
+
+  bool get _ultron => persona == Persona.ultron;
+
+  String get _chaveAtivos =>
+      _ultron ? chaveHotwordAtivosUltron : chaveHotwordAtivos;
+  String get _chaveLinhas =>
+      _ultron ? chaveHotwordLinhasUltron : chaveHotwordLinhas;
+
+  Set<String> get _padrao =>
+      _ultron ? HotwordUltron.idsPadrao : HotwordPortugues.idsPadrao;
+
+  Set<String> _seguras(Iterable<String> ids) =>
+      _ultron ? HotwordUltron.seguras(ids) : HotwordPortugues.seguras(ids);
+
+  List<String> _linhas(Set<String> ids) =>
+      _ultron ? HotwordUltron.linhas(ids) : HotwordPortugues.linhas(ids);
+
   @override
   Future<Set<String>> carregar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final ids = prefs.getStringList(chaveHotwordAtivos);
-      if (ids == null) return HotwordPortugues.idsPadrao;
-      final seguras = HotwordPortugues.seguras(ids);
+      final ids = prefs.getStringList(_chaveAtivos);
+      if (ids == null) return _padrao;
+      final seguras = _seguras(ids);
       // Lista vazia significa “voltar ao conjunto dos assets” no motor; a tela
       // não deixa chegar a zero. Valor que não reconhecemos nenhum
       // identificador também cai no padrão, para nunca deixar a escuta muda.
-      if (seguras.isEmpty) return HotwordPortugues.idsPadrao;
+      if (seguras.isEmpty) return _padrao;
       return seguras;
     } catch (_) {
-      return HotwordPortugues.idsPadrao;
+      return _padrao;
     }
   }
 
   @override
   Future<Set<String>> gravar(Set<String> ids) async {
-    final seguras = HotwordPortugues.seguras(ids);
+    final seguras = _seguras(ids);
     final prefs = await SharedPreferences.getInstance();
-    final linhas = HotwordPortugues.linhas(seguras);
-    await prefs.setStringList(
-        chaveHotwordAtivos, seguras.toList()..sort());
+    final linhas = _linhas(seguras);
+    await prefs.setStringList(_chaveAtivos, seguras.toList()..sort());
     // Linhas vazias precisam apagar a chave: o motor volta ao keywords.txt dos
     // assets quando não recebe nada.
     if (linhas.isEmpty) {
-      await prefs.remove(chaveHotwordLinhas);
+      await prefs.remove(_chaveLinhas);
     } else {
-      await prefs.setString(chaveHotwordLinhas, linhas.join('\n'));
+      await prefs.setString(_chaveLinhas, linhas.join('\n'));
     }
     return seguras;
   }
 
   @override
-  Future<Set<String>> restaurarPadrao() =>
-      gravar(HotwordPortugues.idsPadrao);
+  Future<Set<String>> restaurarPadrao() => gravar(_padrao);
+}
+
+/// Loja do conjunto do ULTRON (mesmo padrão, chaves próprias).
+class HotwordStoreUltron extends HotwordStore {
+  HotwordStoreUltron() : super(persona: Persona.ultron);
 }

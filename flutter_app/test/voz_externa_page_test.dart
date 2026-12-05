@@ -41,6 +41,21 @@ class _ServicoFalso extends VozExternaService {
     ativaAgora = ativa;
   }
 
+  bool sempreAgora = false;
+  int prazoAgora = 6;
+
+  @override
+  Future<bool> sempre() async => sempreAgora;
+
+  @override
+  Future<void> definirSempre(bool valor) async => sempreAgora = valor;
+
+  @override
+  Future<int> prazoSegundos() async => prazoAgora;
+
+  @override
+  Future<void> definirPrazoSegundos(int segundos) async => prazoAgora = segundos;
+
   @override
   Future<ResultadoVozExterna> gerar(String texto, {Persona persona = personaPadrao}) async {
     testes++;
@@ -126,5 +141,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(servico.ativaAgora, isTrue);
+  });
+
+  testWidgets('"sempre externa" e prazo viram configuração da fala',
+      (tester) async {
+    _telaAlta(tester);
+    VozExternaConfig.reiniciarParaTeste();
+    final servico = _ServicoFalso()
+      ..comChave = true
+      ..ativaAgora = true;
+    await tester.pumpWidget(
+        MaterialApp(home: VozExternaPage(servico: servico)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('voz-externa-sempre')));
+    await tester.pumpAndSettle();
+    expect(servico.sempreAgora, isTrue);
+    expect(VozExternaConfig.sempre, isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('voz-externa-prazo-10')));
+    await tester.pumpAndSettle();
+    expect(servico.prazoAgora, 10);
+    expect(VozExternaConfig.prazo, const Duration(seconds: 10));
   });
 }

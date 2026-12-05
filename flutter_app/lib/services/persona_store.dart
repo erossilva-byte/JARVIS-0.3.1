@@ -67,6 +67,7 @@ class PersonaAtual {
       // Preferência indisponível não troca de persona: fica o JARVIS.
       atual = personaPadrao;
     }
+    personaAtivaDoApp = atual;
     _carregada = true;
     // Antes do primeiro quadro: o app já abre na cor da persona gravada, sem
     // piscar azul quando o ULTRON estava ativo.
@@ -81,6 +82,7 @@ class PersonaAtual {
   static Future<bool> definir(Persona persona) async {
     atual = persona;
     _carregada = true;
+    personaAtivaDoApp = persona;
     // Tema e persona são a mesma escolha: a troca vale na mesma hora.
     PaletaAtual.definirPorPersona(persona);
     mudancas.value = persona;
@@ -104,6 +106,7 @@ class PersonaAtual {
     } catch (_) {
       return;
     }
+    personaAtivaDoApp = atual;
     _carregada = true;
     PaletaAtual.definirPorPersona(atual);
     mudancas.value = atual;
@@ -111,6 +114,7 @@ class PersonaAtual {
 
   static void reiniciarParaTeste() {
     atual = personaPadrao;
+    personaAtivaDoApp = personaPadrao;
     _carregada = false;
     PaletaAtual.reiniciarParaTeste();
     mudancas.value = personaPadrao;

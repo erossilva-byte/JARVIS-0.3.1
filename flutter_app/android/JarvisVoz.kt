@@ -2,6 +2,9 @@ package com.jarvis.nova
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
@@ -31,6 +34,21 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     private val principal = Handler(Looper.getMainLooper())
     /** MP3 da voz externa em reprodução; nulo quando a voz local é a que fala. */
     private var mp3: MediaPlayer? = null
+
+    /**
+     * Foco de áudio e ducking.
+     *
+     * Quem fala tem a palavra: o app pede foco transitório (que manda os outros
+     * players abaixarem) e, porque app de música que ignora o foco existe, a
+     * música do usuário ainda é abaixada na mão e devolvida ao volume original
+     * quando a fala acaba. Sem isso o JARVIS falava por cima da música.
+     */
+    private val audio =
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private var comFoco = false
+    private var volumeDoUsuario = -1
+    private var focoPedido: AudioFocusRequest? = null
+    private var falasAbertas = 0
 
     /** Persona da última fala: escolhe o timbre local (o ULTRON é mais grave). */
     private var personaAtual = ""
@@ -80,6 +98,15 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             override fun onError(utteranceId: String?) {
                 concluir(utteranceId)
             }
+
+            /**
+             * Fala cortada (resposta nova, parar, MP3 assumindo) também libera a
+             * espera: sem isto o serviço ficava aguardando um fim que não vinha
+             * e o volume da música continuava abaixado.
+             */
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                concluir(utteranceId)
+            }
         })
         pronto = true
         pendente?.let {
@@ -111,8 +138,102 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun concluir(utteranceId: String?) {
-        val retorno = aoTerminar.remove(utteranceId) ?: return
-        principal.post { retorno() }
+        val retorno = aoTerminar.remove(utteranceId)
+        deixarAudio()
+        if (retorno != null) principal.post { retorno() }
+    }
+
+    /** Volume da música enquanto o JARVIS fala: baixo o bastante para entender. */
+    private val nivelDuck = 0.3f
+
+    /** Pede o foco de áudio e abaixa a música antes de falar. */
+    private fun assumirAudio() {
+        val gerenciador = audio
+        if (gerenciador != null) {
+            if (!comFoco) comFoco = pedirFoco(gerenciador)
+            try {
+                val maximo = gerenciador.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val atual = gerenciador.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (volumeDoUsuario < 0 && atual > 0) {
+                    volumeDoUsuario = atual
+                    val alvo = maxOf(1, (maximo * nivelDuck).toInt())
+                    if (atual > alvo) {
+                        gerenciador.setStreamVolume(AudioManager.STREAM_MUSIC, alvo, 0)
+                    }
+                }
+            } catch (_: Exception) {
+                // Volume protegido pelo aparelho: o foco sozinho já vale.
+            }
+        }
+        falasAbertas++
+    }
+
+    /** Devolve a música e o foco quando a última fala terminou. */
+    private fun deixarAudio() {
+        if (falasAbertas > 0) falasAbertas--
+        if (falasAbertas > 0) return
+        val gerenciador = audio
+        if (gerenciador != null) {
+            try {
+                if (volumeDoUsuario >= 0) {
+                    gerenciador.setStreamVolume(
+                        AudioManager.STREAM_MUSIC, volumeDoUsuario, 0
+                    )
+                }
+            } catch (_: Exception) {
+                // Volume protegido: nada a devolver.
+            }
+            try {
+                val pedido = focoPedido
+                if (pedido != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    gerenciador.abandonAudioFocusRequest(pedido)
+                } else {
+                    @Suppress("DEPRECATION")
+                    gerenciador.abandonAudioFocus(null)
+                }
+            } catch (_: Exception) {
+                // Já abandonado.
+            }
+        }
+        focoPedido = null
+        comFoco = false
+        volumeDoUsuario = -1
+    }
+
+    /** Foco transitório: os outros players abaixam, e perdê-lo cala o JARVIS. */
+    private fun pedirFoco(gerenciador: AudioManager): Boolean = try {
+        val ouvinte = { mudanca: Int ->
+            if (mudanca == AudioManager.AUDIOFOCUS_LOSS ||
+                mudanca == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            ) {
+                // Chamada ou outro app tomou o áudio: cala em vez de falar por cima.
+                parar()
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val pedido = AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener { mudanca -> ouvinte(mudanca) }
+                .build()
+            focoPedido = pedido
+            gerenciador.requestAudioFocus(pedido) ==
+                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            gerenciador.requestAudioFocus(
+                { mudanca -> ouvinte(mudanca) },
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    } catch (_: Exception) {
+        false
     }
 
     /**
@@ -139,12 +260,18 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         val parametros = android.os.Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
         }
-        return motor.speak(
+        // Antes de falar: para o MP3 da voz externa (nada de duas vozes ao
+        // mesmo tempo) e assume o áudio.
+        pararAudio()
+        assumirAudio()
+        val falou = motor.speak(
             limpo,
             TextToSpeech.QUEUE_ADD,
             parametros,
             "jarvis-" + UUID.randomUUID().toString()
         ) == TextToSpeech.SUCCESS
+        if (!falou) deixarAudio()
+        return falou
     }
 
     /**
@@ -187,10 +314,15 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         val parametros = android.os.Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
         }
+        // Mesma troca de turno do fluxo: o MP3 anterior cala antes de o
+        // aparelho falar, e o áudio é assumido até o fim desta fala.
+        pararAudio()
+        assumirAudio()
         val falou =
             motor.speak(limpo, TextToSpeech.QUEUE_FLUSH, parametros, id) == TextToSpeech.SUCCESS
         if (!falou) {
             this.aoTerminar.remove(id)?.invoke()
+            deixarAudio()
         }
         return falou
     }
@@ -243,6 +375,11 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         return try {
             // Um MP3 por vez: parar o anterior também avisa quem o esperava.
             pararAudio()
+            // E a voz do aparelho cala: a frase nova é esta, não a anterior.
+            try {
+                tts?.stop()
+            } catch (_: Exception) {
+            }
             val player = MediaPlayer()
             player.setDataSource(arquivo.absolutePath)
             val volume = if (JarvisSensores.modoNoturno(appContext)) {
@@ -258,8 +395,10 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
                 true
             }
             player.prepare()
-            player.start()
+            // Só assume depois de o arquivo estar pronto para tocar.
+            assumirAudio()
             mp3 = player
+            player.start()
             val duracao = try {
                 player.duration.toLong()
             } catch (_: Exception) {
@@ -278,11 +417,14 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
 
     private fun encerrarAudio() {
         cancelarLimiteAudio()
+        val tinhaMp3 = mp3 != null
         try {
             mp3?.release()
         } catch (_: Exception) {
         }
         mp3 = null
+        // Devolve música e foco só quando este MP3 realmente tinha assumido.
+        if (tinhaMp3) deixarAudio()
         // Quem esperava o fim recebe agora: a fala em fluxo não fica travada.
         val pendente = audioPendente
         audioPendente = null
@@ -310,6 +452,10 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             tts?.stop()
         } catch (_: Exception) {
         }
+        // Parar é o fim de tudo: devolve a música na hora, sem esperar
+        // callback de uma fala que o Android pode nem avisar que morreu.
+        falasAbertas = 0
+        deixarAudio()
     }
 
     /** A voz pt-BR do motor está instalada? Sem ela não há fala offline. */
@@ -371,6 +517,8 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             tts?.shutdown()
         } catch (_: Exception) {
         }
+        falasAbertas = 0
+        deixarAudio()
         tts = null
         pronto = false
     }

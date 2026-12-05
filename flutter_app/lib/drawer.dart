@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'core/identidade_do_assistente.dart';
 import 'ui_common.dart';
 
 /// Painel lateral: navegação e o estado real do detector local.
@@ -53,7 +55,7 @@ class JarvisDrawer extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: cyan, fontSize: 10, letterSpacing: 2)),
-                      Text('J.A.R.V.I.S. Nova',
+                      Text(nomeCompletoDoAssistente(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
