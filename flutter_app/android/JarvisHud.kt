@@ -1,9 +1,11 @@
 package com.jarvis.nova
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -11,9 +13,11 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -31,13 +35,15 @@ import java.util.Locale
 /**
  * HUD — a pílula fixa do JARVIS por cima dos outros apps.
  *
- * Uma pílula pequena mostra a hora, o silêncio do toque e a música que está
- * tocando (título de verdade, lido da sessão de mídia). Um toque abre os 12
- * botões.
+ * Uma pílula pequena mostra a hora, a bateria, o próximo alarme, quantas
+ * notificações estão na barra, o silêncio do toque e a música que está tocando
+ * (título de verdade, lido da sessão de mídia). Um toque abre os 12 botões e os
+ * atalhos opcionais que a pessoa escolheu no app.
  *
  * Metade dos botões é resolvida aqui mesmo — volume, toque, início, voltar,
- * fechar e abrir o app — porque essas não podem depender de um motor Flutter
- * respondendo. As outras (calar, ler a tela, música) voltam pelo canal
+ * fechar, abrir o app e os atalhos de WhatsApp, YouTube, Spotify e câmera —
+ * porque essas não podem depender de um motor Flutter respondendo. As outras
+ * (calar, ler a tela, música, ler notificações, status) voltam pelo canal
  * `com.jarvis.nova/hud` e são executadas pelo Dart, com os mesmos serviços que
  * a voz usa.
  *
@@ -56,6 +62,37 @@ object JarvisHud {
     val BOTOES = listOf(
         "falar", "pararFala", "lerTela", "musica", "proxima", "anterior",
         "mudo", "volumeMais", "volumeMenos", "inicio", "voltar", "fechar",
+    )
+
+    /**
+     * Os atalhos opcionais, na ordem do catálogo.
+     *
+     * Mesma lista de `atalhosDoHud` em `core/hud.dart`; o teste
+     * `hud_paridade_test.dart` falha se as duas divergirem. A escolha da pessoa
+     * é lida de `jarvis.hud.atalhos`, gravada pelo Flutter.
+     */
+    val ATALHOS = listOf(
+        "whatsapp", "camera", "youtube", "spotify", "lerNotificacoes",
+        "statusAparelho",
+    )
+
+    /** Quantos atalhos cabem na pílula (o mesmo limite do Dart). */
+    const val MAX_ATALHOS = 4
+
+    private val ROTULOS_ATALHOS = mapOf(
+        "whatsapp" to "WhatsApp",
+        "camera" to "Câmera",
+        "youtube" to "YouTube",
+        "spotify" to "Spotify",
+        "lerNotificacoes" to "Notif.",
+        "statusAparelho" to "Status",
+    )
+
+    /** Pacote que o próprio Android abre; vazio quando quem resolve é o Dart. */
+    private val PACOTES = mapOf(
+        "whatsapp" to "com.whatsapp",
+        "youtube" to "com.google.android.youtube",
+        "spotify" to "com.spotify.music",
     )
 
     private val ROTULOS = mapOf(
@@ -81,6 +118,7 @@ object JarvisHud {
     private var relogio: TextView? = null
     private var linhaEstado: TextView? = null
     private var painel: LinearLayout? = null
+    private var linhaDeAtalhos: LinearLayout? = null
     private val principal = Handler(Looper.getMainLooper())
 
     /** O relógio anda sozinho: a pílula não pode ficar com a hora de ontem. */
@@ -127,6 +165,7 @@ object JarvisHud {
         )
         val audio = base.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val (faixa, tocando) = midia(base)
+        val (nivel, carregando) = bateria(base)
         return mapOf(
             "ativo" to ativo,
             "permissao" to podeSobrepor(base),
@@ -134,6 +173,10 @@ object JarvisHud {
             "mudo" to (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL),
             "faixa" to faixa,
             "tocando" to tocando,
+            "bateria" to (nivel ?: -1),
+            "carregando" to carregando,
+            "alarme" to proximoAlarme(base),
+            "naoLidas" to JarvisNotificacaoListener.contarVivas(),
             "motivo" to "",
         )
     }
@@ -206,6 +249,32 @@ object JarvisHud {
             }
             painel.addView(fileira)
         }
+        // Atalhos: uma fileira só, com todos os botões do catálogo. Quais
+        // aparecem vem da preferência gravada pelo Flutter; a fileira some
+        // sozinha quando a pessoa não escolheu nenhum.
+        val linhaDeAtalhos = LinearLayout(base).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+        }
+        for (id in ATALHOS) {
+            val botao = TextView(base).apply {
+                tag = id
+                text = ROTULOS_ATALHOS[id] ?: id
+                setTextColor(Color.WHITE)
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = fundo(Color.parseColor(corBotao), dp(10))
+                isClickable = true
+                setOnClickListener { tocar(id) }
+            }
+            val parametros = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+            parametros.setMargins(dp(3), dp(3), dp(3), dp(3))
+            linhaDeAtalhos.addView(botao, parametros)
+        }
+        painel.addView(linhaDeAtalhos)
         pilula.setOnClickListener {
             painel.visibility =
                 if (painel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
@@ -236,6 +305,7 @@ object JarvisHud {
             this.relogio = relogio
             linhaEstado = linha
             this.painel = painel
+            this.linhaDeAtalhos = linhaDeAtalhos
             ativo = true
             atualizar()
             principal.removeCallbacks(tique)
@@ -269,6 +339,7 @@ object JarvisHud {
         relogio = null
         linhaEstado = null
         painel = null
+        linhaDeAtalhos = null
         ativo = false
     }
 
@@ -276,14 +347,55 @@ object JarvisHud {
         val estado = estado()
         relogio?.text = (estado["hora"] ?: "").toString()
         val partes = mutableListOf<String>()
-        val faixa = (estado["faixa"] ?: "").toString().trim()
-        when {
-            faixa.isEmpty() -> partes.add("sem música")
-            estado["tocando"] == true -> partes.add("▶ $faixa")
-            else -> partes.add("⏸ $faixa")
+        // Mesma ordem do Dart (`hudEmLinha`): bateria, alarme, notificações,
+        // silêncio e música — cada um só quando o Android informou de verdade.
+        val nivel = (estado["bateria"] as? Int) ?: -1
+        if (nivel >= 0) {
+            partes.add("$nivel%" + if (estado["carregando"] == true) " ⚡" else "")
         }
+        val alarme = (estado["alarme"] ?: "").toString().trim()
+        if (alarme.isNotEmpty()) partes.add("⏰ $alarme")
+        val novas = (estado["naoLidas"] as? Int) ?: 0
+        if (novas > 0) partes.add(if (novas == 1) "1 nova" else "$novas novas")
         if (estado["mudo"] == true) partes.add("mudo")
+        val faixa = (estado["faixa"] ?: "").toString().trim()
+        if (faixa.isNotEmpty()) {
+            partes.add(if (estado["tocando"] == true) "▶ $faixa" else "⏸ $faixa")
+        } else if (partes.isEmpty() || partes.size == 1) {
+            partes.add("sem música")
+        }
         linhaEstado?.text = partes.joinToString(" · ")
+        atualizarAtalhos()
+    }
+
+    /** Mostra só os atalhos escolhidos, na ordem do catálogo. */
+    private fun atualizarAtalhos() {
+        val linha = linhaDeAtalhos ?: return
+        val base = app ?: return
+        val escolhidos = atalhosEscolhidos(base)
+        for (i in 0 until linha.childCount) {
+            val botao = linha.getChildAt(i)
+            botao.visibility = if (escolhidos.contains(botao.tag)) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        }
+        linha.visibility = if (escolhidos.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** A escolha gravada pelo Flutter, já sem repetição e no limite. */
+    private fun atalhosEscolhidos(base: Context): List<String> = try {
+        val bruto = base.getSharedPreferences(
+            "FlutterSharedPreferences", Context.MODE_PRIVATE
+        ).getString("flutter.jarvis.hud.atalhos", "").orEmpty()
+        bruto.split(',')
+            .map { it.trim() }
+            .filter { ATALHOS.contains(it) }
+            .distinct()
+            .take(MAX_ATALHOS)
+    } catch (_: Exception) {
+        emptyList()
     }
 
     private fun tocar(id: String) {
@@ -299,6 +411,8 @@ object JarvisHud {
                 esconder()
                 return
             }
+            "camera" -> abrirCamera(base)
+            "whatsapp", "youtube", "spotify" -> abrirPacote(base, id)
             else -> canal?.invokeMethod("acao", mapOf("id" to id), retorno(base))
         }
         atualizar()
@@ -330,6 +444,62 @@ object JarvisHud {
         } catch (_: Exception) {
             aviso(base, "Não consegui abrir o JARVIS.")
         }
+    }
+
+    /** Abre o app do atalho pelo pacote, sem depender do motor Flutter. */
+    private fun abrirPacote(base: Context, id: String) {
+        val pacote = PACOTES[id] ?: return
+        val nome = ROTULOS_ATALHOS[id] ?: id
+        try {
+            val intencao = base.packageManager.getLaunchIntentForPackage(pacote)
+            if (intencao == null) {
+                aviso(base, "O $nome não está instalado neste aparelho.")
+                return
+            }
+            base.startActivity(intencao.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            aviso(base, "Não consegui abrir o $nome.")
+        }
+    }
+
+    private fun abrirCamera(base: Context) {
+        try {
+            base.startActivity(
+                Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            aviso(base, "Este aparelho não abriu a câmera.")
+        }
+    }
+
+    /** Bateria em % e se está carregando; `null` quando o Android não informa. */
+    private fun bateria(base: Context): Pair<Int?, Boolean> = try {
+        val intencao = base.registerReceiver(
+            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        ) ?: return null to false
+        val nivel = intencao.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val escala = intencao.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val status = intencao.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val porcento = if (nivel >= 0 && escala > 0) nivel * 100 / escala else null
+        porcento to (status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL)
+    } catch (_: Exception) {
+        null to false
+    }
+
+    /** Horário do próximo alarme do relógio; vazio quando não há ou não dá.
+     *
+     * `getNextAlarmClock` só responde com o acesso de alarme exato; sem ele o
+     * retorno é nulo e a pílula simplesmente não mostra horário nenhum.
+     */
+    private fun proximoAlarme(base: Context): String = try {
+        val gerenciador =
+            base.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        val proximo = gerenciador?.nextAlarmClock ?: return ""
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(proximo.triggerTime))
+    } catch (_: Exception) {
+        ""
     }
 
     private fun alternarMudo(base: Context) {
