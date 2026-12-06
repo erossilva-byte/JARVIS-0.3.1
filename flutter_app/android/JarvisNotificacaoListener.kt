@@ -51,6 +51,51 @@ class JarvisNotificacaoListener : NotificationListenerService() {
             recentes.toList().asReversed()
         }
 
+        /**
+         * Quantas notificações vivas o app consegue ler agora.
+         *
+         * Conta só o que [guardar] também leria — nada do próprio app, nada de
+         * evento contínuo e nada sem título nem texto — e devolve 0 quando o
+         * acesso não está autorizado, em vez de inventar um número.
+         */
+        @JvmStatic
+        fun contarVivas(): Int {
+            val servico = instancia ?: return 0
+            return try {
+                (servico.activeNotifications ?: emptyArray()).count { sbn ->
+                    val legivel = try {
+                        when {
+                            sbn.packageName == servico.packageName -> false
+                            sbn.notification == null -> false
+                            sbn.notification.flags and
+                                Notification.FLAG_ONGOING_EVENT != 0 -> false
+                            else -> {
+                                val extras = sbn.notification.extras
+                                if (extras == null) {
+                                    false
+                                } else {
+                                    val titulo = extras
+                                        .getCharSequence(Notification.EXTRA_TITLE)
+                                        ?.toString().orEmpty()
+                                    val texto = (extras.getCharSequence(
+                                        Notification.EXTRA_TEXT
+                                    ) ?: extras.getCharSequence(
+                                        Notification.EXTRA_BIG_TEXT
+                                    ))?.toString().orEmpty()
+                                    titulo.isNotBlank() || texto.isNotBlank()
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    legivel
+                }
+            } catch (_: Exception) {
+                0
+            }
+        }
+
         @JvmStatic
         fun limpar() = synchronized(recentes) { recentes.clear() }
 
