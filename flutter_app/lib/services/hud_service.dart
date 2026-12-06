@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/aparelho.dart';
 import '../core/hud.dart';
+import '../core/notificacoes_voz.dart';
 import '../core/tela_assistida.dart';
 import 'acessibilidade_service.dart';
 import 'aparelho_service.dart';
@@ -55,19 +56,26 @@ class HudConfig {
   HudConfig._();
 
   static const chaveHudAtivo = 'jarvis.hud.ativo';
+  static const chaveAtalhosHud = 'jarvis.hud.atalhos';
 
   static bool _carregada = false;
   static bool _ativo = false;
+  static List<String> _atalhos = const [];
 
   static bool get carregada => _carregada;
   static bool get ativo => _ativo;
+
+  /// Os atalhos escolhidos, já limpos pelo catálogo.
+  static List<String> get atalhos => List.unmodifiable(_atalhos);
 
   static Future<void> carregar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _ativo = prefs.getBool(chaveHudAtivo) ?? false;
+      _atalhos = atalhosDeTexto(prefs.getString(chaveAtalhosHud) ?? '');
     } catch (_) {
       _ativo = false;
+      _atalhos = const [];
     }
     _carregada = true;
   }
@@ -88,9 +96,27 @@ class HudConfig {
     }
   }
 
+  /// Grava a escolha dos atalhos e volta na hora: a pílula relê sem esperar o
+  /// disco, e o que não está no catálogo nunca chega a valer.
+  static Future<void> definirAtalhos(Iterable<String> chaves) async {
+    _atalhos = atalhosValidos(chaves);
+    _carregada = true;
+    unawaited(_gravarAtalhos(atalhosEmTexto(_atalhos)));
+  }
+
+  static Future<void> _gravarAtalhos(String texto) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(chaveAtalhosHud, texto);
+    } catch (_) {
+      // Sem armazenamento os atalhos valem só nesta sessão.
+    }
+  }
+
   static void reiniciarParaTeste() {
     _carregada = false;
     _ativo = false;
+    _atalhos = const [];
   }
 }
 
@@ -113,6 +139,20 @@ class HudAcoes {
   /// Ação do aparelho não passa por aqui: se chegou, é botão de app — e um id
   /// desconhecido devolve texto, não silêncio.
   Future<String> executar(String id) async {
+    final atalho = atalhoDoHud(id);
+    if (atalho != null) {
+      // Atalho de app abre no próprio Android; daqui só sai o que é do Flutter.
+      if (atalho.pacote.isNotEmpty) return 'Feito no aparelho.';
+      try {
+        return switch (atalho.chave) {
+          'lerNotificacoes' => await _lerNotificacoes(),
+          'statusAparelho' => await _statusDoAparelho(),
+          _ => 'Atalho sem caminho: ${atalho.chave}',
+        };
+      } catch (erro) {
+        return 'O HUD não conseguiu: $erro';
+      }
+    }
     final acao = acaoDoHud(id);
     if (acao == null) return 'Ação desconhecida no HUD: $id';
     if (acao.noAparelho) return 'Feito no aparelho.';
@@ -128,6 +168,27 @@ class HudAcoes {
     } catch (erro) {
       return 'O HUD não conseguiu: $erro';
     }
+  }
+
+  /// Lê em voz alta o que está na barra; sem acesso, explica em vez de inventar.
+  Future<String> _lerNotificacoes() async {
+    if (!await _aparelho.temAcessoNotificacoes()) {
+      return semAcessoAsNotificacoes;
+    }
+    final lista = await _aparelho.notificacoes();
+    unawaited(_fala.falar(falaDeLeitura(lista)));
+    if (lista.isEmpty) return 'Não há notificação na barra agora.';
+    return lista.length == 1
+        ? 'Lendo 1 notificação.'
+        : 'Lendo ${lista.length} notificações.';
+  }
+
+  /// Fala bateria, rede e volume lidos do aparelho, sem inventar o que faltar.
+  Future<String> _statusDoAparelho() async {
+    final estado = await _aparelho.status();
+    final frase = estado.descrever();
+    unawaited(_fala.falar(frase));
+    return frase;
   }
 
   Future<String> _pararFala() async {

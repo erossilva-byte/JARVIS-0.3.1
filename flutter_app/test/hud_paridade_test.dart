@@ -31,6 +31,30 @@ void main() {
     expect(doKotlin, acoesDoHud.map((a) => a.chave).toList());
   });
 
+  test('os atalhos são os mesmos do Kotlin', () {
+    final inicio = hud.indexOf('val ATALHOS = listOf(');
+    expect(inicio, greaterThanOrEqualTo(0),
+        reason: 'a lista ATALHOS sumiu do JarvisHud');
+    final bloco = hud.substring(inicio, hud.indexOf(')', inicio));
+    final doKotlin = RegExp('"([^"]+)"')
+        .allMatches(bloco)
+        .map((m) => m.group(1)!)
+        .toList();
+    expect(doKotlin, atalhosDoHud.map((a) => a.chave).toList());
+    expect(hud, contains('const val MAX_ATALHOS = 4'));
+    expect(hud, contains('"flutter.jarvis.hud.atalhos"'));
+  });
+
+  test('os extras da pílula são lidos do aparelho', () {
+    expect(hud, contains('ACTION_BATTERY_CHANGED'));
+    expect(hud, contains('BatteryManager.EXTRA_LEVEL'));
+    expect(hud, contains('nextAlarmClock'));
+    expect(hud, contains('JarvisNotificacaoListener.contarVivas()'));
+    final ouvinte = _ler('android/JarvisNotificacaoListener.kt');
+    expect(ouvinte, contains('fun contarVivas(): Int'));
+    expect(ouvinte, contains('activeNotifications'));
+  });
+
   test('o HUD é copiado e conferido no build', () {
     expect(sistema, contains('ANDROID / "JarvisHud.kt"'));
     expect(sistema, contains('"JarvisHud.kt"'));
