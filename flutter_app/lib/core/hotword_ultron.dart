@@ -95,4 +95,4 @@ class HotwordUltron {
 }
 
 /// Alias para quem chama pelo nome do JARVIS (conjunto por modo).
-const HotwordPortuguesUltron = HotwordUltron;
+const hotwordPortuguesUltron = HotwordUltron;
