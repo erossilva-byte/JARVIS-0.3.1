@@ -5,11 +5,13 @@ import '../core/entrega_mensagem.dart';
 import '../core/intencao.dart';
 import '../core/memoria_conversa.dart';
 import '../core/midia_voz.dart';
+import '../core/notificacoes_voz.dart';
 import '../core/pedido_nucleo.dart';
 import '../nucleo/nucleo_controle.dart';
 import 'acessibilidade_service.dart';
 import 'aparelho_service.dart';
 import 'memoria_conversa_store.dart';
+import 'resumo_ia_service.dart';
 import 'rotinas_service.dart';
 
 /// Resultado de uma tarefa pedida por texto ou voz.
@@ -30,9 +32,10 @@ class ResultadoTarefa {
 /// Executa no aparelho as tarefas que a voz pede antes de gastar provedor.
 ///
 /// Cobre o que já existia em telas mas não era alcançável falando: pausar ou
-/// retomar a música que está tocando, mandar mensagem, ligar e ativar o núcleo
-/// flutuante. Abrir app, lanterna, volume e alarme continuam no
-/// `ExecutorComandosAndroid`, que roda antes deste.
+/// retomar a música que está tocando, mandar mensagem, ligar, ler/resumir/
+/// responder notificações e ativar o núcleo flutuante. Abrir app, lanterna,
+/// volume e alarme continuam no `ExecutorComandosAndroid`, que roda antes
+/// deste.
 ///
 /// Nada aqui afirma sucesso sem a resposta do Android: quando o canal não
 /// existe ou o sistema recusa, o texto diz o motivo e a conversa continua.
@@ -43,6 +46,8 @@ class TarefasDaVoz {
     Future<NucleoEstado> Function()? pararNucleo,
     RotinasService? rotinas,
     Future<MemoriaConversaStore> Function()? memoria,
+    Future<ResultadoResumo> Function(List<NotificacaoAparelho>)?
+        resumirNotificacoes,
   })  : _aparelho = aparelho ??
             // A ligação é conferida lendo a tela do telefone: o aparelho
             // recebe a mesma ponte de acessibilidade que a conversa usa.
@@ -50,13 +55,19 @@ class TarefasDaVoz {
         _iniciarNucleo = iniciarNucleo ?? NucleoControle.iniciar,
         _pararNucleo = pararNucleo ?? NucleoControle.parar,
         _rotinas = rotinas,
-        _abrirMemoria = memoria ?? MemoriaConversaStore.abrir;
+        _abrirMemoria = memoria ?? MemoriaConversaStore.abrir,
+        // O resumo por IA usa o provedor já configurado; sem chave, o próprio
+        // serviço devolve a triagem local e o motivo, e a fala continua.
+        _resumirNotificacoes =
+            resumirNotificacoes ?? ((lista) => ResumoIaService().resumir(lista));
 
   final AparelhoService _aparelho;
   final Future<NucleoEstado> Function() _iniciarNucleo;
   final Future<NucleoEstado> Function() _pararNucleo;
   RotinasService? _rotinas;
   final Future<MemoriaConversaStore> Function() _abrirMemoria;
+  final Future<ResultadoResumo> Function(List<NotificacaoAparelho>)
+      _resumirNotificacoes;
 
   /// Criado só quando uma rotina é pedida, e já sabendo destas tarefas: sem
   /// isso o `RotinasService` criaria outro `TarefasDaVoz`, que criaria outro
@@ -114,6 +125,8 @@ class TarefasDaVoz {
           chamada: () => _aparelho.spotify(pedido),
           recusa: 'O Android não deixou controlar a música.',
         );
+      case IntencaoDeNotificacoes(:final pedido):
+        return _notificacoes(pedido);
       case IntencaoDeMensagem(:final pedido):
         return _mensagem(pedido);
       case IntencaoDeLigacao(:final pedido):
@@ -225,6 +238,106 @@ class TarefasDaVoz {
       chamada: () => _aparelho.enviarMensagem(pedido),
       recusa: 'O Android não deixou preparar a mensagem.',
     );
+  }
+
+  /// Ler, resumir e responder notificações — o que a tela do aparelho já fazia,
+  /// agora alcançável falando.
+  ///
+  /// A leitura sai no texto devolvido (quem fala é o pipeline da conversa) e o
+  /// resumo é o mesmo `ResumoIaService` da tela: sem provedor configurado, vale
+  /// a triagem local, dita com o motivo. Responder usa o campo da própria
+  /// notificação (`RemoteInput`), sem abrir WhatsApp, Telegram ou SMS.
+  Future<ResultadoTarefa> _notificacoes(PedidoDeNotificacao pedido) async {
+    final acao = pedido.resumo;
+    try {
+      if (!await _aparelho.temAcessoNotificacoes()) {
+        return ResultadoTarefa(
+            ok: false, acao: acao, mensagem: semAcessoAsNotificacoes);
+      }
+      final lista = await _aparelho.notificacoes();
+      switch (pedido) {
+        case LerNotificacoes():
+          final doApp = notificacoesDoApp(lista,
+              app: pedido.app, pacote: pedido.pacote);
+          if (doApp.isEmpty) {
+            final onde = pedido.app.isEmpty ? '' : ' do ${pedido.app}';
+            return ResultadoTarefa(
+              ok: true,
+              acao: acao,
+              mensagem: 'Não há nenhuma notificação$onde na barra agora.',
+            );
+          }
+          if (pedido.resumir) {
+            final resultado = await _resumirNotificacoes(doApp);
+            final resumo = resultado.resumo;
+            if (resumo == null) {
+              return ResultadoTarefa(
+                ok: false,
+                acao: acao,
+                mensagem: resultado.erro ??
+                    'Não consegui resumir as notificações agora.',
+              );
+            }
+            // `fala` já junta o resumo, os urgentes e a sugestão de resposta.
+            final motivo = resultado.erro == null || resumo.daIa
+                ? ''
+                : ' ${resultado.erro}';
+            return ResultadoTarefa(
+                ok: true, acao: acao, mensagem: '${resumo.fala}$motivo');
+          }
+          return ResultadoTarefa(
+            ok: true,
+            acao: acao,
+            mensagem: falaDeLeitura(doApp, limite: pedido.limite),
+          );
+        case ResponderNotificacao():
+          final alvo = escolherParaResposta(
+            lista,
+            destino: pedido.ultima ? '' : pedido.destino,
+            app: pedido.app,
+            pacote: pedido.pacote,
+          );
+          if (alvo == null) {
+            final deQuem = pedido.destino.trim().isEmpty
+                ? ''
+                : ' de ${pedido.destino.trim()}';
+            final peloApp = pedido.app.isEmpty ? '' : ' do ${pedido.app}';
+            return ResultadoTarefa(
+              ok: false,
+              acao: acao,
+              mensagem: 'Nenhuma notificação$peloApp$deQuem aceita resposta '
+                  'direta agora. Eu não invento envio: abra a conversa para '
+                  'responder.',
+            );
+          }
+          final resposta = await _aparelho.responderNotificacao(
+            texto: pedido.texto,
+            chave: alvo.chave,
+            pacote: alvo.pacote,
+          );
+          return ResultadoTarefa(
+            ok: resposta.ok,
+            acao: acao,
+            mensagem: resposta.ok
+                ? '${resposta.mensagem} Respondi: "${pedido.texto}".'
+                : resposta.mensagem,
+          );
+      }
+    } on MissingPluginException {
+      return ResultadoTarefa(
+        ok: false,
+        acao: acao,
+        mensagem: 'As notificações só existem no app Android instalado.',
+      );
+    } on AparelhoIndisponivel catch (erro) {
+      return ResultadoTarefa(ok: false, acao: acao, mensagem: erro.mensagem);
+    } catch (_) {
+      return ResultadoTarefa(
+        ok: false,
+        acao: acao,
+        mensagem: 'Não consegui falar com o serviço de notificações agora.',
+      );
+    }
   }
 
   /// Perguntas de memória e pedido de esquecer, respondidos sem provedor.
