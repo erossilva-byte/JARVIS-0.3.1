@@ -126,7 +126,16 @@ jobs:
           echo "Keystore de release conferido: alias $KEY_ALIAS presente."
 
       - name: Compilar o APK de release (arm64)
-        run: flutter build apk --release --target-platform android-arm64
+        # As duas chaves Fish Audio entram por --dart-define, vindas dos secrets
+        # do repositório. Sem secret o valor fica vazio e o app usa só a chave
+        # que o usuário salvou no cofre do aparelho (comportamento anterior).
+        env:
+          FISHAUDIO_API_KEY_1: ${{ secrets.FISHAUDIO_API_KEY_1 }}
+          FISHAUDIO_API_KEY_2: ${{ secrets.FISHAUDIO_API_KEY_2 }}
+        run: |
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=FISHAUDIO_API_KEY_1="$FISHAUDIO_API_KEY_1" \
+            --dart-define=FISHAUDIO_API_KEY_2="$FISHAUDIO_API_KEY_2"
 
       - name: Conferir a assinatura, nomear e gerar o SHA-256
         shell: bash

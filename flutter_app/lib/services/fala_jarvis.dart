@@ -4,7 +4,6 @@ import '../core/diagnostico_voz.dart';
 import '../core/estado_voz.dart';
 import '../core/persona.dart';
 import '../core/plano_fala.dart';
-import '../core/voz_externa.dart';
 import 'persona_store.dart';
 import 'voz_externa_service.dart';
 import 'voz_jarvis.dart';
@@ -32,7 +31,7 @@ class FalaJarvis {
     EstadoDaVoz Function()? estado,
     bool Function()? microfoneAberto,
     Persona Function()? persona,
-    this.prazoExterna = prazoVozExternaPadrao,
+    this.prazoExterna,
   }) : _local = local ?? const VozJarvis(),
         _externa = externa ?? VozExternaService(),
         _externaPronta = externaPronta ?? (() => VozExternaConfig.pronta),
@@ -58,9 +57,10 @@ class FalaJarvis {
   /// Quem falou a última resposta e por que, para a tela poder explicar.
   VozDaFala ultimaVoz = VozDaFala.nenhuma;
 
-  /// Tempo máximo que a voz externa pode segurar a fala antes de o aparelho
-  /// assumir. Contado a partir do começo da geração, não do pedido de fala.
-  final Duration prazoExterna;
+  /// Prazo explícito (testes). `null` usa o prazo escolhido em Voz externa
+  /// ([VozExternaConfig.prazo]). Contado a partir do começo da geração, não do
+  /// pedido de fala.
+  final Duration? prazoExterna;
 
   /// Por que a voz externa não falou nesta última tentativa; nulo quando ela
   /// falou ou quando está desligada.
@@ -112,7 +112,10 @@ class FalaJarvis {
   EstadoDaVoz _estadoAtual() {
     final base = _estado();
     return base.copiarCom(
-        externaPronta: base.externaPronta || _externaPronta());
+      externaPronta: base.externaPronta || _externaPronta(),
+      // “Sempre externa” é escolha do usuário: entra no plano de toda fala.
+      forcarExterna: VozExternaConfig.sempre,
+    );
   }
 
   /// `true` se alguma voz falou (externa ou local).
@@ -196,7 +199,7 @@ class FalaJarvis {
     if (_externaDesistiu || !_externaPronta()) return false;
     final futuro = _preparadas.remove('${persona.name}|$limpo') ??
         _externa.gerar(limpo, persona: persona);
-    final limite = prazo ?? prazoExterna;
+    final limite = prazo ?? prazoExterna ?? VozExternaConfig.prazo;
     ResultadoVozExterna resultado;
     try {
       resultado = await futuro.timeout(limite);

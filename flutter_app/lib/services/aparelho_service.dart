@@ -1,10 +1,14 @@
 import 'package:flutter/services.dart';
 
 import '../core/aparelho.dart';
+import '../core/confirmacao.dart';
+import '../core/confirmacao_de_apps.dart';
 import '../core/dispositivo.dart';
 import '../core/localizacao.dart';
 import '../core/pedido_apelido.dart';
 import '../core/pedido_app.dart';
+import '../core/rota_voz.dart';
+import 'acessibilidade_service.dart';
 
 /// Ponte com o Android para as capacidades do aparelho.
 ///
@@ -12,10 +16,15 @@ import '../core/pedido_app.dart';
 /// erro explicado e a tela continua funcionando. Nada aqui declara sucesso sem
 /// a resposta nativa.
 class AparelhoService {
-  AparelhoService({MethodChannel? canal})
-      : _canal = canal ?? const MethodChannel('com.jarvis.nova/aparelho');
+  AparelhoService({MethodChannel? canal, AcessibilidadeService? acessibilidade})
+      : _canal = canal ?? const MethodChannel('com.jarvis.nova/aparelho'),
+        _acessibilidade = acessibilidade;
 
   final MethodChannel _canal;
+
+  /// Quando existe, a ligação é conferida lendo a tela do telefone; sem ele
+  /// (testes, telas sem automação) fica só a resposta do Android.
+  final AcessibilidadeService? _acessibilidade;
 
   Future<Map<Object?, Object?>?> _chamar(
       String metodo, [Map<String, Object?> argumentos = const {}]) async {
@@ -183,12 +192,49 @@ class AparelhoService {
     return lista.map(ContatoAparelho.deMapa).whereType<ContatoAparelho>().toList();
   }
 
+  /// Liga e, quando o Android diz que discou, confere na tela do telefone.
+  ///
+  /// A frase falada só diz "chamando" com a tela confirmando. Sem leitura (ou
+  /// sem a automação autorizada), a resposta continua honesta: discou, confira
+  /// no telefone.
   Future<ResultadoAparelho> ligar(String destino) async {
     if (destino.trim().isEmpty) {
       return const ResultadoAparelho.erro('Diga para quem ligar.');
     }
-    return ResultadoAparelho.deMapa(
+    final resultado = ResultadoAparelho.deMapa(
         await _chamar('ligar', {'destino': destino}));
+    return _confirmarLigacao(resultado, destino);
+  }
+
+  Future<ResultadoAparelho> _confirmarLigacao(
+      ResultadoAparelho resultado, String destino) async {
+    final acessibilidade = _acessibilidade;
+    if (!resultado.ok ||
+        acessibilidade == null ||
+        resultado.detalhes['discando'] != true) {
+      return resultado;
+    }
+    try {
+      // A tela de chamada chega um instante depois do discador: ler na hora
+      // devolveria a tela anterior e a resposta diria que não confirmou.
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      final (vista, _) = await acessibilidade.lerVista();
+      final confirmacao = confirmarChamada(vista);
+      final numero = (resultado.detalhes['numero'] as String?) ?? '';
+      return ResultadoAparelho(
+        ok: true,
+        mensagem: fraseDaChamada(
+            destino: destino, numero: numero, confirmacao: confirmacao),
+        detalhes: {
+          ...resultado.detalhes,
+          'confirmado': confirmacao.confirmado,
+          'confirmacao': confirmacao.motivo,
+        },
+      );
+    } catch (_) {
+      // Sem leitura a ligação continua valendo; a resposta do Android é a prova.
+      return resultado;
+    }
   }
 
   Future<EstadoAparelho> spotifyEstado() async {
@@ -197,13 +243,77 @@ class AparelhoService {
     return estado ?? const EstadoAparelho();
   }
 
+  /// Controla o Spotify e, ao tocar, confere a faixa na sessão de mídia.
+  ///
+  /// O Android diz que o pedido foi entregue; quem prova que é a música certa
+  /// é o título que a sessão informa. Sem essa prova, a resposta do Android
+  /// (que já é honesta) fica como está.
   Future<ResultadoAparelho> spotify(PedidoSpotify pedido) async {
     final dados = await _chamar('spotify', {
       'acao': pedido.acao.name,
       'faixa': pedido.faixa,
       'uri': pedido.uri,
     });
-    return ResultadoAparelho.deMapa(dados);
+    return _confirmarFaixa(ResultadoAparelho.deMapa(dados), pedido);
+  }
+
+  ResultadoAparelho _confirmarFaixa(
+      ResultadoAparelho resultado, PedidoSpotify pedido) {
+    if (pedido.acao != AcaoSpotify.tocar || !resultado.ok) return resultado;
+    final titulo = resultado.detalhes['titulo']?.toString() ?? '';
+    if (titulo.trim().isEmpty) return resultado;
+    final estado = resultado.detalhes['estado'];
+    final confirmacao = confirmarFaixa(
+      pedido: pedido.faixa,
+      titulo: titulo,
+      artista: resultado.detalhes['artista']?.toString() ?? '',
+      tocando: estado is Map && estado['tocando'] == true,
+    );
+    if (!confirmacao.confirmada) return resultado;
+    return ResultadoAparelho(
+      ok: true,
+      mensagem: fraseDaFaixa(
+        pedido: pedido.faixa,
+        confirmacao: confirmacao,
+        base: resultado.mensagem,
+      ),
+      detalhes: {...resultado.detalhes, 'confirmado': true},
+    );
+  }
+
+  /// Abre a rota e confere na tela do mapa, como a ligação é conferida no
+  /// telefone. Sem leitura, a resposta continua sendo a do Android.
+  Future<ResultadoAparelho> navegar(RotaPedida rota) async {
+    final resultado = await abrirComAcao(PedidoAppAcao(
+      app: rota.app == AppDeRota.waze ? AppComAcao.waze : AppComAcao.maps,
+      acao: TipoAcaoApp.navegar,
+      alvo: rota.destino,
+    ));
+    return _confirmarRota(resultado, rota);
+  }
+
+  Future<ResultadoAparelho> _confirmarRota(
+      ResultadoAparelho resultado, RotaPedida rota) async {
+    final acessibilidade = _acessibilidade;
+    if (!resultado.ok || acessibilidade == null) return resultado;
+    try {
+      // O mapa leva um instante para desenhar a rota; ler antes devolveria a
+      // tela anterior.
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      final (vista, _) = await acessibilidade.lerVista();
+      final confirmacao = confirmarRota(destino: rota.destino, tela: vista);
+      return ResultadoAparelho(
+        ok: true,
+        mensagem: fraseDaRota(rota: rota, confirmacao: confirmacao),
+        detalhes: {
+          ...resultado.detalhes,
+          'confirmado': confirmacao.confirmada,
+          'confirmacao': confirmacao.motivo,
+        },
+      );
+    } catch (_) {
+      return resultado;
+    }
   }
 
   /// O que está tocando agora, lido da sessão de mídia do Android.

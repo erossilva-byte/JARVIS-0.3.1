@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/diagnostico_voz.dart';
 import '../core/frases_offline.dart';
+import '../core/plano_fala.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
 import 'frases_offline_service.dart';
@@ -33,6 +34,11 @@ class _VozExternaPageState extends State<VozExternaPage> {
   String id = idVozPadrao;
   bool ativa = false;
   bool temChave = false;
+  /// Este build traz chave(s) de `FISHAUDIO_API_KEY_1/2`; a do cofre fica de
+  /// reserva apenas quando o build não traz nenhuma.
+  bool chavesDoBuild = false;
+  bool sempre = false;
+  int prazoSegundos = prazoVozExternaPadrao.inSeconds;
   String status = '';
   bool ocupado = false;
   EstadoPacoteOffline? _pacote;
@@ -51,16 +57,31 @@ class _VozExternaPageState extends State<VozExternaPage> {
     final atual = await _servico.id();
     final ligada = await _servico.ativa();
     final chave = await _servico.lerChave();
+    // Preferências novas: aparelho antigo ou cofre indisponível cai no padrão.
+    bool sempreSalvo = false;
+    int prazoSalvo = prazoVozExternaPadrao.inSeconds;
+    try {
+      sempreSalvo = await _servico.sempre();
+      prazoSalvo = prazoDeSegundos(await _servico.prazoSegundos()).inSeconds;
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       id = atual;
       campoId.text = atual;
       ativa = ligada;
       temChave = chave != null;
+      chavesDoBuild = chavesDoAmbiente().isNotEmpty;
+      sempre = sempreSalvo;
+      prazoSegundos = prazoSalvo;
       status = resumoVozExterna(atual, ativa: ligada, temChave: chave != null);
     });
     // A conversa lê este retrato em vez de consultar o cofre a cada frase.
-    VozExternaConfig.definir(ativa: ligada, temChave: chave != null);
+    VozExternaConfig.definir(
+      ativa: ligada,
+      temChave: chave != null,
+      sempre: sempreSalvo,
+      prazoSegundos: prazoSalvo,
+    );
   }
 
   @override
@@ -93,7 +114,28 @@ class _VozExternaPageState extends State<VozExternaPage> {
     await _servico.definirAtiva(valor);
     await _carregar();
     VozExternaConfig.definir(
-        ativa: valor, temChave: await _servico.lerChave() != null);
+      ativa: valor,
+      temChave: await _servico.lerChave() != null,
+      sempre: sempre,
+      prazoSegundos: prazoSegundos,
+    );
+  }
+
+  /// “Sempre externa”: vale na resposta seguinte, sem reiniciar o app.
+  Future<void> _alternarSempre(bool valor) async {
+    await _servico.definirSempre(valor);
+    if (!mounted) return;
+    setState(() => sempre = valor);
+    VozExternaConfig.definir(
+        ativa: ativa, temChave: temChave, sempre: valor);
+  }
+
+  Future<void> _definirPrazo(int segundos) async {
+    await _servico.definirPrazoSegundos(segundos);
+    if (!mounted) return;
+    setState(() => prazoSegundos = prazoDeSegundos(segundos).inSeconds);
+    VozExternaConfig.definir(
+        ativa: ativa, temChave: temChave, prazoSegundos: prazoSegundos);
   }
 
   Future<void> _testar() async {
@@ -265,11 +307,15 @@ class _VozExternaPageState extends State<VozExternaPage> {
           enableSuggestions: false,
           decoration: InputDecoration(
               labelText: 'Chave da API ($nomeServicoVoz)',
-              helperText: temChave
-                  ? 'Já existe uma chave salva no cofre; cole outra só para '
-                      'trocar.'
-                  : 'Crie a chave em fish.audio → API keys. Ela fica no '
-                      'cofre do aparelho e não volta para a tela.'),
+              helperText: chavesDoBuild
+                  ? 'Este build usa as chaves definidas em '
+                      '$nomeChaveVoz1/$nomeChaveVoz2; a chave salva aqui só '
+                      'vale quando o build não traz nenhuma.'
+                  : temChave
+                      ? 'Já existe uma chave salva no cofre; cole outra só '
+                          'para trocar.'
+                      : 'Crie a chave em fish.audio → API keys. Ela fica no '
+                          'cofre do aparelho e não volta para a tela.'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -290,6 +336,33 @@ class _VozExternaPageState extends State<VozExternaPage> {
               'Desligada, o JARVIS fala com a voz do aparelho.',
               style: TextStyle(color: muted, fontSize: 10.5)),
         ),
+        SwitchListTile(
+          key: const ValueKey('voz-externa-sempre'),
+          value: sempre,
+          onChanged: _alternarSempre,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Sempre externa',
+              style: TextStyle(fontSize: 12.5)),
+          subtitle: Text(
+              'Em rede móvel ou bateria baixa, continua na voz da nuvem em '
+              'vez de trocar pela do aparelho.',
+              style: TextStyle(color: muted, fontSize: 10.5)),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final segundos in prazosDeVozExterna)
+              ChoiceChip(
+                key: ValueKey('voz-externa-prazo-$segundos'),
+                selected: prazoSegundos == segundos,
+                onSelected: (_) => _definirPrazo(segundos),
+                label: Text('$segundos s'),
+              ),
+          ],
+        ),
+        Text('Prazo da voz da nuvem antes de o aparelho falar.',
+            style: TextStyle(color: muted, fontSize: 10.5)),
         const SizedBox(height: 8),
         FilledButton.icon(
           key: const ValueKey('voz-externa-testar'),

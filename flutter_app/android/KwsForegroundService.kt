@@ -581,8 +581,12 @@ class KwsForegroundService : Service() {
             finalizarComando(recusa)
             return
         }
-        if (pedido is JarvisTelaVoz.Pedido.Tocar) {
-            perguntarConfirmacaoTela(pedido, texto)
+        // Autopilot: no nível "Perguntar" (padrão) a confirmação falada
+        // continua; em "Executar e contar" e "Silencioso" o toque sai direto,
+        // menos nas ações que nunca rodam sozinhas.
+        val toque = pedido as? JarvisTelaVoz.Pedido.Tocar
+        if (toque != null && JarvisTelaVoz.precisaConfirmacao(toque, applicationContext)) {
+            perguntarConfirmacaoTela(toque, texto)
             return
         }
         executarTela(pedido, texto)

@@ -56,6 +56,9 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
 
     private val pendentes = mutableMapOf<Int, Pair<MethodChannel.Result, String>>()
 
+    /** Ligação que esperava a permissão de telefone para começar. */
+    private var ligacaoEsperandoPermissao: Pair<String, String>? = null
+
     fun registrar(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CANAL)
             .setMethodCallHandler(this)
@@ -450,10 +453,18 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             val envio = JarvisEnvioSemToque.tentar(activity, pacote, texto)
             val mensagem = when {
                 envio.enviado ->
-                    "Mensagem enviada para $destino no $nome, sem toque."
+                    "Mensagem enviada para $destino no $nome" +
+                        if (envio.motivo == "confirmado") " e confirmada na tela."
+                        else ", sem toque."
                 envio.tentou ->
                     "Abri o $nome para $destino com o texto exato. " +
                         JarvisEnvioSemToque.explicar(envio) + " Falta tocar em enviar."
+                envio.motivo == "autopilot" ->
+                    "Abri o $nome para $destino com o texto exato e não toquei em Enviar: " +
+                        "o Autopilot está em Perguntar. Diga \"tocar em enviar\" que eu pergunto."
+                envio.motivo == "sem_servico" ->
+                    "Abri o $nome para $destino com o texto exato. Falta tocar em enviar: " +
+                        "o serviço de acessibilidade não está autorizado."
                 else ->
                     "Abri o $nome para $destino com o texto exato. " +
                         "Falta tocar em enviar — $nome não aceita envio silencioso."
@@ -748,8 +759,12 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     }
 
     /** Telefone do contato entendendo apelido, emoji e erro de fala. */
-    private fun telefoneDe(destino: String): String =
-        JarvisContatos.resolver(activity, destino).contato?.primeiroTelefone.orEmpty()
+    private fun telefoneDe(destino: String): String {
+        // Número ditado direto ("liga para 11 99999-8888") não precisa de contato.
+        val digitos = destino.filter { it.isDigit() || it == '+' }
+        if (digitos.count { it.isDigit() } >= 8) return digitos
+        return JarvisContatos.resolver(activity, destino).contato?.primeiroTelefone.orEmpty()
+    }
 
     private fun emailDe(destino: String): String {
         if (destino.contains("@")) return destino.trim()
@@ -763,14 +778,21 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         }
         val numero = telefoneDe(destino)
         if (numero.isBlank()) {
-            result.success(erro("Não achei o número de $destino nos contatos."))
+            val nome = JarvisContatos.resolver(activity, destino).contato?.nome.orEmpty()
+            result.success(erro(
+                if (nome.isNotEmpty()) {
+                    "Achei $nome nos contatos, mas o contato não tem telefone salvo. " +
+                        "Diga o número ou salve o contato."
+                } else {
+                    "Não achei o número de $destino nos contatos. " +
+                        "Diga o número ou salve o contato."
+                }
+            ))
             return
         }
-        // Este APK não declara permissão de telefone de propósito (contrato do
-        // bloco 117). Pedir uma permissão que o manifesto não declara volta
-        // negada na hora, sem popup, e a pessoa ficava sem ligação e sem
-        // discador; sem a permissão declarada, o caminho certo é abrir o
-        // discador com o número pronto e deixar o toque final com ela.
+        // A permissão de telefone é declarada no manifesto desde a F2. Sem ela
+        // (manifesto antigo), o caminho honesto continua sendo o discador com
+        // o número pronto: a chamada fica a um toque, e o app diz isso.
         if (!permissaoDeclarada(Manifest.permission.CALL_PHONE)) {
             abrirDiscador(destino, numero, result)
             return
@@ -778,15 +800,30 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CALL_PHONE) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            // Guarda o pedido: quando o popup fecha com "permitir", a chamada
+            // começa sem precisar repetir o comando.
+            ligacaoEsperandoPermissao = destino to numero
             pedir(Manifest.permission.CALL_PHONE, PEDIDO_TELEFONE, "telefone", result)
             return
         }
+        ligarAgora(destino, numero, result)
+    }
+
+    /**
+     * Disque de verdade.
+     *
+     * `discando = true` diz ao Flutter que a chamada saiu: é o sinal para ele
+     * conferir a tela do telefone antes de falar "chamando".
+     */
+    private fun ligarAgora(destino: String, numero: String, result: MethodChannel.Result) {
         try {
             val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(numero)}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(intent)
             result.success(mapOf(
                 "ok" to true,
+                "discando" to true,
+                "numero" to numero,
                 "mensagem" to "Discando para $destino ($numero)."
             ))
         } catch (e: Exception) {
@@ -842,7 +879,8 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
      * Ordem: (1) URI exata pela sessão de mídia, quando o usuário deu um link
      * `spotify:track:…`; (2) `MEDIA_PLAY_FROM_SEARCH`, que é o canal oficial
      * para "tocar <faixa>" — o app de mídia escolhe o melhor resultado e
-     * começa a tocar; (3) o link de busca, que só exibe a lista. Depois de
+     * começa a tocar; (3) o link de busca, que só exibe a lista — e aí o
+     * primeiro resultado é tocado pela acessibilidade. Depois de
      * mandar, o Jarvis acompanha a sessão por até 8 s e só responde "tocando"
      * quando o título confere com o pedido.
      */
@@ -897,7 +935,26 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             result.success(erro("O Spotify não está instalado ou não aceitou o pedido."))
             return
         }
-        verificarFaixa(alvo, base, result)
+        if (!abriuBuscaApp) {
+            verificarFaixa(alvo, base, result)
+            return
+        }
+        // A busca só mostra a lista: tocar no primeiro resultado é o que faz a
+        // música começar. Depois do toque, a mesma conferência de sessão diz
+        // se já dá para falar "tocando".
+        Thread {
+            try {
+                Thread.sleep(1200)
+            } catch (_: InterruptedException) { }
+            val toque = JarvisBuscaNaTela.tocarPrimeiroResultado(PACOTE_SPOTIFY)
+            val comToque = when {
+                toque.tocou && toque.alvo.isNotBlank() ->
+                    "$base e toquei no primeiro resultado (\"${toque.alvo}\")"
+                toque.tocou -> "$base e toquei no primeiro resultado"
+                else -> "$base, mas " + JarvisBuscaNaTela.explicar(toque)
+            }
+            verificarFaixa(alvo, comToque, result)
+        }.start()
     }
 
     /** `Intent` de busca de mídia: o app de música escolhe e toca o resultado. */
@@ -1172,10 +1229,27 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     fun onRequestPermissionsResult(
         requestCode: Int, grantResults: IntArray
     ): Boolean {
-        val pendente = pendentes.remove(requestCode) ?: return false
-        val (result, recurso) = pendente
         val concedida = grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
+        // Ligação esperando a permissão: com "permitir", a chamada começa
+        // agora; com "negar", a resposta diz por que não ligou.
+        val esperando = ligacaoEsperandoPermissao
+        if (requestCode == PEDIDO_TELEFONE && esperando != null) {
+            ligacaoEsperandoPermissao = null
+            val (destino, numero) = esperando
+            val (result, _) = pendentes.remove(requestCode) ?: return true
+            if (concedida) {
+                ligarAgora(destino, numero, result)
+            } else {
+                result.success(erro(
+                    "Permissão de telefone negada. Sem ela eu só abro o discador. " +
+                        "Libere em Ajustes › Apps › JARVIS Nova › Permissões."
+                ))
+            }
+            return true
+        }
+        val pendente = pendentes.remove(requestCode) ?: return false
+        val (result, recurso) = pendente
         result.success(
             if (concedida) ok("Permissão de $recurso concedida.")
             else erro(

@@ -52,6 +52,18 @@ class JarvisAcessibilidade : AccessibilityService() {
         fun servicoLigado() = instancia != null
 
         /**
+         * Ação global do Android (voltar, início, notificações).
+         *
+         * O HUD usa para "Início" e "Voltar" sem depender do app aberto. Sem
+         * o serviço autorizado, nada é injetado e a chamada devolve `false`.
+         */
+        fun global(acao: Int): Boolean = try {
+            instancia?.performGlobalAction(acao) == true
+        } catch (_: Exception) {
+            false
+        }
+
+        /**
          * Raiz da janela ativa, para o envio assistido procurar o botão Enviar.
          * Fica aqui porque só este serviço tem acesso à árvore da tela.
          */

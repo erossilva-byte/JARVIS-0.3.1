@@ -153,6 +153,9 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             }
         JarvisBiometria(this).registrar(flutterEngine)
         aparelho = JarvisAparelho(this).also { it.registrar(flutterEngine) }
+        // HUD: a pílula fixa. A janela é nativa; as ações de app voltam pelo
+        // canal e são executadas no Dart.
+        JarvisHud.registrar(this, flutterEngine)
         atualizacao = JarvisAtualizacao(this).also { it.registrar(flutterEngine) }
         voz = JarvisVoz(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_VOZ)

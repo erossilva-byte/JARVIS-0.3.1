@@ -1,15 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/autopilot.dart';
 import '../ui_common.dart';
 import 'acessibilidade_service.dart';
+import 'autopilot_store.dart';
 
 /// Tela da automação por acessibilidade: consentimento, estado real e um campo
 /// para pedir leitura, toque ou rolagem.
 class AcessibilidadePage extends StatefulWidget {
-  const AcessibilidadePage({super.key, this.servico});
+  const AcessibilidadePage({super.key, this.servico, this.autopilot});
 
   final AcessibilidadeService? servico;
+
+  /// Onde o nível do Autopilot é gravado. Injetável para o teste não escrever
+  /// no aparelho.
+  final PreferenciasAutopilot? autopilot;
 
   @override
   State<AcessibilidadePage> createState() => _AcessibilidadePageState();
@@ -22,6 +28,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
 
   bool consentido = false;
   bool envioSemToque = false;
+  NivelAutopilot nivel = AutopilotConfig.nivel;
   EstadoAcessibilidade? estado;
   ResultadoTela? resultado;
   bool carregando = true;
@@ -42,13 +49,77 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
   Future<void> _carregar() async {
     final novoEstado = await servico.status();
     final envio = await servico.envioSemToque();
+    final nivelSalvo =
+        await (widget.autopilot ?? PreferencesAutopilot()).nivel();
+    // O nível vale para a conversa na mesma hora, sem esperar o próximo arranque.
+    AutopilotConfig.nivel = nivelSalvo;
     if (!mounted) return;
     setState(() {
       consentido = novoEstado.consentimento;
       envioSemToque = envio;
+      nivel = nivelSalvo;
       estado = novoEstado;
       carregando = false;
     });
+  }
+
+  /// Grava o nível e diz, na própria tela, o que mudou.
+  Future<void> _definirNivel(NivelAutopilot novo) async {
+    await AutopilotConfig.definir(novo, loja: widget.autopilot);
+    if (!mounted) return;
+    setState(() {
+      nivel = novo;
+      resultado = ResultadoTela(
+        ok: true,
+        mensagem: novo.executaSozinho
+            ? 'Autopilot em "${novo.rotulo}". O toque na tela sai sem '
+                'perguntar; o resultado vem do Android, não é suposto. Ações '
+                'como apagar e excluir continuam pedindo o seu "sim".'
+            : 'Autopilot em "Perguntar". Todo toque volta a esperar o seu '
+                '"sim" antes de acontecer.',
+      );
+    });
+  }
+
+  /// Uma opção do Autopilot, com o mesmo desenho dos outros cartões.
+  Widget _opcaoDeNivel(NivelAutopilot opcao) {
+    final escolhido = nivel == opcao;
+    return InkWell(
+      key: ValueKey('autopilot-${opcao.id}'),
+      onTap: () => _definirNivel(opcao),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              escolhido ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 16,
+              color: escolhido ? cyan : muted,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    opcao.rotulo,
+                    style: TextStyle(
+                        fontSize: 12, color: escolhido ? Colors.white : muted),
+                  ),
+                  Text(
+                    opcao.descricao,
+                    style:
+                        TextStyle(color: muted, fontSize: 10, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _alternarEnvio(bool valor) async {
@@ -170,6 +241,37 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('autopilot-nivel'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cyan.withValues(alpha: .2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AUTOPILOT DO TOQUE',
+                    style: TextStyle(
+                        color: cyan,
+                        fontSize: 9,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  'Como o JARVIS age quando o pedido precisa tocar na tela. '
+                  'Apagar, excluir, comprar e transferir continuam pedindo o '
+                  'seu "sim" em qualquer nível.',
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4),
+                ),
+                const SizedBox(height: 6),
+                for (final opcao in NivelAutopilot.values)
+                  _opcaoDeNivel(opcao),
               ],
             ),
           ),

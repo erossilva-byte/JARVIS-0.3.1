@@ -47,14 +47,17 @@ String _simples(String texto) {
 /// Verbos que pedem rota, do mais específico para o mais solto.
 final _pedidoDeRota = RegExp(
     r'\b(traca(r)? (uma )?rota|rota (para|ate|pra|pro)|'
-    r'me leva|leva me|me lev(a)? ate|como chego|'
+    r'me leva|leva me|me lev(a)? ate|me manda (pro|pra|para)|'
+    r'como chego|como vou|qual (o )?caminho|'
+    r'abre (o )?(mapa|waze)|trajeto (para|ate)|'
     r'ir (para|ate|pra|pro)|vai (para|ate|pra|pro)|'
     r'navega(r)? (para|ate|pra|pro)|caminho (para|ate|pra|pro))\b');
 
 /// Tira o verbo do pedido e deixa só o destino.
 final _corteDoVerbo = RegExp(
     r'^(.*?)\b(traca(r)? (uma )?rota|rota|me leva|leva me|me lev(a)? ate|'
-    r'como chego|ir|vai|navega(r)?|caminho)\b\s*(para|ate|pra|pro|a|em|ao|na|no)?\s*');
+    r'me manda|abre (o )?(mapa|waze)|como chego|como vou|qual (o )?caminho|'
+    r'trajeto|ir|vai|navega(r)?|caminho)\b\s*(para|ate|pra|pro|a|em|ao|na|no)?\s*');
 
 /// “rota até o centro” → “centro”; CEP de 8 dígitos ganha o hífen.
 String normalizarDestino(String bruto) {

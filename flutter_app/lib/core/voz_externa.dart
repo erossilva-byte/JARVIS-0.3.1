@@ -16,8 +16,27 @@ import 'dart:convert';
 /// ID de voz do Fish Audio pedido pelo usuário e adotado como padrão.
 const idVozPadrao = '82d13948027e4be69892dd3d0104e681';
 
+/// ID de voz do ULTRON no mesmo serviço (Fish Audio), chave secundária.
+///
+/// O ULTRON usa a mesma chave do cofre do JARVIS, mas um ID de voz próprio,
+/// dado pelo dono do app. É o padrão quando o aparelho ainda não escolheu um.
+const idVozPadraoUltron = '1877b947e3354efca2a87808fc6e0fd9';
+
+/// Mesmo ID, com o nome que o roteiro usa para a persona.
+const idVozUltronPadrao = idVozPadraoUltron;
+
 /// Serviço que usa ID de voz neste formato.
 const nomeServicoVoz = 'Fish Audio';
+
+/// Nomes das duas chaves que o build pode injetar por `--dart-define` (ou, no
+/// desktop/CI, pela variável de ambiente com o mesmo nome).
+///
+/// São duas para a cota do serviço não acabar de uma vez: quando uma falha
+/// (chave recusada, limite, conexão), a outra assume na mesma frase. O valor
+/// nunca é escrito no código nem em arquivo do repositório — ele só existe no
+/// binário compilado, vindo do secret/variável de quem compila.
+const nomeChaveVoz1 = 'FISHAUDIO_API_KEY_1';
+const nomeChaveVoz2 = 'FISHAUDIO_API_KEY_2';
 
 /// Endereço de síntese do Fish Audio.
 const enderecoVozExterna = 'https://api.fish.audio/v1/tts';
