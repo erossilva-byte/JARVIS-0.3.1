@@ -18,11 +18,14 @@
 ///    "ligar a lanterna" viraria ligação;
 /// 2. **tela** (ler, tocar, rolar): antes da música, senão "tocar em Enviar"
 ///    viraria "tocar música";
-/// 3. **mídia** (o que está tocando, playlist, fila);
-/// 4. **rota** (Waze e Maps);
-/// 5. **música** (pausar, continuar, próxima, tocar);
-/// 6. **mensagem**;
-/// 7. **ligação** — por último e nunca quando a frase fala de música
+/// 3. **notificações** (ler, resumir, responder pela própria notificação) —
+///    antes da pergunta e do envio: "quem me chamou" e "responde que sim"
+///    não são conversa nem mensagem nova;
+/// 4. **mídia** (o que está tocando, playlist, fila);
+/// 5. **rota** (Waze e Maps);
+/// 6. **música** (pausar, continuar, próxima, tocar);
+/// 7. **mensagem**;
+/// 8. **ligação** — por último e nunca quando a frase fala de música
 ///    ("toca a música da Ana").
 ///
 /// Pergunta ("como ligo o bluetooth", "por que a música parou") não executa
@@ -32,10 +35,20 @@ library;
 import 'acessibilidade.dart';
 import 'aparelho.dart';
 import 'midia_voz.dart';
+import 'notificacoes_voz.dart';
 import 'rota_voz.dart';
 
 /// O que a frase pede, sem executar nada.
-enum TipoIntencao { tela, ligacao, mensagem, musica, midia, rota, aparelho }
+enum TipoIntencao {
+  tela,
+  ligacao,
+  mensagem,
+  musica,
+  midia,
+  rota,
+  aparelho,
+  notificacoes,
+}
 
 /// Pedido já reconhecido por uma das áreas.
 sealed class Intencao {
@@ -59,6 +72,16 @@ class IntencaoDeTela extends Intencao {
 
   @override
   String get resumo => comando.resumo;
+}
+
+/// Ler, resumir e responder notificações: um pedido só, com a notificação
+/// alvo escolhida em `core/notificacoes_voz.dart`.
+class IntencaoDeNotificacoes extends Intencao {
+  const IntencaoDeNotificacoes(this.pedido);
+  final PedidoDeNotificacao pedido;
+
+  @override
+  String get resumo => pedido.resumo;
 }
 
 class IntencaoDeLigacao extends Intencao {
@@ -146,6 +169,7 @@ class InterpretadorUnico {
   static const ordem = <TipoIntencao>[
     TipoIntencao.aparelho,
     TipoIntencao.tela,
+    TipoIntencao.notificacoes,
     TipoIntencao.midia,
     TipoIntencao.rota,
     TipoIntencao.musica,
@@ -168,31 +192,37 @@ class InterpretadorUnico {
     final tela = InterpretadorTela.interpretar(original);
     if (tela != null) return IntencaoDeTela(tela);
 
+    // 3. Notificações: ler, resumir e responder pelo campo da notificação.
+    // Vem antes da pergunta de propósito: "quem me chamou?" e "o que chegou?"
+    // pedem a lista, não uma resposta falada sobre o assunto.
+    final notificacoes = pedidoDeNotificacao(original);
+    if (notificacoes != null) return IntencaoDeNotificacoes(notificacoes);
+
     // Pergunta sobre ação ("como ligo…") não executa nada — vale para todas as
     // áreas abaixo, então a checagem fica uma vez só.
     final ehPergunta = _pergunta.hasMatch(limpo);
 
-    // 3. Mídia: o que está tocando, playlist e fila.
+    // 4. Mídia: o que está tocando, playlist e fila.
     final midia = interpretarMidia(original);
     if (midia != null) return IntencaoDeMidia(midia);
 
-    // 4. Rota: Waze e Maps.
+    // 5. Rota: Waze e Maps.
     final rota = interpretarRota(original);
     if (rota != null) return IntencaoDeRota(rota);
 
-    // 5. Música: pausar, continuar, próxima, anterior, reiniciar e tocar.
+    // 6. Música: pausar, continuar, próxima, anterior, reiniciar e tocar.
     final musica = interpretarSpotify(original);
     if (musica != null) return IntencaoDeMusica(musica);
 
     if (ehPergunta) return const SemIntencao();
 
-    // 6. Mensagem: precisa de app citado, destinatário e texto.
+    // 7. Mensagem: precisa de app citado, destinatário e texto.
     final mensagem = interpretarMensagem(original);
     if (mensagem != null && mensagem.pronto) {
       return IntencaoDeMensagem(mensagem);
     }
 
-    // 7. Ligação: por último, e nunca quando a frase fala de música.
+    // 8. Ligação: por último, e nunca quando a frase fala de música.
     final ligacao = interpretarLigacao(original);
     if (ligacao != null && !limpo.contains('musica')) {
       return IntencaoDeLigacao(ligacao);
