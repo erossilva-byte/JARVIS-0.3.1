@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/hud.dart';
 import '../services/hud_service.dart';
 import '../ui_common.dart';
 import 'consumo_nucleo.dart';
@@ -28,6 +29,7 @@ class _NucleoPageState extends State<NucleoPage> {
   bool economico = false;
   bool hudAtivo = false;
   bool hudPermissao = true;
+  List<String> atalhosHud = const [];
   int tamanho = 112;
   int intervalo = 7;
   String aviso = '';
@@ -56,6 +58,30 @@ class _NucleoPageState extends State<NucleoPage> {
     setState(() {
       hudAtivo = ligado;
       hudPermissao = permitido;
+      atalhosHud = HudConfig.atalhos;
+    });
+  }
+
+  /// Liga e desliga um atalho da pílula. O limite avisa antes de recusar, e o
+  /// que não está no catálogo nunca chega a valer.
+  Future<void> _alternarAtalho(String chave, bool marcar) async {
+    final novos = [...atalhosHud];
+    if (marcar) {
+      if (novos.contains(chave)) return;
+      novos.add(chave);
+    } else {
+      novos.remove(chave);
+    }
+    if (novos.length > maxAtalhosDoHud) {
+      setState(() => aviso =
+          'Cabem $maxAtalhosDoHud atalhos na pílula. Tire um antes de pôr outro.');
+      return;
+    }
+    await HudConfig.definirAtalhos(novos);
+    if (!mounted) return;
+    setState(() {
+      atalhosHud = HudConfig.atalhos;
+      aviso = '';
     });
   }
 
@@ -432,10 +458,10 @@ class _NucleoPageState extends State<NucleoPage> {
                   style: TextStyle(fontSize: 14)),
               subtitle: Text(
                 hudAtivo
-                    ? 'Hora, silêncio e música na pílula; toque nela para os '
-                        '12 botões.'
-                    : 'Hora, silêncio e música na pílula, com 12 botões. Precisa '
-                        'de “Exibir sobre outros apps”.',
+                    ? 'Hora, bateria, alarme, notificações e música na pílula; '
+                        'toque nela para os 12 botões e os atalhos.'
+                    : 'Hora, bateria, alarme, notificações e música na pílula, '
+                        'com 12 botões. Precisa de “Exibir sobre outros apps”.',
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
             ),
@@ -450,6 +476,38 @@ class _NucleoPageState extends State<NucleoPage> {
                 icon: const Icon(Icons.layers_rounded, size: 16),
                 label: const Text('Autorizar “Exibir sobre outros apps”'),
               ),
+            const SizedBox(height: 8),
+            Text(
+              'Atalhos da pílula',
+              key: const ValueKey('hud-atalhos'),
+              style: const TextStyle(fontSize: 13),
+            ),
+            Text(
+              'Até $maxAtalhosDoHud botões extras, de uma lista fechada. '
+              'WhatsApp, YouTube, Spotify e câmera abrem sem o app acordar; '
+              'Notif. lê a barra em voz alta e Status fala do aparelho.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final atalho in atalhosDoHud)
+                  Tooltip(
+                    message: atalho.dica,
+                    child: FilterChip(
+                      key: ValueKey('hud-atalho-${atalho.chave}'),
+                      label: Text(atalho.rotulo),
+                      selected: atalhosHud.contains(atalho.chave),
+                      onSelected: carregando
+                          ? null
+                          : (marcar) =>
+                              unawaited(_alternarAtalho(atalho.chave, marcar)),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             const Eyebrow('MEDIÇÃO'),
             const SizedBox(height: 6),
