@@ -48,4 +48,4 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           git diff --stat
           git commit -am "fix: compilar o Kotlin da v2.3.0 (import do FlutterEngine e tipo do Pedido)"
-          git push origin HEAD:v2.3.0
+          git push origin HEAD:refs/heads/v2.3.0
