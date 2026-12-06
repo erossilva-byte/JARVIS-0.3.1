@@ -308,6 +308,7 @@ void main() {
     await abrir(tester);
 
     await tester.ensureVisible(find.byKey(const ValueKey('nucleo-permissao')));
+    await tester.pump();
     expect(find.textContaining('Exibir sobre outros'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('nucleo-permissao')));
     await tester.pump(const Duration(milliseconds: 40));
@@ -384,6 +385,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       expect(hudChamadas, contains('esconder'));
       expect(HudConfig.ativo, isFalse);
+    });
+
+    testWidgets('os atalhos da pílula ficam gravados', (tester) async {
+      responderHud();
+      await abrir(tester);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final chip = find.byKey(const ValueKey('hud-atalho-camera'));
+      await tester.ensureVisible(chip);
+      expect(tester.widget<FilterChip>(chip).selected, isFalse);
+
+      await tester.tap(chip);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      expect(HudConfig.atalhos, ['camera']);
+      expect(tester.widget<FilterChip>(chip).selected, isTrue);
+
+      // Tocar de novo tira o atalho da pílula.
+      await tester.tap(chip);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(HudConfig.atalhos, isEmpty);
     });
 
     testWidgets('sem “Exibir sobre outros apps”, avisa e não finge',

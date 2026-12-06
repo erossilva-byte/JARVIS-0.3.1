@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/hud.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/services/acessibilidade_service.dart';
 import 'package:jarvis_nova/services/acessibilidade_store.dart';
 import 'package:jarvis_nova/services/aparelho_service.dart';
 import 'package:jarvis_nova/services/fala_jarvis.dart';
 import 'package:jarvis_nova/services/hud_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ConsentimentoFalso implements ConsentimentoAcessibilidade {
   const ConsentimentoFalso();
@@ -17,10 +19,17 @@ class ConsentimentoFalso implements ConsentimentoAcessibilidade {
 
 class _FalaFalsa extends FalaJarvis {
   bool parou = false;
+  String falou = '';
 
   @override
   Future<void> parar() async {
     parou = true;
+  }
+
+  @override
+  Future<bool> falar(String texto, {Persona? persona}) async {
+    falou = texto;
+    return true;
   }
 }
 
@@ -79,6 +88,60 @@ void main() {
     expect(rotuloDaMusica(tocando: false), 'Tocar');
   });
 
+  test('a pílula mostra bateria, alarme e notificações na barra', () {
+    expect(hudEmLinha(const EstadoDoHud(bateria: 78)), '78% · sem música');
+    expect(
+      hudEmLinha(const EstadoDoHud(
+          hora: '14:32', bateria: 78, carregando: true)),
+      '14:32 · 78% ⚡',
+    );
+    expect(
+      hudEmLinha(const EstadoDoHud(
+          hora: '14:32', alarme: '06:30', naoLidas: 3)),
+      '14:32 · ⏰ 06:30 · 3 novas',
+    );
+    expect(hudEmLinha(const EstadoDoHud(naoLidas: 1)), '1 nova · sem música');
+    // Sem nada do aparelho, a pílula continua exatamente como era.
+    expect(
+      hudEmLinha(const EstadoDoHud(hora: '09:05', faixa: 'Será')),
+      '09:05 · ⏸ Será',
+    );
+  });
+
+  test('os atalhos são um catálogo fechado, fora das 12 ações', () {
+    expect(atalhosDoHud.map((a) => a.chave).toSet().length,
+        atalhosDoHud.length);
+    expect(atalhoDoHud('whatsapp')?.pacote, 'com.whatsapp');
+    expect(atalhoDoHud('camera')?.pacote, '');
+    expect(atalhoDoHud('voar'), isNull);
+    // A mesma chave nos dois catálogos confundiria o canal do HUD.
+    for (final atalho in atalhosDoHud) {
+      expect(acaoDoHud(atalho.chave), isNull, reason: atalho.chave);
+    }
+  });
+
+  test('a escolha dos atalhos é limpa antes de valer', () {
+    expect(
+      atalhosValidos(['whatsapp', 'whatsapp', 'voar', ' camera ']),
+      ['whatsapp', 'camera'],
+    );
+    expect(
+      atalhosValidos(const [
+        'whatsapp',
+        'camera',
+        'youtube',
+        'spotify',
+        'lerNotificacoes',
+      ]).length,
+      maxAtalhosDoHud,
+    );
+    expect(atalhosDeTexto('spotify, voar, spotify, camera'),
+        ['spotify', 'camera']);
+    expect(atalhosDeTexto(''), isEmpty);
+    expect(atalhosEmTexto(const ['camera', 'whatsapp']),
+        'camera,whatsapp');
+  });
+
   test('o estado do HUD vem do Android com padrões seguros', () {
     final estado = EstadoDoHud.deMapa({
       'ativo': true,
@@ -91,8 +154,27 @@ void main() {
     expect(estado.ativo, isTrue);
     expect(estado.mudo, isTrue);
     expect(estado.faixa, 'Tempo Perdido');
+    expect(estado.bateria, isNull);
     expect(EstadoDoHud.deMapa(null).motivo, 'sem_resposta');
     expect(EstadoDoHud.deMapa({}).ativo, isFalse);
+  });
+
+  test('os extras do HUD vêm do Android sem inventar número', () {
+    final estado = EstadoDoHud.deMapa({
+      'bateria': 64,
+      'carregando': true,
+      'alarme': ' 06:30 ',
+      'naoLidas': 2,
+    });
+    expect(estado.bateria, 64);
+    expect(estado.carregando, isTrue);
+    expect(estado.alarme, '06:30');
+    expect(estado.naoLidas, 2);
+    // -1 é o "não sei" do Android: a pílula não mostra bateria nenhuma.
+    final desconhecida = EstadoDoHud.deMapa({'bateria': -1});
+    expect(desconhecida.bateria, isNull);
+    expect(hudEmLinha(desconhecida), 'sem música');
+    expect(EstadoDoHud.deMapa({'naoLidas': -3}).naoLidas, 0);
   });
 
   group('as ações do HUD', () {
@@ -179,12 +261,95 @@ void main() {
       await acoes().executar('anterior');
       expect(chamadas.last['acao'], 'anterior');
     });
+
+    test('atalho de app abre no aparelho, sem chamar serviço', () async {
+      responder();
+      expect(await acoes().executar('whatsapp'), 'Feito no aparelho.');
+      expect(chamadas, isEmpty);
+    });
+
+    test('atalho "Notif." lê a barra em voz alta', () async {
+      final fala = _FalaFalsa();
+      mensageiro.setMockMethodCallHandler(canal, (chamada) async {
+        chamadas.add({'metodo': chamada.method, ...?chamada.arguments as Map?});
+        return switch (chamada.method) {
+          'notificacoesAcesso' => {'ativo': true},
+          'notificacoes' => {
+            'ok': true,
+            'acesso': true,
+            'itens': [
+              {
+                'app': 'WhatsApp',
+                'titulo': 'Ana',
+                'texto': 'Chego já',
+                'hora': '2026-12-06T10:00:00Z',
+                'chave': 'k1',
+                'pacote': 'com.whatsapp',
+                'respondivel': true,
+              },
+            ],
+          },
+          _ => {'ok': false, 'mensagem': 'método inesperado'},
+        };
+      });
+      expect(await acoes(fala: fala).executar('lerNotificacoes'),
+          'Lendo 1 notificação.');
+      expect(fala.falou, contains('WhatsApp'));
+      expect(fala.falou, contains('Chego já'));
+    });
+
+    test('atalho "Notif." sem acesso explica, não inventa', () async {
+      final fala = _FalaFalsa();
+      mensageiro.setMockMethodCallHandler(canal, (chamada) async =>
+          chamada.method == 'notificacoesAcesso' ? {'ativo': false} : null);
+      expect(await acoes(fala: fala).executar('lerNotificacoes'),
+          contains('Ainda não tenho acesso às notificações'));
+      expect(fala.falou, isEmpty);
+    });
+
+    test('atalho "Status" fala o que o aparelho informou', () async {
+      final fala = _FalaFalsa();
+      mensageiro.setMockMethodCallHandler(canal, (chamada) async {
+        if (chamada.method != 'status') return null;
+        return {'bateria': 82, 'carregando': true, 'rede': 'Wi-Fi'};
+      });
+      final texto = await acoes(fala: fala).executar('statusAparelho');
+      expect(texto, contains('bateria em 82%'));
+      expect(texto, contains('rede Wi-Fi'));
+      expect(fala.falou, texto);
+    });
   });
 
   test('a configuração do HUD começa desligada', () {
     HudConfig.reiniciarParaTeste();
     expect(HudConfig.ativo, isFalse);
     expect(HudConfig.carregada, isFalse);
+    expect(HudConfig.atalhos, isEmpty);
+  });
+
+  test('os atalhos ficam gravados e voltam limpos', () async {
+    SharedPreferences.setMockInitialValues({
+      'jarvis.hud.atalhos': 'camera, voar, camera, whatsapp',
+    });
+    HudConfig.reiniciarParaTeste();
+    await HudConfig.carregar();
+    expect(HudConfig.atalhos, ['camera', 'whatsapp']);
+  });
+
+  test('o limite de atalhos recusa o quinto sem perder os quatro', () async {
+    SharedPreferences.setMockInitialValues({});
+    HudConfig.reiniciarParaTeste();
+    await HudConfig.definirAtalhos(
+        const ['whatsapp', 'camera', 'youtube', 'spotify']);
+    expect(HudConfig.atalhos.length, maxAtalhosDoHud);
+    await HudConfig.definirAtalhos(const [
+      'whatsapp',
+      'camera',
+      'youtube',
+      'spotify',
+      'lerNotificacoes',
+    ]);
+    expect(HudConfig.atalhos, ['whatsapp', 'camera', 'youtube', 'spotify']);
   });
 }
 
