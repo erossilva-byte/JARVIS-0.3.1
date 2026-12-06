@@ -43,6 +43,30 @@ const chaveVozExternaPrazo = 'jarvis.voz.externa.prazo';
 /// Chave do serviço dentro do `PlatformSecretStore` (`jarvis.ai.<chave>`).
 const chaveSegredoVozExterna = 'vozExterna';
 
+/// Chaves que o build pode injetar (`--dart-define`) e, no desktop/CI, o
+/// ambiente do processo. Nada é gravado em arquivo: o valor só existe no
+/// binário compilado ou na variável de quem executa.
+///
+/// As duas existem para a cota não acabar de uma vez: quando uma é recusada,
+/// estoura o limite ou a conexão cai, a outra assume a mesma frase.
+List<String> chavesDoAmbiente() {
+  final lista = <String>[];
+  void juntar(String valor) {
+    final limpo = valor.trim();
+    if (limpo.isNotEmpty && !lista.contains(limpo)) lista.add(limpo);
+  }
+
+  juntar(const String.fromEnvironment(nomeChaveVoz1));
+  juntar(const String.fromEnvironment(nomeChaveVoz2));
+  try {
+    juntar(Platform.environment[nomeChaveVoz1] ?? '');
+    juntar(Platform.environment[nomeChaveVoz2] ?? '');
+  } catch (_) {
+    // Plataforma sem `Platform.environment`: ficam só as do build.
+  }
+  return lista;
+}
+
 class PreferencesVozExterna implements VozExternaStore {
   @override
   Future<String> id() async {
@@ -247,23 +271,55 @@ class VozExternaService {
     SecretStore? segredos,
     VozExternaStore? loja,
     MethodChannel canal = const MethodChannel('com.jarvis.nova/voz'),
+    List<String> Function()? chavesAmbiente,
   }) : _cliente = cliente ?? http.Client(),
         _segredos = segredos ?? PlatformSecretStore(),
         _loja = loja ?? PreferencesVozExterna(),
-        _canal = canal;
+        _canal = canal,
+        _chavesAmbiente = chavesAmbiente ?? chavesDoAmbiente;
 
   final http.Client _cliente;
   final SecretStore _segredos;
   final VozExternaStore _loja;
   final MethodChannel _canal;
+  final List<String> Function() _chavesAmbiente;
 
-  Future<String?> lerChave() async {
+  /// Índice da chave que começa a próxima geração: com duas, as frases
+  /// alternam entre elas em vez de gastar a primeira até acabar.
+  static int _proximaChave = 0;
+
+  /// Volta o rodízio ao começo (testes e depuração).
+  static void zerarRodizio() => _proximaChave = 0;
+
+  /// Chaves deste build, na ordem de uso, sem repetição e sem vazias.
+  ///
+  /// Sem nenhuma chave do build/ambiente, vale a chave do cofre do aparelho —
+  /// exatamente o comportamento anterior a esta mudança.
+  Future<List<String>> chaves() async {
+    final lista = <String>[];
+    for (final bruta in _chavesAmbiente()) {
+      final limpa = bruta.trim();
+      if (limpa.isNotEmpty && !lista.contains(limpa)) lista.add(limpa);
+    }
+    if (lista.isNotEmpty) return lista;
+    final guardada = await _lerChaveGuardada();
+    if (guardada != null) lista.add(guardada);
+    return lista;
+  }
+
+  Future<String?> _lerChaveGuardada() async {
     try {
       final valor = await _segredos.read(chaveSegredoVozExterna);
       return valor == null || valor.trim().isEmpty ? null : valor.trim();
     } catch (_) {
       return null;
     }
+  }
+
+  /// Primeira chave disponível; nulo quando não há nenhuma.
+  Future<String?> lerChave() async {
+    final lista = await chaves();
+    return lista.isEmpty ? null : lista.first;
   }
 
   Future<void> gravarChave(String chave) =>
@@ -317,8 +373,8 @@ class VozExternaService {
     if (limpo.isEmpty) {
       return const ResultadoVozExterna(erro: 'Não há texto para falar.');
     }
-    final chave = await lerChave();
-    if (chave == null) {
+    final disponiveis = await chaves();
+    if (disponiveis.isEmpty) {
       return const ResultadoVozExterna(
           erro: 'Falta a chave do serviço de voz. A voz do aparelho continua '
               'valendo até você cadastrar a chave.');
@@ -343,6 +399,42 @@ class VozExternaService {
           cache: true, latenciaMs: relogio.elapsedMilliseconds);
       return ResultadoVozExterna(audio: emCache, status: 200);
     }
+
+    // Rodízio: a frase começa pela chave seguinte e, se ela falhar por
+    // credencial/cota/rede, tenta a outra antes de desistir.
+    final inicio = _proximaChave % disponiveis.length;
+    _proximaChave = (inicio + 1) % disponiveis.length;
+    ResultadoVozExterna? ultimo;
+    var tentadas = 0;
+    for (var passo = 0; passo < disponiveis.length; passo++) {
+      final chave = disponiveis[(inicio + passo) % disponiveis.length];
+      tentadas++;
+      ultimo = await _pedirAudio(
+        limpo,
+        id: id,
+        chave: chave,
+        chaveCache: chaveCache,
+      );
+      if (ultimo.ok) return ultimo;
+      // 422 é o pedido (ID/modelo), não a chave: a segunda falharia igual.
+      if (!_falhaDaChave(ultimo)) break;
+    }
+    final falhou = ultimo!;
+    if (tentadas < 2) return falhou;
+    return ResultadoVozExterna(
+      erro: '${falhou.erro} As duas chaves do serviço foram tentadas.',
+      status: falhou.status,
+    );
+  }
+
+  /// Uma tentativa de síntese com UMA chave; registra no diário o resultado.
+  Future<ResultadoVozExterna> _pedirAudio(
+    String texto, {
+    required String id,
+    required String chave,
+    required String chaveCache,
+  }) async {
+    final relogio = Stopwatch()..start();
     try {
       chamadasRede++;
       final resposta = await _cliente
@@ -351,7 +443,7 @@ class VozExternaService {
             // A chave vai só no Authorization; ela nunca entra na URL nem no
             // corpo, para não sobrar em log de servidor ou histórico.
             headers: cabecalhosVozExterna(chave),
-            body: jsonEncode(corpoVozExterna(limpo, id: id)),
+            body: jsonEncode(corpoVozExterna(texto, id: id)),
           )
           // A rede pode demorar mais que a fala: quem chama aplica o prazo da
           // frase; este limite só evita requisição pendurada para sempre.
@@ -379,6 +471,13 @@ class VozExternaService {
           latenciaMs: relogio.elapsedMilliseconds, erro: motivo);
       return ResultadoVozExterna(erro: motivo);
     }
+  }
+
+  /// Falha que a outra chave pode resolver: credencial, cota/limite ou rede.
+  bool _falhaDaChave(ResultadoVozExterna resultado) {
+    final status = resultado.status;
+    if (status == null) return true;
+    return status == 401 || status == 402 || status == 403 || status == 429;
   }
 
   /// Interrompe o MP3 da voz externa, se houver um tocando.

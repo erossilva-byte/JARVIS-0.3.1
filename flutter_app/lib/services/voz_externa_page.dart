@@ -34,6 +34,9 @@ class _VozExternaPageState extends State<VozExternaPage> {
   String id = idVozPadrao;
   bool ativa = false;
   bool temChave = false;
+  /// Este build traz chave(s) de `FISHAUDIO_API_KEY_1/2`; a do cofre fica de
+  /// reserva apenas quando o build não traz nenhuma.
+  bool chavesDoBuild = false;
   bool sempre = false;
   int prazoSegundos = prazoVozExternaPadrao.inSeconds;
   String status = '';
@@ -67,6 +70,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
       campoId.text = atual;
       ativa = ligada;
       temChave = chave != null;
+      chavesDoBuild = chavesDoAmbiente().isNotEmpty;
       sempre = sempreSalvo;
       prazoSegundos = prazoSalvo;
       status = resumoVozExterna(atual, ativa: ligada, temChave: chave != null);
@@ -303,11 +307,15 @@ class _VozExternaPageState extends State<VozExternaPage> {
           enableSuggestions: false,
           decoration: InputDecoration(
               labelText: 'Chave da API ($nomeServicoVoz)',
-              helperText: temChave
-                  ? 'Já existe uma chave salva no cofre; cole outra só para '
-                      'trocar.'
-                  : 'Crie a chave em fish.audio → API keys. Ela fica no '
-                      'cofre do aparelho e não volta para a tela.'),
+              helperText: chavesDoBuild
+                  ? 'Este build usa as chaves definidas em '
+                      '$nomeChaveVoz1/$nomeChaveVoz2; a chave salva aqui só '
+                      'vale quando o build não traz nenhuma.'
+                  : temChave
+                      ? 'Já existe uma chave salva no cofre; cole outra só '
+                          'para trocar.'
+                      : 'Crie a chave em fish.audio → API keys. Ela fica no '
+                          'cofre do aparelho e não volta para a tela.'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
