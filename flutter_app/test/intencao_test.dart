@@ -44,6 +44,13 @@ const _casos = <String, Type>{
   'tocar em Enviar': IntencaoDeTela,
   'clica em Enviar': IntencaoDeTela,
   'ler a tela': IntencaoDeTela,
+  // Notificações: ler, resumir e responder pela própria notificação.
+  'leia minhas notificações': IntencaoDeNotificacoes,
+  'o que chegou?': IntencaoDeNotificacoes,
+  'quem me chamou': IntencaoDeNotificacoes,
+  'resuma minhas mensagens': IntencaoDeNotificacoes,
+  'responde para o João que estou chegando': IntencaoDeNotificacoes,
+  'responde a última mensagem dizendo que sim': IntencaoDeNotificacoes,
   // Aparelho: nunca vira ligação nem música.
   'liga a lanterna': IntencaoDoAparelho,
   'aumenta o volume': IntencaoDoAparelho,
@@ -56,6 +63,7 @@ void main() {
     expect(InterpretadorUnico.ordem, const [
       TipoIntencao.aparelho,
       TipoIntencao.tela,
+      TipoIntencao.notificacoes,
       TipoIntencao.midia,
       TipoIntencao.rota,
       TipoIntencao.musica,
