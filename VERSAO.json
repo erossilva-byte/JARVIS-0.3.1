@@ -16,9 +16,9 @@
   ],
   "build": {
     "resultado": "success",
-    "sha256": "50f47f6611f833ab4e077cb347c039c082d6e95e8c45105928c5518eeeeae048",
-    "bytes": 120469616,
-    "observacao": "A tag v2.2.0 disparou a esteira do Flutter (execucao 46346282245), que conferiu versao e versionCode, rodou flutter analyze e flutter test e publicou o APK arm64 assinado com a chave de release no Release android-v2.2.0. O SHA-256 e o tamanho foram lidos do .sha256 publicado. Este registro confirma o build e a publicacao, nao o uso: nenhum APK 2.2.0 foi instalado num aparelho fisico."
+    "sha256": "30faa7199432cbfa93034cb7f7e986069ea8ba23f7b84dd14887308942b50cf1",
+    "bytes": 121159257,
+    "observacao": "A esteira do Flutter (execucao 50180063061, commit d5333b4) conferiu versao e versionCode, rodou flutter analyze e flutter test e publicou o APK arm64 assinado com a chave de release no Release android-v2.2.0. O SHA-256 e o tamanho foram lidos do .sha256 publicado. Este registro confirma o build e a publicacao, nao o uso: nenhum APK 2.2.0 foi instalado num aparelho fisico."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
