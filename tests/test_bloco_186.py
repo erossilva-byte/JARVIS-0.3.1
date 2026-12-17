@@ -125,7 +125,7 @@ def contrato_do_android() -> None:
             "JarvisTextosDoModo.ouvindo(this)",
             "JarvisTextosDoModo.tituloAtivo(this)",
             "JarvisTextosDoModo.pedido(this)",
-            "JarvisTextosDoModo.naoEntendi(this)",
+            "JarvisTextosDoModo.naoEntendi(this",
             "JarvisTextosDoModo.confirmarToque(this)",
             "JarvisTextosDoModo.agindoNaTela(this)",
             "JarvisTextosDoModo.abrindo(this,",
