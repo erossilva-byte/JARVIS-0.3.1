@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/personalidade.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'personalidade_store.dart';
 
@@ -71,8 +72,9 @@ class _PersonalidadePageState extends State<PersonalidadePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('COMO O J.A.R.V.I.S. FALA',
-              style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
+          Text(TextosDasTelas.atual.personalidadeTitulo,
+              style: const TextStyle(
+                  color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
           const Text(
             'O nível vale para as respostas na conversa, digitada ou aberta pela voz. A informação '

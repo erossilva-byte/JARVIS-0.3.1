@@ -7,6 +7,7 @@ import '../core/certificado.dart';
 import '../core/comando_remoto.dart';
 import '../core/controle_pc.dart';
 import '../core/pareamento.dart';
+import '../core/ponte_remota.dart';
 import 'pareamento_store.dart';
 
 /// Canal de pareamento do celular: um servidor HTTP só na rede local.
@@ -69,6 +70,10 @@ class PareamentoService {
 
   /// Injetável para teste; o padrão gera o certificado de verdade.
   final CertificadoDoCanal Function()? gerarCertificado;
+
+  /// Aceita pedidos vindos do túnel (Tailscale)? A tela liga isto no cartão
+  /// da ponte. Desligado, só a rede local fala com o celular.
+  bool permitirTunel = false;
 
   /// O canal está de pé com TLS? Sem certificado ele nem sobe.
   bool get seguro => certificado != null;
@@ -177,8 +182,11 @@ class PareamentoService {
 
   Future<void> _atender(HttpRequest pedido) async {
     final remoto = pedido.connectionInfo?.remoteAddress.address ?? '';
-    // Fora da LAN (ou sem informação de origem), nada é respondido.
-    if (!enderecoDaRedeLocal(remoto)) {
+    // Fora da LAN (ou sem informação de origem), nada é respondido. O túnel
+    // só entra com o interruptor ligado; e, lá, o comando precisa de assinatura.
+    final daRedeLocal = enderecoDaRedeLocal(remoto);
+    final doTunel = permitirTunel && enderecoDeTunel(remoto);
+    if (!daRedeLocal && !doTunel) {
       await _responder(pedido, 403, {'erro': 'fora da rede local'});
       return;
     }
@@ -216,7 +224,9 @@ class PareamentoService {
       'versao': versao,
       'tls': true,
       'impressao': impressao,
-      ...negociacao(comando: executarComando != null),
+      ...(permitirTunel
+          ? negociacaoDaPonte(comando: executarComando != null)
+          : negociacao(comando: executarComando != null)),
       'desafio': aberta.desafio,
       'expiraEmSegundos': aberta.segundosRestantes(_agora()),
       'tentativas': aberta.tentativasRestantes,
@@ -277,7 +287,9 @@ class PareamentoService {
       'versao': versao,
       'tls': true,
       'impressao': impressao,
-      ...negociacao(comando: executarComando != null),
+      ...(permitirTunel
+          ? negociacaoDaPonte(comando: executarComando != null)
+          : negociacao(comando: executarComando != null)),
     });
   }
 
@@ -298,10 +310,14 @@ class PareamentoService {
       return;
     }
     final agora = _agora();
-    final validacao = validarComando(
+    final remoto = pedido.connectionInfo?.remoteAddress.address ?? '';
+    final doTunel = permitirTunel && enderecoDeTunel(remoto);
+    final validacao = validarComandoNaPonte(
       await _corpo(pedido),
       agora: agora,
       idsUsados: _comandos.idsUsados,
+      chaveDaPonte: registro == null ? null : chaveDaPonte(registro!.token),
+      exigirAssinatura: doTunel,
     );
     if (!validacao.ok) {
       await _responder(pedido, validacao.codigoHttp, {'ok': false, 'erro': validacao.erro});

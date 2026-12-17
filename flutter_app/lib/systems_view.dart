@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'catalog.dart';
+import 'core/textos_das_telas.dart';
 import 'ui_common.dart';
 
 /// Catálogo de sistemas: busca e lista dos módulos identificados no projeto.
@@ -39,8 +40,8 @@ class SystemsView extends StatelessWidget {
                 letterSpacing: 2,
                 fontWeight: FontWeight.w700)),
         const SizedBox(height: 7),
-        const Text('Capacidades do J.A.R.V.I.S.',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w300)),
+        Text(TextosDasTelas.atual.capacidadesTitulo,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w300)),
         const SizedBox(height: 6),
         const Text('Acesse os módulos disponíveis no projeto.',
             style: TextStyle(color: muted, fontSize: 12)),

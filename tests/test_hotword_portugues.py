@@ -170,8 +170,10 @@ exigir('CHAVE_HOTWORD_LINHAS = "flutter.jarvis.hotword.linhas"' in servico,
        "serviço não lê a chave das linhas com o prefixo flutter.")
 exigir("fun linhasHotwordDe(context: Context): String" in servico,
        "serviço sem leitura das linhas")
-exigir("linhasHotwordDe(applicationContext)" in servico,
+exigir("linhasDoModo(applicationContext)" in servico,
        "as frases escolhidas não chegam ao motor")
+exigir("linhasHotwordDe(context)" in servico,
+       "serviço sem leitura das linhas do JARVIS")
 exigir("fun aplicarHotword(context: Context)" in servico,
        "serviço sem ação de aplicar as frases na hora")
 trecho_aplicar = servico.split("fun aplicarHotword(context: Context)")[1][:600]

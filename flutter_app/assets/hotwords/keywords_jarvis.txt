@@ -1,0 +1,18 @@
+# Conjunto de ativação do JARVIS — Fase 6.
+#
+# Uma linha tokenizada por frase, exatamente como o sherpa-onnx espera.
+# Linhas que começam com # são comentários e não vão para o detector.
+# Os tokens precisam existir no tokens.txt do modelo; o contrato
+# tests/test_bloco_161.py confere isso contra o fixture do app.
+
+▁JA R VI S
+▁JA VI S
+▁JA R VI
+▁JA R VE
+▁JA R VI Z
+▁JA R VE S
+▁JA VI
+▁JA V AL I
+▁CHA R LES
+▁CHA LES
+▁CHA LE

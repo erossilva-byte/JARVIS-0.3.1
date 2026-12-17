@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/fundo.dart';
 import '../ui_common.dart';
+import 'continuidade_resposta_card.dart';
+import 'discreicao_card.dart';
 import 'fundo_service.dart';
 import 'historico_voz_page.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela do modo de segundo plano.
 ///
@@ -62,9 +65,7 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
       estado = novo.ponteDisponivel ? novo : estado;
       salvando = false;
       aviso = ativo
-          ? 'Modo sem tela ligado. Na próxima palavra de ativação o JARVIS executa o comando '
-              'sem abrir o app.'
-          : 'Modo sem tela desligado. A palavra de ativação volta a abrir a tela do app.';
+          ? comPersona('Modo sem tela ligado. Na próxima palavra de ativação o JARVIS executa o comando ' 'sem abrir o app.'): 'Modo sem tela desligado. A palavra de ativação volta a abrir a tela do app.';
     });
   }
 
@@ -405,6 +406,10 @@ class _SegundoPlanoPageState extends State<SegundoPlanoPage> {
             'nuvem e nenhum comando é executado sem passar por este registro fechado.',
             style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
           ),
+          // Fase 7: voz muda e pílula cinza quando a pessoa quer discrição.
+          const DiscreicaoCard(),
+          // Fase 7: a resposta longa que a fala não alcançou pode ser retomada.
+          const ContinuidadeRespostaCard(),
         ],
       ),
     );

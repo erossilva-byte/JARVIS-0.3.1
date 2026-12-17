@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
 import 'voz_externa_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Voz externa: o ID, a chave e o botão de teste.
 ///
@@ -22,9 +23,14 @@ class _VozExternaPageState extends State<VozExternaPage> {
   late final VozExternaService _servico = widget.servico ?? VozExternaService();
   final campoId = TextEditingController();
   final campoChave = TextEditingController();
+  // ULTRON: ID e chave próprios; vazios significam "usa o principal".
+  final campoIdUltron = TextEditingController();
+  final campoChaveUltron = TextEditingController();
   String id = idVozPadrao;
+  String idUltron = '';
   bool ativa = false;
   bool temChave = false;
+  bool temChaveUltron = false;
   String status = '';
   bool ocupado = false;
 
@@ -36,24 +42,35 @@ class _VozExternaPageState extends State<VozExternaPage> {
 
   Future<void> _carregar() async {
     final atual = await _servico.id();
+    final daUltron = await _servico.idUltron();
     final ligada = await _servico.ativa();
     final chave = await _servico.lerChave();
+    final chaveUltron = await _servico.lerChaveUltron();
     if (!mounted) return;
     setState(() {
       id = atual;
       campoId.text = atual;
+      idUltron = daUltron;
+      campoIdUltron.text = daUltron;
       ativa = ligada;
       temChave = chave != null;
+      temChaveUltron = chaveUltron != null;
       status = resumoVozExterna(atual, ativa: ligada, temChave: chave != null);
     });
     // A conversa lê este retrato em vez de consultar o cofre a cada frase.
-    VozExternaConfig.definir(ativa: ligada, temChave: chave != null);
+    VozExternaConfig.definir(
+      ativa: ligada,
+      temChave: chave != null,
+      temChaveUltron: chaveUltron != null,
+    );
   }
 
   @override
   void dispose() {
     campoId.dispose();
     campoChave.dispose();
+    campoIdUltron.dispose();
+    campoChaveUltron.dispose();
     super.dispose();
   }
 
@@ -76,11 +93,33 @@ class _VozExternaPageState extends State<VozExternaPage> {
         'para a tela.');
   }
 
+  Future<void> _salvarIdUltron() async {
+    await _servico.gravarIdUltron(campoIdUltron.text);
+    await _carregar();
+  }
+
+  Future<void> _salvarChaveUltron() async {
+    final texto = campoChaveUltron.text.trim();
+    if (texto.isEmpty) {
+      setState(() => status = 'Cole a chave do ULTRON para salvar.');
+      return;
+    }
+    await _servico.gravarChaveUltron(texto);
+    campoChaveUltron.clear();
+    await _carregar();
+    if (!mounted) return;
+    setState(() => status = 'Chave do ULTRON salva no cofre do aparelho. '
+        'Agora as duas personas podem ter cotas separadas.');
+  }
+
   Future<void> _alternar(bool valor) async {
     await _servico.definirAtiva(valor);
     await _carregar();
     VozExternaConfig.definir(
-        ativa: valor, temChave: await _servico.lerChave() != null);
+      ativa: valor,
+      temChave: await _servico.lerChave() != null,
+      temChaveUltron: await _servico.lerChaveUltron() != null,
+    );
   }
 
   Future<void> _testar() async {
@@ -89,7 +128,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
       status = 'Gerando o áudio…';
     });
     final resultado = await _servico
-        .gerar('Bom dia. Eu sou o JARVIS. Esta é a voz externa configurada.');
+        .gerar(comPersona('Bom dia. Eu sou o JARVIS. Esta é a voz externa configurada.'));
     if (!mounted) return;
     if (!resultado.ok) {
       setState(() {
@@ -162,6 +201,59 @@ class _VozExternaPageState extends State<VozExternaPage> {
           icon: const Icon(Icons.key_rounded, size: 18),
           label: const Text('Salvar chave'),
         ),
+        const SizedBox(height: 10),
+        // O status fica junto das ações que o produzem, antes das opções do
+        // ULTRON, para não sumir no fim de uma lista longa.
+        if (status.isNotEmpty)
+          Text(status,
+              key: const ValueKey('voz-externa-status'),
+              style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 18),
+        const Eyebrow('MODO ULTRON'),
+        const SizedBox(height: 6),
+        const Text(
+            'ID e chave próprios do ULTRON. Em branco, o ULTRON usa o ID e a '
+            'chave principais — assim não é preciso uma segunda conta para '
+            'experimentar o modo.',
+            style: TextStyle(color: muted, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('voz-ultron-id-campo'),
+          controller: campoIdUltron,
+          decoration: const InputDecoration(
+              labelText: 'ID de voz do ULTRON (opcional)',
+              hintText: 'vazio = usa o ID principal',
+              helperText: 'Cole o reference_id da voz seca do ULTRON.'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-ultron-id-salvar'),
+          onPressed: _salvarIdUltron,
+          icon: const Icon(Icons.save_rounded, size: 18),
+          label: const Text('Salvar ID do ULTRON'),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const ValueKey('voz-ultron-chave-campo'),
+          controller: campoChaveUltron,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+              labelText: 'Chave da API do ULTRON (opcional)',
+              helperText: temChaveUltron
+                  ? 'Já existe uma chave do ULTRON no cofre; cole outra só '
+                      'para trocar.'
+                  : 'Vazia, o ULTRON gasta a cota da chave principal. Em erro '
+                      '402/429 o app tenta a outra chave antes da voz local.'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-ultron-chave-salvar'),
+          onPressed: _salvarChaveUltron,
+          icon: const Icon(Icons.key_rounded, size: 18),
+          label: const Text('Salvar chave do ULTRON'),
+        ),
         const SizedBox(height: 8),
         SwitchListTile(
           key: const ValueKey('voz-externa-ativa'),
@@ -170,8 +262,8 @@ class _VozExternaPageState extends State<VozExternaPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Usar esta voz nas respostas',
               style: TextStyle(fontSize: 12.5)),
-          subtitle: const Text(
-              'Desligada, o JARVIS fala com a voz do aparelho.',
+          subtitle: Text(
+              comPersona('Desligada, o JARVIS fala com a voz do aparelho.'),
               style: TextStyle(color: muted, fontSize: 10.5)),
         ),
         const SizedBox(height: 8),
@@ -181,11 +273,6 @@ class _VozExternaPageState extends State<VozExternaPage> {
           icon: const Icon(Icons.play_circle_outline_rounded),
           label: Text(ocupado ? 'Testando…' : 'Testar voz'),
         ),
-        const SizedBox(height: 12),
-        if (status.isNotEmpty)
-          Text(status,
-              key: const ValueKey('voz-externa-status'),
-              style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
         const SizedBox(height: 18),
         const Eyebrow('O QUE ISSO MUDA'),
         const SizedBox(height: 6),

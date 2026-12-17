@@ -27,7 +27,10 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 import android.telephony.SmsManager
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -51,10 +54,21 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         private const val PEDIDO_TELEFONE = 48203
         private const val PEDIDO_MICROFONE = 48204
         private const val PEDIDO_LOCALIZACAO = 48205
+        private const val PEDIDO_CHIP = 48206
+        private const val PEDIDO_ENCERRAR = 48207
         private const val PACOTE_SPOTIFY = "com.spotify.music"
+        private const val PACOTE_DEEZER = "deezer.android.app"
+        private const val PACOTE_YOUTUBE_MUSIC =
+            "com.google.android.apps.youtube.music"
     }
 
-    private val pendentes = mutableMapOf<Int, Pair<MethodChannel.Result, String>>()
+    private class Pendente(
+        val result: MethodChannel.Result,
+        val recurso: String,
+        val aoResolver: ((Boolean) -> Unit)? = null,
+    )
+
+    private val pendentes = mutableMapOf<Int, Pendente>()
 
     fun registrar(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CANAL)
@@ -175,12 +189,24 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             "compartilharArquivo" -> result.success(
                 compartilharArquivo(call.argument<String>("caminho").orEmpty())
             )
-            "ligar" -> ligar(call.argument<String>("destino").orEmpty(), result)
+            "encerrarLigacao" -> encerrarLigacao(result)
+            "ligar" -> ligar(
+                call.argument<String>("destino").orEmpty(),
+                call.argument<Number>("chip")?.toInt(),
+                result
+            )
             "spotifyEstado" -> result.success(mapOf("estado" to estadoMidia()))
+            "appsMusica" -> result.success(
+                appsMusica(call.argument<List<String>>("pacotes").orEmpty())
+            )
+            "midiaTocar" -> retomarMusica(
+                call.argument<String>("pacote").orEmpty(), result
+            )
             "spotify" -> spotify(
                 call.argument<String>("acao").orEmpty(),
                 call.argument<String>("faixa").orEmpty(),
                 call.argument<String>("uri").orEmpty(),
+                call.argument<String>("pacote").orEmpty(),
                 result
             )
             "ativarEmSegundoPlano" -> result.success(ativarEmSegundoPlano())
@@ -447,13 +473,18 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             return
         }
         Thread {
-            val envio = JarvisEnvioSemToque.tentar(activity, pacote, texto)
+            // Até duas tentativas na mesma conversa (item 4.3); o motivo e o
+            // número de tentativas voltam para o Dart dizer o porquê.
+            val envio = JarvisEnvioSemToque.tentarComRetentativa(activity, pacote, texto)
+            val repetiu = if (envio.tentativas > 1)
+                " Tentei ${envio.tentativas} vezes." else ""
             val mensagem = when {
                 envio.enviado ->
                     "Mensagem enviada para $destino no $nome, sem toque."
                 envio.tentou ->
                     "Abri o $nome para $destino com o texto exato. " +
-                        JarvisEnvioSemToque.explicar(envio) + " Falta tocar em enviar."
+                        JarvisEnvioSemToque.explicar(envio) + repetiu +
+                        " Falta tocar em enviar."
                 else ->
                     "Abri o $nome para $destino com o texto exato. " +
                         "Falta tocar em enviar — $nome não aceita envio silencioso."
@@ -462,6 +493,8 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
                 result.success(mapOf(
                     "ok" to true,
                     "enviado" to envio.enviado,
+                    "motivo" to envio.motivo,
+                    "tentativas" to envio.tentativas,
                     "mensagem" to mensagem,
                     "texto" to texto,
                     "destino" to destino
@@ -480,7 +513,8 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         result.success(mapOf(
             "ok" to resposta.ok,
             "mensagem" to resposta.mensagem,
-            "acao" to resposta.acao
+            "acao" to resposta.acao,
+            "situacao" to resposta.situacao
         ))
     }
 
@@ -756,9 +790,24 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         return JarvisContatos.resolver(activity, destino).contato?.primeiroEmail.orEmpty()
     }
 
-    private fun ligar(destino: String, result: MethodChannel.Result) {
+    /**
+     * Liga para [destino], no chip padrão ou no chip pedido (1 ou 2).
+     *
+     * O chip é escolhido pelo `PhoneAccountHandle` do Android. Sem a permissão
+     * de telefone, pede a permissão; se ela for negada, abre o discador com o
+     * número e avisa que só abriu o discador (item 4.2, bloco 182). Sem a
+     * permissão de listar chips, nada é discado, porque discar no chip errado
+     * sem avisar seria pior do que recusar.
+     */
+    private fun ligar(destino: String, chip: Int?, result: MethodChannel.Result) {
         if (destino.isBlank()) {
             result.success(erro("Diga para quem ligar."))
+            return
+        }
+        if (chip != null && (chip < 1 || chip > 2)) {
+            result.success(erro(
+                "Este app só escolhe o chip 1 e o chip 2, e você pediu o chip $chip. Não liguei."
+            ))
             return
         }
         val numero = telefoneDe(destino)
@@ -769,55 +818,417 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CALL_PHONE) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            pedir(Manifest.permission.CALL_PHONE, PEDIDO_TELEFONE, "telefone", result)
+            pendentes[PEDIDO_TELEFONE] = Pendente(result, "telefone") { concedida ->
+                if (concedida) discar(destino, numero, chip, result)
+                else abrirDiscador(destino, numero, result)
+            }
+            activity.requestPermissions(
+                arrayOf(Manifest.permission.CALL_PHONE), PEDIDO_TELEFONE
+            )
             return
+        }
+        discar(destino, numero, chip, result)
+    }
+
+    /** Disca de verdade (`ACTION_CALL`), com o chip pedido quando houver. */
+    private fun discar(
+        destino: String, numero: String, chip: Int?, result: MethodChannel.Result
+    ) {
+        var conta: PhoneAccountHandle? = null
+        if (chip != null) {
+            if (ContextCompat.checkSelfPermission(
+                    activity, Manifest.permission.READ_PHONE_STATE
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pedir(
+                    Manifest.permission.READ_PHONE_STATE,
+                    PEDIDO_CHIP,
+                    "chip",
+                    result
+                )
+                return
+            }
+            val contas = try {
+                contasDeTelefone()
+            } catch (e: Exception) {
+                result.success(erro(
+                    "Não consegui ver os chips deste aparelho, então não liguei: " +
+                        "${e.message ?: e.javaClass.simpleName}"
+                ))
+                return
+            }
+            if (contas.size < chip) {
+                result.success(erro(
+                    "Este aparelho tem ${contas.size} chip(s) e você pediu o chip $chip. Não liguei."
+                ))
+                return
+            }
+            conta = contas[chip - 1]
         }
         try {
             val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(numero)}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val escolhida = conta
+            val rotulo = escolhida?.let { rotuloDaConta(it) }.orEmpty()
+            if (escolhida != null) {
+                intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, escolhida)
+            }
             activity.startActivity(intent)
+            val onde = if (escolhida == null) "" else {
+                " pelo chip $chip" + (if (rotulo.isBlank()) "" else " ($rotulo)")
+            }
             result.success(mapOf(
                 "ok" to true,
-                "mensagem" to "Discando para $destino ($numero)."
+                "mensagem" to if (escolhida == null) {
+                    "Discando para $destino ($numero)."
+                } else {
+                    "Pedi a ligação para $destino ($numero)$onde. " +
+                        "O Android não confirma qual chip completou a chamada."
+                },
+                "chip" to (chip ?: 0),
+                "situacao" to "discou"
             ))
         } catch (e: Exception) {
-            result.success(erro("A ligação não começou: ${e.message ?: e.javaClass.simpleName}"))
+            result.success(mapOf(
+                "ok" to false,
+                "mensagem" to "A ligação não começou: ${e.message ?: e.javaClass.simpleName}",
+                "situacao" to "recusada"
+            ))
         }
+    }
+
+    /**
+     * Sem a permissão de telefone: abre o discador com o número pronto e diz
+     * que não ligou. Nunca finge que a chamada começou.
+     */
+    private fun abrirDiscador(
+        destino: String, numero: String, result: MethodChannel.Result
+    ) {
+        try {
+            activity.startActivity(
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(numero)}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            result.success(mapOf(
+                "ok" to false,
+                "mensagem" to "Não liguei para $destino: a permissão de telefone foi " +
+                    "negada. Abri o discador com o número ($numero); toque em ligar " +
+                    "para completar.",
+                "situacao" to "discador",
+                "numero" to numero
+            ))
+        } catch (e: Exception) {
+            result.success(mapOf(
+                "ok" to false,
+                "mensagem" to "Não liguei para $destino: a permissão de telefone foi " +
+                    "negada e não consegui abrir o discador: " +
+                    (e.message ?: e.javaClass.simpleName),
+                "situacao" to "sem_discador"
+            ))
+        }
+    }
+
+    /// Contas de telefone que sabem fazer chamada, na ordem do sistema.
+    ///
+    /// Exige READ_PHONE_STATE; sem ela o Android lança SecurityException.
+    private fun contasDeTelefone(): List<PhoneAccountHandle> {
+        val telecom = activity.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            ?: return emptyList()
+        return telecom.callCapablePhoneAccounts
+    }
+
+    /// Nome da operadora/chip; vazio quando o Android não informa.
+    private fun rotuloDaConta(conta: PhoneAccountHandle): String {
+        return try {
+            val telecom = activity.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            telecom?.getPhoneAccount(conta)?.label?.toString().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    /**
+     * Encerra a chamada ativa a pedido da voz (item 4.2 do roteiro).
+     *
+     * Ordem: sem chamada ativa, nada é feito → Android 9+ pede
+     * `ANSWER_PHONE_CALLS` e usa `TelecomManager.endCall()` → confere por até
+     * 5 s se `isInCall` virou falso. Antes do Android 9 não existe API pública:
+     * a resposta diz isso e manda usar o botão vermelho, em vez de fingir.
+     */
+    private fun encerrarLigacao(result: MethodChannel.Result) {
+        val telecom = activity.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+        if (telecom == null) {
+            result.success(erro(
+                "O Android não informou o serviço de telefonia; a chamada continua."
+            ))
+            return
+        }
+        val emChamada = try {
+            telecom.isInCall
+        } catch (_: Exception) {
+            false
+        }
+        if (!emChamada) {
+            result.success(erro("Não há chamada ativa para encerrar."))
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            result.success(erro(
+                "Este Android (${Build.VERSION.RELEASE}) não deixa o Jarvis encerrar " +
+                    "chamadas. Use o botão vermelho da tela de ligação; nada foi feito aqui."
+            ))
+            return
+        }
+        if (ContextCompat.checkSelfPermission(
+                activity, Manifest.permission.ANSWER_PHONE_CALLS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pedir(
+                Manifest.permission.ANSWER_PHONE_CALLS,
+                PEDIDO_ENCERRAR,
+                "encerrar ligação",
+                result
+            )
+            return
+        }
+        try {
+            telecom.endCall()
+        } catch (e: Exception) {
+            result.success(erro(
+                "O Android recusou encerrar a ligação: ${e.message ?: e.javaClass.simpleName}. " +
+                    "A chamada continua."
+            ))
+            return
+        }
+        verificarChamadaEncerrada(telecom, result)
+    }
+
+    /** Confere por até 5 s se o Android saiu da chamada. */
+    private fun verificarChamadaEncerrada(
+        telecom: TelecomManager, result: MethodChannel.Result
+    ) {
+        Thread {
+            val limite = System.currentTimeMillis() + 5000
+            var terminou = false
+            while (System.currentTimeMillis() < limite) {
+                val emChamada = try {
+                    telecom.isInCall
+                } catch (_: Exception) {
+                    true
+                }
+                if (!emChamada) {
+                    terminou = true
+                    break
+                }
+                try { Thread.sleep(300) } catch (_: InterruptedException) { break }
+            }
+            val resposta: Map<String, Any> = if (terminou) {
+                mapOf(
+                    "ok" to true,
+                    "mensagem" to "Ligação encerrada. O Android confirmou que não há " +
+                        "mais chamada ativa."
+                )
+            } else {
+                mapOf(
+                    "ok" to false,
+                    "mensagem" to "Pedi ao Android para encerrar, mas ainda há chamada " +
+                        "ativa em 5 s. Se a chamada continuar, use o botão vermelho da tela " +
+                        "de ligação."
+                )
+            }
+            activity.runOnUiThread { result.success(resposta) }
+        }.start()
     }
 
     /* ---------------- Spotify e mídia ---------------- */
 
-    private fun controladorSpotify(): MediaController? {
+    /**
+     * Sessão de mídia a controlar.
+     *
+     * Antes de procurar Spotify, vale quem está tocando: pausar/avançar tem
+     * que ir para o app que a pessoa está ouvindo (bloco 177). Com
+     * [preferido], a sessão daquele pacote vem primeiro.
+     */
+    private fun controladorDeMidia(preferido: String? = null): MediaController? {
         val gerenciador = activity.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             ?: return null
         val componente = ComponentName(activity, JarvisNotificacaoListener::class.java)
         return try {
             val sessoes = gerenciador.getActiveSessions(componente)
-            sessoes.firstOrNull { it.packageName.contains("spotify") }
-                ?: sessoes.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val tocando = sessoes.firstOrNull {
+                it.playbackState?.state == PlaybackState.STATE_PLAYING
+            }
+            if (!preferido.isNullOrBlank()) {
+                sessoes.firstOrNull { it.packageName == preferido }
+                    ?: tocando
+                    ?: return null
+            } else {
+                tocando
+                    ?: sessoes.firstOrNull { it.packageName.contains("spotify") }
+                    ?: sessoes.firstOrNull()
+            }
         } catch (_: SecurityException) {
             null
         }
+    }
+
+    /** Filtra a lista que o Dart manda pelos pacotes realmente instalados. */
+    private fun appsMusica(pacotes: List<String>): Map<String, Any> {
+        val instalados = pacotes.filter { pacote ->
+            try {
+                activity.packageManager.getPackageInfo(pacote, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        return mapOf("pacotes" to instalados)
+    }
+
+    /** Nome visível do app; sem nome, devolve o próprio pacote. */
+    private fun rotuloDoPacote(pacote: String): String {
+        return try {
+            val info = activity.packageManager.getApplicationInfo(pacote, 0)
+            activity.packageManager.getApplicationLabel(info).toString()
+        } catch (_: Exception) {
+            pacote
+        }
+    }
+
+    /**
+     * Abre o app de música e manda tocar quando nada está tocando.
+     *
+     * Ordem: sessão do app pedido (manda play direto) → app fechado (abre a
+     * tela inicial e espera 1,5 s) → tecla de play pelo `AudioManager` e play
+     * pelo `MediaController`, quando já existe. Depois acompanha a sessão por
+     * até 8 s e só responde `ok` quando ela fica tocando. Sem confirmação,
+     * diz que o play não foi visto — nunca inventa que a música começou.
+     */
+    private fun retomarMusica(pacote: String, result: MethodChannel.Result) {
+        val alvo = pacote.ifBlank { PACOTE_SPOTIFY }
+        val nome = rotuloDoPacote(alvo)
+        var sessao = controladorDeMidia(alvo)
+        var abriu = false
+        if (sessao == null) {
+            val intencao = activity.packageManager.getLaunchIntentForPackage(alvo)
+            if (intencao == null) {
+                result.success(erro(
+                    "O $nome não está instalado neste aparelho. Nada foi aberto."
+                ))
+                return
+            }
+            try {
+                intencao.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intencao)
+                abriu = true
+            } catch (e: Exception) {
+                result.success(erro(
+                    "O Android não abriu o $nome: ${e.message ?: e.javaClass.simpleName}"
+                ))
+                return
+            }
+            // O app precisa criar a sessão de mídia antes da tecla de play.
+            try { Thread.sleep(1500) } catch (_: InterruptedException) { }
+            sessao = controladorDeMidia(alvo)
+        }
+        try {
+            val audio = activity.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            audio?.dispatchMediaKeyEvent(
+                KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
+            )
+            audio?.dispatchMediaKeyEvent(
+                KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)
+            )
+        } catch (_: Exception) { }
+        try {
+            sessao?.transportControls?.play()
+        } catch (_: Exception) { }
+        verificarPlay(alvo, nome, abriu, result)
+    }
+
+    /** Confere por até 8 s se a sessão do app ficou tocando. */
+    private fun verificarPlay(
+        pacote: String, nome: String, abriu: Boolean, result: MethodChannel.Result
+    ) {
+        Thread {
+            var confirmado: Map<String, Any>? = null
+            val limite = System.currentTimeMillis() + 8000
+            while (System.currentTimeMillis() < limite) {
+                val estado = estadoMidia()
+                val daSessao = estado["pacote"]?.toString().orEmpty()
+                if (estado["tocando"] == true &&
+                    (daSessao == pacote || daSessao.contains(pacote))
+                ) {
+                    confirmado = estado
+                    break
+                }
+                try { Thread.sleep(400) } catch (_: InterruptedException) { break }
+            }
+            val atual = estadoMidia()
+            val inicio = if (abriu) "Abri o $nome e mandei tocar" else "Mandei o $nome tocar"
+            val resposta: Map<String, Any> = if (confirmado != null) {
+                val titulo = confirmado["titulo"]?.toString().orEmpty()
+                val artista = confirmado["artista"]?.toString().orEmpty()
+                val faixa = when {
+                    titulo.isBlank() -> "A sessão do $nome está tocando"
+                    artista.isBlank() -> "Tocando \"$titulo\", no $nome"
+                    else -> "Tocando \"$titulo\" — $artista, no $nome"
+                }
+                mapOf(
+                    "ok" to true,
+                    "mensagem" to "$faixa. O play foi confirmado pela sessão de mídia.",
+                    "estado" to confirmado
+                )
+            } else {
+                mapOf(
+                    "ok" to false,
+                    "mensagem" to "$inicio, mas nenhuma sessão de mídia ficou " +
+                        "tocando em 8 s. O app pode ter aberto numa tela que pede um " +
+                        "toque: toque em play uma vez e eu continuo daqui.",
+                    "estado" to atual
+                )
+            }
+            activity.runOnUiThread { result.success(resposta) }
+        }.start()
+    }
+
+    /** Nome do app de música pelo pacote, sem inventar app desconhecido. */
+    private fun nomeDoAppDeMidia(pacote: String): String = when (pacote) {
+        PACOTE_SPOTIFY -> "Spotify"
+        PACOTE_DEEZER -> "Deezer"
+        PACOTE_YOUTUBE_MUSIC -> "YouTube Music"
+        "com.amazon.mp3" -> "Amazon Music"
+        "com.sec.android.app.music" -> "Samsung Music"
+        "org.videolan.vlc" -> "VLC"
+        else -> pacote.ifBlank { "Spotify" }
     }
 
     /**
      * Toca a faixa pedida pelo caminho que o Android oferece de verdade.
      *
      * Ordem: (1) URI exata pela sessão de mídia, quando o usuário deu um link
-     * `spotify:track:…`; (2) `MEDIA_PLAY_FROM_SEARCH`, que é o canal oficial
-     * para "tocar <faixa>" — o app de mídia escolhe o melhor resultado e
-     * começa a tocar; (3) o link de busca, que só exibe a lista. Depois de
-     * mandar, o Jarvis acompanha a sessão por até 8 s e só responde "tocando"
-     * quando o título confere com o pedido.
+     * `spotify:track:…`; (2) `MEDIA_PLAY_FROM_SEARCH` com o pacote do app
+     * escolhido (Spotify, Deezer ou YouTube Music), que é o canal oficial para
+     * "tocar <faixa>"; (3) o endereço de busca do app ([urisDeBuscaDaFaixa] em
+     * `tocar_faixa.dart`), que só exibe a lista. Depois de mandar, o Jarvis
+     * acompanha a sessão por até 8 s e só responde "tocando" quando o título
+     * confere com o pedido.
      */
-    private fun tocarFaixa(alvo: String, uri: String, result: MethodChannel.Result) {
+    private fun tocarFaixa(
+        alvo: String,
+        uri: String,
+        pacote: String,
+        result: MethodChannel.Result,
+    ) {
         if (alvo.isBlank() && uri.isBlank()) {
             result.success(erro("Diga qual música tocar."))
             return
         }
+        val pacoteAlvo = pacote.trim().ifEmpty { PACOTE_SPOTIFY }
+        val nomeApp = nomeDoAppDeMidia(pacoteAlvo)
         var enviouUri = false
         if (uri.isNotBlank()) {
-            val controlador = controladorSpotify()
+            val controlador = controladorDeMidia(pacoteAlvo)
             if (controlador != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 try {
                     controlador.transportControls.playFromUri(Uri.parse(uri), null)
@@ -828,47 +1239,40 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             try {
                 activity.startActivity(
                     Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-                        .setPackage(PACOTE_SPOTIFY)
+                        .setPackage(pacoteAlvo)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             } catch (_: Exception) { }
         }
 
-        val abriuBusca = tentarBuscaDeMidia(alvo)
+        val abriuBusca = tentarBuscaDeMidia(alvo, pacoteAlvo)
         var abriuBuscaApp = false
         if (!abriuBusca && uri.isBlank() && alvo.isNotBlank()) {
-            abriuBuscaApp = try {
-                activity.startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("spotify:search:${Uri.encode(alvo)}")
-                    ).setPackage(PACOTE_SPOTIFY)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                true
-            } catch (_: Exception) {
-                false
-            }
+            abriuBuscaApp = abrirBuscaNoApp(alvo, pacoteAlvo)
         }
 
         val base = when {
-            abriuBusca -> "Mandei o Spotify tocar \"$alvo\" pela busca de mídia do Android"
-            enviouUri -> "Enviei a URI $uri à sessão do Spotify"
-            abriuBuscaApp -> "O Spotify não aceitou a busca de mídia; abri a busca por \"$alvo\""
+            abriuBusca -> "Mandei o $nomeApp tocar \"$alvo\" pela busca de mídia do Android"
+            enviouUri -> "Enviei a URI $uri à sessão do $nomeApp"
+            abriuBuscaApp -> "$nomeApp não aceitou a busca de mídia; abri a busca por \"$alvo\""
             else -> ""
         }
         if (base.isEmpty()) {
-            result.success(erro("O Spotify não está instalado ou não aceitou o pedido."))
+            result.success(erro("O $nomeApp não está instalado ou não aceitou o pedido."))
             return
         }
-        verificarFaixa(alvo, base, result)
+        verificarFaixa(
+            alvo, base, result,
+            alvo.isNotBlank() && (abriuBusca || abriuBuscaApp),
+            pacoteAlvo,
+        )
     }
 
-    /** `Intent` de busca de mídia: o app de música escolhe e toca o resultado. */
-    private fun tentarBuscaDeMidia(alvo: String): Boolean {
+    /** `Intent` de busca de mídia: o app escolhido escolhe e toca o resultado. */
+    private fun tentarBuscaDeMidia(alvo: String, pacote: String): Boolean {
         if (alvo.isBlank()) return false
         val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
-            setPackage(PACOTE_SPOTIFY)
+            setPackage(pacote)
             putExtra(SearchManager.QUERY, alvo)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -881,57 +1285,163 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     }
 
     /**
-     * Acompanha a sessão de mídia por até 8 s e compara título/artista com o
-     * pedido. Sem confirmação, a resposta diz o que está tocando de fato.
+     * Abre a busca por [alvo] dentro do app escolhido (bloco 196).
+     *
+     * Os endereços são os mesmos de `urisDeBuscaDaFaixa` em `tocar_faixa.dart`.
+     * App fora da lista não tem endereço de busca: devolve falso em vez de abrir
+     * qualquer coisa.
+     */
+    private fun abrirBuscaNoApp(alvo: String, pacote: String): Boolean {
+        val q = Uri.encode(alvo)
+        if (q.isBlank()) return false
+        val enderecos = when (pacote) {
+            PACOTE_SPOTIFY -> listOf("spotify:search:$q")
+            PACOTE_DEEZER -> listOf(
+                "deezer://www.deezer.com/search/$q",
+                "https://www.deezer.com/search/$q",
+            )
+            PACOTE_YOUTUBE_MUSIC -> listOf("https://music.youtube.com/search?q=$q")
+            else -> emptyList()
+        }
+        for (endereco in enderecos) {
+            try {
+                activity.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(endereco))
+                        .setPackage(pacote)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return true
+            } catch (_: Exception) {
+                // Tenta o próximo endereço; sem nenhum, devolve falso.
+            }
+        }
+        return false
+    }
+
+    /**
+     * Acompanha a sessão de mídia e compara título/artista com o pedido.
+     *
+     * Primeiro espera até 8 s. Sem confirmação e com a busca aberta no app
+     * ([podeTocar]), toca no primeiro resultado que confere com a faixa pela
+     * acessibilidade (`JarvisFaixaSemToque`) e espera mais 8 s. Só devolve
+     * `ok` com a sessão confirmando a faixa; `situacao` diz onde parou.
      */
     private fun verificarFaixa(
-        alvo: String, base: String, result: MethodChannel.Result
+        alvo: String,
+        base: String,
+        result: MethodChannel.Result,
+        podeTocar: Boolean = false,
+        pacote: String = PACOTE_SPOTIFY,
     ) {
+        val nomeApp = nomeDoAppDeMidia(pacote)
         Thread {
-            var confirmada: Map<String, Any>? = null
-            val limite = System.currentTimeMillis() + 8000
-            while (System.currentTimeMillis() < limite) {
-                val estado = estadoMidia()
-                val titulo = estado["titulo"]?.toString().orEmpty()
-                if (estado["tocando"] == true && titulo.isNotBlank() &&
-                    (alvo.isBlank() ||
-                        confereFaixa(alvo, titulo, estado["artista"]?.toString().orEmpty()))
-                ) {
-                    confirmada = estado
-                    break
+            var confirmada = esperarFaixa(alvo)
+            var situacao = "confirmada"
+            var tocou = false
+            if (confirmada == null) {
+                if (podeTocar) {
+                    val toque = JarvisFaixaSemToque.tocar(
+                        activity, pacote, alvo
+                    )
+                    if (toque.tocou) {
+                        tocou = true
+                        confirmada = esperarFaixa(alvo)
+                        situacao = if (confirmada != null) "confirmada" else "tocado"
+                    } else {
+                        situacao = toque.situacao.ifEmpty { "sem_confirmacao" }
+                    }
+                } else {
+                    situacao = "sem_confirmacao"
                 }
-                try { Thread.sleep(400) } catch (_: InterruptedException) { break }
             }
             val atual = estadoMidia()
             val resposta: Map<String, Any> = if (confirmada != null) {
+                val titulo = confirmada["titulo"].toString()
+                val artista = confirmada["artista"].toString()
+                val mensagem = if (tocou) {
+                    "Toquei em \"$alvo\" na busca do $nomeApp e a sessão confirmou: " +
+                        "\"$titulo\" — $artista, no $nomeApp."
+                } else {
+                    "Tocando \"$titulo\" — $artista, no $nomeApp."
+                }
                 mapOf(
                     "ok" to true,
-                    "mensagem" to "Tocando \"${confirmada["titulo"]}\" — " +
-                        "${confirmada["artista"]}, no Spotify.",
+                    "mensagem" to mensagem,
                     "estado" to confirmada,
-                    "titulo" to confirmada["titulo"].toString(),
-                    "artista" to confirmada["artista"].toString(),
+                    "titulo" to titulo,
+                    "artista" to artista,
+                    "situacao" to "confirmada",
                 )
             } else {
                 val titulo = atual["titulo"]?.toString().orEmpty()
-                val tocando = atual["tocando"] == true
-                val detalhe = if (titulo.isBlank()) {
-                    "nenhuma sessão de mídia do Spotify apareceu em 8 s"
-                } else {
-                    "o Spotify está ${if (tocando) "tocando" else "com pausa em"} \"$titulo\""
-                }
                 mapOf(
                     "ok" to false,
-                    "mensagem" to "$base, mas $detalhe. O Android não permite enfileirar " +
-                        "uma faixa arbitrária por fora do app: o app de música escolhe o " +
-                        "melhor resultado da busca. Para a faixa exata, mande o link " +
-                        "spotify:track:… que o Jarvis entrega a URI pela sessão.",
+                    "mensagem" to explicarFalhaDaFaixa(
+                        situacao, base, alvo, atual, nomeApp
+                    ),
                     "estado" to atual,
                     "titulo" to titulo,
+                    "situacao" to situacao,
                 )
             }
             activity.runOnUiThread { result.success(resposta) }
         }.start()
+    }
+
+    /** Espera até [limiteMs] a sessão de mídia confirmar a faixa pedida. */
+    private fun esperarFaixa(
+        alvo: String, limiteMs: Long = 8000L
+    ): Map<String, Any>? {
+        val limite = System.currentTimeMillis() + limiteMs
+        while (System.currentTimeMillis() < limite) {
+            val estado = estadoMidia()
+            val titulo = estado["titulo"]?.toString().orEmpty()
+            if (estado["tocando"] == true && titulo.isNotBlank() &&
+                (alvo.isBlank() ||
+                    confereFaixa(alvo, titulo, estado["artista"]?.toString().orEmpty()))
+            ) {
+                return estado
+            }
+            try { Thread.sleep(400) } catch (_: InterruptedException) { break }
+        }
+        return null
+    }
+
+    /** Frase honesta do que aconteceu quando a faixa não foi confirmada. */
+    private fun explicarFalhaDaFaixa(
+        situacao: String,
+        base: String,
+        alvo: String,
+        atual: Map<String, Any>,
+        nomeApp: String,
+    ): String {
+        val titulo = atual["titulo"]?.toString().orEmpty()
+        val tocando = atual["tocando"] == true
+        val detalhe = if (titulo.isBlank()) {
+            "nenhuma sessão de mídia do $nomeApp apareceu"
+        } else {
+            "o $nomeApp está ${if (tocando) "tocando" else "com pausa em"} \"$titulo\""
+        }
+        return when (situacao) {
+            "sem_servico" ->
+                "$base, mas o serviço de acessibilidade do JARVIS não está " +
+                    "autorizado, então não toquei no resultado da busca."
+            "sem_resultado" ->
+                "$base, mas não achei na tela um resultado com \"$alvo\" para tocar."
+            "recusado" ->
+                "$base, achei \"$alvo\" na busca, mas o $nomeApp recusou o toque " +
+                    "no resultado."
+            "interrompido" ->
+                "$base, mas o toque no resultado da busca foi interrompido."
+            "tocado" ->
+                "$base e toquei no primeiro resultado, mas a sessão de mídia não " +
+                    "confirmou \"$alvo\" em 8 s: $detalhe."
+            else ->
+                "$base, mas $detalhe em 8 s. O Android não permite enfileirar " +
+                    "uma faixa arbitrária por fora do app: o app de música escolhe o " +
+                    "melhor resultado da busca. Para a faixa exata, mande o link " +
+                    "spotify:track:… que o Jarvis entrega a URI pela sessão."
+        }
     }
 
     /** Mesma comparação do Dart: título, título contido ou todas as palavras. */
@@ -954,7 +1464,7 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     }
 
     private fun estadoMidia(): Map<String, Any> {
-        val controlador = controladorSpotify() ?: return mapOf(
+        val controlador = controladorDeMidia() ?: return mapOf(
             "tocando" to false,
             "disponivel" to false,
             "mensagem" to "Nenhuma sessão de mídia ativa. Abra o Spotify e toque algo uma vez."
@@ -972,7 +1482,11 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
     }
 
     private fun spotify(
-        acao: String, faixa: String, uri: String, result: MethodChannel.Result
+        acao: String,
+        faixa: String,
+        uri: String,
+        pacote: String,
+        result: MethodChannel.Result,
     ) {
         if (acao == "estado") {
             // "O que está tocando?": só o que a sessão informa, sem inventar.
@@ -995,13 +1509,14 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             return
         }
         if (acao == "tocar") {
-            tocarFaixa(faixa.trim(), uri.trim(), result)
+            tocarFaixa(faixa.trim(), uri.trim(), pacote.trim(), result)
             return
         }
-        val controlador = controladorSpotify()
+        val controlador = controladorDeMidia()
         if (controlador == null) {
             result.success(erro(
-                "Nenhuma sessão do Spotify ativa. Abra o app e toque uma música para o Jarvis controlar."
+                "Nenhuma sessão de música ativa. Diga “toca no Spotify” ou abra o app " +
+                    "e toque uma música para o Jarvis controlar."
             ))
             return
         }
@@ -1116,7 +1631,7 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             result.success(ok("A permissão de $recurso já estava concedida."))
             return
         }
-        pendentes[codigo] = result to recurso
+        pendentes[codigo] = Pendente(result, recurso)
         activity.requestPermissions(permissoes, codigo)
     }
 
@@ -1129,7 +1644,7 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             result.success(ok("A permissão de $recurso já estava concedida."))
             return
         }
-        pendentes[codigo] = result to recurso
+        pendentes[codigo] = Pendente(result, recurso)
         activity.requestPermissions(arrayOf(permissao), codigo)
     }
 
@@ -1137,9 +1652,14 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         requestCode: Int, grantResults: IntArray
     ): Boolean {
         val pendente = pendentes.remove(requestCode) ?: return false
-        val (result, recurso) = pendente
         val concedida = grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
+        if (pendente.aoResolver != null) {
+            pendente.aoResolver.invoke(concedida)
+            return true
+        }
+        val result = pendente.result
+        val recurso = pendente.recurso
         result.success(
             if (concedida) ok("Permissão de $recurso concedida.")
             else erro(

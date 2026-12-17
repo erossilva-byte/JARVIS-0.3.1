@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/seguranca.dart';
+import '../core/texto_vivo.dart';
 
 /// Cofre onde ficam sal e digest do PIN. Nunca guarda o PIN digitado.
 abstract interface class CofreBloqueio {
@@ -365,7 +366,7 @@ class BloqueioStore implements PortaBloqueio, PortaCoacao {
     return ResultadoTentativa(
       ok: true,
       mensagem:
-          'Modo de visita definido. Digitando esse PIN, o JARVIS abre sem os seus dados.',
+          comPersona('Modo de visita definido. Digitando esse PIN, o JARVIS abre sem os seus dados.'),
       config: conferido.config,
     );
   }

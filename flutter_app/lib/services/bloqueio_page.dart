@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/seguranca.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'biometria_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela de bloqueio do JARVIS.
 ///
@@ -161,7 +163,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
       verificando = true;
       erro = null;
     });
-    final resultado = await biometria.autenticar(motivo: 'Desbloquear o JARVIS');
+    final resultado = await biometria.autenticar(motivo: comPersona('Desbloquear o JARVIS'));
     if (!mounted) return;
     if (resultado.ok) {
       await widget.porta.registrarDesbloqueio();
@@ -180,7 +182,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
 
   Future<void> _recuperar() async {
     final confirmado = await biometria.confirmarCredencialDoAparelho(
-        motivo: 'Confirme o PIN ou padrão do aparelho para redefinir o PIN do JARVIS');
+        motivo: comPersona('Confirme o PIN ou padrão do aparelho para redefinir o PIN do JARVIS'));
     if (!mounted) return;
     if (!confirmado.ok) {
       setState(() => aviso = confirmado.mensagem);
@@ -188,8 +190,8 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
     }
     final novo = await showDialog<String>(
       context: context,
-      builder: (_) => const DialogoNovoPin(
-        titulo: 'Redefinir o PIN do JARVIS',
+      builder: (_) => DialogoNovoPin(
+        titulo: comPersona('Redefinir o PIN do JARVIS'),
         confirmar: 'Redefinir',
       ),
     );
@@ -224,9 +226,9 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                 children: [
                   const Icon(Icons.shield_rounded, color: cyan, size: 26),
                   const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text('J.A.R.V.I.S. BLOQUEADO',
-                        style: TextStyle(
+                  Expanded(
+                    child: Text(TextosDasTelas.atual.bloqueioTitulo,
+                        style: const TextStyle(
                             color: cyan,
                             fontSize: 11,
                             letterSpacing: 2,
@@ -247,9 +249,8 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w300),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'O PIN fica só neste aparelho, guardado como código irreversível. '
-                'O JARVIS não vê o que você digita.',
+              Text(
+                comPersona('O PIN fica só neste aparelho, guardado como código irreversível. ' 'O JARVIS não vê o que você digita.'),
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
               const SizedBox(height: 20),

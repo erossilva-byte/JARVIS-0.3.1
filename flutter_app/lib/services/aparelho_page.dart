@@ -1,15 +1,24 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/aparelho.dart';
 import '../core/nome_contato.dart';
 import '../core/pessoas.dart';
 import '../core/resumo_tatico.dart';
+import '../core/triagem_notificacoes.dart';
 import '../ui_common.dart';
 import 'aparelho_service.dart';
+import 'historico_notificacoes_card.dart';
+import 'luz_da_casa_card.dart';
+import 'historico_notificacoes_store.dart';
 import 'permissao_contatos.dart';
 import 'pessoas_store.dart';
 import 'resumo_ia_service.dart';
+import 'triagem_notificacoes_card.dart';
+import 'triagem_notificacoes_store.dart';
 import 'voz_jarvis.dart';
+import '../core/texto_vivo.dart';
 
 /// Painel único das capacidades do aparelho: status, notificações, mensagens,
 /// Spotify, contatos, ligações e fichas de pessoas.
@@ -141,12 +150,26 @@ class _AparelhoPageState extends State<AparelhoPage> {
         pessoas = fichas;
         pessoasCarregadas = true;
       });
+      // Fase 7: o que foi lido fica no histórico em disco, para a pergunta
+      // “o que chegou enquanto eu dirigia”. Falha do arquivo não muda a tela.
+      if (lista.isNotEmpty) unawaited(_guardarHistorico(lista));
     } on AparelhoIndisponivel catch (erro) {
       if (!mounted) return;
       setState(() {
         resultado = ResultadoAparelho.erro(erro.mensagem);
         pessoasCarregadas = true;
       });
+    }
+  }
+
+  /// Guarda a lista lida no histórico do aparelho. Sem a pasta do app (teste
+  /// ou plataforma sem Android), nada é gravado e o painel continua igual.
+  Future<void> _guardarHistorico(List<NotificacaoAparelho> lista) async {
+    try {
+      final store = await HistoricoNotificacoesStore.abrir();
+      await store.registrar(lista);
+    } catch (_) {
+      // Sem pasta do app: a leitura atual continua; nada é guardado.
     }
   }
 
@@ -313,9 +336,21 @@ class _AparelhoPageState extends State<AparelhoPage> {
 
   /// Lê as mensagens em voz alta, uma por vez (padrão: as cinco mais recentes).
   Future<void> _lerNotificacoes([List<NotificacaoAparelho>? quais]) async {
-    final frases = frasesDeLeitura(quais ?? notificacoes,
-        limite: quais == null ? 5 : 1);
-    if (frases.isEmpty) return;
+    // Fase 7: a triagem decide o que vira voz; a lista na tela não muda.
+    final regras = await TriagemNotificacoesStore().carregar();
+    final frases = TriagemNotificacoes.frasesDeLeitura(
+      quais ?? notificacoes,
+      regras,
+      limite: quais == null ? 5 : 1,
+    );
+    if (frases.isEmpty) {
+      if (!mounted) return;
+      setState(() => resultado = const ResultadoAparelho(
+            ok: true,
+            mensagem: 'A triagem calou tudo agora: nada urgente para falar.',
+          ));
+      return;
+    }
     final voz = const VozJarvis();
     for (final frase in frases) {
       final falou = await voz.falar(frase);
@@ -538,7 +573,7 @@ class _AparelhoPageState extends State<AparelhoPage> {
                 Text(
                   acessoNotificacoes
                       ? 'Acesso concedido: o Jarvis lê as notificações deste aparelho.'
-                      : 'Sem acesso. Autorize em Configurações → Notificações → JARVIS Nova.',
+                      : comPersona('Sem acesso. Autorize em Configurações → Notificações → JARVIS Nova.'),
                   style: const TextStyle(fontSize: 11, color: muted, height: 1.45),
                 ),
                 const SizedBox(height: 8),
@@ -598,6 +633,9 @@ class _AparelhoPageState extends State<AparelhoPage> {
             ),
           ),
           _cartaoResumo(),
+          const LuzDaCasaCard(),
+          TriagemNotificacoesCard(notificacoes: notificacoes),
+          const HistoricoNotificacoesCard(),
           _cartao(
             titulo: 'MENSAGEM POR QUALQUER APP',
             child: Column(
@@ -830,10 +868,8 @@ class _AparelhoPageState extends State<AparelhoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Ensinados por voz: “o apelido do Murilo é Murilin”. O JARVIS '
-                  'entende os dois nomes em mensagem, ligação, e-mail e ao abrir '
-                  'a conversa.',
+                Text(
+                  comPersona('Ensinados por voz: “o apelido do Murilo é Murilin”. O JARVIS ' 'entende os dois nomes em mensagem, ligação, e-mail e ao abrir ' 'a conversa.'),
                   style: TextStyle(fontSize: 9.5, color: muted, height: 1.4),
                 ),
                 const SizedBox(height: 8),

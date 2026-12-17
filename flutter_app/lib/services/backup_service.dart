@@ -364,8 +364,7 @@ class BackupService {
     }
     if (bruto['formato'] != formatoBackup) {
       return ConferenciaBackup.ilegivel(
-          'Este arquivo não é um backup do JARVIS '
-          '(marca "${bruto['formato'] ?? 'ausente'}").');
+          'Este arquivo não é um backup do JARVIS ' '(marca "${bruto['formato'] ?? 'ausente'}").');
     }
     final envelope = EnvelopeCifrado.doMapa(bruto['protecao']);
     if (envelope == null) {

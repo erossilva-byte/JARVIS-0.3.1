@@ -1,9 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import 'core/persona.dart';
 import 'home_screen.dart';
 import 'services/abrir_tela.dart';
 import 'services/bloqueio_gate.dart';
+import 'services/discreicao_store.dart';
+import 'services/persona_service.dart';
 import 'services/ponte_ia_fundo.dart';
+import 'services/modo_tatico_store.dart';
+import 'services/pilula_service.dart';
 import 'services/rotinas_ao_abrir.dart';
+import 'services/acoes_da_pilula_service.dart';
 import 'services/voz_externa_service.dart';
 import 'ui_common.dart';
 
@@ -18,6 +24,16 @@ Future<void> main() async {
   // Decide uma vez se as respostas usam o Fish Audio; a conversa não consulta
   // o cofre a cada frase.
   await VozExternaConfig.carregar();
+  // Persona escolhida por último: JARVIS ou ULTRON, sem apagar a conversa.
+  await PersonaService.carregarAtiva();
+  // Discrição antes da primeira fala e da pílula: voz muda e pílula cinza.
+  await DiscreicaoStore().carregar();
+  // Modo tático antes de qualquer tela pedida por voz.
+  await ModoTaticoStore().carregar();
+  // Pílula do topo: botões, gestos e o toque de modo, num ouvinte só.
+  AcoesDaPilulaService.ligar();
+  // Pílula do topo: sobe com a persona em vigor e se atualiza sozinha.
+  await PilulaService.iniciarPadrao();
   // Rotinas: o alarme toca com o app fechado; aqui os passos que venceram
   // nesse meio-tempo rodam e o próximo toque é reprogramado.
   RotinasAoAbrir.iniciar();
@@ -37,6 +53,10 @@ Future<void> mainFundo() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A mesma decisão da tela: só tenta a rede com a voz ligada e a chave no cofre.
   await VozExternaConfig.carregar();
+  // A persona também vale para a fala do segundo plano.
+  await PersonaService.carregarAtiva();
+  // Sem esta leitura o motor sem tela falaria com o modo discrição ligado.
+  await DiscreicaoStore().carregar();
   PonteIaFundo.ligar();
 }
 
@@ -48,7 +68,8 @@ class JarvisApp extends StatelessWidget {
       // Navegador único: uma tela pedida por voz abre por cima de qualquer
       // outra, inclusive quando o pedido chega do serviço de segundo plano.
       navigatorKey: AbrirTela.navegador,
-      title: 'J.A.R.V.I.S. Nova',
+      // Título do app segue a persona em vigor (Fase 5.3).
+      title: PersonaAtiva.textos.nomeApp,
       theme: ThemeData(
           brightness: Brightness.dark,
           scaffoldBackgroundColor: bg,

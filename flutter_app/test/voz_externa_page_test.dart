@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/core/voz_externa.dart';
 import 'package:jarvis_nova/services/voz_externa_page.dart';
 import 'package:jarvis_nova/services/voz_externa_service.dart';
@@ -24,6 +25,14 @@ class _ServicoFalso extends VozExternaService {
   @override
   Future<String?> lerChave() async => comChave ? 'sk-falsa' : null;
 
+  // Sem estes dois, a tela consultaria o cofre e as preferências de verdade:
+  // no teste de widget o canal não responde e a carga ficaria pendurada.
+  @override
+  Future<String?> lerChaveUltron() async => null;
+
+  @override
+  Future<String> idUltron() async => '';
+
   @override
   Future<void> gravarChave(String chave) async {
     chaveGravada = chave;
@@ -41,7 +50,7 @@ class _ServicoFalso extends VozExternaService {
   }
 
   @override
-  Future<ResultadoVozExterna> gerar(String texto) async {
+  Future<ResultadoVozExterna> gerar(String texto, {Persona? persona}) async {
     testes++;
     if (!comChave) {
       return const ResultadoVozExterna(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../core/aparelho.dart';
 import '../core/dispositivo.dart';
 import '../core/localizacao.dart';
+import '../core/musica_do_aparelho.dart';
 import '../core/pedido_apelido.dart';
 import '../core/pedido_app.dart';
 
@@ -183,13 +184,27 @@ class AparelhoService {
     return lista.map(ContatoAparelho.deMapa).whereType<ContatoAparelho>().toList();
   }
 
-  Future<ResultadoAparelho> ligar(String destino) async {
+  /// Liga para [destino], no chip padrão ou no chip pedido.
+  ///
+  /// [chip] é 1 ou 2. O Android recusa quando o aparelho não tem esse chip, e
+  /// nesse caso nada é discado por outro chip.
+  Future<ResultadoAparelho> ligar(String destino, {int? chip}) async {
     if (destino.trim().isEmpty) {
       return const ResultadoAparelho.erro('Diga para quem ligar.');
     }
-    return ResultadoAparelho.deMapa(
-        await _chamar('ligar', {'destino': destino}));
+    return ResultadoAparelho.deMapa(await _chamar('ligar', {
+      'destino': destino,
+      if (chip != null) 'chip': chip,
+    }));
   }
+
+  /// Pede ao Android para encerrar a chamada ativa.
+  ///
+  /// Só responde `ok` quando o `TelecomManager` confirma que não há mais
+  /// chamada. Sem chamada ativa, ou sem a permissão, nada é encerrado e a
+  /// resposta diz o motivo.
+  Future<ResultadoAparelho> encerrarLigacao() async =>
+      ResultadoAparelho.deMapa(await _chamar('encerrarLigacao'));
 
   Future<EstadoAparelho> spotifyEstado() async {
     final dados = await _chamar('spotifyEstado');
@@ -202,6 +217,7 @@ class AparelhoService {
       'acao': pedido.acao.name,
       'faixa': pedido.faixa,
       'uri': pedido.uri,
+      'pacote': pedido.pacote,
     });
     return ResultadoAparelho.deMapa(dados);
   }
@@ -213,6 +229,26 @@ class AparelhoService {
   Future<ResultadoAparelho> midiaAtual() async => ResultadoAparelho.deMapa(
         await _chamar('spotify', {'acao': 'estado', 'faixa': '', 'uri': ''}),
       );
+
+  /// Pacotes dos apps de música conhecidos que estão instalados de verdade.
+  ///
+  /// O Dart manda a lista (fonte única) e o Android devolve só os presentes;
+  /// fora do Android a lista vem vazia e a conversa recusa em vez de abrir um
+  /// app que não existe.
+  Future<List<String>> appsDeMusicaInstalados() async {
+    final dados = await _chamar('appsMusica', {'pacotes': pacotesDeMusica});
+    final lista = dados?['pacotes'];
+    if (lista is! List) return const [];
+    return lista.whereType<String>().toList();
+  }
+
+  /// Abre o app de música [pacote] e manda tocar uma única vez.
+  ///
+  /// O Android só responde `ok` quando a sessão de mídia daquele app fica
+  /// tocando em até 8 s; sem isso a resposta diz que o play não foi visto.
+  Future<ResultadoAparelho> tocarMusica(String pacote) async =>
+      ResultadoAparelho.deMapa(
+          await _chamar('midiaTocar', {'pacote': pacote}));
 
   /// Traz o Jarvis para a frente, acende a tela e garante o microfone ativo.
   Future<ResultadoAparelho> ativarEmSegundoPlano() async =>

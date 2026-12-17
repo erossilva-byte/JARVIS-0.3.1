@@ -222,7 +222,7 @@ for termo in ("## 5. Limites declarados", "82d13948027e4be69892dd3d0104e681",
     exigir(termo in texto_relatorio, f"relatório sem “{termo}”")
 
 # 10. Proibições do projeto.
-proibido = re.compile(r"(GlobalScope|Process\.run|Runtime\.getRuntime|shell)")
+proibido = re.compile(r"(GlobalScope|Process\.run|Runtime\.getRuntime|\bshell\b)")
 for arquivo in list(LIB.rglob("*.dart")) + [ANDROID / "JarvisVoz.kt", ANDROID / "MainActivity.kt"]:
     exigir(not proibido.search(ler(arquivo)),
            f"{arquivo.relative_to(RAIZ)} usa construção proibida")

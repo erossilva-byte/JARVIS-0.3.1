@@ -5,6 +5,7 @@ import 'dart:math';
 
 import '../core/certificado.dart';
 import '../core/controle_pc.dart';
+import '../core/texto_vivo.dart';
 
 /// Tipo de envio HTTP, injetável para teste.
 typedef EnvioAoPc = Future<({int status, Object? corpo})> Function(
@@ -58,13 +59,9 @@ Future<({int status, Object? corpo})> envioAoPcReal(
     return (status: resposta.statusCode, corpo: lido);
   } on HandshakeException {
     throw _FalhaDeRede(visto.isEmpty
-        ? 'O PC respondeu por um canal que não é seguro. Confira se o JARVIS do '
-            'PC está atualizado.'
-        : 'O certificado do PC mudou. Se você reinstalou o JARVIS no PC, esqueça '
-            'o pareamento e pareie de novo.');
+        ? comPersona('O PC respondeu por um canal que não é seguro. Confira se o JARVIS do ' 'PC está atualizado.'): comPersona('O certificado do PC mudou. Se você reinstalou o JARVIS no PC, esqueça ' 'o pareamento e pareie de novo.'));
   } on SocketException {
-    throw const _FalhaDeRede('O PC não respondeu. Confira se ele está ligado, '
-        'com o JARVIS aberto e na mesma rede Wi-Fi.');
+    throw _FalhaDeRede(comPersona('O PC não respondeu. Confira se ele está ligado, ' 'com o JARVIS aberto e na mesma rede Wi-Fi.'));
   } on TimeoutException {
     throw const _FalhaDeRede('O PC demorou demais para responder.');
   } finally {

@@ -34,7 +34,17 @@ void main() {
   exigir(menos is ComandoVolume && menos.delta == -10, 'abaixar volume');
   final mudo = InterpretadorComandos.interpretar('silenciar');
   exigir(mudo is ComandoVolume && mudo.percentual == 0, 'silenciar');
-  ok('volume absoluto, relativo e mudo');
+  final silencia = InterpretadorComandos.interpretar('silencia');
+  exigir(silencia is ComandoVolume && silencia.percentual == 0,
+      'silencia vira volume zero');
+  final temporizado =
+      InterpretadorComandos.interpretar('silencia por 15 minutos');
+  exigir(
+      temporizado is ComandoVolume &&
+          temporizado.percentual == 0 &&
+          temporizado.duracaoMinutos == 15,
+      'silêncio temporizado de 15 minutos');
+  ok('volume absoluto, relativo, mudo e silêncio temporizado');
 
   final app = InterpretadorComandos.interpretar('abrir WhatsApp');
   exigir(app is ComandoAbrirApp && app.nome == 'whatsapp', 'abrir app');
@@ -68,6 +78,8 @@ void main() {
     'Bom dia',
     'volume 150',
     'alarme 25:00',
+    'silencia a música',
+    'não silencia por 15 minutos',
   ]) {
     exigir(InterpretadorComandos.interpretar(pergunta) == null,
         'interceptou pergunta: $pergunta');

@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -51,6 +53,12 @@ class KwsForegroundService : Service() {
         // porque com o app fechado não há Flutter para consultar.
         private const val PREFS_FLUTTER = "FlutterSharedPreferences"
         private const val CHAVE_HOTWORD_LINHAS = "flutter.jarvis.hotword.linhas"
+        // Fase 6: conjunto próprio do ULTRON e a persona em vigor. O detector
+        // arma UM conjunto por vez; a troca regrava e pede rearme.
+        private const val CHAVE_HOTWORD_LINHAS_ULTRON =
+            "flutter.jarvis.hotword.linhas.ultron"
+        private const val CHAVE_PERSONA = "flutter.jarvis.persona.modo"
+        private const val LIMIAR_EXTRA_ULTRON = 10
 
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
@@ -76,6 +84,9 @@ class KwsForegroundService : Service() {
         @Volatile private var comandoAtivo = false
         /** Detector que está com o microfone agora (inclusive enquanto encerra). */
         @Volatile private var motorAtual: JarvisKwsEngine? = null
+
+        /** Tom da confirmação; o desenho vem de `core/confirmacao_ativacao.dart`. */
+        private var tomDeConfirmacao: ToneGenerator? = null
 
         @JvmStatic fun isServiceRunning() = running
         @JvmStatic fun isListening() = listening
@@ -106,9 +117,81 @@ class KwsForegroundService : Service() {
             context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
                 .getString(CHAVE_HOTWORD_LINHAS, "") ?: ""
 
+        /** Modo em vigor: "ultron" ou "jarvis". */
+        @JvmStatic fun modoAtual(context: Context): String =
+            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_PERSONA, "jarvis") ?: "jarvis"
+
+        /** Linhas do conjunto do ULTRON; vazio quando ainda não foram gravadas. */
+        @JvmStatic fun linhasUltronDe(context: Context): String =
+            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_HOTWORD_LINHAS_ULTRON, "") ?: ""
+
+        /**
+         * Linhas armadas agora. Um conjunto por vez: no ULTRON, o dele; sem
+         * conjunto próprio gravado, o do JARVIS (melhor ouvir do que ficar
+         * surdo — o relatório diz que o conjunto falta).
+         */
+        @JvmStatic fun linhasDoModo(context: Context): String {
+            if (modoAtual(context) != "ultron") return linhasJarvisArmadas(context)
+            val doUltron = linhasUltronDe(context).ifBlank {
+                linhasEmpacotadas(context, "keywords_ultron.txt")
+            }
+            return if (doUltron.isNotBlank()) doUltron else linhasJarvisArmadas(context)
+        }
+
+        /**
+         * Conjunto do JARVIS: o gravado na tela ou, sem gravação, o arquivo
+         * empacotado no APK (`assets/hotwords/keywords_jarvis.txt`).
+         */
+        @JvmStatic fun linhasJarvisArmadas(context: Context): String {
+            val gravadas = linhasHotwordDe(context)
+            if (gravadas.isNotBlank()) return gravadas
+            return linhasEmpacotadas(context, "keywords_jarvis.txt")
+        }
+
+        /**
+         * Lê um arquivo empacotado, sem comentários e sem linha vazia.
+         *
+         * O Flutter põe os assets em `flutter_assets`; falha de leitura devolve
+         * vazio e o motor segue com o `keywords.txt` do modelo.
+         */
+        @JvmStatic fun linhasEmpacotadas(context: Context, nome: String): String {
+            return try {
+                context.assets.open("flutter_assets/assets/hotwords/$nome")
+                    .bufferedReader().use { leitor ->
+                        leitor.readLines()
+                            .map { it.trim().replace(Regex("\\s+"), " ") }
+                            .filter { it.isNotEmpty() && !it.startsWith("#") }
+                            .distinct()
+                            .take(16)
+                            .joinToString("\n")
+                    }
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        /** A palavra ouvida pertence ao conjunto armado? (guarda cruzada) */
+        @JvmStatic fun aceitaNoModo(context: Context, keyword: String): Boolean {
+            val chave = keyword.trim()
+            if (chave.isEmpty()) return false
+            return linhasDoModo(context).split("\n").any { it.trim() == chave }
+        }
+
+        /**
+         * Sensibilidade efetiva do modo em vigor. O ULTRON exige mais confiança:
+         * "Ultron" é palavra curta e confunde com "elétron", "altron".
+         */
+        @JvmStatic fun sensibilidadeDoModo(context: Context): Int {
+            val base = sensibilidadeDe(context)
+            val extra = if (modoAtual(context) == "ultron") LIMIAR_EXTRA_ULTRON else 0
+            return (base + extra).coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)
+        }
+
         /** Quantas frases o detector aceita agora (para o diagnóstico). */
         @JvmStatic fun quantasHotwordsDe(context: Context): Int =
-            linhasHotwordDe(context).split("\n").count { it.trim().isNotEmpty() }
+            linhasDoModo(context).split("\n").count { it.trim().isNotEmpty() }
 
         /** A tela mudou as frases: reinicia o detector para valer já. */
         @JvmStatic fun aplicarHotword(context: Context) {
@@ -302,11 +385,19 @@ class KwsForegroundService : Service() {
         error = ""
         listening = false
         engine?.stop()
-        val sensibilidade = sensibilidadeDe(applicationContext)
+        val sensibilidade = sensibilidadeDoModo(applicationContext)
+        // Fase 7: a entrada de áudio escolhida na tela vale para a próxima captura.
+        JarvisKwsEngine.preferirEntrada(JarvisEntradaAudio.preferencia(applicationContext))
         engine = JarvisKwsEngine(
             applicationContext,
             object : JarvisKwsEngine.Listener {
                 override fun onDetected(keyword: String) {
+                    // Conjunto trocado e o motor ainda com o antigo: o disparo
+                    // cruzado não acorda o assistente errado.
+                    if (!aceitaNoModo(applicationContext, keyword)) return
+                    // Fase 6: confirmação distinta por conjunto — dois bipes no
+                    // JARVIS, um alerta curto no ULTRON.
+                    tocarConfirmacao()
                     handler.post {
                         listening = false
                         ultimaDeteccao = SystemClock.uptimeMillis()
@@ -384,11 +475,41 @@ class KwsForegroundService : Service() {
             },
             sensibilidade,
             "",
-            linhasHotwordDe(applicationContext)
+            linhasDoModo(applicationContext)
         )
         motorAtual = engine
         engine?.start()
         if (testSeconds > 0) scheduleTestStop(testSeconds)
+    }
+
+    /**
+     * Toca a confirmação do modo em vigor.
+     *
+     * O ToneGenerator não aceita frequência livre: o serviço usa dois bipes
+     * (`TONE_PROP_BEEP`) no JARVIS e um alerta curto
+     * (`TONE_CDMA_ABBR_ALERT`) no ULTRON. O desenho é o mesmo de
+     * `core/confirmacao_ativacao.dart`; se falhar, a escuta continua — som é
+     * aviso, não pré-requisito.
+     */
+    private fun tocarConfirmacao() {
+        try {
+            val tom = tomDeConfirmacao ?: ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+                .also { tomDeConfirmacao = it }
+            if (modoAtual(applicationContext) == "ultron") {
+                tom.startTone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 110)
+            } else {
+                tom.startTone(ToneGenerator.TONE_PROP_BEEP, 70)
+                handler.postDelayed({
+                    try {
+                        tom.startTone(ToneGenerator.TONE_PROP_BEEP, 70)
+                    } catch (_: Exception) {
+                        // Sem tom: a escuta segue.
+                    }
+                }, 150L)
+            }
+        } catch (_: Exception) {
+            // Aparelho sem ToneGenerator: a confirmação fica muda, a escuta não.
+        }
     }
 
     /**
@@ -415,8 +536,11 @@ class KwsForegroundService : Service() {
      * uma vez antes de desistir — o usuário não precisa chamar de novo.
      */
     private fun ouvirComandoFundo() {
-        updateNotification("JARVIS ativo · ouvindo sua pergunta ou comando")
-        avisarAtivo("JARVIS ativo", "Pergunte ou dê um comando…")
+        updateNotification(JarvisTextosDoModo.ouvindo(this))
+        avisarAtivo(
+            JarvisTextosDoModo.tituloAtivo(this),
+            JarvisTextosDoModo.pedido(this)
+        )
         escuta?.cancelar()
         val escutaComando = JarvisEscutaFundo(applicationContext)
         escuta = escutaComando
@@ -430,7 +554,7 @@ class KwsForegroundService : Service() {
         val iniciou = escutaComando.ouvir(object : JarvisEscutaFundo.Listener {
             override fun onStatus(mensagem: String) {
                 updateNotification(mensagem)
-                avisarAtivo("JARVIS ativo", mensagem)
+                avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), mensagem)
             }
 
             override fun onTexto(texto: String) {
@@ -546,8 +670,11 @@ class KwsForegroundService : Service() {
                     tentativasFundo++
                     // Sem falar junto: a resposta do alto-falante seria ouvida pelo
                     // próprio microfone e viraria comando.
-                    updateNotification("Não entendi. Fale de novo, por favor…")
-                    avisarAtivo("JARVIS ativo", "Não entendi. Fale de novo, por favor…")
+                    updateNotification(JarvisTextosDoModo.naoEntendi(this))
+                    avisarAtivo(
+                        JarvisTextosDoModo.tituloAtivo(this),
+                        JarvisTextosDoModo.naoEntendi(this)
+                    )
                     handler.postDelayed({
                         if (comandoEmAndamento) ouvirComandoFundo()
                     }, 900L)
@@ -600,7 +727,10 @@ class KwsForegroundService : Service() {
         pedidoTelaPendente = texto
         val pergunta = JarvisTelaVoz.confirmacaoPara(pedido)
         updateNotification("Confirmação: tocar em ${pedido.texto}?")
-        avisarAtivo("JARVIS ativo", "Confirme o toque: diga confirmar ou cancelar.")
+        avisarAtivo(
+            JarvisTextosDoModo.tituloAtivo(this),
+            JarvisTextosDoModo.confirmarToque(this)
+        )
         // O microfone só abre quando a pergunta termina; ouvir junto faria o
         // próprio JARVIS se ativar com a própria voz.
         val falou = voz?.falar(pergunta) { ouvirConfirmacaoTela() } ?: false
@@ -627,7 +757,10 @@ class KwsForegroundService : Service() {
     /** Executa fora da thread principal: percorrer a árvore da tela custa tempo. */
     private fun executarTela(pedido: JarvisTelaVoz.Pedido, texto: String) {
         updateNotification("Executando na tela…")
-        avisarAtivo("JARVIS ativo", "Agindo na tela…")
+        avisarAtivo(
+            JarvisTextosDoModo.tituloAtivo(this),
+            JarvisTextosDoModo.agindoNaTela(this)
+        )
         Thread {
             val resposta = JarvisTelaVoz.executar(pedido)
             JarvisFundo.registrarHistorico(
@@ -665,7 +798,10 @@ class KwsForegroundService : Service() {
             return
         }
         updateNotification("Abrindo o palco: ${pedido.consulta}")
-        avisarAtivo("JARVIS ativo", "Abrindo o palco com ${pedido.tipo.rotulo}…")
+        avisarAtivo(
+            JarvisTextosDoModo.tituloAtivo(this),
+            JarvisTextosDoModo.abrindo(this, "o palco com ${pedido.tipo.rotulo}")
+        )
         val abertura = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(JarvisPalco.EXTRA_TIPO, pedido.tipo.chave)
@@ -717,7 +853,10 @@ class KwsForegroundService : Service() {
             return
         }
         updateNotification("Abrindo ${pedido.rotulo}…")
-        avisarAtivo("JARVIS ativo", "Abrindo ${pedido.rotulo}…")
+        avisarAtivo(
+            JarvisTextosDoModo.tituloAtivo(this),
+            JarvisTextosDoModo.abrindo(this, pedido.rotulo)
+        )
         val abertura = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(JarvisAbrirTela.EXTRA_TELA, pedido.chave)
@@ -759,7 +898,7 @@ class KwsForegroundService : Service() {
             "apelido de ${pedido.nome}: ${pedido.apelido}"
         }
         updateNotification("Guardando o apelido…")
-        avisarAtivo("JARVIS ativo", "Guardando o apelido…")
+        avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), "Guardando o apelido…")
         Thread {
             val resposta = JarvisApelidos.executar(applicationContext, pedido)
             val mensagem = resposta["mensagem"]?.toString().orEmpty()
@@ -801,7 +940,7 @@ class KwsForegroundService : Service() {
             return
         }
         updateNotification("Abrindo: $acao…")
-        avisarAtivo("JARVIS ativo", "Abrindo: $acao…")
+        avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), "Abrindo: $acao…")
         Thread {
             val resultado = JarvisAbrirApp.executar(applicationContext, pedido)
             JarvisFundo.registrarHistorico(
@@ -836,7 +975,7 @@ class KwsForegroundService : Service() {
             return
         }
         updateNotification("Executando: $acao…")
-        avisarAtivo("JARVIS ativo", "Preparando: $acao…")
+        avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), "Preparando: $acao…")
         Thread {
             val resultado = JarvisMensagens.executar(applicationContext, pedido)
             JarvisFundo.registrarHistorico(
@@ -860,7 +999,7 @@ class KwsForegroundService : Service() {
      */
     private fun responderPerguntaLivre(texto: String) {
         updateNotification("Consultando o provedor de IA…")
-        avisarAtivo("JARVIS ativo", "Pensando na resposta…")
+        avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), "Pensando na resposta…")
         JarvisPonteIa.perguntar(applicationContext, texto) { resposta, motivo ->
             if (!comandoEmAndamento) return@perguntar
             val aviso = resposta?.takeIf { it.isNotBlank() }
@@ -1030,6 +1169,12 @@ class KwsForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        try {
+            tomDeConfirmacao?.release()
+        } catch (_: Exception) {
+            // Nada a liberar.
+        }
+        tomDeConfirmacao = null
         testStop?.let(handler::removeCallbacks)
         testStop = null
         pararVigia()
@@ -1079,7 +1224,7 @@ class KwsForegroundService : Service() {
     private fun buildNotification(message: String): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("J.A.R.V.I.S. Nova")
+            .setContentTitle(JarvisTextosDoModo.nomeApp(this))
             .setContentText(message)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)

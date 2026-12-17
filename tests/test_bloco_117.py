@@ -109,6 +109,8 @@ EXCLUIDOS = {
         "exporia o fluxo de pareamento a um comando falado",
     "tutorial": "tela de leitura: link de chave e pedido de permissão exigem ver o "
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
+    "takeover": "a troca de persona em si; abre pelo comando de persona, não como "
+        "tela do mapa",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")
@@ -163,8 +165,8 @@ for trecho in ["apelidos-lista", "apelidos-vazio", "servico.apelidos()"]:
     exigir(trecho in painel, f"o painel não mostra os apelidos ({trecho})")
 
 # 2. Mapa da voz.
-for trecho in ["String? respostaMapaDaVoz(", "List<CategoriaDaVoz> mapaDaVoz()",
-               "totalDeTelasPorVoz"]:
+# O bloco 169 deu ao mapa um modo tático opcional.
+for trecho in ["String? respostaMapaDaVoz(", "List<CategoriaDaVoz> mapaDaVoz(", "totalDeTelasPorVoz"]:
     exigir(trecho in mapa_dart, f"mapa_voz.dart não tem {trecho}")
 exigir("respostaMapaDaVoz(texto)" in conversa,
        "a conversa não responde a pergunta do mapa")

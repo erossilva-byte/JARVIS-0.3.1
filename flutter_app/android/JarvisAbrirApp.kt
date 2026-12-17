@@ -27,7 +27,12 @@ object JarvisAbrirApp {
         val texto: String = "",
     )
 
-    data class Resultado(val ok: Boolean, val mensagem: String, val acao: String)
+    data class Resultado(
+        val ok: Boolean,
+        val mensagem: String,
+        val acao: String,
+        val situacao: String = "",
+    )
 
     /** Chave → como o app é chamado na fala. */
     private val APPS: Map<String, String> = mapOf(
@@ -299,6 +304,7 @@ object JarvisAbrirApp {
 
     private fun mapa(contexto: Context, pedido: Pedido, acao: String): Resultado {
         val alvo = Uri.encode(pedido.alvo)
+        val maps = "com.google.android.apps.maps"
         if (pedido.acao == "navegar") {
             // Waze tem link próprio e ignora google.navigation:. Tentar o link
             // do Waze primeiro evita abrir o Maps para quem pediu Waze.
@@ -310,35 +316,52 @@ object JarvisAbrirApp {
                         "Abri a rota até ${pedido.alvo} no Waze.",
                         acao,
                     )
-                    if (tentou.ok) return tentou
+                    if (tentou.ok) {
+                        return iniciarRota(
+                            contexto, "com.waze", tentou,
+                            "Abri a rota até ${pedido.alvo} no Waze.",
+                            acao, pedido.alvo,
+                        )
+                    }
                 }
                 val noMapa = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$alvo"))
-                    .setPackage("com.google.android.apps.maps")
+                    .setPackage(maps)
                 val alternativa = abrirIntent(
                     contexto,
                     noMapa,
                     "O Waze não abriu, então tracei a rota até ${pedido.alvo} no Google Maps.",
                     acao,
                 )
-                if (alternativa.ok) return alternativa
-                return abrirIntent(
+                if (alternativa.ok) {
+                    return iniciarRota(
+                        contexto, maps, alternativa,
+                        "O Waze não abriu, então tracei a rota até ${pedido.alvo} no Google Maps.",
+                        acao, pedido.alvo,
+                    )
+                }
+                return mapaSemRota(
                     contexto,
-                    Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$alvo")),
-                    "O Waze não está instalado. Abri o mapa em ${pedido.alvo}: toque em rotas para navegar.",
-                    acao,
+                    "O Waze não está instalado. Abri o mapa em ${pedido.alvo}: " +
+                        "toque em rotas para navegar.",
+                    acao, pedido.alvo, alvo,
                 )
             }
             val rota = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$alvo"))
-                .setPackage("com.google.android.apps.maps")
+                .setPackage(maps)
             val tentou = abrirIntent(
                 contexto, rota, "Abri a rota até ${pedido.alvo} no mapa.", acao
             )
-            if (tentou.ok) return tentou
-            return abrirIntent(
+            if (tentou.ok) {
+                return iniciarRota(
+                    contexto, maps, tentou,
+                    "Abri a rota até ${pedido.alvo} no mapa.",
+                    acao, pedido.alvo,
+                )
+            }
+            return mapaSemRota(
                 contexto,
-                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$alvo")),
                 "Abri o mapa em ${pedido.alvo}. Toque em rotas para começar a navegação.",
-                acao,
+                acao, pedido.alvo, alvo,
             )
         }
         return abrirIntent(
@@ -347,6 +370,78 @@ object JarvisAbrirApp {
             "Abri o mapa em ${pedido.alvo}.",
             acao,
         )
+    }
+
+    /**
+     * Depois de abrir a rota, confirma o início: se o app parar no botão
+     * «Iniciar», o JARVIS toca (com acessibilidade autorizada) e confere a tela.
+     * Só devolve `ok` quando a navegação foi observada — começar ou já estar em
+     * andamento. Sem confirmação, a mensagem diz o que faltou.
+     */
+    private fun iniciarRota(
+        contexto: Context,
+        pacote: String,
+        abertura: Resultado,
+        mensagem: String,
+        acao: String,
+        destino: String,
+    ): Resultado {
+        if (!abertura.ok) return abertura
+        val inicio = JarvisInicioDeRota.iniciar(contexto, pacote)
+        return Resultado(
+            ok = inicio.iniciou,
+            mensagem = explicarInicioDoMapa(inicio.situacao, destino, mensagem),
+            acao = acao,
+            situacao = inicio.situacao,
+        )
+    }
+
+    /** Fallback `geo:0,0?q=`: abre o mapa no destino, mas não é a rota. */
+    private fun mapaSemRota(
+        contexto: Context,
+        mensagem: String,
+        acao: String,
+        destino: String,
+        alvo: String,
+    ): Resultado {
+        val geolocal = abrirIntent(
+            contexto,
+            Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$alvo")),
+            mensagem,
+            acao,
+        )
+        if (!geolocal.ok) return geolocal
+        return Resultado(
+            false,
+            explicarInicioDoMapa("sem_rota", destino, mensagem),
+            acao,
+            "sem_rota",
+        )
+    }
+
+    /** Frase honesta do que aconteceu depois de abrir a rota (segundo plano). */
+    private fun explicarInicioDoMapa(
+        situacao: String,
+        destino: String,
+        mensagem: String,
+    ): String = when (situacao) {
+        "iniciado" -> "Toquei em «Iniciar» e a rota até $destino começou."
+        "ja_navegando" -> "A rota até $destino já estava em andamento."
+        "sem_botao" ->
+            "Abri a rota até $destino, mas não achei o botão «Iniciar» na tela; " +
+                "não posso confirmar que a navegação começou."
+        "recusado" ->
+            "Abri a rota até $destino e achei «Iniciar», mas o app recusou o toque."
+        "sem_confirmacao" ->
+            "Toquei em «Iniciar» na rota até $destino, mas a tela não confirmou a navegação."
+        "sem_servico" ->
+            "Abri a rota até $destino, mas o serviço de acessibilidade do JARVIS " +
+                "não está autorizado, então não toquei em «Iniciar»."
+        "interrompido" ->
+            "O toque em «Iniciar» na rota até $destino foi interrompido."
+        "sem_rota" ->
+            "Abri o mapa em $destino, mas não é a navegação: toque em rotas para começar."
+        else -> mensagem
     }
 
     private fun youtube(contexto: Context, pedido: Pedido, acao: String): Resultado {

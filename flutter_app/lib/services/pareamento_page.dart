@@ -14,7 +14,9 @@ import 'certificado_store.dart';
 import 'descoberta_service.dart';
 import 'pareamento_service.dart';
 import 'pareamento_store_prefs.dart';
+import 'ponte_remota_card.dart';
 import 'qr_pareamento.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela do pareamento com o PC.
 ///
@@ -177,7 +179,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
     try {
       final guardado = await CertificadoStore.abrir();
       servico.certificado =
-          await guardado.abrirOuGerar(nome: 'JARVIS no celular');
+          await guardado.abrirOuGerar(nome: comPersona('JARVIS no celular'));
     } catch (_) {
       // Sem pasta do app: o canal continua, com certificado só em memória.
     }
@@ -343,9 +345,8 @@ class _PareamentoPageState extends State<PareamentoPage> {
                       style: const TextStyle(
                           fontSize: 11, letterSpacing: 1, color: cyan),
                     ),
-                    const Text(
-                      'O JARVIS do PC mostra o mesmo código ao parear. Se o '
-                      'código for outro, não aceite.',
+                    Text(
+                      comPersona('O JARVIS do PC mostra o mesmo código ao parear. Se o ' 'código for outro, não aceite.'),
                       style: TextStyle(fontSize: 10, color: muted, height: 1.35),
                     ),
                   ],
@@ -390,14 +391,15 @@ class _PareamentoPageState extends State<PareamentoPage> {
                         style: const TextStyle(
                             fontSize: 12, height: 1.5, color: cyan)),
                 const SizedBox(height: 8),
-                const Text(
-                  'O JARVIS do PC encontra este celular sozinho enquanto o pareamento '
-                  'está aberto; digitar o endereço continua funcionando. Nada disso '
-                  'sai da rede local.',
+                Text(
+                  comPersona('O JARVIS do PC encontra este celular sozinho enquanto o pareamento ' 'está aberto; digitar o endereço continua funcionando. Nada disso ' 'sai da rede local.'),
                   style: TextStyle(fontSize: 10.5, color: muted, height: 1.4),
                 ),
               ],
             ),
+          ),
+          PonteRemotaCard(
+            aoMudar: (ativo) => servico.permitirTunel = ativo,
           ),
           _cartao(
             titulo: 'O QUE ESTE CANAL FAZ',

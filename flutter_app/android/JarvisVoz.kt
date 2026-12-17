@@ -25,6 +25,14 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     private var pendente: String? = null
     private var erro = ""
     private var vozEscolhida = ""
+    /** Motor escolhido nas Ajustes; vazio é o padrão do aparelho. */
+    private var motorPreferido = ""
+    /** Pacote pedido ao TextToSpeech agora (preferido ou evitando o Google). */
+    private var motorEscolhido = ""
+    private var motorEmUso = ""
+    private var temPortugues = false
+    private var avisoMotor = ""
+    private var tentandoPadrao = false
     private val principal = Handler(Looper.getMainLooper())
     /** MP3 da voz externa em reprodução; nulo quando a voz local é a que fala. */
     private var mp3: MediaPlayer? = null
@@ -37,19 +45,72 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     /** Quem avisar quando a fala terminar (o microfone volta depois disso). */
     private val aoTerminar = ConcurrentHashMap<String, () -> Unit>()
 
+    /**
+     * Frases na fila do sintetizador. O foco de áudio só é solto quando a
+     * última termina — antes disso a música do aparelho precisa continuar
+     * abaixada.
+     */
+    private val falasAtivas = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private companion object {
+        /** Tag do foco enquanto a voz do aparelho fala. */
+        const val TAG_FALA = "fala"
+
+        /** Tag do foco enquanto o MP3 da voz externa toca. */
+        const val TAG_AUDIO = "audio_externo"
+    }
+
     init {
-        tts = TextToSpeech(appContext, this)
+        motorPreferido = JarvisMotorDeVoz.preferido(appContext)
+        motorEscolhido = JarvisMotorDeVoz.escolher(appContext)
+        // Outra coisa tomou o foco de áudio: a fala para em vez de falar por
+        // cima (ligação, outro assistente, player que não abaixa).
+        JarvisFocoAudio.definirAvisoDePerda { pausarPorPerdaDeFoco() }
+        // O TextToSpeech nasce só quando a voz do aparelho for usada: com a
+        // voz externa no comando, o motor local fica desligado (reserva).
+    }
+
+    /** Cria o TextToSpeech na primeira necessidade; a voz local é reserva. */
+    private fun garantirMotor(): Boolean {
+        if (tts != null) return true
+        tts = TextToSpeech(appContext, this, motorEscolhido.ifBlank { null })
+        return true
     }
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
+            // O motor preferido não iniciou: volta ao padrão do aparelho e
+            // registra o aviso, em vez de ficar mudo ou fingir que trocou.
+            if (motorEscolhido.isNotBlank() && !tentandoPadrao) {
+                tentandoPadrao = true
+                avisoMotor = if (motorPreferido.isNotBlank()) {
+                    "O motor preferido não iniciou; usei o padrão do aparelho."
+                } else {
+                    "O motor escolhido não iniciou; usei o padrão do aparelho."
+                }
+                motorEscolhido = ""
+                try {
+                    tts?.shutdown()
+                } catch (_: Exception) {
+                }
+                tts = TextToSpeech(appContext, this)
+                return
+            }
             erro = "A síntese de voz do Android não iniciou."
             pendente = null
             return
         }
         val motor = tts ?: return
+        motorEmUso = motorEscolhido.ifBlank {
+            try {
+                motor.defaultEngine ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+        }
         val ptBr = Locale("pt", "BR")
         val disponivel = motor.isLanguageAvailable(ptBr)
+        temPortugues = disponivel >= TextToSpeech.LANG_AVAILABLE
         if (disponivel >= TextToSpeech.LANG_AVAILABLE) {
             motor.language = ptBr
         } else {
@@ -105,8 +166,16 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun concluir(utteranceId: String?) {
-        val retorno = aoTerminar.remove(utteranceId) ?: return
-        principal.post { retorno() }
+        if (utteranceId == null) {
+            falasAtivas.clear()
+            JarvisFocoAudio.soltar(appContext, TAG_FALA)
+            return
+        }
+        falasAtivas.remove(utteranceId)
+        val retorno = aoTerminar.remove(utteranceId)
+        // A última frase da fila solta o foco: a música volta ao volume normal.
+        if (falasAtivas.isEmpty()) JarvisFocoAudio.soltar(appContext, TAG_FALA)
+        if (retorno != null) principal.post { retorno() }
     }
 
     /**
@@ -117,6 +186,7 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     fun falarEmFila(texto: String): Boolean {
         val limpo = texto.trim()
         if (limpo.isEmpty()) return false
+        garantirMotor()
         if (!pronto) {
             pendente = limpo
             return erro.isEmpty()
@@ -130,12 +200,22 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         val parametros = android.os.Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
         }
-        return motor.speak(
+        val id = "jarvis-" + UUID.randomUUID().toString()
+        // O foco é pedido antes de falar: a música abaixa e o MP3 da voz
+        // externa (se houvesse um tocando) não sai junto com esta frase.
+        JarvisFocoAudio.pedir(appContext, TAG_FALA)
+        falasAtivas.add(id)
+        val falou = motor.speak(
             limpo,
             TextToSpeech.QUEUE_ADD,
             parametros,
-            "jarvis-" + UUID.randomUUID().toString()
+            id
         ) == TextToSpeech.SUCCESS
+        if (!falou) {
+            falasAtivas.remove(id)
+            if (falasAtivas.isEmpty()) JarvisFocoAudio.soltar(appContext, TAG_FALA)
+        }
+        return falou
     }
 
     /**
@@ -149,6 +229,7 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             aoTerminar?.invoke()
             return false
         }
+        garantirMotor()
         if (!pronto) {
             pendente = limpo
             if (erro.isNotEmpty()) aoTerminar?.invoke()
@@ -161,6 +242,15 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         motor.stop()
         val id = "jarvis-" + UUID.randomUUID().toString()
         if (aoTerminar != null) this.aoTerminar[id] = aoTerminar
+        // QUEUE_FLUSH descarta o que estava na fila sem avisar: as frases
+        // anteriores não vão chamar onDone, então a lista é refeita aqui para
+        // o foco não ficar preso à toa.
+        falasAtivas.clear()
+        falasAtivas.add(id)
+        // A voz externa tem a vez quando está ligada; se o aparelho assumiu,
+        // o MP3 que sobrou de uma tentativa não pode falar por cima.
+        pararAudio()
+        JarvisFocoAudio.pedir(appContext, TAG_FALA)
         // Modo noturno: a mesma resposta sai mais baixa, sem silenciar de vez.
         val volume = if (JarvisSensores.modoNoturno(appContext)) {
             JarvisSensores.VOLUME_NOTURNO
@@ -174,6 +264,8 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
             motor.speak(limpo, TextToSpeech.QUEUE_FLUSH, parametros, id) == TextToSpeech.SUCCESS
         if (!falou) {
             this.aoTerminar.remove(id)?.invoke()
+            falasAtivas.remove(id)
+            if (falasAtivas.isEmpty()) JarvisFocoAudio.soltar(appContext, TAG_FALA)
         }
         return falou
     }
@@ -214,6 +306,16 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         return try {
             // Um MP3 por vez: parar o anterior também avisa quem o esperava.
             pararAudio()
+            // A voz externa é a única que fala neste turno: a síntese do
+            // aparelho é calada explicitamente, senão o timbre baixado do
+            // celular fala por cima do MP3.
+            try {
+                tts?.stop()
+            } catch (_: Exception) {
+            }
+            falasAtivas.clear()
+            JarvisFocoAudio.soltar(appContext, TAG_FALA)
+            JarvisFocoAudio.pedir(appContext, TAG_AUDIO)
             val player = MediaPlayer()
             player.setDataSource(arquivo.absolutePath)
             val volume = if (JarvisSensores.modoNoturno(appContext)) {
@@ -254,6 +356,7 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         } catch (_: Exception) {
         }
         mp3 = null
+        JarvisFocoAudio.soltar(appContext, TAG_AUDIO)
         // Quem esperava o fim recebe agora: a fala em fluxo não fica travada.
         val pendente = audioPendente
         audioPendente = null
@@ -273,28 +376,122 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         encerrarAudio()
     }
 
-    fun parar() {
+    /**
+     * Perda de foco de áudio (`AUDIOFOCUS_LOSS` ou `..._LOSS_TRANSIENT`).
+     *
+     * Para o TTS e o MP3 da voz externa na hora, solta o foco e avisa quem
+     * esperava o fim para o serviço não ficar parado. A próxima fala pede o
+     * foco de novo normalmente.
+     */
+    fun pausarPorPerdaDeFoco() {
         pendente = null
+        val retornos = aoTerminar.values.toList()
         aoTerminar.clear()
+        falasAtivas.clear()
         pararAudio()
         try {
             tts?.stop()
         } catch (_: Exception) {
         }
+        JarvisFocoAudio.soltarTudo(appContext)
+        retornos.forEach { principal.post { it() } }
     }
 
-    fun status(): Map<String, Any> = mapOf(
+    fun parar() {
+        pendente = null
+        aoTerminar.clear()
+        falasAtivas.clear()
+        pararAudio()
+        try {
+            tts?.stop()
+        } catch (_: Exception) {
+        }
+        // Gesto de parar: ninguém mais está falando, então o foco sai inteiro
+        // e a música volta ao volume normal.
+        JarvisFocoAudio.soltarTudo(appContext)
+    }
+
+    /**
+     * Troca o motor de síntese e reinicia o TextToSpeech com ele.
+     *
+     * Se o motor não iniciar, `onInit` volta ao padrão e preenche o aviso.
+     */
+    fun definirMotor(pacote: String): Boolean {
+        val limpo = JarvisMotorDeVoz.definir(appContext, pacote)
+        motorPreferido = limpo
+        reabrirMotor(JarvisMotorDeVoz.escolher(appContext))
+        return true
+    }
+
+    /**
+     * Reavalia o motor quando a persona muda.
+     *
+     * No ULTRON, o Google é trocado por outro motor instalado; ao voltar ao
+     * JARVIS, o preferido volta. Só reinicia se o pacote pedido mudou.
+     */
+    fun aplicarPersona(): Boolean {
+        val pedido = JarvisMotorDeVoz.escolher(appContext)
+        if (pedido == motorEscolhido) return false
+        reabrirMotor(pedido)
+        return true
+    }
+
+    private fun reabrirMotor(pacote: String) {
+        motorEscolhido = pacote
+        tentandoPadrao = false
+        avisoMotor = ""
+        erro = ""
+        pronto = false
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {
+        }
+        tts = TextToSpeech(appContext, this, pacote.ifBlank { null })
+    }
+
+    /**
+     * Desliga o motor de síntese até precisar dele.
+     *
+     * Com a voz externa no comando, o aparelho não precisa manter o
+     * TextToSpeech iniciado; ele volta em [garantirMotor] quando a voz local
+     * for realmente usada. A preferência e o motor escolhido continuam.
+     */
+    fun liberarMotor(): Boolean {
+        if (tts == null) return false
+        shutdown()
+        motorEmUso = ""
+        temPortugues = false
+        vozEscolhida = ""
+        return true
+    }
+
+    fun status(): Map<String, Any> = run {
+        // A tela de timbre precisa do motor; abrir o status conta como uso.
+        garantirMotor()
+        mapOf(
         "available" to (tts != null),
         "ready" to pronto,
-        "engine" to (tts?.defaultEngine ?: ""),
+        "engine" to motorEmUso,
         "voice" to vozEscolhida,
         "error" to erro,
         "timbre" to JarvisTimbre.id(appContext),
-    )
+        "foco" to JarvisFocoAudio.estado(),
+        "motorPreferido" to motorPreferido,
+        "motorEscolhido" to motorEscolhido,
+        "modoUltron" to JarvisMotorDeVoz.ehUltron(appContext),
+        "motorEmUso" to motorEmUso,
+        "motorGoogle" to JarvisMotorDeVoz.ehGoogle(motorEmUso),
+        "temPortugues" to temPortugues,
+        "avisoMotor" to avisoMotor,
+        "motores" to JarvisMotorDeVoz.instalados(appContext, motorEmUso, temPortugues),
+        )
+    }
 
     fun shutdown() {
         pendente = null
         aoTerminar.clear()
+        falasAtivas.clear()
         pararAudio()
         try {
             tts?.stop()
@@ -303,5 +500,7 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         }
         tts = null
         pronto = false
+        JarvisFocoAudio.definirAvisoDePerda(null)
+        JarvisFocoAudio.soltarTudo(appContext)
     }
 }

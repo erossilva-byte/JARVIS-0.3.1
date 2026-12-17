@@ -83,7 +83,9 @@ exigir("coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)" in servico,
        "sensibilidade gravada sem limitar a 0–100")
 exigir("\n            75," not in servico,
        "serviço ainda passa a sensibilidade fixa 75 ao motor")
-exigir("val sensibilidade = sensibilidadeDe(applicationContext)" in servico,
+# O bloco 169 aplica o extra do ULTRON com sensibilidadeDoModo.
+exigir("val sensibilidade = sensibilidadeDe(applicationContext)" in servico or
+       "val sensibilidade = sensibilidadeDoModo(applicationContext)" in servico,
        "motor não recebe a sensibilidade escolhida")
 exigir("            sensibilidade,\n" in servico,
        "sensibilidade não chega ao construtor do JarvisKwsEngine")

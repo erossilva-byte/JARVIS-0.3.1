@@ -10,6 +10,7 @@ import 'biometria_service.dart';
 import 'bloqueio_gate.dart';
 import 'bloqueio_page.dart';
 import 'bloqueio_store.dart';
+import '../core/texto_vivo.dart';
 
 /// Configurações da tela de bloqueio do JARVIS.
 ///
@@ -120,8 +121,8 @@ class _SegurancaPageState extends State<SegurancaPage> {
   Future<void> _definirPin() async {
     final novo = await showDialog<String>(
       context: context,
-      builder: (_) => const DialogoNovoPin(
-        titulo: 'Definir o PIN do JARVIS',
+      builder: (_) => DialogoNovoPin(
+        titulo: comPersona('Definir o PIN do JARVIS'),
         confirmar: 'Definir',
       ),
     );
@@ -197,8 +198,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
     setState(() {
       config = novo;
       salvando = false;
-      aviso = 'O JARVIS vai pedir o PIN ${rotuloEspera(espera).toLowerCase()} '
-          'depois de você sair do app.';
+      aviso = comPersona('O JARVIS vai pedir o PIN ${rotuloEspera(espera).toLowerCase()} ' 'depois de você sair do app.');
     });
   }
 
@@ -218,9 +218,8 @@ class _SegurancaPageState extends State<SegurancaPage> {
           const Text('TELA DE BLOQUEIO',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          const Text(
-            'Protege o acesso ao JARVIS com um PIN próprio, que não é o PIN do aparelho. '
-            'O código não é guardado: fica só um resultado irreversível com sal aleatório.',
+          Text(
+            comPersona('Protege o acesso ao JARVIS com um PIN próprio, que não é o PIN do aparelho. ' 'O código não é guardado: fica só um resultado irreversível com sal aleatório.'),
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
           ),
           const SizedBox(height: 14),
@@ -257,7 +256,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                         config.ativo
                             ? 'Pede o PIN ao abrir e ${rotuloEspera(config.espera).toLowerCase()} '
                                 'depois de sair do app.'
-                            : 'Sem PIN, qualquer pessoa que pegue o celular desbloqueado entra no JARVIS.',
+                            : comPersona('Sem PIN, qualquer pessoa que pegue o celular desbloqueado entra no JARVIS.'),
                         style: const TextStyle(fontSize: 11.5, height: 1.4),
                       ),
                     ],
@@ -425,9 +424,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
                   const SizedBox(height: 6),
                   Text(
                     temCoacao
-                        ? 'Definido. Digitando esse PIN na tela de bloqueio, o JARVIS '
-                            'abre sem os seus dados; o app real só volta com o PIN principal.'
-                        : 'Não definido. Com um PIN de coação, quem exigir o desbloqueio '
+                        ? comPersona('Definido. Digitando esse PIN na tela de bloqueio, o JARVIS ' 'abre sem os seus dados; o app real só volta com o PIN principal.'): 'Não definido. Com um PIN de coação, quem exigir o desbloqueio '
                             'encontra um app recém-instalado, sem nada seu.',
                     key: const ValueKey('seguranca-coacao-estado'),
                     style: const TextStyle(fontSize: 11, height: 1.4),

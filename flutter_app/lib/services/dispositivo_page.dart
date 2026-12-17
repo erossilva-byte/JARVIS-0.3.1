@@ -8,6 +8,7 @@ import '../ui_common.dart';
 import 'aparelho_service.dart';
 import 'clima_service.dart';
 import 'voz_jarvis.dart';
+import '../core/texto_vivo.dart';
 
 /// Central do aparelho — status, notificações e localização.
 ///
@@ -151,9 +152,9 @@ class _DispositivoPageState extends State<DispositivoPage> {
     try {
       await _servico.abrirAjustesNotificacoes();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            'Autorize o JARVIS Nova em “Acesso a notificações” e volte para atualizar.'),
+            comPersona('Autorize o JARVIS Nova em “Acesso a notificações” e volte para atualizar.')),
       ));
     } on AparelhoIndisponivel catch (erro) {
       if (!mounted) return;
@@ -460,7 +461,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
             children: [
               Text(
                 _acessoNotificacoes
-                    ? 'Acesso autorizado. Só o que o Android entregar ao JARVIS aparece aqui.'
+                    ? comPersona('Acesso autorizado. Só o que o Android entregar ao JARVIS aparece aqui.')
                     : 'Sem acesso às notificações. O Android exige uma autorização separada, '
                         'em Configurações → Notificações → Acesso a notificações.',
                 style: const TextStyle(fontSize: 11.5, height: 1.4),

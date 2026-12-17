@@ -4,11 +4,17 @@ import '../core/ativacao_sensibilidade.dart';
 import '../core/calibracao_ativacao.dart';
 import '../core/estado_voz.dart';
 import '../core/hotword_portugues.dart';
+import 'disparos_ativacao_card.dart';
 import 'hotword_store.dart';
+import 'hotword_ultron_card.dart';
+import 'entrada_audio_card.dart';
+import 'medicao_ativacao_card.dart';
+import 'wakelog_aparelhos_card.dart';
 import 'kws_controller.dart';
 import 'kws_bridge.dart';
 import 'voz_externa_page.dart';
 import 'voz_jarvis.dart';
+import '../core/texto_vivo.dart';
 
 class KwsSettingsPage extends StatefulWidget {
   const KwsSettingsPage({super.key, this.controller, this.hotwordStore});
@@ -72,7 +78,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
     if (nova.isEmpty) {
       // Sem nenhuma frase o motor volta ao conjunto empacotado no APK; a tela
       // não finge que a escuta ficou muda.
-      _avisar('Deixe pelo menos uma frase ligada para o JARVIS continuar ouvindo.');
+      _avisar(comPersona('Deixe pelo menos uma frase ligada para o JARVIS continuar ouvindo.'));
       return;
     }
     if (nova.length > HotwordPortugues.limite) {
@@ -514,7 +520,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
             key: const ValueKey('testar-voz-jarvis'),
             onPressed: () async {
               final falou = await const VozJarvis().falar(
-                  'Olá. Eu sou o JARVIS. Estou pronto para ajudar, senhor.');
+                  comPersona('Olá. Eu sou o JARVIS. Estou pronto para ajudar, senhor.'));
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                   content: Text(falou
@@ -522,7 +528,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                       : 'A síntese de voz do Android não está disponível neste aparelho.')));
             },
             icon: const Icon(Icons.volume_up_rounded),
-            label: const Text('Testar voz do JARVIS'),
+            label: Text(comPersona('Testar voz do JARVIS')),
           ),
           if (_vozLida) ...[
             const SizedBox(height: 9),
@@ -545,6 +551,18 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
           const SizedBox(height: 14),
           _calibracaoCard(Theme.of(context).colorScheme),
           const SizedBox(height: 14),
+          const DisparosDaAtivacaoCard(),
+          const SizedBox(height: 16),
+          const HotwordUltronCard(),
+          const SizedBox(height: 14),
+          const MedicaoAtivacaoCard(),
+          const SizedBox(height: 14),
+          // Fase 7: taxa de erro medida em dois aparelhos.
+          const WakelogAparelhosCard(),
+          const SizedBox(height: 16),
+          // Fase 7: de onde o detector ouve (aparelho, fone, Bluetooth).
+          const EntradaAudioCard(),
+          const SizedBox(height: 16),
           _HotwordCard(
             carregada: _hotwordCarregada,
             ativos: _hotword,
@@ -566,11 +584,11 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                 'Ao abrir o app, o serviço em primeiro plano volta a ouvir. Depois de cada comando ele é rearmado automaticamente, inclusive com o app em segundo plano.',
           ),
           const SizedBox(height: 10),
-          const _InfoCard(
+          _InfoCard(
             icon: Icons.record_voice_over_rounded,
             title: 'Voz de resposta',
             description:
-                'As respostas são faladas em português do Brasil com timbre grave e ritmo pausado, uma aproximação do JARVIS dublado. O áudio é sintetizado no aparelho; use o ícone de alto-falante no topo da conversa para silenciar ou repetir.',
+                comPersona('As respostas são faladas em português do Brasil com timbre grave e ritmo pausado, uma aproximação do JARVIS dublado. O áudio é sintetizado no aparelho; use o ícone de alto-falante no topo da conversa para silenciar ou repetir.'),
           ),
           const SizedBox(height: 10),
           const _InfoCard(
@@ -642,8 +660,8 @@ class _HotwordCard extends StatelessWidget {
               Icon(Icons.record_voice_over_rounded,
                   size: 20, color: colors.primary),
               const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Palavras que acordam o JARVIS',
+              Expanded(
+                child: Text(comPersona('Palavras que acordam o JARVIS'),
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
@@ -658,10 +676,7 @@ class _HotwordCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'O nome e as pronúncias que já existiam ficam ligados. As frases com '
-            '“ei”, “oi”, “alô” e “olá” vêm desligadas: cada palavra extra custa '
-            'processamento e pode acordar o JARVIS por engano. Ligue só a que você '
-            'usa de verdade.',
+            comPersona('O nome e as pronúncias que já existiam ficam ligados. As frases com ' '“ei”, “oi”, “alô” e “olá” vêm desligadas: cada palavra extra custa ' 'processamento e pode acordar o JARVIS por engano. Ligue só a que você ' 'usa de verdade.'),
             style: Theme.of(context)
                 .textTheme
                 .bodySmall

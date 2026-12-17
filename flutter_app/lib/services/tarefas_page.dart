@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/aparelho.dart';
 import '../core/tarefas.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'agenda_service.dart';
 import 'aparelho_service.dart';
@@ -97,7 +98,7 @@ class _TarefasPageState extends State<TarefasPage> {
       if (quando == null) continue;
       final ok = await _agenda.agendar(
         id: idLembrete(automacao.id),
-        titulo: 'JARVIS · ${automacao.nome}',
+        titulo: '${TextosDasTelas.atual.tarefaPrefixo}${automacao.nome}',
         texto: automacao.texto,
         quando: quando,
         repeticao: automacao.recorrencia,
@@ -178,7 +179,7 @@ class _TarefasPageState extends State<TarefasPage> {
       case TipoAcaoAutomacao.avisar:
         final ok = await _agenda.agendar(
           id: idLembrete(item.id),
-          titulo: 'JARVIS · ${item.titulo}',
+          titulo: '${TextosDasTelas.atual.tarefaPrefixo}${item.titulo}',
           texto: item.texto,
           quando: DateTime.now().add(const Duration(seconds: 2)),
         );
@@ -388,7 +389,7 @@ class _TarefasPageState extends State<TarefasPage> {
     if (tarefa.prazo != null && tarefa.prazo!.isAfter(DateTime.now())) {
       final agendou = await _agenda.agendar(
         id: tarefa.lembreteId,
-        titulo: 'JARVIS · tarefa',
+        titulo: '${TextosDasTelas.atual.tarefaPrefixo}tarefa',
         texto: tarefa.titulo,
         quando: tarefa.prazo!,
       );
@@ -424,7 +425,7 @@ class _TarefasPageState extends State<TarefasPage> {
         if (nova.ok) {
           await _agenda.agendar(
             id: nova.valor!.lembreteId,
-            titulo: 'JARVIS · tarefa',
+            titulo: '${TextosDasTelas.atual.tarefaPrefixo}tarefa',
             texto: nova.valor!.titulo,
             quando: proximo,
             repeticao: tarefa.recorrencia,
@@ -436,7 +437,7 @@ class _TarefasPageState extends State<TarefasPage> {
         tarefa.prazo!.isAfter(DateTime.now())) {
       await _agenda.agendar(
         id: tarefa.lembreteId,
-        titulo: 'JARVIS · tarefa',
+        titulo: '${TextosDasTelas.atual.tarefaPrefixo}tarefa',
         texto: tarefa.titulo,
         quando: tarefa.prazo!,
       );

@@ -10,6 +10,7 @@ import 'pages.dart';
 import 'provider_settings_page.dart';
 import 'systems_view.dart';
 import 'ui_common.dart';
+import 'core/textos_da_inicio.dart';
 import 'services/kws_bridge.dart';
 import 'services/kws_controller.dart';
 import 'services/abrir_tela.dart';
@@ -39,6 +40,7 @@ import 'services/visao_page.dart';
 import 'services/voz_externa_page.dart';
 import 'services/voz_jarvis.dart';
 import 'services/voz_tela_cheia_page.dart';
+import 'core/texto_vivo.dart';
 
 // Interface clássica restaurada: HUD central, barra superior, painel lateral,
 // monitor do sistema, comandos rápidos e conversa.
@@ -204,12 +206,12 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       }
       if (mounted) {
         _mostrarAvisoVoz(
-            'Mudo ligado: o microfone está desligado e o JARVIS não escuta nem fala.');
+            comPersona('Mudo ligado: o microfone está desligado e o JARVIS não escuta nem fala.'));
       }
       return;
     }
     if (mounted) {
-      _mostrarAvisoVoz('Mudo desligado: o JARVIS voltou a escutar.');
+      _mostrarAvisoVoz(comPersona('Mudo desligado: o JARVIS voltou a escutar.'));
     }
     await _startVoice();
   }
@@ -244,7 +246,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     if (intencao.pediuTela) {
       final tela = intencao.telaPedida;
       if (tela == null) {
-        _mostrarAvisoVoz('Não conheço essa tela do JARVIS nesta versão.');
+        _mostrarAvisoVoz(comPersona('Não conheço essa tela do JARVIS nesta versão.'));
         return;
       }
       unawaited(AbrirTela.abrir(tela).then((resultado) {
@@ -498,28 +500,30 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Nome, subtítulo e faixas seguem a persona em vigor (Fase 5.3).
+    final textos = TextosDaInicio.atual;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: bg,
         titleSpacing: 12,
-        title: const Row(children: [
-          BrandMark(),
-          SizedBox(width: 9),
+        title: Row(children: [
+          const BrandMark(),
+          const SizedBox(width: 9),
           Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Text('J.A.R.V.I.S. NOVA',
+                Text(textos.tituloBarra,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                         fontSize: 12,
                         letterSpacing: 1.45,
                         fontWeight: FontWeight.w700)),
-                Text('PERSONAL AI SYSTEM',
+                Text(textos.subtituloBarra,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                         fontSize: 7.5, letterSpacing: 1.5, color: muted)),
               ])),
         ]),
@@ -576,13 +580,15 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             color: const Color(0xFFFFC66D).withValues(alpha: .14),
-            child: const Row(children: [
-              Icon(Icons.mic_off_rounded, color: Color(0xFFFFC66D), size: 16),
-              SizedBox(width: 8),
+            child: Row(children: [
+              const Icon(Icons.mic_off_rounded,
+                  color: Color(0xFFFFC66D), size: 16),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'JARVIS MUDO · microfone desligado e fala interrompida',
-                  style: TextStyle(fontSize: 10.5, color: Color(0xFFFFC66D)),
+                  textos.avisoMudo,
+                  style: const TextStyle(
+                      fontSize: 10.5, color: Color(0xFFFFC66D)),
                 ),
               ),
             ]),
@@ -593,13 +599,13 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             color: cyan.withValues(alpha: .14),
-            child: const Row(children: [
-              Icon(Icons.mic_rounded, color: cyan, size: 16),
-              SizedBox(width: 8),
+            child: Row(children: [
+              const Icon(Icons.mic_rounded, color: cyan, size: 16),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'JARVIS ATIVO · microfone aberto, pode falar',
-                  style: TextStyle(fontSize: 10.5, color: cyan),
+                  textos.avisoAtivo,
+                  style: const TextStyle(fontSize: 10.5, color: cyan),
                 ),
               ),
             ]),

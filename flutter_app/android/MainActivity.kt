@@ -29,11 +29,16 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         const val ACAO_VOZ = "com.jarvis.nova.ACAO_VOZ"
         const val ACAO_CONVERSA = "com.jarvis.nova.ACAO_CONVERSA"
         const val ACAO_HISTORICO = "com.jarvis.nova.ACAO_HISTORICO"
+        // Atalho do sistema que alterna JARVIS e ULTRON (Fase 5).
+        const val ACAO_MODO = "com.jarvis.nova.ACAO_MODO"
+        // Tile de configurações rápidas que abre o mesmo takeover (Fase 5.5).
+        const val ACAO_TILE = "com.jarvis.nova.ACAO_TILE"
         const val CANAL_SISTEMA = "com.jarvis.nova/sistema"
         const val CANAL_MEMORIA = "com.jarvis.nova/memoria"
         const val CANAL_SENSORES = "com.jarvis.nova/sensores"
         const val CANAL_VIDEO = "com.jarvis.nova/visao-video"
         const val CANAL_VOZ = "com.jarvis.nova/voz"
+        const val CANAL_SOM = "com.jarvis.nova/som"
 
         private const val PREFS_SAF = "jarvis_saf"
         private const val CHAVE_PASTA = "pasta"
@@ -202,6 +207,31 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                             JarvisTimbre.estado(this) + mapOf("aplicado" to aplicado)
                         )
                     }
+                    // Motor de voz preferido (Fase 3): vazio é o padrão.
+                    "definirMotor" -> {
+                        val pacote = call.argument<String>("pacote").orEmpty().trim()
+                        voz?.definirMotor(pacote)
+                        result.success(mapOf("pacote" to pacote))
+                    }
+                    // Persona mudou (ULTRON evita o Google): reavalia o motor.
+                    "aplicarPersona" -> result.success(voz?.aplicarPersona() == true)
+                    // Voz externa no comando: desliga o motor local (reserva).
+                    "liberarMotor" -> result.success(voz?.liberarMotor() == true)
+                    else -> result.notImplemented()
+                }
+            }
+        // Sons do takeover entre personas (Fase 5.4).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_SOM)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "tocarTroca" -> {
+                        val arquivos = call.argument<List<String>>("arquivos") ?: emptyList()
+                        result.success(JarvisSonsDaTroca.tocar(this, arquivos))
+                    }
+                    "pararTroca" -> {
+                        JarvisSonsDaTroca.parar()
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -298,6 +328,55 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                     else -> result.notImplemented()
                 }
             }
+
+        // Ilha do topo: a pílula que mostra o estado e controla o aparelho.
+        // O conteúdo e as regras de convivência vêm do Dart (`core/ilha.dart`);
+        // aqui só desenha e devolve os toques.
+        val ilhaCanal = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            JarvisIlha.CANAL,
+        )
+        ilhaCanal.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "estado" -> result.success(JarvisIlha.estado(this))
+                // Tela bloqueada, app em foco e microfone/câmera em uso (bloco 195).
+                "ambiente" -> result.success(JarvisAmbiente.ler(this))
+                "iniciar" -> result.success(
+                    JarvisIlha.iniciar(
+                        this,
+                        call.argument<Map<String, Any?>>("retrato"),
+                    )
+                )
+                "atualizar" -> result.success(
+                    JarvisIlha.atualizar(
+                        call.argument<Map<String, Any?>>("retrato"),
+                    )
+                )
+                "visivel" -> result.success(
+                    JarvisIlha.definirVisivel(
+                        call.argument<Boolean>("visivel") ?: true,
+                    )
+                )
+                "parar" -> {
+                    // O único caminho de desligar, igual ao do núcleo.
+                    JarvisIlha.parar()
+                    result.success(JarvisIlha.estado(this))
+                }
+                "abrirAjusteSobreposicao" -> {
+                    JarvisIlha.abrirAjuste(this)
+                    result.success(mapOf("aberto" to true))
+                }
+                else -> result.notImplemented()
+            }
+        }
+        JarvisIlha.aoAcao = { acao ->
+            // Sem tela aberta o toque não vira comando: o aviso é honesto.
+            try {
+                ilhaCanal.invokeMethod("acao", mapOf("acao" to acao))
+            } catch (_: Exception) {
+                // Motor do Flutter já desanexado: a pílula continua só exibindo.
+            }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_VIDEO)
             .setMethodCallHandler { call, result ->
@@ -872,6 +951,10 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             ACAO_VOZ -> mapOf("acao" to "voz", "texto" to "")
             ACAO_CONVERSA -> mapOf("acao" to "conversa", "texto" to "")
             ACAO_HISTORICO -> mapOf("acao" to "historico", "texto" to "")
+            // Mesmo takeover da voz; a origem "atalho" é decidida no Flutter.
+            ACAO_MODO -> mapOf("acao" to "trocarModoAtalho", "texto" to "")
+            // Mesmo takeover da voz; a origem "tile" é decidida no Flutter.
+            ACAO_TILE -> mapOf("acao" to "trocarModoTile", "texto" to "")
             Intent.ACTION_SEND -> if (texto.isEmpty()) null else mapOf("acao" to "compartilhar", "texto" to texto)
             else -> null
         }
@@ -1189,6 +1272,16 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "aplicarHotword" -> {
                 KwsForegroundService.aplicarHotword(this)
                 result.success(statusMap())
+            }
+            // Fase 7: de onde o detector ouve (aparelho, fone com fio, Bluetooth).
+            "entradaAudio" -> result.success(JarvisEntradaAudio.estado(this))
+            "escolherEntrada" -> {
+                val tipo = call.argument<String>("tipo") ?: JarvisEntradaAudio.AUTO
+                JarvisEntradaAudio.definirPreferencia(this, tipo)
+                // Religa o detector para a escolha valer agora; se ele estiver
+                // parado, a próxima captura já nasce com ela.
+                if (KwsForegroundService.isListening()) KwsForegroundService.aplicarHotword(this)
+                result.success(JarvisEntradaAudio.estado(this))
             }
             else -> result.notImplemented()
         }

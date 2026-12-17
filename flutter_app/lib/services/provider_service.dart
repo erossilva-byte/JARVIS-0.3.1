@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import '../core/sse.dart';
 import 'modelo_store.dart';
+import 'uso_do_dia_store.dart';
 import 'zero_key_store.dart';
 
 class AiProvider {
@@ -221,16 +222,45 @@ class ProviderService {
       {required SecretStore secrets,
       http.Client? client,
       ZeroKeyStore? zeroKey,
-      ModeloStore? modelos})
+      ModeloStore? modelos,
+      UsoDoDiaStore? uso})
       : _secrets = secrets,
         _client = client ?? http.Client(),
         _zeroKey = zeroKey ?? PreferencesZeroKey(),
-        _modelos = modelos ?? PreferencesModeloStore();
+        _modelos = modelos ?? PreferencesModeloStore(),
+        _uso = uso ?? UsoDoDiaStore();
 
   final SecretStore _secrets;
   final http.Client _client;
   final ZeroKeyStore _zeroKey;
   final ModeloStore _modelos;
+  final UsoDoDiaStore _uso;
+
+  /// Anota uma resposta concluída no uso do dia (bloco 203).
+  ///
+  /// Lê `usage.prompt_tokens`/`completion_tokens` quando existem; sem eles a
+  /// chamada conta, mas os tokens não são inventados. Falha de gravação nunca
+  /// derruba a resposta do provedor.
+  Future<void> _anotarUso(Object? dados, {int entrada = 0, int saida = 0}) async {
+    var e = entrada;
+    var s = saida;
+    if (dados is Map && dados['usage'] is Map) {
+      final uso = dados['usage'] as Map;
+      final pe = uso['prompt_tokens'];
+      final cs = uso['completion_tokens'];
+      if (pe is num) e = pe.toInt();
+      if (cs is num) s = cs.toInt();
+      if (pe is! num && cs is! num) {
+        final total = uso['total_tokens'];
+        if (total is num) e = total.toInt();
+      }
+    }
+    try {
+      await _uso.registrar(entrada: e, saida: s);
+    } catch (_) {
+      // O uso é informativo; a resposta já saiu.
+    }
+  }
 
   Future<bool> isConfigured(String providerId) async {
     final provider = _provider(providerId);
@@ -492,6 +522,7 @@ class ProviderService {
       throw ProviderException(
           'O provedor ${provider.name} retornou uma resposta vazia.');
     }
+    await _anotarUso(data);
     return content.trim();
   }
 
@@ -596,25 +627,36 @@ class ProviderService {
     List<Map<String, String>> messages,
   ) async* {
     late http.StreamedResponse resposta;
-    var modelo = provider.model;
-    try {
-      final modelos = await _modelosPara(provider);
-      for (var i = 0; i < modelos.length; i++) {
-        modelo = modelos[i];
-        final requisicao = http.Request('POST', Uri.parse(provider.endpoint))
-          ..headers.addAll(_cabecalhos(key, streaming: true))
-          ..body = jsonEncode({
-            'model': modelo,
-            'messages': messages,
-            'temperature': 0.4,
-            'stream': true,
-          });
-        resposta =
-            await _client.send(requisicao).timeout(const Duration(seconds: 30));
-        if (resposta.statusCode != 404 || i == modelos.length - 1) break;
-        await resposta.stream.drain<void>();
-      }
-    } on TimeoutException {
+          var modelo = provider.model;
+      try {
+        final modelos = await _modelosPara(provider);
+        for (var i = 0; i < modelos.length; i++) {
+          modelo = modelos[i];
+          http.Request pedido({required bool comUso}) =>
+              http.Request('POST', Uri.parse(provider.endpoint))
+                ..headers.addAll(_cabecalhos(key, streaming: true))
+                ..body = jsonEncode({
+                  'model': modelo,
+                  'messages': messages,
+                  'temperature': 0.4,
+                  'stream': true,
+                  if (comUso) 'stream_options': {'include_usage': true},
+                });
+          resposta = await _client
+              .send(pedido(comUso: true))
+              .timeout(const Duration(seconds: 30));
+          // Provedor que recusa `stream_options`: repete o mesmo pedido sem ele,
+          // em vez de perder a resposta só para contar tokens.
+          if (resposta.statusCode == 400) {
+            await resposta.stream.drain<void>();
+            resposta = await _client
+                .send(pedido(comUso: false))
+                .timeout(const Duration(seconds: 30));
+          }
+          if (resposta.statusCode != 404 || i == modelos.length - 1) break;
+          await resposta.stream.drain<void>();
+        }
+      } on TimeoutException {
       throw ProviderException(
           'O provedor ${provider.name} demorou mais de 30 segundos. Tente novamente.');
     } on http.ClientException {
@@ -625,12 +667,18 @@ class ProviderService {
       throw ProviderException(
           _mensagemHttp(provider, resposta.statusCode, modelo));
     }
-    final parser = SseParser();
+    var tokensEntrada = 0;
+    var tokensSaida = 0;
+    final parser = SseParser(aoUso: (entrada, saida) {
+      tokensEntrada = entrada;
+      tokensSaida = saida;
+    });
     await for (final pedaco in resposta.stream.transform(utf8.decoder)) {
       for (final texto in parser.alimentar(pedaco)) {
         yield texto;
       }
     }
+    await _anotarUso(null, entrada: tokensEntrada, saida: tokensSaida);
   }
 
   /// Modelos tentados em ordem: o escolhido (se houver), o padrão do app e as

@@ -8,6 +8,7 @@ import 'aparelho_service.dart';
 import 'permissao_contatos.dart';
 import '../provider_settings_page.dart';
 import 'sistema_android.dart';
+import '../core/texto_vivo.dart';
 
 /// Aba Tutorial: as chaves de cada serviço, a lista de permissões que este APK
 /// pede e o estado real de cada função.
@@ -203,17 +204,15 @@ class _TutorialPageState extends State<TutorialPage> {
   Widget _cartaoPermissoes() => _cartao('2. PERMISSÕES', Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-              'O que o JARVIS pede ao Android, para quê e o que deixa de '
-              'funcionar sem isso. “Pedir” abre o popup do Android; os acessos '
-              'especiais ficam nos Ajustes do próprio app.',
+          Text(
+              comPersona('O que o JARVIS pede ao Android, para quê e o que deixa de ' 'funcionar sem isso. “Pedir” abre o popup do Android; os acessos ' 'especiais ficam nos Ajustes do próprio app.'),
               style: TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
           const SizedBox(height: 9),
           FilledButton.icon(
             key: const ValueKey('tutorial-ajustes'),
             onPressed: ocupado ? null : _abrirAjustes,
             icon: const Icon(Icons.settings_rounded, size: 17),
-            label: const Text('Abrir Ajustes do JARVIS',
+            label: Text(comPersona('Abrir Ajustes do JARVIS'),
                 style: TextStyle(fontSize: 10)),
           ),
           const SizedBox(height: 11),

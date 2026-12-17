@@ -85,6 +85,7 @@ def caso_atalhos_widget_e_compartilhamento(tmp: Path) -> None:
         "com.jarvis.nova.ACAO_VOZ",
         "com.jarvis.nova.ACAO_CONVERSA",
         "com.jarvis.nova.ACAO_HISTORICO",
+        "com.jarvis.nova.ACAO_MODO",
     } <= acoes, acoes
     assert "android.intent.action.SEND" in acoes
     assert any(d.get(NS + "mimeType") == "text/plain" for d in atividade.iter("data"))
@@ -111,7 +112,10 @@ def caso_recursos_e_codigo(tmp: Path) -> None:
 
     res = app / "src" / "main" / "res"
     atalhos = ET.parse(res / "xml" / "shortcuts.xml").getroot()
-    assert len(atalhos.findall("shortcut")) == 3
+    assert len(atalhos.findall("shortcut")) == 4
+    assert any(
+        s.get(NS + "shortcutId") == "jarvis_modo" for s in atalhos.findall("shortcut")
+    ), "atalho do modo ausente"
     assert (res / "layout" / "jarvis_widget.xml").is_file()
     assert (res / "drawable" / "jarvis_widget_fundo.xml").is_file()
     assert (res / "values" / "jarvis_sistema.xml").is_file()
@@ -123,6 +127,16 @@ def caso_recursos_e_codigo(tmp: Path) -> None:
     provedor = (kotlin / "JarvisWidgetProvider.kt").read_text(encoding="utf-8")
     assert "R.layout.jarvis_widget" in provedor
     assert provedor.count("setOnClickPendingIntent") == 2
+    tile = [n for n in manifesto(app).iter("service")
+            if n.get(NS + "name") == ".JarvisTileModo"]
+    assert tile, "tile de configurações rápidas ausente"
+    assert tile[0].get(NS + "permission") == "android.permission.BIND_QUICK_SETTINGS_TILE"
+    assert any(
+        a.get(NS + "name") == "android.service.quicksettings.action.QS_TILE"
+        for a in tile[0].iter("action")
+    ), "ação QS_TILE ausente no tile"
+    assert (kotlin / "JarvisTileModo.kt").is_file()
+    assert (res / "drawable" / "ic_tile_modo.xml").is_file()
     assert (kotlin / "JarvisVoz.kt").is_file()
     assert any(
         a.get(NS + "name") == "android.intent.action.TTS_SERVICE"

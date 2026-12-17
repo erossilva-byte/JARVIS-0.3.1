@@ -26,6 +26,7 @@ ACOES = (
     "com.jarvis.nova.ACAO_VOZ",
     "com.jarvis.nova.ACAO_CONVERSA",
     "com.jarvis.nova.ACAO_HISTORICO",
+    "com.jarvis.nova.ACAO_MODO",
 )
 
 # O runner gerado pelo Flutter declara INTERNET apenas no manifesto de debug.
@@ -84,6 +85,7 @@ FILTROS = """            <intent-filter>
                 <action android:name="com.jarvis.nova.ACAO_VOZ" />
                 <action android:name="com.jarvis.nova.ACAO_CONVERSA" />
                 <action android:name="com.jarvis.nova.ACAO_HISTORICO" />
+                <action android:name="com.jarvis.nova.ACAO_MODO" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -212,6 +214,18 @@ RELEASE_ANTIGO = """        release {
 # enquanto o usuário não autoriza nas configurações do Android E liga o
 # interruptor dentro do app. A configuração @xml/jarvis_acessibilidade diz o que
 # ele pode ver: janela ativa, sem teclas e sem gestos.
+SERVICO_TILE = """        <service
+            android:name=".JarvisTileModo"
+            android:label="@string/tile_modo_nome"
+            android:icon="@drawable/ic_tile_modo"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+"""
+
 SERVICO_ACESSIBILIDADE = """        <service
             android:name=".JarvisAcessibilidade"
             android:exported="true"
@@ -278,6 +292,7 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "MainActivity.kt", kotlin / "MainActivity.kt")
     shutil.copy2(ANDROID / "JarvisWidgetProvider.kt", kotlin / "JarvisWidgetProvider.kt")
     shutil.copy2(ANDROID / "JarvisVoz.kt", kotlin / "JarvisVoz.kt")
+    shutil.copy2(ANDROID / "JarvisFocoAudio.kt", kotlin / "JarvisFocoAudio.kt")
     shutil.copy2(ANDROID / "JarvisComandos.kt", kotlin / "JarvisComandos.kt")
     shutil.copy2(ANDROID / "JarvisFundo.kt", kotlin / "JarvisFundo.kt")
     shutil.copy2(ANDROID / "JarvisFundoCanal.kt", kotlin / "JarvisFundoCanal.kt")
@@ -305,6 +320,19 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisApelidos.kt", kotlin / "JarvisApelidos.kt")
     shutil.copy2(ANDROID / "JarvisMapaVoz.kt", kotlin / "JarvisMapaVoz.kt")
     shutil.copy2(ANDROID / "JarvisSegredo.kt", kotlin / "JarvisSegredo.kt")
+    # Ilha do topo: a pílula que mostra estado e controla o aparelho.
+    shutil.copy2(ANDROID / "JarvisIlha.kt", kotlin / "JarvisIlha.kt")
+    # Ambiente da tela: tela bloqueada, app em foco e privacidade (bloco 195).
+    shutil.copy2(ANDROID / "JarvisAmbiente.kt", kotlin / "JarvisAmbiente.kt")
+    # Entrada de áudio, início da rota, toque no resultado da busca e motor de voz.
+    shutil.copy2(ANDROID / "JarvisEntradaAudio.kt", kotlin / "JarvisEntradaAudio.kt")
+    shutil.copy2(ANDROID / "JarvisInicioDeRota.kt", kotlin / "JarvisInicioDeRota.kt")
+    shutil.copy2(ANDROID / "JarvisFaixaSemToque.kt", kotlin / "JarvisFaixaSemToque.kt")
+    shutil.copy2(ANDROID / "JarvisMotorDeVoz.kt", kotlin / "JarvisMotorDeVoz.kt")
+    shutil.copy2(ANDROID / "JarvisTextosDoModo.kt", kotlin / "JarvisTextosDoModo.kt")
+    shutil.copy2(ANDROID / "JarvisSonsDaTroca.kt", kotlin / "JarvisSonsDaTroca.kt")
+    # Tile de configurações rápidas para trocar de persona (Fase 5.5).
+    shutil.copy2(ANDROID / "JarvisTileModo.kt", kotlin / "JarvisTileModo.kt")
 
 
 def garantir_permissoes(texto: str) -> str:
@@ -348,6 +376,11 @@ def ajustar_manifesto(app: Path) -> None:
         if "</application>" not in texto:
             falhar("manifesto sem </application>")
         texto = texto.replace("</application>", RECEPTOR + "    </application>", 1)
+
+    if ".JarvisTileModo" not in texto:
+        if "</application>" not in texto:
+            falhar("manifesto sem </application>")
+        texto = texto.replace("</application>", SERVICO_TILE + "    </application>", 1)
 
     if ".JarvisAcessibilidade" not in texto:
         if "</application>" not in texto:
@@ -394,8 +427,8 @@ def verificar(app: Path) -> None:
         falhar("declaração opcional da câmera ausente no manifesto")
 
     atalhos = ET.parse(app / "src" / "main" / "res" / "xml" / "shortcuts.xml").getroot()
-    if len(atalhos.findall("shortcut")) != 3:
-        falhar("shortcuts.xml precisa declarar três atalhos")
+    if len(atalhos.findall("shortcut")) != 4:
+        falhar("shortcuts.xml precisa declarar quatro atalhos")
     info = ET.parse(app / "src" / "main" / "res" / "xml" / "jarvis_widget_info.xml").getroot()
     if info.get(NS + "initialLayout") != "@layout/jarvis_widget":
         falhar("widget sem layout inicial")
@@ -403,12 +436,13 @@ def verificar(app: Path) -> None:
         falhar("layout do widget não copiado")
 
     kotlin = app / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
-    for nome in ("MainActivity.kt", "JarvisWidgetProvider.kt", "JarvisVoz.kt", "JarvisComandos.kt",
+    for nome in ("MainActivity.kt", "JarvisWidgetProvider.kt", "JarvisVoz.kt", "JarvisFocoAudio.kt", "JarvisComandos.kt",
                  "JarvisFundo.kt", "JarvisFundoCanal.kt", "JarvisEscutaFundo.kt",
                  "JarvisBiometria.kt", "JarvisLocalizacao.kt", "JarvisAparelho.kt",
                  "JarvisNotificacaoListener.kt", "JarvisPonteIa.kt",
                  "JarvisSensores.kt", "JarvisTimbre.kt", "JarvisAtualizacao.kt",
-                 "JarvisAcessibilidade.kt", "JarvisTelaVoz.kt", "JarvisAgenda.kt"):
+                 "JarvisAcessibilidade.kt", "JarvisTelaVoz.kt", "JarvisAgenda.kt",
+                 "JarvisIlha.kt"):
         if not (kotlin / nome).is_file():
             falhar(f"{nome} não copiado")
     provedores = [n for n in manifesto.iter("provider")
@@ -432,6 +466,18 @@ def verificar(app: Path) -> None:
         falhar("serviço de acessibilidade sem a configuração @xml/jarvis_acessibilidade")
     if not (app / "src" / "main" / "res" / "xml" / "jarvis_acessibilidade.xml").is_file():
         falhar("jarvis_acessibilidade.xml não copiado")
+    tiles = [n for n in manifesto.iter("service")
+             if n.get(NS + "name") == ".JarvisTileModo"]
+    if not tiles:
+        falhar("tile de configurações rápidas não declarado no manifesto")
+    tile = tiles[0]
+    if tile.get(NS + "permission") != "android.permission.BIND_QUICK_SETTINGS_TILE":
+        falhar("tile sem a permissão de vínculo do Android")
+    if not any(a.get(NS + "name") == "android.service.quicksettings.action.QS_TILE"
+               for a in tile.iter("action")):
+        falhar("tile sem a ação QS_TILE")
+    if not (app / "src" / "main" / "res" / "drawable" / "ic_tile_modo.xml").is_file():
+        falhar("ícone do tile (ic_tile_modo.xml) não copiado")
     if "android.permission.REQUEST_INSTALL_PACKAGES" not in permissoes:
         falhar("manifesto sem permissão de instalar APK")
     if not any(n.get(NS + "name") == "android.intent.action.TTS_SERVICE"

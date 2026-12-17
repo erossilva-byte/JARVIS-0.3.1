@@ -6,6 +6,7 @@ import '../ui_common.dart';
 import 'abrir_sandbox.dart';
 import 'arquivo_sandbox.dart';
 import 'provider_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Modo programação: criar, analisar, modificar e explicar código, montar um
 /// prompt de pedido e guardar o resultado como texto.
@@ -221,10 +222,8 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
           const Text('Do pedido ao código',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
-          const Text(
-            'Criar, analisar, modificar e explicar erro, com uma área de código '
-            'para colar e conferir. O JARVIS devolve texto; nada roda neste '
-            'aparelho.',
+          Text(
+            comPersona('Criar, analisar, modificar e explicar erro, com uma área de código ' 'para colar e conferir. O JARVIS devolve texto; nada roda neste ' 'aparelho.'),
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),
           ),
           const SizedBox(height: 16),
@@ -347,7 +346,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                   ? 'Consultando…'
                   : gerandoPrompt
                       ? 'Montar prompt'
-                      : 'Pedir ao JARVIS',
+                      : comPersona('Pedir ao JARVIS'),
             ),
           ),
           if (erroTela != null) ...[

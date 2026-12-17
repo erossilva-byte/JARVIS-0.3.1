@@ -3,7 +3,9 @@ package com.jarvis.nova;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Process;
@@ -73,6 +75,22 @@ final class JarvisKwsEngine {
     private volatile Thread worker;
     private volatile KeywordSpotter spotter;
     private volatile OnlineStream stream;
+    /**
+     * Entrada de áudio pedida na tela: "auto", "aparelho", "fone" ou
+     * "bluetooth". Fica aqui para valer na próxima captura, sem passar pelo
+     * construtor (o serviço já cria o motor com cinco argumentos).
+     */
+    private static volatile String entradaPreferida = "";
+
+    /** Grava a entrada pedida; valor vazio ou "auto" deixa o sistema decidir. */
+    static void preferirEntrada(String valor) {
+        entradaPreferida = valor == null ? "" : valor.trim();
+    }
+
+    /** Entrada pedida agora; "auto" quando a tela não escolheu. */
+    static String entradaEmUso() {
+        return entradaPreferida.isEmpty() ? "auto" : entradaPreferida;
+    }
 
     JarvisKwsEngine(Context context, Listener listener, int sensitivity, String extraKeywords) {
         this(context, listener, sensitivity, extraKeywords, "");
@@ -212,6 +230,38 @@ final class JarvisKwsEngine {
         }
     }
 
+    /**
+     * Pede ao AudioRecord o microfone escolhido na tela.
+     *
+     * Quando o aparelho não tem o tipo pedido, nada muda: a captura segue no
+     * microfone padrão. Falha aqui nunca impede o detector de abrir.
+     */
+    private void aplicarEntradaPreferida(AudioRecord audio) {
+        String preferida = entradaPreferida;
+        if (preferida.isEmpty() || "auto".equals(preferida)) return;
+        int tipo;
+        if ("fone".equals(preferida)) tipo = AudioDeviceInfo.TYPE_WIRED_HEADSET;
+        else if ("bluetooth".equals(preferida)) tipo = AudioDeviceInfo.TYPE_BLUETOOTH_SCO;
+        else if ("aparelho".equals(preferida)) tipo = AudioDeviceInfo.TYPE_BUILTIN_MIC;
+        else return;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            for (AudioDeviceInfo info : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                if (info.getType() != tipo) continue;
+                if (!audio.setPreferredDevice(info)) {
+                    listener.onState("O microfone escolhido não aceitou a troca; "
+                            + "o detector segue no microfone padrão.");
+                }
+                return;
+            }
+            listener.onState("O microfone escolhido não está conectado agora; "
+                    + "o detector segue no microfone padrão.");
+        } catch (Throwable ignored) {
+            // Sem o dispositivo, o microfone padrão continua valendo.
+        }
+    }
+
     private void runLoop() {
         AudioRecord audio = null;
         KeywordSpotter kws = null;
@@ -271,6 +321,7 @@ final class JarvisKwsEngine {
                 throw new IllegalStateException("Não foi possível inicializar o microfone para KWS.");
             }
             recorder = audio;
+            aplicarEntradaPreferida(audio);
             if (!running.get()) return;
             audio.startRecording();
             if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {

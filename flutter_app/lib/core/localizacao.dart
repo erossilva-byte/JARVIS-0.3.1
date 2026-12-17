@@ -4,6 +4,7 @@
 /// `Geocoder` do próprio aparelho). Campo ausente vira `null` e a tela diz
 /// "não informado": nada é inventado e nada é arredondado para parecer exato.
 library;
+import 'texto_vivo.dart';
 
 /// Estado da permissão e dos provedores de localização.
 class EstadoLocalizacao {
@@ -43,7 +44,7 @@ class EstadoLocalizacao {
 
   String get descricao {
     if (!permissao) {
-      return 'Sem permissão de localização. O JARVIS não vê onde o aparelho está até você autorizar.';
+      return comPersona('Sem permissão de localização. O JARVIS não vê onde o aparelho está até você autorizar.');
     }
     if (!algumProvedor) {
       return 'A localização do aparelho está desligada. Ative o GPS nas configurações do Android.';

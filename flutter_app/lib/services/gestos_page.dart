@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/gestos.dart';
 import '../ui_common.dart';
 import 'sensores_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela dos gestos com o aparelho: virar para calar e modo noturno.
 ///
@@ -162,8 +163,8 @@ class _GestosPageState extends State<GestosPage> {
                           _aplicar(() => servico.definirModoNoturno(ativo)),
                   title: const Text('Brilho baixo e voz mais suave',
                       style: TextStyle(fontSize: 12)),
-                  subtitle: const Text(
-                    'Vale só na janela do JARVIS; a voz sai em 45% do volume.',
+                  subtitle: Text(
+                    comPersona('Vale só na janela do JARVIS; a voz sai em 45% do volume.'),
                     style: TextStyle(fontSize: 10, color: muted),
                   ),
                   ),

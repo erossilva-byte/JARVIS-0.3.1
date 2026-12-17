@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/historico_voz.dart';
 import '../ui_common.dart';
 import 'historico_voz_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Mostra o que o JARVIS executou, com horário e resultado real.
 ///
@@ -107,7 +108,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cyan.withValues(alpha: .2)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('O QUE FOI EXECUTADO NO APARELHO',
@@ -118,9 +119,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
                         fontWeight: FontWeight.w700)),
                 SizedBox(height: 6),
                 Text(
-                  'Cada comando que o JARVIS executou aparece aqui com o horário e o resultado '
-                  'lido do Android. Comando falado com o app aberto e comando executado em '
-                  'segundo plano entram na mesma lista.',
+                  comPersona('Cada comando que o JARVIS executou aparece aqui com o horário e o resultado ' 'lido do Android. Comando falado com o app aberto e comando executado em ' 'segundo plano entram na mesma lista.'),
                   style: TextStyle(color: muted, fontSize: 11, height: 1.45),
                 ),
                 SizedBox(height: 6),

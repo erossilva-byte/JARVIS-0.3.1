@@ -7,6 +7,7 @@ import 'consumo_nucleo.dart';
 import 'medicao_nucleo.dart';
 import 'nucleo_controle.dart';
 import 'nucleo_previa.dart';
+import '../core/texto_vivo.dart';
 
 /// Liga o núcleo flutuante e ajusta tamanho e ritmo do teletransporte.
 ///
@@ -516,10 +517,8 @@ class _NucleoPageState extends State<NucleoPage> {
                       color: Color(0xFFFFB4A9), fontSize: 12, height: 1.45)),
             ],
             const SizedBox(height: 14),
-            const Text(
-              'O núcleo roda enquanto o JARVIS estiver em execução e gasta '
-              'bateria: ele redesenha a esfera para girar. Toque nele para '
-              'abrir o app; arraste para mudar de lugar.',
+            Text(
+              comPersona('O núcleo roda enquanto o JARVIS estiver em execução e gasta ' 'bateria: ele redesenha a esfera para girar. Toque nele para ' 'abrir o app; arraste para mudar de lugar.'),
               style: TextStyle(color: muted, fontSize: 11, height: 1.55),
             ),
           ],

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/services/timbre_page.dart';
 import 'package:jarvis_nova/services/voz_jarvis.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
+    PersonaAtiva.definir(Persona.jarvis);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_canal, null);
   });
@@ -86,6 +88,9 @@ void main() {
     await tester.tap(natural);
     await tester.pumpAndSettle();
 
+    // Com o cartão do motor a lista cresceu: volta ao topo para ler o aviso.
+    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('timbre-aplicado')), findsOneWidget);
   });
 
@@ -122,5 +127,134 @@ void main() {
     expect(find.byKey(const ValueKey('timbre-erro')), findsOneWidget);
     expect(find.textContaining('só existem no app Android'), findsOneWidget);
     expect(find.textContaining('Lendo o timbre'), findsNothing);
+  });
+
+  testWidgets('motor do Google avisa e lista os motores instalados',
+      (tester) async {
+    responder((call) async {
+      if (call.method == 'timbre') return {'timbre': 'grave'};
+      if (call.method == 'status') {
+        return {
+          'motorPreferido': '',
+          'motorEmUso': 'com.google.android.tts',
+          'avisoMotor': '',
+          'motores': [
+            {
+              'pacote': 'com.google.android.tts',
+              'rotulo': 'Speech Services by Google',
+              'portugues': true,
+            },
+            {'pacote': 'com.svox.pico', 'rotulo': 'Pico TTS'},
+          ],
+        };
+      }
+      return null;
+    });
+    await tester.pumpWidget(
+        const MaterialApp(home: TimbrePage(voz: VozJarvis(channel: _canal))));
+    await tester.pumpAndSettle();
+
+    final aviso = find.byKey(const ValueKey('motor-aviso'));
+    await tester.dragUntilVisible(
+        aviso, find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Speech Services by Google'), findsWidgets);
+    expect(find.textContaining('motor do Google'), findsOneWidget);
+    expect(find.byKey(const ValueKey('motor-opcao-com.svox.pico')),
+        findsOneWidget);
+  });
+
+  testWidgets('escolher um motor grava a preferência e recarrega',
+      (tester) async {
+    String preferido = '';
+    final enviados = <String>[];
+    responder((call) async {
+      if (call.method == 'timbre') return {'timbre': 'grave'};
+      if (call.method == 'definirMotor') {
+        preferido = (call.arguments as Map)['pacote'] as String;
+        enviados.add(preferido);
+        return {'pacote': preferido};
+      }
+      if (call.method == 'status') {
+        return {
+          'motorPreferido': preferido,
+          'motorEmUso': preferido.isEmpty
+              ? 'com.google.android.tts'
+              : preferido,
+          'avisoMotor': '',
+          'motores': [
+            {
+              'pacote': 'com.google.android.tts',
+              'rotulo': 'Speech Services by Google',
+              'portugues': true,
+            },
+            {
+              'pacote': 'com.svox.pico',
+              'rotulo': 'Pico TTS',
+              'portugues': true,
+            },
+          ],
+        };
+      }
+      return null;
+    });
+    await tester.pumpWidget(
+        const MaterialApp(home: TimbrePage(voz: VozJarvis(channel: _canal))));
+    await tester.pumpAndSettle();
+
+    final pico = find.byKey(const ValueKey('motor-opcao-com.svox.pico'));
+    await tester.dragUntilVisible(
+        pico, find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(pico);
+    await tester.pumpAndSettle();
+
+    expect(enviados, ['com.svox.pico']);
+    expect(find.byKey(const ValueKey('motor-aviso')), findsNothing,
+        reason: 'motor escolhido de propósito não mostra aviso');
+  });
+
+  testWidgets('ULTRON evita o Google e mostra o aviso do modo',
+      (tester) async {
+    PersonaAtiva.definir(Persona.ultron);
+    responder((call) async {
+      if (call.method == 'timbre') return {'timbre': 'grave'};
+      if (call.method == 'status') {
+        return {
+          'motorPreferido': '',
+          'motorEmUso': 'com.google.android.tts',
+          'modoUltron': true,
+          'avisoMotor': '',
+          'motores': [
+            {
+              'pacote': 'com.google.android.tts',
+              'rotulo': 'Speech Services by Google',
+              'portugues': true,
+            },
+            {
+              'pacote': 'com.svox.pico',
+              'rotulo': 'Pico TTS',
+              'portugues': true,
+            },
+          ],
+        };
+      }
+      return null;
+    });
+    await tester.pumpWidget(
+        const MaterialApp(home: TimbrePage(voz: VozJarvis(channel: _canal))));
+    await tester.pumpAndSettle();
+
+    final ultron = find.byKey(const ValueKey('motor-ultron'));
+    await tester.dragUntilVisible(
+        ultron, find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Modo ULTRON em vigor'), findsOneWidget);
+    expect(find.textContaining('Pico TTS'), findsWidgets,
+        reason: 'no ULTRON, o Google é trocado pelo outro motor instalado');
+    expect(find.byKey(const ValueKey('motor-aviso')), findsNothing,
+        reason: 'com motor não-Google em pt-BR não sobra aviso');
   });
 }

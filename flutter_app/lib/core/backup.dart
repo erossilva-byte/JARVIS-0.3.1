@@ -52,6 +52,7 @@ const nomesDasSecoes = <String, String>{
 const prefixosDePreferencia = <String>[
   'jarvis.humor',
   'jarvis.personalidade',
+  'jarvis.persona',
   'jarvis.hotword',
   'jarvis.voz_externa',
   'jarvis.acessibilidade',
@@ -200,8 +201,7 @@ ConferenciaBackup conferirCargaBackup(String texto) {
 
   final problemas = <String>[];
   if (bruto['formato'] != formatoBackup) {
-    problemas.add('Este arquivo não é um backup do JARVIS '
-        '(marca "${bruto['formato'] ?? 'ausente'}").');
+    problemas.add('Este arquivo não é um backup do JARVIS ' '(marca "${bruto['formato'] ?? 'ausente'}").');
   }
   final versao = bruto['versao'];
   if (versao is! int) {

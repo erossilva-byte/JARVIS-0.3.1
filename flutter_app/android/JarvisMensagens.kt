@@ -359,7 +359,10 @@ object JarvisMensagens {
         nome: String,
         acao: String,
     ): Resultado {
-        val envio = JarvisEnvioSemToque.tentar(contexto, pacote, texto, 5000L)
+        // Mesmas 2 tentativas do caminho com a tela aberta (item 4.3).
+        val envio = JarvisEnvioSemToque.tentarComRetentativa(contexto, pacote, texto, 5000L)
+        val repetiu = if (envio.tentativas > 1)
+            " Tentei ${envio.tentativas} vezes." else ""
         return when {
             envio.enviado -> Resultado(
                 true, "Mensagem enviada para $destino no $nome, sem toque.", acao
@@ -367,7 +370,8 @@ object JarvisMensagens {
             envio.tentou -> Resultado(
                 true,
                 "Abri o $nome para $destino com o texto exato. " +
-                    JarvisEnvioSemToque.explicar(envio) + " Falta tocar em enviar.",
+                    JarvisEnvioSemToque.explicar(envio) + repetiu +
+                    " Falta tocar em enviar.",
                 acao,
             )
             else -> Resultado(

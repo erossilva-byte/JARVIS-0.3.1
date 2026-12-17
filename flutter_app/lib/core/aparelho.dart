@@ -7,6 +7,10 @@
 /// Nada aqui inventa sucesso: quando o Android não concluir, o resultado diz.
 library;
 
+import 'chip_da_ligacao.dart';
+import 'lexico.dart';
+import 'musica_do_aparelho.dart';
+
 import 'pessoas.dart';
 
 /// Como o texto chega ao app de destino. Só o SMS é enviado direto pelo
@@ -228,20 +232,30 @@ String _extrairDestino(String trecho) {
 enum AcaoSpotify { pausar, continuar, proxima, anterior, reiniciar, tocar }
 
 class PedidoSpotify {
-  const PedidoSpotify(this.acao, {this.faixa = '', this.uri = ''});
+  const PedidoSpotify(this.acao,
+      {this.faixa = '', this.uri = '', this.app});
   final AcaoSpotify acao;
   final String faixa;
 
   /// Link ou URI do Spotify dito pelo usuário (`spotify:track:…`).
   final String uri;
 
+  /// App de música citado no pedido (bloco 196); nulo vale Spotify.
+  final AppDeMusica? app;
+
+  /// Pacote do app que vai receber a busca da faixa.
+  String get pacote => app?.pacote ?? 'com.spotify.music';
+
+  /// Nome do app, como aparece na resposta.
+  String get nomeDoApp => app?.nome ?? 'Spotify';
+
   String get resumo => switch (acao) {
-        AcaoSpotify.pausar => 'pausar o Spotify',
-        AcaoSpotify.continuar => 'continuar o Spotify',
+        AcaoSpotify.pausar => 'pausar o $nomeDoApp',
+        AcaoSpotify.continuar => 'continuar o $nomeDoApp',
         AcaoSpotify.proxima => 'avançar para a próxima música',
         AcaoSpotify.anterior => 'voltar para a música anterior',
         AcaoSpotify.reiniciar => 'reiniciar a música atual',
-        AcaoSpotify.tocar => 'tocar "$faixa" no Spotify',
+        AcaoSpotify.tocar => 'tocar "$faixa" no $nomeDoApp',
       };
 }
 
@@ -250,9 +264,11 @@ class PedidoSpotify {
 PedidoSpotify? interpretarSpotify(String texto) {
   final limpo = _limpar(texto);
   if (limpo.isEmpty) return null;
+  final appCitado = appDeMusicaCitado(texto);
   final falaDeMusica = RegExp(
           r'\b(musica|spotify|faixa|som|playlist|album|tocando|tocar)\b')
-      .hasMatch(limpo);
+          .hasMatch(limpo) ||
+      appCitado != null;
   final citouSpotify = limpo.contains('spotify');
 
   if (RegExp(r'\b(pausa|pausar|pause|para a musica|parar a musica)\b')
@@ -289,20 +305,31 @@ PedidoSpotify? interpretarSpotify(String texto) {
         r'\b(toca|tocar|toque|coloca|colocar|poe|poem|bota|reproduz)\b',
         caseSensitive: false);
     final achado = corte.firstMatch(faixa);
-    if (achado != null) faixa = faixa.substring(achado.end);
+    if (achado != null) faixa = faixa.substring(achado.end).trim();
+    final app = appCitado ?? appDeMusicaPorId('spotify');
     faixa = faixa
         .replaceFirst(RegExp(r'^(?:a|o|as|os)\s+', caseSensitive: false), '')
         .replaceFirst(RegExp(r'^(?:musica|faixa|som|playlist)\s+',
-            caseSensitive: false), '')
-        .replaceFirst(RegExp(r'\b(no|do|pelo|pela)\s+spotify\b',
-            caseSensitive: false), '')
+            caseSensitive: false), '');
+    // Tira “no Deezer”, “no YouTube Music” etc. do nome da faixa (bloco 196).
+    if (app != null) {
+      for (final apelido in apelidosDoAppDeMusica(app)) {
+        faixa = faixa.replaceAll(
+            RegExp(
+                '\\b(?:no|do|na|da|pelo|pela)\\s+${RegExp.escape(apelido)}\\b',
+                caseSensitive: false),
+            '');
+      }
+    }
+    faixa = faixa
         .replaceAll(RegExp(r'\b(por favor|agora)\b', caseSensitive: false), '')
-        .replaceAll(RegExp(r'[:"“”]'), ' ')
+        .replaceAll(RegExp(r'[:\"“”]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (uri.isNotEmpty) faixa = faixa.replaceAll(uri, '').trim();
     if (faixa.isEmpty && uri.isEmpty) return null;
-    return PedidoSpotify(AcaoSpotify.tocar, faixa: faixa, uri: uri);
+    return PedidoSpotify(AcaoSpotify.tocar,
+        faixa: faixa, uri: uri, app: appCitado);
   }
   return null;
 }
@@ -345,13 +372,30 @@ bool faixaConfere(String pedido, {required String titulo, String artista = ''}) 
 }
 
 class PedidoLigacao {
-  const PedidoLigacao(this.destino);
+  const PedidoLigacao(this.destino, {this.chip, this.erro = ''});
   final String destino;
-  String get resumo => 'ligar para $destino';
+
+  /// Chip pedido (1 ou 2); nulo usa o chip padrão do aparelho.
+  final int? chip;
+
+  /// Recusa do pedido; vazio quando a ligação pode ser pedida.
+  final String erro;
+
+  bool get invalido => erro.isNotEmpty;
+
+  String get resumo => chip == null
+      ? 'ligar para $destino'
+      : 'ligar para $destino pelo ${nomeDoChip(chip!)}';
 }
 
 PedidoLigacao? interpretarLigacao(String texto) {
-  final limpo = _limpar(texto);
+  // O chip é lido antes de tudo: “no chip 2” não faz parte do nome do contato.
+  final pedidoChip = lerChip(texto);
+  if (pedidoChip.invalido) {
+    return PedidoLigacao('', erro: pedidoChip.erro);
+  }
+  final semChip = pedidoChip.semChip;
+  final limpo = _limpar(semChip);
   if (limpo.isEmpty) return null;
   // Pergunta não disca: “como liga o bluetooth” é conversa, como no segundo plano.
   if (limpo.startsWith('como ') || limpo.startsWith('por que ')) return null;
@@ -366,7 +410,7 @@ PedidoLigacao? interpretarLigacao(String texto) {
       .hasMatch(limpo)) {
     return null;
   }
-  var alvo = texto.trim();
+  var alvo = semChip.trim();
   final achado = RegExp(
           r'\b(liga|ligar|ligue|disca|discar|chama|chamar)\b',
           caseSensitive: false)
@@ -381,7 +425,7 @@ PedidoLigacao? interpretarLigacao(String texto) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   if (alvo.isEmpty) return null;
-  return PedidoLigacao(alvo);
+  return PedidoLigacao(alvo, chip: pedidoChip.sim);
 }
 
 /// Estado básico do aparelho, lido do Android. Campos ausentes ficam nulos em
@@ -616,17 +660,8 @@ class ResultadoAparelho {
   }
 }
 
-String _semAcento(String texto) {
-  const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
-  const para = 'aaaaaeeeeiiiiooooouuuuc';
-  final saida = StringBuffer();
-  for (final rune in texto.toLowerCase().runes) {
-    final caractere = String.fromCharCode(rune);
-    final indice = de.indexOf(caractere);
-    saida.write(indice < 0 ? caractere : para[indice]);
-  }
-  return saida.toString();
-}
+/// Normalização: o dicionário único (`lexico.dart`) é a fonte de verdade da
+/// limpeza de texto; aqui não se mantém uma cópia.
+String _semAcento(String texto) => Lexico.semAcento(texto);
 
-String _limpar(String texto) =>
-    _semAcento(texto).replaceAll(RegExp(r'\s+'), ' ').trim();
+String _limpar(String texto) => Lexico.limpar(texto);

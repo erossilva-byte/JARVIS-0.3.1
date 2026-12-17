@@ -139,9 +139,13 @@ exigir('"envioSemToque"' in acessibilidade_kt and
        '"definirEnvioSemToque"' in acessibilidade_kt,
        "o canal de acessibilidade não lê/grava o interruptor")
 
-exigir("JarvisEnvioSemToque.tentar(" in aparelho_kt,
+# O bloco 188 passou a chamar a versão com retentativa; o envio sem toque
+# continua sendo o mesmo.
+exigir("JarvisEnvioSemToque.tentarComRetentativa(" in aparelho_kt or
+       "JarvisEnvioSemToque.tentar(" in aparelho_kt,
        "o app aberto não usa o envio sem toque")
-exigir("JarvisEnvioSemToque.tentar(" in mensagens_kt,
+exigir("JarvisEnvioSemToque.tentarComRetentativa(" in mensagens_kt or
+       "JarvisEnvioSemToque.tentar(" in mensagens_kt,
        "o segundo plano não usa o envio sem toque")
 exigir("concluirEnvio(" in mensagens_kt,
        "o segundo plano não informa o resultado do envio")

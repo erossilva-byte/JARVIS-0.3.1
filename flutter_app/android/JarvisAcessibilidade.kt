@@ -51,6 +51,9 @@ class JarvisAcessibilidade : AccessibilityService() {
 
         fun servicoLigado() = instancia != null
 
+        /** Último pacote visto fora do app; vazio quando o serviço não viu nada. */
+        fun pacoteEmFoco(): String = pacoteAtual
+
         /**
          * Raiz da janela ativa, para o envio assistido procurar o botão Enviar.
          * Fica aqui porque só este serviço tem acesso à árvore da tela.

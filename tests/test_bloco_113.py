@@ -49,6 +49,7 @@ tarefas = ler(LIB / "services" / "tarefas_da_voz.dart")
 conversa = ler(LIB / "services" / "voice_conversation_page.dart")
 fundo_kt = ler(ANDROID / "JarvisFundo.kt")
 home = ler(LIB / "home_screen.dart")
+textos_inicio = ler(LIB / "core" / "textos_da_inicio.dart")
 centro = ler(LIB / "command_center.dart")
 visita = ler(LIB / "services" / "modo_visita_page.dart")
 pubspec = ler(APP / "pubspec.yaml")
@@ -111,7 +112,8 @@ exigir("mudo: mudo" in home and "onMute: _alternarMudo" in home,
        "a Central de Comando não recebe o mudo")
 exigir("ValueKey('mute-button')" in centro and "onMute" in centro,
        "command_center.dart sem o botão de mudo")
-exigir("JARVIS MUDO" in home,
+# O aviso por persona migrou para textos_da_inicio.dart; a tela usa o texto.
+exigir("JARVIS MUDO" in home or "MUDO · microfone desligado" in textos_inicio,
        "a tela não avisa que o microfone está desligado")
 
 # 5. Modo de visita.

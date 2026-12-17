@@ -4,6 +4,7 @@ import '../core/circuito.dart';
 import '../core/projetista.dart';
 import '../ui_common.dart';
 import 'circuito_page.dart';
+import '../core/texto_vivo.dart';
 
 /// Circuito por prompt: a pessoa descreve, o projetista monta e o simulador
 /// confere.
@@ -46,10 +47,8 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
             const Text('Do texto ao esquema',
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            const Text(
-                'Diga tensão, carga e o que deve acontecer. O JARVIS monta o '
-                'circuito e roda a simulação antes de entregar; se não fechar, '
-                'ele diz o motivo em vez de desenhar errado.',
+            Text(
+                comPersona('Diga tensão, carga e o que deve acontecer. O JARVIS monta o ' 'circuito e roda a simulação antes de entregar; se não fechar, ' 'ele diz o motivo em vez de desenhar errado.'),
                 style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
             const SizedBox(height: 14),
             TextField(

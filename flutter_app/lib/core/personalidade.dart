@@ -266,9 +266,7 @@ EstiloDoTurno estiloDoTurno(
     );
   } else {
     regras.write(
-      'PERSONALIDADE OBRIGATÓRIA — não é um extra opcional. Toda resposta deve soar como o '
-      'J.A.R.V.I.S.: inteligente, elegante, autoconfiante, leal e espirituoso. O humor vem do '
-      'modo de comentar a situação, integrado à explicação, e não de uma piada colada no fim. ',
+      'PERSONALIDADE OBRIGATÓRIA — não é um extra opcional. Toda resposta deve soar como o ' 'J.A.R.V.I.S.: inteligente, elegante, autoconfiante, leal e espirituoso. O humor vem do ' 'modo de comentar a situação, integrado à explicação, e não de uma piada colada no fim. ',
     );
     regras.write(nivel == NivelHumor.avancado
         ? 'Sarcasmo seco e deboche leve com frequência, variando o alvo: a situação, o problema, '

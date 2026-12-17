@@ -10,7 +10,9 @@ import '../core/circuito_no_chat.dart';
 import '../core/clima.dart';
 import '../core/confirmacao_tela.dart';
 import '../core/edicao_circuito.dart';
+import '../core/continuidade_resposta.dart';
 import '../core/conversa.dart';
+import '../core/correcao_na_conversa.dart';
 import '../core/especialidades.dart';
 import '../core/estado_voz.dart';
 import '../core/fala_em_fluxo.dart';
@@ -19,10 +21,15 @@ import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
 import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
+import '../core/modo_confiante.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
 import '../core/personalidade.dart';
+import '../core/persona.dart';
+import '../core/humor_ultron.dart';
 import '../core/pessoas.dart';
+import '../core/textos_da_conversa.dart';
+import '../core/troca_persona.dart';
 import '../core/stream_buffer.dart';
 import '../core/tela_assistida.dart';
 import '../nucleo/humor_nucleo.dart';
@@ -36,21 +43,26 @@ import 'circuito_page.dart';
 import 'clima_service.dart';
 import 'comandos_android_service.dart';
 import 'localizacao_service.dart';
+import 'continuidade_resposta_store.dart';
 import 'conversa_store.dart';
 import 'executor_app.dart';
 import 'fala_jarvis.dart';
+import 'persona_service.dart';
 import 'habilidades_service.dart';
 import 'historico_page.dart';
+import 'hotword_modo_service.dart';
 import 'kws_bridge.dart';
 import 'kws_controller.dart';
 import 'historico_voz_service.dart';
 import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
+import 'modo_confiante_store.dart';
 import 'palco_page.dart';
 import 'personalidade_store.dart';
 import 'pessoas_store.dart';
 import 'provider_service.dart';
 import 'sistema_android.dart';
+import 'takeover_page.dart';
 import 'tarefas_da_voz.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
@@ -66,7 +78,8 @@ class VoiceConversationPage extends StatefulWidget {
       this.historico,
       this.habilidadesServico,
       this.tela,
-      this.tarefas});
+      this.tarefas,
+      this.modoConfiante});
 
   final String initialCommand;
 
@@ -96,6 +109,10 @@ class VoiceConversationPage extends StatefulWidget {
   /// nulo usa a ponte Android real. Injetável para teste.
   final TarefasDaVoz? tarefas;
 
+  /// Interruptor do modo confiante do toque; nulo usa o armazenamento do
+  /// aparelho. Injetável para teste.
+  final PreferenciaModoConfiante? modoConfiante;
+
   @override
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
@@ -106,7 +123,16 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   final ExecutorComandosAndroid _comandos = ExecutorComandosAndroid();
   late final AcessibilidadeService _tela =
       widget.tela ?? AcessibilidadeService();
-  late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
+  late final TarefasDaVoz _tarefas = widget.tarefas ??
+      TarefasDaVoz(pararFala: () async {
+        await _fala.parar();
+        return true;
+      });
+
+  /// Modo confiante: toque de navegação em app conhecido sai sem a pergunta.
+  late final PreferenciaModoConfiante _modoConfiante =
+      widget.modoConfiante ?? ModoConfianteStore();
+  bool _confianteLigado = false;
 
   /// Memória das conversas: o que fica guardado no aparelho e volta como
   /// contexto quando o assunto se repete (bloco 140).
@@ -194,7 +220,17 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             agora: DateTime.now());
     ConversaStore.conversaAberta = conversa;
+    // Apelidos ensinados no aparelho: a conversa não espera por eles, mas
+    // quando chegam a Fase 2 corrige o nome dito e sugere o pedido certo.
+    unawaited(_tarefas.carregarApelidos());
     unawaited(_preparar());
+    // O interruptor vale para os toques desta sessão; falha de leitura mantém
+    // a pergunta do “sim” como caminho.
+    unawaited(() async {
+      final ligado = await _modoConfiante.carregar();
+      if (!mounted) return;
+      _confianteLigado = ligado;
+    }());
     // Retrato de bateria/rede para a fala decidir economia sem perguntar ao
     // Android a cada frase.
     unawaited(EstadoVoz.atualizar(ler: _lerEstadoDoAparelho));
@@ -251,6 +287,35 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   Future<void> _enviar({AiProvider? provedor}) async {
     final texto = composer.text.trim();
     if (texto.isEmpty || enviando) return;
+    // Modo ULTRON: “modo Ultron”, “Ultron, assuma”, “volta JARVIS”. Vem antes
+    // de qualquer comando e não apaga a conversa — só troca tom, cor e voz.
+    final troca = TrocaDePersona();
+    final plano = troca.ler(texto);
+    if (plano != null) {
+      // O takeover é um evento: cor de quem assume, fases e botão de pular.
+      // Só depois da tela a persona muda — sair por engano não troca o modo.
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => TakeoverPage(plano: plano),
+      ));
+      if (!mounted) return;
+      troca.concluir();
+      unawaited(const PersonaService().gravar(plano.para));
+      // Fase 6: conjunto de ativação do modo novo, com rearme do detector.
+      unawaited(HotwordModoService().aplicar(persona: plano.para));
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: plano.linha,
+        acao: 'modo ${plano.para.curto.toLowerCase()}',
+      );
+      return;
+    }
+    // Negação e correção (Fase 2, item 5): “não, cancela”, “de novo” e
+    // “errado, era pra Ana” têm leitura própria e não vão para o provedor.
+    // Frases que são comando de verdade (“cancela a música”, “toca de novo”)
+    // ficam de fora pela porta segura de `lerCorrecaoDaConversa`.
+    if (_tratarCorrecao(texto)) return;
     // Ensinar apelido de contato: “o apelido do Murilo é Murilin”. A regra
     // exige marcador explícito, então conversa comum não vira apelido.
     final apelido = await AprenderApelido.executar(texto);
@@ -527,7 +592,13 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         historico,
         contextoMemoria,
         pessoas: contextoPessoa.bloco,
-        personalidade: estilo.prompt,
+        // A persona em vigor entra antes do estilo: o ULTRON responde curto,
+        // sem "senhor" e sem bajulação; o JARVIS mantém a elegância de sempre.
+        // O humor seco do ULTRON vem da ideologia dele e não substitui o dado.
+        personalidade:
+            '${PersonaAtiva.atual.diretivaCompleta}\n'
+            '${HumorDoUltron.blocoDePrompt(PersonaAtiva.atual)}\n'
+            '${estilo.prompt}',
         habilidades: blocoHabilidades(habilidadesUsadas),
         especialidade: especialidade,
         contextoLocal: contextoLocal,
@@ -754,6 +825,44 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     ));
   }
 
+  /// Trata negação, repetição e correção de destino; devolve `true` quando
+  /// a frase foi uma correção e não deve seguir para os comandos ou a IA.
+  bool _tratarCorrecao(String texto) {
+    final correcao =
+        lerCorrecaoDaConversa(texto, temPendente: _confirmacaoTela != null);
+    if (correcao == null) return false;
+    if (correcao.acao == AcaoDaCorrecao.cancelarPendente) {
+      _cancelarToque();
+      return true;
+    }
+    // Repetir, corrigir ou avisar que não há nada pendente é assunto novo:
+    // uma pergunta antiga esperando “sim” não sobrevive.
+    _confirmacaoTela = null;
+    _pedidoPendente = '';
+    String? ultima;
+    if (correcao.acao == AcaoDaCorrecao.repetirResposta) {
+      for (final mensagem in conversa.mensagens.reversed) {
+        if (mensagem.autor == 'assistant' && mensagem.texto.trim().isNotEmpty) {
+          ultima = mensagem.texto;
+          break;
+        }
+      }
+    }
+    final frase = correcao.frase(ultimaResposta: ultima);
+    final acao = switch (correcao.acao) {
+      AcaoDaCorrecao.repetirResposta => 'repetir a última resposta',
+      AcaoDaCorrecao.corrigirDestino => 'correção de destino: ${correcao.alvo}',
+      _ => 'negação sem pendência',
+    };
+    _concluirLocal(
+      texto,
+      ok: correcao.acao == AcaoDaCorrecao.repetirResposta && ultima != null,
+      mensagemRecebida: frase,
+      acao: acao,
+    );
+    return true;
+  }
+
   void _registrarPedido(String texto) {
     final ultima = conversa.mensagens.isEmpty ? null : conversa.mensagens.last;
     if (ultima == null || !ultima.doUsuario || ultima.texto != texto) {
@@ -787,6 +896,13 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       );
       return;
     }
+    // Modo confiante: em app conhecido, toque de navegação sai sem a pergunta.
+    final modo = ModoConfiante(ligado: _confianteLigado);
+    if (modo.decidir(tela: vista, alvo: comando.alvo) ==
+        DecisaoDoToque.executar) {
+      await _executarConfiavel(texto, comando, vista, modo);
+      return;
+    }
     final confirmacao = ConfirmacaoDeToque(
       alvo: comando.alvo,
       impressao: vista.impressao,
@@ -809,6 +925,35 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     });
     unawaited(_falar(confirmacao.pergunta));
     unawaited(_persistir());
+  }
+
+  /// Toca sem perguntar, relê a tela e relata o que viu.
+  ///
+  /// O “sim” encurtado não encurta a conferência: a impressão da tela antes e
+  /// depois decide se o relato pode dizer que deu certo. Leitura impossível
+  /// depois do toque também conta como "não vi o efeito".
+  Future<void> _executarConfiavel(
+    String pedido,
+    TocarNaTela comando,
+    TelaVista antes,
+    ModoConfiante modo,
+  ) async {
+    final resultado = await _tela.executar(comando);
+    var mudou = false;
+    if (resultado.ok) {
+      final (depois, _) = await _tela.lerVista();
+      mudou = depois != null && depois.impressao != antes.impressao;
+    }
+    if (!mounted) return;
+    _concluirLocal(
+      pedido,
+      ok: resultado.ok && mudou,
+      mensagemRecebida: resultado.ok
+          ? modo.relato(
+              alvo: comando.alvo, pacote: antes.pacote, mudou: mudou)
+          : resultado.mensagem,
+      acao: '${comando.resumo} (modo confiante)',
+    );
   }
 
   Future<void> _executarNaTela(
@@ -925,6 +1070,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     HumorNucleoControle.iniciarFala();
     try {
       final falou = await _fala.falar(texto);
+      if (falou) await _guardarContinuidade(texto);
       if (!falou && avisar && mounted) {
         final motivo = _fala.ultimoErro;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -935,6 +1081,21 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       }
     } finally {
       HumorNucleoControle.terminarFala();
+    }
+  }
+
+  /// Guarda o resto quando o plano de fala recortou a resposta.
+  ///
+  /// A tela de segundo plano mostra “continuar de onde parou”. Falha de
+  /// armazenamento não muda a conversa: o texto inteiro continua na tela.
+  Future<void> _guardarContinuidade(String texto) async {
+    final pendente = ContinuidadeDaResposta.deFala(
+        texto: texto, falado: _fala.ultimoFalado);
+    if (pendente == null) return;
+    try {
+      await ContinuidadeRespostaStore().guardar(pendente);
+    } catch (_) {
+      // Sem armazenamento local: nada é guardado e nada quebra.
     }
   }
 
@@ -995,7 +1156,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
 
   Future<void> _compartilhar() async {
     final texto = conversa.mensagens
-        .map((m) => '${m.doUsuario ? 'Você' : 'J.A.R.V.I.S.'}: ${m.texto}')
+        .map((m) =>
+            '${m.doUsuario ? 'Você' : TextosDaConversa.atual.autorAssistente}: '
+            '${m.texto}')
         .join('\n\n');
     if (texto.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1173,16 +1336,16 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                     ),
                   ),
                 if (enviando)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Row(children: [
-                      SizedBox(
+                      const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 10),
-                      Text('J.A.R.V.I.S. está processando…',
-                          style: TextStyle(fontSize: 11)),
+                      const SizedBox(width: 10),
+                      Text(TextosDaConversa.atual.processando,
+                          style: const TextStyle(fontSize: 11)),
                     ]),
                   ),
                 if (aviso != null) ...[
@@ -1248,7 +1411,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                       onChanged: (valor) =>
                           unawaited(store?.salvarRascunho(valor)),
                       decoration: InputDecoration(
-                        hintText: 'Digite uma mensagem…',
+                        hintText: TextosDaConversa.atual.placeholder,
                         filled: true,
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),

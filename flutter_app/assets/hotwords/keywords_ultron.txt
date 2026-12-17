@@ -1,0 +1,10 @@
+# Conjunto de ativação do ULTRON — Fase 6.
+#
+# Três linhas curtas: "Ultron", "Utron" e "Altron". O detector aceita um
+# conjunto por vez; no modo ULTRON, este é o conjunto armado.
+# Os tokens precisam existir no tokens.txt do modelo; o contrato
+# tests/test_bloco_161.py confere isso contra o fixture do app.
+
+▁ UL T RO N
+▁ U T RO N
+▁ AL T RO N

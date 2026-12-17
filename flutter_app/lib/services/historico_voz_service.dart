@@ -43,6 +43,25 @@ class HistoricoVozService implements HistoricoVozGateway {
     }
   }
 
+  /// Lê o histórico e devolve `null` quando o canal não existe ou recusa.
+  ///
+  /// É diferente de `carregar()`: lista vazia quer dizer “Android respondeu
+  /// que não há comandos”, e nulo quer dizer “não deu para ler” — a pílula
+  /// usa isso para não afirmar “sem comandos recentes” sem ter perguntado
+  /// (bloco 200).
+  Future<List<RegistroExecucao>?> recentes() async {
+    try {
+      final bruto = await _canal.invokeListMethod<Object?>('historicoExecucoes');
+      return registrosDeMapa(bruto);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<bool> limpar() async {
     try {

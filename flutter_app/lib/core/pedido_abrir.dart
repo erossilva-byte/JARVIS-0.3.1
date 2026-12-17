@@ -10,6 +10,8 @@
 /// pedido de mensagem/ligação não é confundido com abrir ficha de pessoa.
 library;
 
+import 'lexico.dart';
+
 /// Telas do JARVIS que podem ser abertas por voz.
 enum TelaJarvis {
   visao('visao', 'o modo visão'),
@@ -179,20 +181,9 @@ final List<MapEntry<String, TelaJarvis>> _ordenados = () {
   return lista;
 }();
 
-String _semAcento(String texto) {
-  const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
-  const para = 'aaaaaeeeeiiiiooooouuuuc';
-  final saida = StringBuffer();
-  for (final rune in texto.toLowerCase().runes) {
-    final caractere = String.fromCharCode(rune);
-    final indice = de.indexOf(caractere);
-    saida.write(indice < 0 ? caractere : para[indice]);
-  }
-  return saida.toString();
-}
-
-String _limpar(String texto) =>
-    _semAcento(texto).replaceAll(RegExp(r'\s+'), ' ').trim();
+/// Normalização do pedido: o dicionário único (`lexico.dart`) é a fonte de
+/// verdade dos verbos e da limpeza de texto; aqui não se mantém uma cópia.
+String _limpar(String texto) => Lexico.limpar(texto);
 
 /// Verbos que pedem para abrir. "Chamar" fica de fora: é ligação.
 final _verbo = RegExp(

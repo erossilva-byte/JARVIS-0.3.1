@@ -26,11 +26,45 @@ object JarvisEnvioSemToque {
     /** Intervalo entre duas olhadas na tela. */
     private const val PASSO_MS = 350L
 
+    /** Total de tentativas na mesma conversa aberta (item 4.3 do roteiro). */
+    const val MAX_TENTATIVAS = 2
+
     data class Resultado(
         val tentou: Boolean,
         val enviado: Boolean,
         val motivo: String = "",
+        val tentativas: Int = 1,
     )
+
+    /**
+     * Tenta tocar em Enviar até [MAX_TENTATIVAS] vezes, olhando a tela de novo
+     * entre uma e outra. Só repete motivo que pode mudar nessa nova olhada:
+     * botão que ainda não apareceu, texto que ainda não chegou ou toque
+     * recusado. Envio desligado, serviço sem autorização, pedido sem texto e
+     * envio interrompido não mudam com uma segunda tentativa.
+     */
+    fun tentarComRetentativa(
+        contexto: Context,
+        pacote: String,
+        texto: String,
+        esperaMs: Long = 9000L,
+    ): Resultado {
+        var ultimo = tentar(contexto, pacote, texto, esperaMs).copy(tentativas = 1)
+        var tentativa = 1
+        while (tentativa < MAX_TENTATIVAS && !ultimo.enviado && ultimo.tentou &&
+            repetivel(ultimo.motivo)
+        ) {
+            tentativa++
+            ultimo = tentar(contexto, pacote, texto, esperaMs)
+                .copy(tentativas = tentativa)
+        }
+        return ultimo
+    }
+
+    /** Motivos que podem mudar ao olhar a tela de novo. */
+    fun repetivel(motivo: String): Boolean =
+        motivo == "sem_botao" || motivo == "sem_texto_na_tela" ||
+            motivo == "recusado"
 
     /** Ligado por padrão; vale só com o serviço de acessibilidade autorizado. */
     fun ativo(contexto: Context): Boolean = try {

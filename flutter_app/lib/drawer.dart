@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'core/textos_da_inicio.dart';
 import 'ui_common.dart';
 
 /// Painel lateral: navegação e o estado real do detector local.
@@ -29,28 +30,32 @@ class JarvisDrawer extends StatelessWidget {
   final Color kwsColor;
 
   @override
-  Widget build(BuildContext context) => Drawer(
+  Widget build(BuildContext context) {
+    // Nome e rótulo do menu seguem a persona em vigor (Fase 5.3).
+    final textos = TextosDaInicio.atual;
+    return Drawer(
         backgroundColor: const Color(0xFF080F1B),
         child: SafeArea(
             child: Column(children: [
-          const Padding(
-              padding: EdgeInsets.fromLTRB(18, 24, 18, 18),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
               child: Row(children: [
-                BrandMark(), SizedBox(width: 12),
+                const BrandMark(),
+                const SizedBox(width: 12),
                 // Expanded + ellipsis: sem isso o cabeçalho estoura 68 px na largura da gaveta.
                 Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('COMMAND CENTER',
+                      Text(textos.rotuloMenu,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                               color: cyan, fontSize: 10, letterSpacing: 2)),
-                      Text('J.A.R.V.I.S. Nova',
+                      Text(textos.tituloMenu,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.w600)),
                     ])),
               ])),
@@ -166,6 +171,7 @@ class JarvisDrawer extends StatelessWidget {
               ])),
         ])),
       );
+  }
 
   Widget _item(IconData icon, String title, VoidCallback onTap) => ListTile(
         dense: true,

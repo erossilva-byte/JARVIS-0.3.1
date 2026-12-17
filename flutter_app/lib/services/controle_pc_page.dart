@@ -8,6 +8,7 @@ import '../ui_common.dart';
 import 'controle_pc_service.dart';
 import 'pareamento_page.dart';
 import 'pareamento_store_prefs.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela do controle do computador.
 ///
@@ -191,9 +192,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'O pareamento com ${atual.dispositivo} é só de leitura: o PC não '
-            'entregou a credencial de controle. Pareie de novo, com o JARVIS '
-            'do PC atualizado, para esta tela liberar as ações.',
+            comPersona('O pareamento com ${atual.dispositivo} é só de leitura: o PC não ' 'entregou a credencial de controle. Pareie de novo, com o JARVIS ' 'do PC atualizado, para esta tela liberar as ações.'),
             key: const ValueKey('controle-pc-sem-credencial'),
             style: const TextStyle(fontSize: 11.5, height: 1.45),
           ),
@@ -306,7 +305,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
     );
   }
 
-  Widget _limites() => const Column(
+  Widget _limites() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('· O celular pede; quem executa é o PC, pela lista fechada acima.',
@@ -316,7 +315,7 @@ class _ControlePcPageState extends State<ControlePcPage> {
               style: TextStyle(fontSize: 10.5, height: 1.4)),
           Text('· Cada pedido vale uma vez e vence em $janelaDoControleSegundos s.',
               style: TextStyle(fontSize: 10.5, height: 1.4)),
-          Text('· O PC precisa estar ligado, com o JARVIS aberto e na mesma rede.',
+          Text(comPersona('· O PC precisa estar ligado, com o JARVIS aberto e na mesma rede.'),
               style: TextStyle(fontSize: 10.5, height: 1.4)),
           Text(
             '· Canal HTTPS com o certificado do PC preso: o celular recusa quem '

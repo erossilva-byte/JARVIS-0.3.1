@@ -68,6 +68,7 @@ preparo = ler(APP / "tool" / "prepare_android_sistema.py")
 home = ler(LIB / "home_screen.dart")
 principal = ler(ANDROID / "MainActivity.kt")
 servico = ler(ANDROID / "KwsForegroundService.kt")
+textos_modo = ler(ANDROID / "JarvisTextosDoModo.kt")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-23_105-especialidades-palco-e-microfone.md")
 
@@ -180,7 +181,9 @@ for arquivo, texto in (("JarvisEscutaFundo.kt", escuta),
     exigir("2600L" in texto, f"{arquivo} sem folga de silêncio para pergunta")
 exigir("LIMITE_MS = 20_000L" in escuta,
        "escuta de fundo continua cortando a pergunta em 12 s")
-exigir("pergunta ou comando" in servico,
+# O texto do JARVIS migrou para JarvisTextosDoModo (persona JARVIS x ULTRON);
+# o serviço usa o helper, então o anúncio continua abrindo para pergunta.
+exigir("pergunta ou comando" in servico or "pergunta ou comando" in textos_modo,
        "serviço de fundo ainda anuncia só comando")
 exigir("pergunta" in fundo.lower() and "20 segundos" in fundo,
        "texto de limites do segundo plano não cita a pergunta")

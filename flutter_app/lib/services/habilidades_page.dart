@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/habilidades.dart';
 import '../ui_common.dart';
 import 'habilidades_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela das habilidades em Markdown carregadas do aparelho.
 ///
@@ -80,12 +81,8 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Cada habilidade é um arquivo .md dentro de uma pasta Skills/ '
-                  'ou Habilidades/. O cabeçalho (frontmatter) traz o nome e os '
-                  'gatilhos; o corpo é o passo a passo. O JARVIS carrega do '
-                  'próprio aparelho e só usa a habilidade quando a sua pergunta '
-                  'casa com um gatilho.',
+                Text(
+                  comPersona('Cada habilidade é um arquivo .md dentro de uma pasta Skills/ ' 'ou Habilidades/. O cabeçalho (frontmatter) traz o nome e os ' 'gatilhos; o corpo é o passo a passo. O JARVIS carrega do ' 'próprio aparelho e só usa a habilidade quando a sua pergunta ' 'casa com um gatilho.'),
                   style: TextStyle(fontSize: 11, height: 1.45, color: muted),
                 ),
                 const SizedBox(height: 8),

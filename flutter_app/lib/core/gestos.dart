@@ -5,6 +5,7 @@
 /// mostra e que os testes prendem: quando o celular está de bruços, qual é o
 /// brilho seguro e o que o modo noturno muda.
 library;
+import 'texto_vivo.dart';
 
 /// Gravidade apontando para o lado oposto à tela: celular de bruços.
 const limiarViradoParaBaixo = -8.0;
@@ -89,12 +90,10 @@ String resumoGestos(EstadoGestos estado) {
 }
 
 /// Limites que não devem ser escondidos do usuário.
-const limitesGestos = <String>[
-  'Virar para calar usa o acelerômetro e só vale com a tela do JARVIS aberta: '
-      'o sensor é desligado quando o app sai da frente para não gastar bateria.',
+List<String> get limitesGestos => <String>[
+  comPersona('Virar para calar usa o acelerômetro e só vale com a tela do JARVIS aberta: ' 'o sensor é desligado quando o app sai da frente para não gastar bateria.'),
   'O gesto cala a fala na hora; a resposta escrita continua na tela.',
-  'O modo noturno muda o brilho apenas na janela do JARVIS. Mudar o brilho do '
-      'aparelho exigiria a permissão WRITE_SETTINGS, que o app não pede.',
+  comPersona('O modo noturno muda o brilho apenas na janela do JARVIS. Mudar o brilho do ' 'aparelho exigiria a permissão WRITE_SETTINGS, que o app não pede.'),
   'No modo noturno a voz sai em 45% do volume; se o aparelho estiver no mudo, '
       'ainda depende do volume de mídia.',
 ];

@@ -6,6 +6,7 @@
 /// (`JarvisTimbre.kt`), e os testes prendem a paridade para a tela nunca mostrar
 /// um perfil diferente do que a voz realmente usa.
 library;
+import 'texto_vivo.dart';
 
 /// Faixa aceita pelo TextToSpeech do Android.
 const pitchMinimo = 0.5;
@@ -37,11 +38,11 @@ class PerfilTimbre {
 /// "Rápida" leva o ritmo ao ponto mais alto que a síntese costuma aceitar sem
 /// picar as palavras. Nenhum perfil cria voz nova: só ajusta tom e ritmo da
 /// mesma voz do aparelho.
-const perfisTimbre = <PerfilTimbre>[
+List<PerfilTimbre> get perfisTimbre => <PerfilTimbre>[
   PerfilTimbre(
     id: 'grave',
     nome: 'Grave',
-    descricao: 'Timbre original do JARVIS, com a fala mais rápida de agora.',
+    descricao: comPersona('Timbre original do JARVIS, com a fala mais rápida de agora.'),
     pitch: 0.72,
     velocidade: 1.12,
   ),
@@ -96,8 +97,8 @@ String resumoTimbre(PerfilTimbre perfil) =>
     '${perfil.velocidade.toStringAsFixed(2)}. ${perfil.descricao}';
 
 /// Texto do botão “Ouvir exemplo”: curto e sem números para a voz não tropeçar.
-const fraseExemploTimbre =
-    'Bom dia. Eu sou o JARVIS. Esta é a minha voz neste timbre.';
+String get fraseExemploTimbre =>
+    comPersona('Bom dia. Eu sou o JARVIS. Esta é a minha voz neste timbre.');
 
 /// Limites que não devem ser escondidos do usuário.
 const limitesTimbre = <String>[

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/modo_visita.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 
 /// App que aparece quando o PIN de coação é digitado.
@@ -20,7 +21,7 @@ class ModoVisitaPage extends StatefulWidget {
 }
 
 class _ModoVisitaPageState extends State<ModoVisitaPage> {
-  final mensagens = <_Fala>[const _Fala(boasVindasVisita, meu: false)];
+  final mensagens = <_Fala>[_Fala(boasVindasVisita, meu: false)];
   final entrada = TextEditingController();
   final rolagem = ScrollController();
 
@@ -61,12 +62,12 @@ class _ModoVisitaPageState extends State<ModoVisitaPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('J.A.R.V.I.S.',
-                style: TextStyle(fontSize: 15, letterSpacing: 2)),
-            Text('Assistente',
+            Text(TextosDasTelas.atual.visitaTitulo,
+                style: const TextStyle(fontSize: 15, letterSpacing: 2)),
+            const Text('Assistente',
                 style:
                     TextStyle(fontSize: 9.5, color: muted, letterSpacing: 1)),
           ],
