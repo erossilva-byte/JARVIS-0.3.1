@@ -554,7 +554,7 @@ class KwsForegroundService : Service() {
         val iniciou = escutaComando.ouvir(object : JarvisEscutaFundo.Listener {
             override fun onStatus(mensagem: String) {
                 updateNotification(mensagem)
-                avisarAtivo(JarvisTextosDoModo.tituloAtivo(this), mensagem)
+                avisarAtivo(JarvisTextosDoModo.tituloAtivo(this@KwsForegroundService), mensagem)
             }
 
             override fun onTexto(texto: String) {
@@ -670,10 +670,10 @@ class KwsForegroundService : Service() {
                     tentativasFundo++
                     // Sem falar junto: a resposta do alto-falante seria ouvida pelo
                     // próprio microfone e viraria comando.
-                    updateNotification(JarvisTextosDoModo.naoEntendi(this))
+                    updateNotification(JarvisTextosDoModo.naoEntendi(this@KwsForegroundService))
                     avisarAtivo(
-                        JarvisTextosDoModo.tituloAtivo(this),
-                        JarvisTextosDoModo.naoEntendi(this)
+                        JarvisTextosDoModo.tituloAtivo(this@KwsForegroundService),
+                        JarvisTextosDoModo.naoEntendi(this@KwsForegroundService)
                     )
                     handler.postDelayed({
                         if (comandoEmAndamento) ouvirComandoFundo()
