@@ -70,6 +70,9 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
 
     private val pendentes = mutableMapOf<Int, Pendente>()
 
+    /** Chamada ou mensagem que esperava a permissão de contatos para achar o número. */
+    private var acaoEsperandoContatos: (() -> Unit)? = null
+
     fun registrar(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CANAL)
             .setMethodCallHandler(this)
@@ -401,16 +404,30 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             result.success(erro("Informe o destinatário e o texto exato da mensagem."))
             return
         }
+        if (precisaDeContatos(destino) && !contatosPermitidos() &&
+            permissaoDeclarada(Manifest.permission.READ_CONTACTS)
+        ) {
+            if (acaoEsperandoContatos != null) {
+                result.success(erro("Já estou esperando a permissão de contatos para outra tarefa."))
+                return
+            }
+            acaoEsperandoContatos = { enviarMensagem(app, destino, texto, result) }
+            pedir(Manifest.permission.READ_CONTACTS, PEDIDO_CONTATOS, "contatos", result)
+            return
+        }
         try {
             when (app) {
                 "sms" -> enviarSms(destino, texto, result)
                 "whatsapp", "whatsapp_business" -> {
                     val numero = telefoneDe(destino)
-                    val uri = if (numero.isNotBlank()) {
-                        Uri.parse("https://wa.me/$numero?text=${Uri.encode(texto)}")
-                    } else {
-                        Uri.parse("whatsapp://send?text=${Uri.encode(texto)}")
+                    if (numero.isBlank()) {
+                        result.success(erro(
+                            "Não achei o número de $destino nos contatos. " +
+                                "Diga o número ou salve o contato."
+                        ))
+                        return
                     }
+                    val uri = Uri.parse("https://wa.me/$numero?text=${Uri.encode(texto)}")
                     val pacote = if (app == "whatsapp_business") "com.whatsapp.w4b" else "com.whatsapp"
                     val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(pacote)
                     abrirConversa(intent, "WhatsApp", destino, texto, result, pacote)
@@ -427,6 +444,13 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
                 }
                 "gmail" -> {
                     val endereco = emailDe(destino).ifBlank { if (destino.contains("@")) destino else "" }
+                    if (endereco.isBlank()) {
+                        result.success(erro(
+                            "Não achei o e-mail de $destino nos contatos. " +
+                                "Diga o endereço ou salve o contato."
+                        ))
+                        return
+                    }
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = Uri.parse("mailto:$endereco")
                         putExtra(Intent.EXTRA_TEXT, texto)
@@ -491,7 +515,7 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             }
             Handler(Looper.getMainLooper()).post {
                 result.success(mapOf(
-                    "ok" to true,
+                    "ok" to envio.enviado,
                     "enviado" to envio.enviado,
                     "motivo" to envio.motivo,
                     "tentativas" to envio.tentativas,
@@ -518,33 +542,21 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
         ))
     }
 
+    /**
+     * SMS sem o manifesto pedir SEND_SMS: abre a conversa pronta no app de
+     * mensagens e toca em Enviar pela acessibilidade. A resposta só diz
+     * "enviada" depois do toque; sem o serviço, diz que falta tocar.
+     */
     private fun enviarSms(destino: String, texto: String, result: MethodChannel.Result) {
         val numero = telefoneDe(destino).ifBlank { if (destino.any { it.isDigit() }) destino else "" }
         if (numero.isBlank()) {
             result.success(erro("Não achei um número de telefone para $destino."))
             return
         }
-        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.SEND_SMS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            pedir(Manifest.permission.SEND_SMS, PEDIDO_SMS, "sms", result)
-            return
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$numero")).apply {
+            putExtra("sms_body", texto)
         }
-        try {
-            val gerenciador = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                activity.getSystemService(SmsManager::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                SmsManager.getDefault()
-            }
-            gerenciador.sendTextMessage(numero, null, texto, null, null)
-            result.success(mapOf(
-                "ok" to true,
-                "mensagem" to "SMS enviado para $numero com o texto pedido."
-            ))
-        } catch (e: Exception) {
-            result.success(erro("O SMS não saiu: ${e.message ?: e.javaClass.simpleName}"))
-        }
+        abrirConversa(intent, "Mensagens", destino, texto, result)
     }
 
     private fun pacoteDoApp(app: String): String = when (app) {
@@ -780,6 +792,17 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
             )
         }
     }
+
+    /** O destino é um nome de contato (tem letras e não é e-mail)? */
+    private fun precisaDeContatos(destino: String): Boolean {
+        val alvo = destino.trim()
+        if (alvo.contains("@")) return false
+        return alvo.any { it.isLetter() }
+    }
+
+    private fun contatosPermitidos(): Boolean =
+        ContextCompat.checkSelfPermission(activity, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
 
     /** Telefone do contato entendendo apelido, emoji e erro de fala. */
     private fun telefoneDe(destino: String): String =
@@ -1533,12 +1556,47 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
                     return
                 }
             }
+            if (acao == "pausar" || acao == "continuar") {
+                val querTocando = acao == "continuar"
+                Thread {
+                    var confirmado = false
+                    val limite = System.currentTimeMillis() + 2500
+                    while (System.currentTimeMillis() < limite) {
+                        val agora = estadoMidia()
+                        if (agora["disponivel"] == true &&
+                            (agora["tocando"] == true) == querTocando
+                        ) {
+                            confirmado = true
+                            break
+                        }
+                        try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+                    }
+                    val agora = estadoMidia()
+                    val titulo = agora["titulo"]?.toString().orEmpty()
+                    val mensagem = when {
+                        confirmado && acao == "pausar" ->
+                            "Pausei o Spotify" + if (titulo.isNotBlank()) " em \"$titulo\"." else "."
+                        confirmado ->
+                            "O Spotify está tocando" + if (titulo.isNotBlank()) " \"$titulo\"." else "."
+                        acao == "pausar" ->
+                            "Mandei pausar o Spotify, mas a sessão ainda não confirmou a pausa."
+                        else ->
+                            "Mandei continuar o Spotify, mas a sessão ainda não confirmou a reprodução."
+                    }
+                    Handler(Looper.getMainLooper()).post {
+                        result.success(mapOf(
+                            "ok" to confirmado,
+                            "mensagem" to mensagem,
+                            "estado" to agora
+                        ))
+                    }
+                }.start()
+                return
+            }
             val rotulo = when (acao) {
-                "pausar" -> "Pausei o Spotify."
-                "continuar" -> "Mandei continuar o Spotify."
-                "proxima" -> "Avancei para a próxima música."
-                "anterior" -> "Voltei para a música anterior."
-                else -> "Reiniciei a música do começo."
+                "proxima" -> "Mandei avançar para a próxima música."
+                "anterior" -> "Mandei voltar para a música anterior."
+                else -> "Mandei reiniciar a música do começo."
             }
             result.success(mapOf("ok" to true, "mensagem" to rotulo, "estado" to estadoMidia()))
         } catch (e: Exception) {

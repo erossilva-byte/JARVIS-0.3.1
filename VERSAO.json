@@ -12,7 +12,14 @@
     "GUIA-ACESSOS-ANDROID.md",
     "MODELOS-IA-LOCAL.md",
     "platforms/WINDOWS.md",
-    "release/RELEASE-1.21.5-PC.md"
+    "release/RELEASE-1.21.5-PC.md",
+    "docs/POLITICA-PRIVACIDADE.md",
+    "docs/MAPA-DE-DADOS.md",
+    "docs/PERMISSOES-ANDROID.md",
+    "docs/POLITICA-VERSIONAMENTO-RELEASE.md",
+    "docs/QA-APARELHO-FISICO.md",
+    "docs/ACESSIBILIDADE-2.4.0.md",
+    "SECURITY.md"
   ],
   "build": {
     "resultado": "pendente",

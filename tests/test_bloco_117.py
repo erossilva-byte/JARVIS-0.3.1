@@ -107,6 +107,8 @@ EXCLUIDOS = {
     "modo_visita": "fluxo de segurança com PIN e bloqueio; não abre por voz",
     "pareamento": "mostra um código na tela para o PC digitar; abrir por voz não ajuda e "
         "exporia o fluxo de pareamento a um comando falado",
+    "retorno_jarvis": "cena da volta do ULTRON para o JARVIS, aberta só pela própria "
+        "transição de persona com o texto de desativação; abrir por voz pularia a leitura",
     "tutorial": "tela de leitura: link de chave e pedido de permissão exigem ver o "
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
     "takeover": "a troca de persona em si; abre pelo comando de persona, não como "

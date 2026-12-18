@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/hotword_portugues.dart';
+import 'package:jarvis_nova/core/hotword_ultron.dart';
+import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/services/hotword_store.dart';
 import 'package:jarvis_nova/services/kws_bridge.dart';
 import 'package:jarvis_nova/services/kws_controller.dart';
@@ -144,6 +146,31 @@ void main() {
     expect(
         tester
             .widget<Checkbox>(find.byKey(const ValueKey('hotword-jarvis')))
+            .value,
+        isTrue);
+  });
+
+  testWidgets('no modo ULTRON mostra as frases do ULTRON', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gateway = FakeGateway();
+    final controller = KwsController(gateway: gateway);
+    await controller.refresh();
+    await tester.pumpWidget(MaterialApp(
+        home: KwsSettingsPage(
+            controller: controller,
+            persona: Persona.ultron,
+            hotwordStore: FakeStore(HotwordUltron.idsPadrao))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Palavras que acordam o ULTRON'), findsOneWidget);
+    expect(find.text('Ultron'), findsOneWidget);
+    expect(find.text('Ei Ultron'), findsOneWidget);
+    expect(
+        tester
+            .widget<Checkbox>(find.byKey(const ValueKey('hotword-ultron')))
             .value,
         isTrue);
   });

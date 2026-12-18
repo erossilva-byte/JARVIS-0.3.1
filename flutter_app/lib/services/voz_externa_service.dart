@@ -210,12 +210,14 @@ class VozExternaService {
   })  : _cliente = cliente ?? http.Client(),
         _segredos = segredos ?? PlatformSecretStore(),
         _loja = loja ?? PreferencesVozExterna(),
-        _canal = canal;
+        _canal = canal,
+        _chavesAmbiente = chavesAmbiente ?? chavesDoAmbiente;
 
   final http.Client _cliente;
   final SecretStore _segredos;
   final VozExternaStore _loja;
   final MethodChannel _canal;
+  final List<String> Function() _chavesAmbiente;
 
   Future<String?> lerChave() => _lerSegredo(chaveSegredoVozExterna);
 
@@ -228,6 +230,12 @@ class VozExternaService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Primeira chave disponível; nulo quando não há nenhuma.
+  Future<String?> lerChave() async {
+    final lista = await chaves();
+    return lista.isEmpty ? null : lista.first;
   }
 
   Future<void> gravarChave(String chave) =>
@@ -402,6 +410,13 @@ class VozExternaService {
     return ResultadoVozExterna(
         erro: 'Nenhuma chave de voz disponível para esta persona.',
         personaUsada: alvo);
+  }
+
+  /// Falha que a outra chave pode resolver: credencial, cota/limite ou rede.
+  bool _falhaDaChave(ResultadoVozExterna resultado) {
+    final status = resultado.status;
+    if (status == null) return true;
+    return status == 401 || status == 402 || status == 403 || status == 429;
   }
 
   /// Interrompe o MP3 da voz externa, se houver um tocando.

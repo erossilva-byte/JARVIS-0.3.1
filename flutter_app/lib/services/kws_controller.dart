@@ -248,6 +248,13 @@ class KwsController extends ChangeNotifier {
       detail: _error!,
       ok: false,
       error: _error!,
+      // A falha não pode zerar o que a tela já sabia: sem estes campos, um
+      // erro passageiro mostrava sensibilidade 75 e 0 frases, como se o ajuste
+      // do aparelho tivesse sumido.
+      comandoAtivo: _status.comandoAtivo,
+      sensibilidade: _status.sensibilidade,
+      limiar: _status.limiar,
+      hotword: _status.hotword,
     );
     _notify();
   }

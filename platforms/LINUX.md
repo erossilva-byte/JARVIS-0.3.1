@@ -33,7 +33,7 @@ continua publicado para quem prefere uma pasta a um único arquivo.
 |----------|-------|-------------|
 | `dlopen(): error loading libfuse.so.2` / "AppImages require FUSE to run" | arquivo **antigo**, baixado antes do runtime estático | baixe o AppImage de novo: o pacote atual não carrega `libfuse.so.2`. Para abrir o antigo: `tar.gz`, `sudo apt install libfuse2t64` (Ubuntu 24.04) / `libfuse2` (22.04 e anteriores), ou `APPIMAGE_EXTRACT_AND_RUN=1 ./JARVIS-Nova-1.111.0-x86_64.AppImage` |
 | `Cannot mount AppImage` / `mount failed: Operation not permitted` | sistema sem `fusermount3` ou container sem permissão de montagem | `APPIMAGE_EXTRACT_AND_RUN=1 ./JARVIS-Nova-1.111.0-x86_64.AppImage` |
-| `The SUID sandbox helper binary was found, but is not configured correctly` | distro com *unprivileged user namespaces* restrito (AppArmor no Ubuntu 24.04) | `JARVIS_SEM_SANDBOX=1 ./jarvis-nova` (o sandbox do Chromium fica desligado; use só se precisar) |
+| `The SUID sandbox helper binary was found, but is not configured correctly` | distro com *unprivileged user namespaces* restrito (AppArmor no Ubuntu 24.04) | o sandbox do Chromium é sempre obrigatório e não há variável para desligá-lo; use o `tar.gz` ou o pacote `deb`, que aplicam o runtime estático sem abrir mão do isolamento |
 | `libva error: …/iHD_drv_video.so init failed` e a janela não abre | aceleração de GPU com driver Intel antigo | já é o padrão: a GPU vem desligada no Linux; `JARVIS_GPU=1` religa |
 | `Permission denied` | o AppImage foi baixado sem permissão de execução | `chmod +x` no arquivo |
 

@@ -73,10 +73,14 @@ def problemas() -> list[str]:
     # 5. Nenhuma permissão proibida ou ampla.
     # A acessibilidade saiu desta lista no ajuste 095, mas só para o serviço
     # dedicado `JarvisAcessibilidade`; o executor de comandos continua sem ela.
-    for proibido in ("MANAGE_EXTERNAL_STORAGE", "SEND_SMS", "CALL_PHONE",
+    for proibido in ("MANAGE_EXTERNAL_STORAGE", "SEND_SMS",
                      "WRITE_SETTINGS"):
         if proibido in nativo or proibido in preparo:
             falhas.append(f"permissão proibida nesta etapa: {proibido}")
+    # CALL_PHONE entrou no F2 (2.3.0) para ligar de verdade, com confirmação,
+    # declarada pelos preparadores — nunca pelo executor de comandos.
+    if "CALL_PHONE" in nativo:
+        falhas.append("executor de comandos não declara CALL_PHONE")
     if "BIND_ACCESSIBILITY_SERVICE" in nativo:
         falhas.append("executor de comandos não pode pedir acessibilidade")
     if "BIND_ACCESSIBILITY_SERVICE" in preparo:

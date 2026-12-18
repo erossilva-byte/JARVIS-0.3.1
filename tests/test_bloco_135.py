@@ -151,7 +151,9 @@ principal = ler(RAIZ / "platforms" / "desktop" / "main.js")
 exigir("disableHardwareAcceleration" in principal,
        "PC no Linux ainda inicia a GPU")
 exigir("JARVIS_GPU" in principal, "sem opção de religar a aceleração")
-exigir("JARVIS_SEM_SANDBOX" in principal, "sem saída para distro sem sandbox")
+exigir("appendSwitch('no-sandbox')" not in principal and
+       "JARVIS_SEM_SANDBOX" not in principal,
+       "main.js ainda permite desligar o sandbox do Chromium (ADENDO C)")
 
 # 11. Home, central do aparelho e versão.
 exigir((LIB / "services" / "cartao_aparelho.dart").is_file(),

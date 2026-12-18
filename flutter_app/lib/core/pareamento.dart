@@ -180,6 +180,61 @@ class RegistroPareamento {
   }
 }
 
+/// Limite de força bruta no pareamento (ADENDO F).
+///
+/// A oferta já morre após 5 erros; isso protege uma oferta só. Um atacante
+/// poderia abrir outra oferta e tentar de novo. Aqui o mesmo IP que errar 10
+/// vezes em 10 minutos fica bloqueado por 15 minutos, mesmo com oferta nova.
+const limiteFalhasPareamento = 10;
+const janelaFalhasPareamento = Duration(minutes: 10);
+const bloqueioPareamento = Duration(minutes: 15);
+
+class ControleDeForcaBruta {
+  final Map<String, List<DateTime>> _falhas = <String, List<DateTime>>{};
+  final Map<String, DateTime> _bloqueados = <String, DateTime>{};
+
+  void _limpar(String ip, DateTime agora) {
+    final lista = _falhas[ip];
+    if (lista == null) return;
+    lista.removeWhere((t) => agora.difference(t) > janelaFalhasPareamento);
+    if (lista.isEmpty) _falhas.remove(ip);
+  }
+
+  /// O IP está bloqueado agora?
+  bool bloqueado(String ip, DateTime agora) {
+    final ate = _bloqueados[ip];
+    if (ate == null) return false;
+    if (!agora.isBefore(ate)) {
+      _bloqueados.remove(ip);
+      return false;
+    }
+    return true;
+  }
+
+  /// Segundos restantes de bloqueio (0 se liberado).
+  int segundosBloqueado(String ip, DateTime agora) {
+    final ate = _bloqueados[ip];
+    if (ate == null || !agora.isBefore(ate)) return 0;
+    return ate.difference(agora).inSeconds;
+  }
+
+  /// Registra uma prova errada; ao atingir o limite, bloqueia o IP.
+  void registrarFalha(String ip, DateTime agora) {
+    _limpar(ip, agora);
+    final lista = _falhas.putIfAbsent(ip, () => <DateTime>[]);
+    lista.add(agora);
+    if (lista.length >= limiteFalhasPareamento) {
+      _bloqueados[ip] = agora.add(bloqueioPareamento);
+      _falhas.remove(ip);
+    }
+  }
+
+  /// Prova certa zera as falhas recentes do IP.
+  void registrarSucesso(String ip) {
+    _falhas.remove(ip);
+  }
+}
+
 /// O endereço está na rede local (ou no próprio aparelho)?
 ///
 /// Fora daqui o canal não abre: pareamento é coisa de LAN, não de internet.

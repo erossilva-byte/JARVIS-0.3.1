@@ -1,0 +1,148 @@
+/// Palavras que acordam o ULTRON em português do Brasil.
+///
+/// O detector acústico é o mesmo do JARVIS (sherpa-onnx KWS, treinado em
+/// inglês). O conjunto do ULTRON existe separado: só é usado quando a persona
+/// ativa é o ULTRON, e “JARVIS” continua acordando o assistente no modo JARVIS.
+/// Os tokens precisam existir no `tokens.txt` do modelo, como no JARVIS.
+library;
+
+import 'hotword_portugues.dart';
+
+/// Conjunto de ativação do ULTRON, no mesmo padrão do JARVIS.
+class HotwordUltron {
+  const HotwordUltron._();
+
+  static const grupoNome = HotwordPortugues.grupoNome;
+  static const grupoTratamento = HotwordPortugues.grupoTratamento;
+  static const grupoApelido = HotwordPortugues.grupoApelido;
+
+  static const Map<String, String> grupos = HotwordPortugues.grupos;
+
+  /// Variantes que acordam o ULTRON. Mesma estrutura do JARVIS.
+  static const List<VarianteHotword> variantes = <VarianteHotword>[
+    // O vocabulário do modelo não tem “▁UL”: a palavra começa com o token de
+    // início “▁” seguido de “UL”. Sem isto a linha era descartada pelo motor
+    // (token inexistente) e “Ultron” nunca acordava o detector.
+    VarianteHotword(
+      id: 'ultron',
+      frase: 'Ultron',
+      tokens: '▁ UL T R O N',
+      dica: '“UL-tron”, com o U puxado',
+      grupo: HotwordPortugues.grupoNome,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'ultr',
+      frase: 'Ultr',
+      tokens: '▁ UL T R',
+      dica: '“UL-tr”, curto',
+      grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
+      id: 'ultro',
+      frase: 'Ultro',
+      tokens: '▁ UL T R O',
+      dica: '“UL-tro”, sem o N final',
+      grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
+      id: 'ultrom',
+      frase: 'Ultrom',
+      tokens: '▁ UL T R O M',
+      dica: '“UL-trom”, com M no fim',
+      grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
+      id: 'ei-ultron',
+      frase: 'Ei Ultron',
+      tokens: '▁E I ▁ UL T R O N',
+      dica: '“ei UL-tron”, as duas palavras seguidas',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'oi-ultron',
+      frase: 'Oi Ultron',
+      tokens: '▁O I ▁ UL T R O N',
+      dica: '“oi UL-tron”',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'alo-ultron',
+      frase: 'Alô Ultron',
+      tokens: '▁A LO ▁ UL T R O N',
+      dica: '“a-lô UL-tron”',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'ola-ultron',
+      frase: 'Olá Ultron',
+      tokens: '▁O LA ▁ UL T R O N',
+      dica: '“o-lá UL-tron”',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+  ];
+
+  static const int limite = HotwordPortugues.limite;
+
+  static VarianteHotword? porId(String id) {
+    for (final variante in variantes) {
+      if (variante.id == id) return variante;
+    }
+    return null;
+  }
+
+  static Set<String> get idsPadrao =>
+      {for (final variante in variantes) if (variante.padrao) variante.id};
+
+  static Set<String> seguras(Iterable<String> ids) {
+    final validos = <String>{};
+    for (final id in ids) {
+      if (porId(id) != null) validos.add(id);
+      if (validos.length >= limite) break;
+    }
+    return validos;
+  }
+
+  static List<VarianteHotword> ativas(Set<String> ids) =>
+      [for (final variante in variantes) if (ids.contains(variante.id)) variante];
+
+  static List<String> linhas(Set<String> ids) {
+    final vistas = <String>{};
+    final saida = <String>[];
+    for (final variante in ativas(ids)) {
+      if (vistas.add(variante.tokens)) saida.add(variante.tokens);
+    }
+    return saida;
+  }
+
+  static String letras(String tokens) => HotwordPortugues.letras(tokens);
+  static String semAcento(String texto) => HotwordPortugues.semAcento(texto);
+
+  /// Nome legível do que o detector devolveu.
+  ///
+  /// Antes isto delegava só para a tabela do JARVIS, então “▁ UL T R O N”
+  /// aparecia como “UL T R O N” em vez de “Ultron”. Agora a tabela do ULTRON
+  /// é conferida primeiro; frase do JARVIS continua sendo reconhecida.
+  static String nomeAmigavel(String ouvido) {
+    final bruto = ouvido.trim();
+    if (bruto.isEmpty) return '';
+    final chave = letras(
+        semAcento(bruto).replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''));
+    for (final variante in variantes) {
+      if (letras(variante.tokens) == chave) return variante.frase;
+    }
+    return HotwordPortugues.nomeAmigavel(ouvido);
+  }
+  static String resumo(Set<String> ids) {
+    final lista = ativas(ids).map((v) => v.frase).toList();
+    if (lista.isEmpty) return 'nenhuma frase ligada';
+    return lista.join(', ');
+  }
+}
+
+/// Alias para quem chama pelo nome do JARVIS (conjunto por modo).
+const hotwordPortuguesUltron = HotwordUltron;

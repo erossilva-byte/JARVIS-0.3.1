@@ -47,13 +47,14 @@ class _HermesPageState extends State<HermesPage> {
     final injetado = widget.responder;
     if (injetado != null) return injetado(mensagens);
     final provedor = ProviderService(secrets: PlatformSecretStore());
-    final escolhido = await provedor.firstConfiguredProvider();
-    if (escolhido == null) {
+    final configurados = await provedor.providersParaTentar();
+    if (configurados.isEmpty) {
       throw const ProviderException(
           'Nenhum provedor de IA está configurado. Cadastre uma chave em '
           'Provedores de IA — o plano continua valendo sem ela.');
     }
-    return provedor.complete(escolhido.id, mensagens);
+    final resposta = await provedor.completeComFallback(mensagens);
+    return resposta.text;
   }
 
   Future<void> _executar() async {

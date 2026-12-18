@@ -38,6 +38,33 @@ class _NucleoPageState extends State<NucleoPage> {
     unawaited(Future<void>.microtask(_carregar));
   }
 
+  /// Aplica a personalização na hora: grava e pede ao Android para redesenhar.
+  /// Sem a ponte nativa, a escolha fica para a próxima abertura e a tela avisa.
+  Future<void> _salvarHudConfig(ConfigHud nova) async {
+    final limpa = nova.normalizada();
+    setState(() => hudConfig = limpa);
+    final aplicou = await HudConfig.salvarEAplicar(limpa);
+    if (!mounted) return;
+    if (!aplicou && hudAtivo) {
+      setState(() => aviso =
+          'Personalização salva; a pílula vai usá-la quando o HUD abrir no Android.');
+    }
+  }
+
+  void _alternarBotaoHud(String chave) {
+    final atuais = hudConfig.botoesEfetivos.toSet();
+    if (atuais.contains(chave)) {
+      if (atuais.length <= 1) {
+        setState(() => aviso = 'Deixe pelo menos um botão ligado no HUD.');
+        return;
+      }
+      atuais.remove(chave);
+    } else {
+      atuais.add(chave);
+    }
+    unawaited(_salvarHudConfig(hudConfig.copyWith(botoes: atuais)));
+  }
+
   Future<void> _carregar() async {
     try {
       final estado = await NucleoControle.estado();
@@ -269,8 +296,12 @@ class _NucleoPageState extends State<NucleoPage> {
         appBar: AppBar(
           title: const Text('Núcleo flutuante', style: TextStyle(fontSize: 15)),
         ),
-        body: ListView(
+        // Coluna rolável em vez de lista preguiçosa: as opções do HUD deixaram
+        // a tela longa e todos os controles precisam existir na árvore.
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Eyebrow('NÚCLEO FLUTUANTE'),
             const SizedBox(height: 8),
@@ -522,6 +553,7 @@ class _NucleoPageState extends State<NucleoPage> {
               style: TextStyle(color: muted, fontSize: 11, height: 1.55),
             ),
           ],
+          ),
         ),
       );
 }

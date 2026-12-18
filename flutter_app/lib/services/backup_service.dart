@@ -411,6 +411,43 @@ class BackupService {
     }
   }
 
+  /// Apaga TODOS os dados do usuário neste aparelho (ADENDO D / LGPD).
+  ///
+  /// Limpa as preferências do app (memória, histórico, ajustes e persona),
+  /// as fichas de pessoas no armazenamento seguro, as chaves de IA do cofre e
+  /// os arquivos de backup gerados pelo app. Não toca em arquivos que a pessoa
+  /// exportou para fora do app nem no pareamento com o PC (que tem a própria
+  /// revogação em “Esquecer o PC”).
+  Future<int> apagarTudo() async {
+    var total = 0;
+    for (final chave in _prefs.getKeys().toList()) {
+      if (await _prefs.remove(chave)) total++;
+    }
+    await _pessoas.apagar(PessoasStore.chave);
+    total++;
+    for (final provedor in aiProviders.where((p) => !p.semChave)) {
+      final valor = await _cofre.read(provedor.id);
+      if (valor != null && valor.isNotEmpty) {
+        await _cofre.delete(provedor.id);
+        total++;
+      }
+    }
+    try {
+      if (await _pasta.exists()) {
+        await for (final entidade in _pasta.list()) {
+          final nome = entidade.path.split(Platform.pathSeparator).last;
+          if (entidade is File && nome.startsWith(prefixoDoArquivo)) {
+            await entidade.delete();
+            total++;
+          }
+        }
+      }
+    } on FileSystemException {
+      // Sem acesso à pasta, os dados já limpos acima continuam apagados.
+    }
+    return total;
+  }
+
   // ------------------------------------------------------------ restauração
 
   /// Restaura as seções conferidas e confere cada uma relendo o aparelho.

@@ -23,6 +23,7 @@ import 'services/localizacao_service.dart';
 import 'services/gestos_page.dart';
 import 'services/habilidades_page.dart';
 import 'services/historico_page.dart';
+import 'services/hud_service.dart';
 import 'services/kws_settings_page.dart';
 import 'services/memoria_page.dart';
 import 'services/palco_page.dart';
@@ -148,9 +149,21 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
 
   /// Mostra o aviso "JARVIS ATIVO" e confirma com o Android que a tela veio
   /// para a frente e o microfone está ativo.
+  /// Avisa o HUD nativo do estado falado, sem atrapalhar se ele não existir.
+  void _avisarHudVoz(String estado) {
+    unawaited(() async {
+      try {
+        await HudControle.informarVoz(estado);
+      } catch (_) {
+        // Fora do Android ou HUD desligado: nada a avisar.
+      }
+    }());
+  }
+
   void _marcarAtivo(String palavra) {
     if (!mounted) return;
     setState(() => ativo = true);
+    _avisarHudVoz('ouvindo');
     unawaited(() async {
       try {
         await AparelhoService().ativarEmSegundoPlano();
@@ -181,6 +194,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     ativoTimer?.cancel();
     if (!mounted || !ativo) return;
     setState(() => ativo = false);
+    _avisarHudVoz('');
   }
 
   /// Liga e desliga o mudo do microfone pela tela principal.

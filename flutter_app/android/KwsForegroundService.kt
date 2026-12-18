@@ -109,13 +109,28 @@ class KwsForegroundService : Service() {
             return valor.coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)
         }
 
+        /** Verdadeiro quando a persona ativa é o ULTRON. */
+        @JvmStatic fun ehUltron(context: Context): Boolean =
+            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_PERSONA, "jarvis") == "ultron"
+
         /**
          * Linhas tokenizadas das frases escolhidas na tela.
+         *
+         * A persona ativa escolhe a chave: o ULTRON tem a própria lista. Se a
+         * chave da persona ainda estiver vazia (aparelho que já usava o ULTRON
+         * antes desta correção), cai na do JARVIS para não perder a escuta.
          * Vazio significa “usar o conjunto empacotado no APK”.
          */
-        @JvmStatic fun linhasHotwordDe(context: Context): String =
-            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
-                .getString(CHAVE_HOTWORD_LINHAS, "") ?: ""
+        @JvmStatic fun linhasHotwordDe(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+            val ul = ehUltron(context)
+            val principal = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS
+            val reserva = if (ul) CHAVE_HOTWORD_LINHAS else CHAVE_HOTWORD_LINHAS_ULTRON
+            val texto = prefs.getString(principal, "") ?: ""
+            if (texto.isNotBlank()) return texto
+            return prefs.getString(reserva, "") ?: ""
+        }
 
         /** Modo em vigor: "ultron" ou "jarvis". */
         @JvmStatic fun modoAtual(context: Context): String =

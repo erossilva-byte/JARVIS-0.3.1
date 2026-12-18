@@ -51,7 +51,7 @@ exigir("VozDaFala.nenhuma" in plano and "aviso" in plano,
 for termo in ("limiteFalaNormal", "limiteFalaEconomico", "limiteFalaEssencial",
               "redeMovel", "bateriaBaixa", "modoEssencial"):
     exigir(termo in plano, f"economia sem {termo!r}")
-exigir("estado.externaPronta && !estado.economico" in plano,
+exigir("estado.externaPronta && (estado.forcarExterna || !estado.economico)" in plano,
        "a voz externa não é desligada na economia")
 
 estado = ler(CORE / "estado_voz.dart")

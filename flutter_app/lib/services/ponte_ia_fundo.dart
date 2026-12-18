@@ -166,14 +166,13 @@ class PonteIaFundo {
     } catch (_) {
       bloco = '';
     }
-    final resposta = await provedor.complete(
-      escolhido.id,
+    final resposta = await provedor.completeComFallback(
       mensagensPerguntaLivre(texto,
           personalidade: estilo.prompt,
           habilidades: bloco,
           // A mesma especialização da conversa vale na voz de fundo.
           especialidade: blocoDaEspecialidade(especialidadeDe(texto))),
     );
-    return respostaFalada(resposta);
+    return respostaFalada(resposta.text);
   }
 }

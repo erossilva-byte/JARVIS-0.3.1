@@ -17,6 +17,20 @@ const idVozPadrao = '82d13948027e4be69892dd3d0104e681';
 /// Serviço que usa ID de voz neste formato.
 const nomeServicoVoz = 'Fish Audio';
 
+/// Nomes das duas chaves que o build pode injetar por `--dart-define` (ou, no
+/// desktop/CI, pela variável de ambiente com o mesmo nome).
+///
+/// São duas para a cota do serviço não acabar de uma vez: quando uma falha
+/// (chave recusada, limite, conexão), a outra assume na mesma frase. O valor
+/// nunca é escrito no código nem em arquivo do repositório — ele só existe no
+/// binário compilado, vindo do secret/variável de quem compila.
+const nomeChaveVoz1 = 'FISHAUDIO_API_KEY_1';
+const nomeChaveVoz2 = 'FISHAUDIO_API_KEY_2';
+
+/// Terceira chave, reservada para ampliar a cota — e a chave extra que o
+/// build pode usar para a voz do ULTRON sem gastar a cota do JARVIS.
+const nomeChaveVoz3 = 'FISHAUDIO_API_KEY_3';
+
 /// Endereço de síntese do Fish Audio.
 const enderecoVozExterna = 'https://api.fish.audio/v1/tts';
 

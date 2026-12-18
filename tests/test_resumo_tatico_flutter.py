@@ -84,7 +84,8 @@ exigir("return resultado.vazio ? null : resultado;" in nucleo,
 # 3. Serviço usa o provedor já configurado e devolve o motivo quando falha.
 exigir("firstConfiguredProvider()" in servico,
        "serviço não usa o provedor configurado")
-exigir("_provedor.complete(" in servico,
+exigir("_provedor.completeComFallback(" in servico or
+       "_provedor.complete(" in servico,
        "serviço não chama o provedor")
 exigir("mensagensResumoTatico(" in servico,
        "serviço não monta o pedido do resumo")

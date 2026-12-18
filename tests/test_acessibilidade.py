@@ -91,10 +91,18 @@ exigir("limiteDeNos" in nativo and "120" in nativo,
        "leitura sem teto de nós")
 
 # 3. O que o serviço não faz.
-for proibido in ("ACTION_SET_TEXT", "performGlobalAction", "GLOBAL_ACTION",
+for proibido in ("ACTION_SET_TEXT", "GLOBAL_ACTION",
                  "digitar", "Runtime.getRuntime", "ProcessBuilder",
                  "GlobalScope", "adb ", "su "):
     exigir(proibido not in nativo, f"caminho proibido no serviço: {proibido}")
+# Desde o HUD (2.3.0), a ação global (Início/Voltar) existe só no serviço
+# dedicado, atrás de global(acao): nenhum outro arquivo Kotlin chama direto.
+exigir("fun global(acao: Int)" in nativo and "performGlobalAction" in nativo,
+       "serviço sem a ação global do HUD")
+for outro in sorted(ANDROID.glob("*.kt")):
+    if outro.name != "JarvisAcessibilidade.kt":
+        exigir("performGlobalAction" not in ler(outro),
+               f"ação global direta fora do serviço: {outro.name}")
 exigir('"campo de texto"' in nativo,
        "campo de texto não é rotulado sem o conteúdo digitado")
 exigir("no.isPassword" in nativo and "if (editavel) \"\"" in nativo,
@@ -191,7 +199,8 @@ for termo in ("ConversaDeTela", "PedirConfirmacao", "CancelarNaTela",
     exigir(termo in nucleo, f"decisor da conversa sem {termo}")
 exigir("por que" in nucleo and "_sim" in nucleo and "_nao" in nucleo,
        "confirmação falada sem sim/não")
-exigir("ConversaDeTela.decidir(texto, pendente: _telaPendente)" in conversa,
+exigir(re.search(r"ConversaDeTela\.decidir\(\s*texto,\s*pendente:\s*_telaPendente",
+                 conversa) is not None,
        "conversa não consulta o decisor de tela")
 exigir("_pedirConfirmacaoTela" in conversa and "_executarNaTela" in conversa,
        "conversa não pergunta antes de tocar")

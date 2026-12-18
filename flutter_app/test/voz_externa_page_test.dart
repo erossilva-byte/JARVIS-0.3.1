@@ -44,6 +44,21 @@ class _ServicoFalso extends VozExternaService {
     idGravado = id;
   }
 
+  String? idUltronGravado;
+
+  @override
+  Future<String?> idDaPersona(Persona persona) async =>
+      persona == Persona.ultron ? idVozPadraoUltron : idVozPadrao;
+
+  @override
+  Future<void> gravarIdDaPersona(Persona persona, String id) async {
+    if (persona == Persona.ultron) {
+      idUltronGravado = id;
+    } else {
+      idGravado = id;
+    }
+  }
+
   @override
   Future<void> definirAtiva(bool ativa) async {
     ativaAgora = ativa;

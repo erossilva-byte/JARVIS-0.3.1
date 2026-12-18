@@ -131,7 +131,7 @@ for trecho in [
     "libfuse.so.2",
     "libfuse2t64",
     "APPIMAGE_EXTRACT_AND_RUN=1",
-    "JARVIS_SEM_SANDBOX=1",
+    "sandbox do Chromium é sempre obrigatório",
     # O ponto do bloco: o pacote publicado não pede mais FUSE do sistema.
     "runtime estático",
     "fusermount3",

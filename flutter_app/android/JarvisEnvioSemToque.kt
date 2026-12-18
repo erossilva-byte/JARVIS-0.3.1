@@ -89,12 +89,18 @@ object JarvisEnvioSemToque {
      * Bloqueia no máximo [esperaMs]; quem chama já está fora da thread da
      * interface. `tentou = false` quando o envio assistido está desligado ou o
      * serviço não está autorizado — nesse caso nada foi procurado.
+     *
+     * `explicito = true` vale para o pedido direto "manda mensagem dizendo…":
+     * a pessoa já deu a ordem de enviar, então o Autopilot em "Perguntar" não
+     * segura o toque em Enviar. O toque em outros apps continua respeitando o
+     * Autopilot.
      */
     fun tentar(
         contexto: Context,
         pacote: String,
         texto: String,
         esperaMs: Long = 9000L,
+        explicito: Boolean = false,
     ): Resultado {
         if (!ativo(contexto)) return Resultado(false, false, "desligado")
         if (!JarvisAcessibilidade.servicoLigado()) {
