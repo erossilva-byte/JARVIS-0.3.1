@@ -8,7 +8,21 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
 
 ### O que entrou
 
-- Correções desta versão em preparação.
+- **Palavra de ativação do ULTRON**: as frases do ULTRON usavam o token
+  inexistente `▁UL` no modelo e o serviço Android sempre lia as frases do
+  JARVIS. Agora os tokens são válidos, o serviço escolhe a chave pela persona
+  gravada (`jarvis.hotword.linhas.ultron`) e a troca de persona grava as
+  linhas e religa o detector. A tela “Voz e palavra de ativação” mostra a
+  lista da persona ativa e traduz o nome ouvido (“Ultron”, “Ei Ultron”).
+- **Calibração honesta**: “Calibrar falando” não começa mais quando o detector
+  está indisponível ou não iniciou; mostra o motivo real em vez de mandar
+  subir a sensibilidade. A palavra pedida segue a persona (“Jarvis” ou
+  “Ultron”).
+- **Motor**: o teto de frases ficou igual em Dart e Java (16, era 12 no caminho
+  antigo) e, quando a seleção chega vazia ou sem linha válida, o motor devolve
+  o `keywords.txt` dos assets em vez de guardar a seleção anterior.
+- **Diagnóstico**: uma falha do detector não zera mais a sensibilidade, o limiar
+  e a contagem de frases na tela.
 
 ### Limites
 

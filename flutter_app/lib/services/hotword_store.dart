@@ -78,6 +78,24 @@ class HotwordStore implements PreferenciasHotword {
 
   @override
   Future<Set<String>> restaurarPadrao() => gravar(_padrao);
+
+  /// Garante que as linhas do conjunto atual existam no aparelho.
+  ///
+  /// O serviço Android lê as linhas direto das preferências, inclusive com o
+  /// app fechado. Sem esta gravação inicial, trocar para o ULTRON deixava a
+  /// chave dele vazia e o detector continuava com as frases do JARVIS.
+  Future<Set<String>> garantirGravado() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_chaveLinhas) == null) {
+        final ids = await carregar();
+        return await gravar(ids);
+      }
+    } catch (_) {
+      // Sem preferências, a tela ainda grava quando a pessoa mexer.
+    }
+    return carregar();
+  }
 }
 
 /// Loja do conjunto do ULTRON (mesmo padrão, chaves próprias).

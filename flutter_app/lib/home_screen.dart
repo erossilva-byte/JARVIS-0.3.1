@@ -226,8 +226,15 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     if (estado != AppLifecycleState.resumed) return;
+    final antes = PersonaAtual.atual;
     unawaited(PersonaAtual.recarregar().then((_) {
       if (mounted) setState(() {});
+      // O menu do núcleo troca a persona por fora do Flutter; as frases de
+      // ativação acompanham a persona (JARVIS ou ULTRON) sem esperar o app
+      // ser reaberto.
+      if (PersonaAtual.atual != antes) {
+        unawaited(jarvisKwsController.aplicarHotword());
+      }
     }));
   }
 
@@ -512,8 +519,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   /// A explicação da troca aparece só na primeira vez, como o dono decidiu;
   /// depois disso a gaveta troca sem perguntar e a volta é sempre imediata.
   Future<void> _abrirUltron() async {
+    final personaAntes = PersonaAtual.atual;
     if (PersonaAtual.atual == Persona.ultron) {
       final gravou = await PersonaAtual.definir(Persona.jarvis);
+      unawaited(jarvisKwsController.aplicarHotword());
       if (!mounted) return;
       setState(() {});
       // Transição falada nos dois sentidos: a volta ao JARVIS também fala.
@@ -586,6 +595,9 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     final gravou = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(builder: (_) => const AtivacaoUltronPage()));
     if (!mounted) return;
+    if (PersonaAtual.atual != personaAntes) {
+      unawaited(jarvisKwsController.aplicarHotword());
+    }
     setState(() {});
     if (gravou == false) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

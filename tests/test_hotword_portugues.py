@@ -191,8 +191,8 @@ exigir("private int gravarPalavrasChave(File dir)" in motor,
        "motor sem rotina de gravar as frases")
 exigir("lerVocabulario(new File(dir, \"tokens.txt\"))" in motor,
        "motor não confere os tokens contra o tokens.txt")
-exigir("if (validas.isEmpty()) return 0;" in motor,
-       "motor não preserva o keywords.txt dos assets quando não há linha válida")
+exigir("restaurarPalavrasChaveDosAssets(dir);" in motor,
+       "motor não devolve o keywords.txt dos assets quando não há linha válida")
 exigir("static String fraseLegivel(String linha)" in motor,
        "motor sem conversão dos tokens em nome legível")
 exigir("palavrasLegiveis" in motor.split("listener.onState(\"KWS local ativo")[1][:200],

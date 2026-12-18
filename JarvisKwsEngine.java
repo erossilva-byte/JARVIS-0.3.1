@@ -131,7 +131,7 @@ final class JarvisKwsEngine {
             for (String item : extras.split("[,;\\n/]+")) {
                 String palavra = item.trim().replaceAll("[^\\p{L}\\p{N} ]", "").replaceAll("\\s+", " ");
                 if (palavra.length() >= 3 && palavra.length() <= 40) lista.add(palavra);
-                if (lista.size() >= 12) break;
+                if (lista.size() >= LIMITE_FRASES) break;
             }
         }
         return String.join("/", lista);
@@ -369,9 +369,15 @@ final class JarvisKwsEngine {
      */
     private int gravarPalavrasChave(File dir) {
         palavrasLegiveis = keywords.replace('/', ',');
-        if (linhasHotword == null || linhasHotword.trim().isEmpty()) return 0;
+        if (linhasHotword == null || linhasHotword.trim().isEmpty()) {
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         Set<String> vocabulario = lerVocabulario(new File(dir, "tokens.txt"));
-        if (vocabulario.isEmpty()) return 0;
+        if (vocabulario.isEmpty()) {
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         List<String> validas = new ArrayList<>();
         for (String bruta : linhasHotword.split("\n")) {
             String linha = bruta.trim().replaceAll("\\s+", " ");
@@ -386,7 +392,12 @@ final class JarvisKwsEngine {
             if (completa) validas.add(linha);
             if (validas.size() >= LIMITE_FRASES) break;
         }
-        if (validas.isEmpty()) return 0;
+        if (validas.isEmpty()) {
+            // Nenhuma linha válida: devolve o conjunto de fábrica em vez de
+            // deixar o arquivo da seleção anterior valendo por engano.
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         File alvo = new File(dir, "keywords.txt");
         File temp = new File(dir, "keywords.txt.part");
         try (FileOutputStream out = new FileOutputStream(temp)) {
@@ -407,6 +418,29 @@ final class JarvisKwsEngine {
         }
         palavrasLegiveis = legivel.toString();
         return validas.size();
+    }
+
+    /**
+     * Devolve o keywords.txt dos assets para a pasta de trabalho.
+     *
+     * Roda quando a seleção chega vazia ou sem nenhuma linha válida. Antes o
+     * arquivo antigo (de uma seleção anterior) continuava em filesDir e o
+     * detector seguia com frases que a pessoa já tinha desligado.
+     */
+    private void restaurarPalavrasChaveDosAssets(File dir) {
+        File temp = new File(dir, "keywords.txt.part");
+        try (InputStream in = context.getAssets().open(MODEL_DIR + "/keywords.txt");
+             FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buffer = new byte[16 * 1024];
+            int lido;
+            while ((lido = in.read(buffer)) != -1) out.write(buffer, 0, lido);
+            out.getFD().sync();
+        } catch (Throwable e) {
+            temp.delete();
+            return;
+        }
+        File alvo = new File(dir, "keywords.txt");
+        if (!temp.renameTo(alvo)) temp.delete();
     }
 
     /** Junta os tokens de uma linha em letras comuns ("▁E I ▁JA R VI S" → "EI JARVIS"). */

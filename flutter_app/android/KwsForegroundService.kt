@@ -51,6 +51,8 @@ class KwsForegroundService : Service() {
         // porque com o app fechado não há Flutter para consultar.
         private const val PREFS_FLUTTER = "FlutterSharedPreferences"
         private const val CHAVE_HOTWORD_LINHAS = "flutter.jarvis.hotword.linhas"
+        private const val CHAVE_HOTWORD_LINHAS_ULTRON = "flutter.jarvis.hotword.linhas.ultron"
+        private const val CHAVE_PERSONA = "flutter.jarvis.persona.ativa"
 
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
@@ -98,13 +100,28 @@ class KwsForegroundService : Service() {
             return valor.coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)
         }
 
+        /** Verdadeiro quando a persona ativa é o ULTRON. */
+        @JvmStatic fun ehUltron(context: Context): Boolean =
+            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_PERSONA, "jarvis") == "ultron"
+
         /**
          * Linhas tokenizadas das frases escolhidas na tela.
+         *
+         * A persona ativa escolhe a chave: o ULTRON tem a própria lista. Se a
+         * chave da persona ainda estiver vazia (aparelho que já usava o ULTRON
+         * antes desta correção), cai na do JARVIS para não perder a escuta.
          * Vazio significa “usar o conjunto empacotado no APK”.
          */
-        @JvmStatic fun linhasHotwordDe(context: Context): String =
-            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
-                .getString(CHAVE_HOTWORD_LINHAS, "") ?: ""
+        @JvmStatic fun linhasHotwordDe(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+            val ul = ehUltron(context)
+            val principal = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS
+            val reserva = if (ul) CHAVE_HOTWORD_LINHAS else CHAVE_HOTWORD_LINHAS_ULTRON
+            val texto = prefs.getString(principal, "") ?: ""
+            if (texto.isNotBlank()) return texto
+            return prefs.getString(reserva, "") ?: ""
+        }
 
         /** Quantas frases o detector aceita agora (para o diagnóstico). */
         @JvmStatic fun quantasHotwordsDe(context: Context): Int =

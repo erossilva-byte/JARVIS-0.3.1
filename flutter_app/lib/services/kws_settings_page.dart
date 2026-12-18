@@ -4,16 +4,23 @@ import '../core/ativacao_sensibilidade.dart';
 import '../core/calibracao_ativacao.dart';
 import '../core/estado_voz.dart';
 import '../core/hotword_portugues.dart';
+import '../core/hotword_ultron.dart';
+import '../core/persona.dart';
 import 'hotword_store.dart';
 import 'kws_controller.dart';
+import 'persona_store.dart';
 import 'kws_bridge.dart';
 import 'voz_externa_page.dart';
 import 'voz_jarvis.dart';
 
 class KwsSettingsPage extends StatefulWidget {
-  const KwsSettingsPage({super.key, this.controller, this.hotwordStore});
+  const KwsSettingsPage(
+      {super.key, this.controller, this.hotwordStore, this.persona});
   final KwsController? controller;
   final PreferenciasHotword? hotwordStore;
+
+  /// Persona das frases; nulo segue a persona ativa do app.
+  final Persona? persona;
 
   @override
   State<KwsSettingsPage> createState() => _KwsSettingsPageState();
@@ -22,8 +29,9 @@ class KwsSettingsPage extends StatefulWidget {
 class _KwsSettingsPageState extends State<KwsSettingsPage> {
   late final KwsController controller;
   late final bool ownsController;
-  late final PreferenciasHotword hotwordStore;
-  Set<String> _hotword = HotwordPortugues.idsPadrao;
+  late PreferenciasHotword hotwordStore;
+  late Persona _persona;
+  Set<String> _hotword = <String>{};
   bool _hotwordCarregada = false;
   double? _sensibilidadeLocal;
 
@@ -40,16 +48,60 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
       _sensibilidadeLocal?.round() ??
       AtivacaoSensibilidade.comPasso(controller.sensibilidade);
 
+  bool get _ehUltron => _persona == Persona.ultron;
+
+  List<VarianteHotword> get _variantes =>
+      _ehUltron ? HotwordUltron.variantes : HotwordPortugues.variantes;
+
+  Map<String, String> get _grupos =>
+      _ehUltron ? HotwordUltron.grupos : HotwordPortugues.grupos;
+
+  Set<String> get _padrao =>
+      _ehUltron ? HotwordUltron.idsPadrao : HotwordPortugues.idsPadrao;
+
+  int get _limite => HotwordPortugues.limite;
+
+  String get _nomeAssistente => _ehUltron ? 'ULTRON' : 'JARVIS';
+
+  String get _fraseAtivacao => _ehUltron ? 'Ultron' : 'Jarvis';
+
+  Set<String> _seguras(Iterable<String> ids) =>
+      _ehUltron ? HotwordUltron.seguras(ids) : HotwordPortugues.seguras(ids);
+
+  String _resumo(Set<String> ids) =>
+      _ehUltron ? HotwordUltron.resumo(ids) : HotwordPortugues.resumo(ids);
+
   @override
   void initState() {
     super.initState();
     ownsController = widget.controller == null;
     controller = widget.controller ?? KwsController();
-    hotwordStore = widget.hotwordStore ?? HotwordStore();
+    _persona = widget.persona ?? PersonaAtual.atual;
+    hotwordStore = widget.hotwordStore ?? HotwordStore(persona: _persona);
+    _hotword = _padrao;
     controller.addListener(_refresh);
+    if (widget.persona == null) {
+      PersonaAtual.mudancas.addListener(_aoMudarPersona);
+    }
     if (ownsController) unawaited(controller.initialize());
     unawaited(_carregarHotword());
     unawaited(_lerVoz());
+  }
+
+  /// Troca a lista de frases quando a persona muda com a tela aberta.
+  void _aoMudarPersona() {
+    if (!mounted) return;
+    final nova = PersonaAtual.atual;
+    if (nova == _persona) return;
+    setState(() {
+      _persona = nova;
+      _hotword = _padrao;
+      _hotwordCarregada = false;
+    });
+    if (widget.hotwordStore == null) {
+      hotwordStore = HotwordStore(persona: _persona);
+    }
+    unawaited(_carregarHotword());
   }
 
   Future<void> _carregarHotword() async {
@@ -72,14 +124,14 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
     if (nova.isEmpty) {
       // Sem nenhuma frase o motor volta ao conjunto empacotado no APK; a tela
       // não finge que a escuta ficou muda.
-      _avisar('Deixe pelo menos uma frase ligada para o JARVIS continuar ouvindo.');
+      _avisar('Deixe pelo menos uma frase ligada para o $_nomeAssistente continuar ouvindo.');
       return;
     }
-    if (nova.length > HotwordPortugues.limite) {
-      _avisar('O detector aceita até ${HotwordPortugues.limite} frases ao mesmo tempo.');
+    if (nova.length > _limite) {
+      _avisar('O detector aceita até $_limite frases ao mesmo tempo.');
       return;
     }
-    setState(() => _hotword = HotwordPortugues.seguras(nova));
+    setState(() => _hotword = _seguras(nova));
     final gravadas = await hotwordStore.gravar(_hotword);
     if (!mounted) return;
     setState(() => _hotword = gravadas);
@@ -88,7 +140,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
     setState(() {});
     final status = controller.status;
     _avisar(status.hotword > 0
-        ? '${HotwordPortugues.resumo(gravadas)} · detector religado com ${status.hotword} frases.'
+        ? '${_resumo(gravadas)} · detector religado com ${status.hotword} frases.'
         : 'Frases gravadas. O detector as usa na próxima escuta.');
   }
 
@@ -106,6 +158,9 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
   void dispose() {
     _janelaCalibracao?.cancel();
     _calibracaoSub?.cancel();
+    if (widget.persona == null) {
+      PersonaAtual.mudancas.removeListener(_aoMudarPersona);
+    }
     controller.removeListener(_refresh);
     if (ownsController) controller.dispose();
     super.dispose();
@@ -139,10 +194,29 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
   /// sugere o valor — sem prometer acerto que o microfone não deu.
   Future<void> _iniciarCalibracao() async {
     if (_calibracao != null) return;
+    final antes = controller.status;
+    if (!antes.available || !antes.ok) {
+      // Sem detector funcionando, três tentativas falhariam e a tela ainda
+      // mandaria subir a sensibilidade — conselho errado para quem está sem
+      // permissão, sem plugin ou com falha de JNI.
+      final motivo = antes.error.isNotEmpty ? antes.error : antes.detail;
+      _avisar('O detector de palavra de ativação não está disponível: $motivo');
+      return;
+    }
     await _run(controller.start);
     if (!mounted) return;
+    if (!controller.status.listening) {
+      final motivo = controller.status.error.isNotEmpty
+          ? controller.status.error
+          : controller.status.detail;
+      _avisar('Não foi possível iniciar o detector para calibrar: $motivo');
+      return;
+    }
     setState(() {
-      _calibracao = CalibracaoAtivacao(sensibilidade: _sensibilidade);
+      _calibracao = CalibracaoAtivacao(
+        sensibilidade: _sensibilidade,
+        frase: _fraseAtivacao,
+      );
     });
     _escutarTentativa();
   }
@@ -222,7 +296,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
           const SizedBox(height: 6),
           if (calibracao == null) ...[
             Text(
-              'Três tentativas falando “Jarvis” do lugar de onde você costuma '
+              'Três tentativas falando “$_fraseAtivacao” do lugar de onde você costuma '
               'chamar. No fim, a sugestão aparece com o porquê — e nada é '
               'gravado sem você tocar em gravar.',
               style:
@@ -254,10 +328,10 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
               Row(children: [
                 const Icon(Icons.graphic_eq_rounded, size: 16),
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Text('Fale agora: “Jarvis”.',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                Expanded(
+                  child: Text('Fale agora: “$_fraseAtivacao”.',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 12)),
                 ),
                 TextButton(
                   key: const ValueKey('calibracao-cancelar'),
@@ -474,7 +548,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                   const SizedBox(height: 12),
                   Text(
                     'Última ativação recebida: '
-                    '${HotwordPortugues.nomeAmigavel(controller.lastWake!)}',
+                    '${_persona == Persona.ultron ? HotwordUltron.nomeAmigavel(controller.lastWake!) : HotwordPortugues.nomeAmigavel(controller.lastWake!)}',
                     style:
                         const TextStyle(color: Color(0xFF54D6A0), fontSize: 12),
                   ),
@@ -550,6 +624,12 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
             ativos: _hotword,
             busy: controller.busy,
             onChanged: _alternarHotword,
+            titulo: _ehUltron
+                ? 'Palavras que acordam o ULTRON'
+                : 'Palavras que acordam o JARVIS',
+            variantes: _variantes,
+            grupos: _grupos,
+            limite: _limite,
           ),
           const SizedBox(height: 20),
           const _InfoCard(
@@ -613,19 +693,27 @@ class _HotwordCard extends StatelessWidget {
     required this.ativos,
     required this.busy,
     required this.onChanged,
+    required this.titulo,
+    required this.variantes,
+    required this.grupos,
+    required this.limite,
   });
 
   final bool carregada;
   final Set<String> ativos;
   final bool busy;
   final void Function(VarianteHotword variante, bool ligada) onChanged;
+  final String titulo;
+  final List<VarianteHotword> variantes;
+  final Map<String, String> grupos;
+  final int limite;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final grupos = <String, List<VarianteHotword>>{};
-    for (final variante in HotwordPortugues.variantes) {
-      grupos.putIfAbsent(variante.grupo, () => []).add(variante);
+    final porGrupo = <String, List<VarianteHotword>>{};
+    for (final variante in variantes) {
+      porGrupo.putIfAbsent(variante.grupo, () => []).add(variante);
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -642,17 +730,17 @@ class _HotwordCard extends StatelessWidget {
               Icon(Icons.record_voice_over_rounded,
                   size: 20, color: colors.primary),
               const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Palavras que acordam o JARVIS',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(titulo,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             carregada
-                ? '${ativos.length} de ${HotwordPortugues.variantes.length} ligadas. '
-                    'O detector aceita até ${HotwordPortugues.limite} ao mesmo tempo.'
+                ? '${ativos.length} de ${variantes.length} ligadas. '
+                    'O detector aceita até $limite ao mesmo tempo.'
                 : 'Lendo as frases gravadas no aparelho…',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
           ),
@@ -667,10 +755,10 @@ class _HotwordCard extends StatelessWidget {
                 .bodySmall
                 ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
-          for (final entrada in grupos.entries) ...[
+          for (final entrada in porGrupo.entries) ...[
             const SizedBox(height: 10),
             Text(
-              HotwordPortugues.grupos[entrada.key] ?? entrada.key,
+              grupos[entrada.key] ?? entrada.key,
               style: TextStyle(
                 color: colors.primary,
                 fontSize: 11,

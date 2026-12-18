@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/hotword_portugues.dart';
+import 'package:jarvis_nova/core/hotword_ultron.dart';
 
 /// A tabela em português só vale se os tokens existirem no modelo que vai no
 /// APK. Aqui o tokens.txt real é lido e cada linha é conferida token a token:
@@ -122,5 +123,39 @@ void main() {
   test('resumo lista as frases ligadas', () {
     expect(HotwordPortugues.resumo({'jarvis'}), 'Jarvis');
     expect(HotwordPortugues.resumo(<String>{}), 'nenhuma frase ligada');
+  });
+
+  test('toda frase do ULTRON usa tokens que existem no modelo', () {
+    for (final variante in HotwordUltron.variantes) {
+      for (final token in variante.tokens.split(' ')) {
+        expect(vocabulario, contains(token),
+            reason: 'token $token da frase ${variante.frase} não existe no modelo');
+      }
+    }
+  });
+
+  test('os tokens do ULTRON reconstroem a frase escrita', () {
+    String semAcento(String texto) => texto
+        .toUpperCase()
+        .replaceAll(RegExp('[ÁÀÂÃÄ]'), 'A')
+        .replaceAll(RegExp('[ÉÈÊË]'), 'E')
+        .replaceAll(RegExp('[ÍÌÎÏ]'), 'I')
+        .replaceAll(RegExp('[ÓÒÔÕÖ]'), 'O')
+        .replaceAll(RegExp('[ÚÙÛÜ]'), 'U')
+        .replaceAll('Ç', 'C')
+        .replaceAll(RegExp(r'[^A-Z]'), '');
+    for (final variante in HotwordUltron.variantes) {
+      expect(HotwordUltron.letras(variante.tokens), semAcento(variante.frase),
+          reason: 'tokens de ${variante.frase} não formam a palavra');
+    }
+  });
+
+  test('nome amigável do ULTRON e das frases do JARVIS', () {
+    expect(HotwordUltron.nomeAmigavel('▁ UL T R O N'), 'Ultron');
+    expect(HotwordUltron.nomeAmigavel('Ultron'), 'Ultron');
+    expect(HotwordUltron.nomeAmigavel('▁E I ▁ UL T R O N'), 'Ei Ultron');
+    expect(HotwordUltron.nomeAmigavel('▁O LA ▁ UL T R O N'), 'Olá Ultron');
+    // Frase do JARVIS continua legível mesmo com a persona ULTRON ativa.
+    expect(HotwordUltron.nomeAmigavel('▁O LA ▁JA R VI S'), 'Olá Jarvis');
   });
 }

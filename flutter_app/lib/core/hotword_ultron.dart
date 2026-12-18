@@ -20,10 +20,13 @@ class HotwordUltron {
 
   /// Variantes que acordam o ULTRON. Mesma estrutura do JARVIS.
   static const List<VarianteHotword> variantes = <VarianteHotword>[
+    // O vocabulário do modelo não tem “▁UL”: a palavra começa com o token de
+    // início “▁” seguido de “UL”. Sem isto a linha era descartada pelo motor
+    // (token inexistente) e “Ultron” nunca acordava o detector.
     VarianteHotword(
       id: 'ultron',
       frase: 'Ultron',
-      tokens: '▁UL T R O N',
+      tokens: '▁ UL T R O N',
       dica: '“UL-tron”, com o U puxado',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -31,21 +34,21 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ultr',
       frase: 'Ultr',
-      tokens: '▁UL T R',
+      tokens: '▁ UL T R',
       dica: '“UL-tr”, curto',
       grupo: HotwordPortugues.grupoNome,
     ),
     VarianteHotword(
       id: 'ei-ultron',
       frase: 'Ei Ultron',
-      tokens: '▁E I ▁UL T R O N',
+      tokens: '▁E I ▁ UL T R O N',
       dica: '“ei UL-tron”, as duas palavras seguidas',
       grupo: HotwordPortugues.grupoTratamento,
     ),
     VarianteHotword(
       id: 'ola-ultron',
       frase: 'Olá Ultron',
-      tokens: '▁O LA ▁UL T R O N',
+      tokens: '▁O LA ▁ UL T R O N',
       dica: '“o-lá UL-tron”',
       grupo: HotwordPortugues.grupoTratamento,
     ),
@@ -86,7 +89,22 @@ class HotwordUltron {
 
   static String letras(String tokens) => HotwordPortugues.letras(tokens);
   static String semAcento(String texto) => HotwordPortugues.semAcento(texto);
-  static String nomeAmigavel(String ouvido) => HotwordPortugues.nomeAmigavel(ouvido);
+
+  /// Nome legível do que o detector devolveu.
+  ///
+  /// Antes isto delegava só para a tabela do JARVIS, então “▁ UL T R O N”
+  /// aparecia como “UL T R O N” em vez de “Ultron”. Agora a tabela do ULTRON
+  /// é conferida primeiro; frase do JARVIS continua sendo reconhecida.
+  static String nomeAmigavel(String ouvido) {
+    final bruto = ouvido.trim();
+    if (bruto.isEmpty) return '';
+    final chave = letras(
+        semAcento(bruto).replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''));
+    for (final variante in variantes) {
+      if (letras(variante.tokens) == chave) return variante.frase;
+    }
+    return HotwordPortugues.nomeAmigavel(ouvido);
+  }
   static String resumo(Set<String> ids) {
     final lista = ativas(ids).map((v) => v.frase).toList();
     if (lista.isEmpty) return 'nenhuma frase ligada';

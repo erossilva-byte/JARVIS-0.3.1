@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/paleta.dart';
 import '../core/persona.dart';
+import 'hotword_store.dart';
 
 /// Guarda a persona ativa e se a explicação da troca já foi mostrada.
 ///
@@ -73,6 +74,20 @@ class PersonaAtual {
     // piscar azul quando o ULTRON estava ativo.
     PaletaAtual.definirPorPersona(atual);
     mudancas.value = atual;
+    await _garantirHotword(atual);
+  }
+
+  /// Grava as frases de ativação da persona se ainda não houver linhas.
+  ///
+  /// O serviço Android escolhe as frases pela persona gravada; sem esta
+  /// gravação, trocar para o ULTRON deixava a chave dele vazia e ele não
+  /// acordava com “Ultron”.
+  static Future<void> _garantirHotword(Persona persona) async {
+    try {
+      await HotwordStore(persona: persona).garantirGravado();
+    } catch (_) {
+      // A tela grava de novo quando a pessoa mexer; falha aqui não troca a persona.
+    }
   }
 
   /// Troca a persona na sessão e grava no aparelho.
@@ -86,6 +101,7 @@ class PersonaAtual {
     // Tema e persona são a mesma escolha: a troca vale na mesma hora.
     PaletaAtual.definirPorPersona(persona);
     mudancas.value = persona;
+    await _garantirHotword(persona);
     try {
       return await (await PersonaStore.abrir()).salvar(persona);
     } catch (_) {
@@ -110,6 +126,7 @@ class PersonaAtual {
     _carregada = true;
     PaletaAtual.definirPorPersona(atual);
     mudancas.value = atual;
+    await _garantirHotword(atual);
   }
 
   static void reiniciarParaTeste() {

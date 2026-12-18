@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/hotword_portugues.dart';
+import 'package:jarvis_nova/core/hotword_ultron.dart';
 import 'package:jarvis_nova/services/hotword_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,5 +45,18 @@ void main() {
     await store.gravar({'ei-jarvis', 'ola-jarvis'});
     expect(await store.restaurarPadrao(), HotwordPortugues.idsPadrao);
     expect(await store.carregar(), HotwordPortugues.idsPadrao);
+  });
+
+  test('garantirGravado cria as linhas do ULTRON sem sobrescrever escolha',
+      () async {
+    final store = HotwordStoreUltron();
+    expect(await store.garantirGravado(), HotwordUltron.idsPadrao);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(chaveHotwordLinhasUltron), contains('▁ UL T R O N'));
+
+    await store.gravar({'ultron', 'ola-ultron'});
+    expect(await store.garantirGravado(), {'ultron', 'ola-ultron'});
+    expect(prefs.getString(chaveHotwordLinhasUltron),
+        '▁ UL T R O N\n▁O LA ▁ UL T R O N');
   });
 }
