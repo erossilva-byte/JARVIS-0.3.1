@@ -26,10 +26,10 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
 
 ### Limites
 
-- **Compilação Android real**: nenhum APK 2.3.2 foi compilado nem publicado até
-  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
-  foi testado em aparelho físico; o que existe é análise, testes e contratos
-  rodando em máquina de desenvolvimento.
+- **Compilação Android real**: APK 2.3.2 compilado e assinado pela esteira da
+  tag v2.3.2 e publicado no Release `android-v2.3.2` (SHA-256
+  `4014850684a37c89f5db7eae661eb7ae6c3cb96c6264e496889543a68d75f8fa`). Nada desta versão foi testado em aparelho físico; o que
+  existe é análise, testes e contratos rodando em máquina de desenvolvimento.
 - A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
   previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
 

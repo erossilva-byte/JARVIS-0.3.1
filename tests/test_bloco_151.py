@@ -71,10 +71,17 @@ exigir("versaoApp = '2.3.2'" in ler(LIB / "services" / "backup_service.dart"),
 
 # 2. Honestidade do registro de build.
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "VERSAO.json afirma build publicado sem a esteira")
-exigir("sha256" not in build and "bytes" not in build,
-       "build pendente não pode carregar sha256/bytes de um APK que não existe")
+exigir(build.get("resultado") == "success",
+       "VERSAO.json não registra o APK 2.3.2 publicado")
+exigir(build.get("apk") == "jarvis-nova-2.3.2-arm64.apk",
+       "build sem o APK 2.3.2 publicado")
+exigir(build.get("bytes") == 120682788,
+       "build sem os bytes do APK 2.3.2")
+exigir(build.get("sha256") ==
+       "4014850684a37c89f5db7eae661eb7ae6c3cb96c6264e496889543a68d75f8fa",
+       "build sem o SHA-256 do APK 2.3.2")
+exigir(build.get("release") == "android-v2.3.2",
+       "build sem o Release android-v2.3.2")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("não compilado", "nem publicado", "aparelho físico"):
     exigir(termo in texto_versao,

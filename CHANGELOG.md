@@ -21,8 +21,8 @@
 
 ### Limites
 
-- Nenhum APK 2.3.2 foi compilado nem publicado até agora; a esteira só roda com
-  a tag autorizada pelo dono. Nada foi testado em aparelho físico.
+- APK 2.3.2 compilado e publicado no Release `android-v2.3.2`
+  (SHA-256 `4014850684a37c89f5db7eae661eb7ae6c3cb96c6264e496889543a68d75f8fa`); nada foi testado em aparelho físico.
 
 ## 2.3.1 — duas chaves Fish Audio na voz externa
 
