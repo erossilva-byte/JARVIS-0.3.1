@@ -50,10 +50,12 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
 
 ### Limites
 
-- **Compilação Android real**: nenhum APK 2.4.0 foi compilado nem publicado até
-  agora — a esteira só roda com a tag autorizada pelo dono. Nada foi testado em
-  aparelho físico; o que existe é análise, testes e contratos em máquina de
-  desenvolvimento.
+- **Compilação Android real**: APK 2.4.0 compilado e assinado pela esteira da
+  tag `v2.4.0` e publicado no Release `android-v2.4.0`
+  (`jarvis-nova-2.4.0-arm64.apk`, 120.764.780 bytes, SHA-256
+  `0ba88e59f2c33e82e482b586911dacd70dcc07fa87a62b5eb2209a3697e12d3a`). Nada
+  foi testado em aparelho físico; o que existe é análise, testes e contratos
+  em máquina de desenvolvimento.
 - A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
   previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
 - `npm audit` e `integration_test` em aparelho não rodaram neste ambiente.

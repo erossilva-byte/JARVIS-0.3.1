@@ -72,10 +72,17 @@ exigir("versaoApp = '2.4.0'" in backup and "versionCode = 240000" in backup,
        "backup_service.dart fora da 2.4.0/240000")
 
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "build da 2.4.0 deveria estar pendente sem a esteira")
-exigir("sha256" not in build and "bytes" not in build,
-       "build pendente não pode carregar sha256/bytes de um APK que não existe")
+exigir(build.get("resultado") == "success",
+       "build da 2.4.0 não registra o APK publicado")
+exigir(build.get("apk") == "jarvis-nova-2.4.0-arm64.apk",
+       "build sem o APK 2.4.0 publicado")
+exigir(build.get("bytes") == 120764780,
+       "build sem os bytes do APK 2.4.0")
+exigir(build.get("sha256") ==
+       "0ba88e59f2c33e82e482b586911dacd70dcc07fa87a62b5eb2209a3697e12d3a",
+       "build sem o SHA-256 do APK 2.4.0")
+exigir(build.get("release") == "android-v2.4.0",
+       "build sem o Release android-v2.4.0")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("palavra de ativação", "não compilado", "nem publicado",
               "aparelho físico"):
