@@ -2,7 +2,7 @@
 
 O que este teste prende:
 
-1. versão 2.3.0 com versionCode 230000 em VERSAO.json, pubspec, package.json e
+1. versão 2.3.0 com versionCode 230001 em VERSAO.json, pubspec, package.json e
    app.js — funcionalidade nova anda o segundo número;
 2. o núcleo do backup: formato próprio, quatro seções, SHA-256 por seção e do
    conjunto, recusa de arquivo de versão futura e seção sem conferência;
@@ -40,29 +40,29 @@ def exigir(condicao: bool, mensagem: str) -> None:
 
 # 1. Versão vigente no esquema MAIOR.MÉDIO.CORREÇÃO.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "2.3.0", "VERSAO.json sem a versão 2.3.0")
-exigir(versao.get("versao") == "2.3.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 230000,
-       "versionCode diferente de 230000 (230000 = 23×10000)")
+exigir(versao.get("version") == "2.3.1", "VERSAO.json sem a versão 2.3.0")
+exigir(versao.get("versao") == "2.3.1", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 230001,
+       "versionCode diferente de 230001 (230001 = 2.3.1)")
 exigir(versao["versionCode"] > 210000,
        "versionCode menor que o anterior: o Android recusaria a instalação")
 exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
 
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir(re.search(r"^version: *2\.3\.0\+230000", pubspec, re.M),
-       "pubspec.yaml fora da 2.3.0+230000")
+exigir(re.search(r"^version: *2\.3\.1\+230001", pubspec, re.M),
+       "pubspec.yaml fora da 2.3.1+230001")
 exigir("cryptography:" in pubspec,
        "pubspec sem a dependência de cifra (cryptography)")
 
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "2.3.0", "package.json fora da 2.3.0")
+exigir(pacote.get("version") == "2.3.1", "package.json fora da 2.3.0")
 
 app = ler(RAIZ / "app.js")
-exigir("const VERSAO_APP = '2.3.0'" in app, "app.js com VERSAO_APP antigo")
+exigir("const VERSAO_APP = '2.3.1'" in app, "app.js com VERSAO_APP antigo")
 
 bloqueio = json.loads(ler(RAIZ / "package-lock.json"))
-exigir(bloqueio.get("version") == "2.3.0", "package-lock.json fora da 2.3.0")
+exigir(bloqueio.get("version") == "2.3.1", "package-lock.json fora da 2.3.0")
 
 # 2. Núcleo do backup.
 nucleo = ler(LIB / "core" / "backup.dart")
@@ -116,7 +116,7 @@ exigir("digestSha256(relido) != esperado" in servico,
        "restauração não relê a seção nem compara o digest depois de escrever")
 exigir("while (await destino.exists())" in servico,
        "a cópia pode sobrescrever o arquivo original")
-exigir("versaoApp = '2.3.0'" in servico and "versionCode = 230000" in servico,
+exigir("versaoApp = '2.3.1'" in servico and "versionCode = 230001" in servico,
        "serviço grava versão antiga no arquivo")
 
 # 5. Tela.
@@ -173,13 +173,13 @@ exigir("\n## 2.2.0 " in changelog,
 for termo in ("backup", "restaura", "aes-256-gcm", "pbkdf2"):
     exigir(termo in changelog.lower(), f"CHANGELOG sem {termo!r} na 2.2.0")
 leia = ler(RAIZ / "LEIA-ME.md")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 2.3.0"),
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 2.3.1"),
        "LEIA-ME com título fora da versão vigente")
-exigir(re.search(r"versionCode 230000", leia), "LEIA-ME não explica o versionCode")
+exigir(re.search(r"versionCode 230001", leia), "LEIA-ME não explica o versionCode")
 exigir("backup" in leia.lower(), "LEIA-ME não fala do backup")
 exigir("backup" in versao.get("status", "").lower(),
        "VERSAO.json sem o backup no status")
 exigir("tests/test_bloco_143.py" in pacote["scripts"]["test:all"],
        "package.json não roda tests/test_bloco_143.py no test:all")
 
-print("ok — bloco 143: backup e restauração completos na 2.3.0 (230000)")
+print("ok — bloco 143: backup e restauração completos na 2.3.0 (230001)")

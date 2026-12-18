@@ -173,21 +173,28 @@ def bloco_com(texto: str, chave: str) -> str:
 
 aparelho = ler(LIB / "core" / "aparelho.dart")
 mensagens_kt = ler(ANDROID / "JarvisMensagens.kt")
-pares = [
-    ("ligação",
-     bloco_com(aparelho, r"RegExp(r'\b(liga|"),
-     bloco_com(mensagens_kt, "VERBO_LIGACAO")),
-    ("mensagem",
-     bloco_com(aparelho, r"\b(manda|mandar|mande"),
-     bloco_com(mensagens_kt, "VERBO_MENSAGEM")),
-]
-for nome, linha_dart, linha_kt in pares:
-    exigir(bool(linha_dart) and bool(linha_kt),
-           f"{nome}: não achei a lista de verbos nos dois lados")
-    if linha_dart and linha_kt:
-        exigir(verbos_da_linha(linha_dart) == verbos_da_linha(linha_kt),
-               f"{nome}: verbos divergem — Dart {sorted(verbos_da_linha(linha_dart))} "
-               f"× Kotlin {sorted(verbos_da_linha(linha_kt))}")
+def verbos_de_ligacao_dart(texto: str) -> set[str]:
+    m = re.search(r"verbosDeLigacao\s*=\s*\n?\s*'([^']+)'", texto)
+    return {v for v in (m.group(1).split("|") if m else []) if v.isalpha()}
+
+
+linha_kt_lig = bloco_com(mensagens_kt, "VERBO_LIGACAO")
+dart_lig = verbos_de_ligacao_dart(aparelho)
+exigir(bool(dart_lig) and bool(linha_kt_lig),
+       "ligação: não achei a lista de verbos nos dois lados")
+if dart_lig and linha_kt_lig:
+    exigir(dart_lig == verbos_da_linha(linha_kt_lig),
+           f"ligação: verbos divergem — Dart {sorted(dart_lig)} "
+           f"× Kotlin {sorted(verbos_da_linha(linha_kt_lig))}")
+
+linha_dart_msg = bloco_com(aparelho, r"\b(manda|mandar|mande")
+linha_kt_msg = bloco_com(mensagens_kt, "VERBO_MENSAGEM")
+exigir(bool(linha_dart_msg) and bool(linha_kt_msg),
+       "mensagem: não achei a lista de verbos nos dois lados")
+if linha_dart_msg and linha_kt_msg:
+    exigir(verbos_da_linha(linha_dart_msg) == verbos_da_linha(linha_kt_msg),
+           f"mensagem: verbos divergem — Dart {sorted(verbos_da_linha(linha_dart_msg))} "
+           f"× Kotlin {sorted(verbos_da_linha(linha_kt_msg))}")
 
 # 5. Todo pedido novo precisa entrar na tabela.
 classificados = {arquivo for _, arquivo, _, _, _ in
@@ -205,8 +212,8 @@ pacote = ler(RAIZ / "package.json")
 nucleo = ler(RAIZ / "tests" / "test_dart_core.py")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_122-paridade-das-acoes.md")
-exigir("version: 2.3.0+230000" in pubspec,
-       "pubspec.yaml não está em 2.3.0+230000")
+exigir("version: 2.3.1+230001" in pubspec,
+       "pubspec.yaml não está em 2.3.1+230001")
 exigir("## 1.99.0" in changelog, "CHANGELOG.md não tem o bloco 1.99.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 122")
 exigir("test_bloco_122.py" in pacote, "package.json não roda o contrato 122")

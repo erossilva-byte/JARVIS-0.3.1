@@ -1,4 +1,27 @@
-# J.A.R.V.I.S. Nova 2.3.0
+# J.A.R.V.I.S. Nova 2.3.1
+
+## 2.3.1 — duas chaves Fish Audio na voz externa
+
+**Versão 2.3.1**, `versionCode 230001` — maior que o 230000 da 2.3.0, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`), nada de dado perdido.
+
+### O que entrou
+
+- **Rodízio e failover de chaves**: a voz externa passa a usar duas chaves do
+  Fish Audio (`FISHAUDIO_API_KEY_1` e `FISHAUDIO_API_KEY_2`), sem credencial no
+  repositório. A chave que começa cada resposta alterna; em 401/402/403/429 ou
+  falha de conexão o app tenta a outra antes de desistir; o 422 continua sem
+  gastar a segunda chave. Sem chave no build, vale a do cofre do aparelho.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 2.3.1 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; o que existe é análise, testes e contratos
+  rodando em máquina de desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
 
 ## 2.3.0 — modo ULTRON, voz externa confiável e frases offline
 

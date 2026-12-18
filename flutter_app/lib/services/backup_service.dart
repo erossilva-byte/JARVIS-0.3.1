@@ -125,8 +125,8 @@ class BackupService {
     required Directory pasta,
     CofreDeBackup? cifra,
     DateTime Function()? agora,
-    this.versaoApp = '2.3.0',
-    this.versionCode = 230000,
+    this.versaoApp = '2.3.1',
+    this.versionCode = 230001,
   })  : _prefs = prefs,
         _pessoas = pessoas,
         _cofre = cofre,
@@ -149,8 +149,8 @@ class BackupService {
 
   /// Abre o serviço com os armazenamentos reais do aparelho.
   static Future<BackupService> abrir({
-    String versaoApp = '2.3.0',
-    int versionCode = 230000,
+    String versaoApp = '2.3.1',
+    int versionCode = 230001,
     CofreDeBackup? cifra,
   }) async {
     final documentos = await getApplicationDocumentsDirectory();

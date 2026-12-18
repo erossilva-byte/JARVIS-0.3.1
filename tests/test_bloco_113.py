@@ -76,9 +76,14 @@ exigir("PADRAO = \"grave\"" in timbre_kt and "timbrePadrao = 'grave'" in timbre_
        "perfil padrão diferente entre Dart e Kotlin")
 
 # 2. Tarefas na conversa.
-for termo in ("class TarefasDaVoz", "interpretarSpotify", "interpretarMensagem",
-              "interpretarLigacao", "NucleoControle", "pedidoNucleo"):
+for termo in ("class TarefasDaVoz", "InterpretadorUnico", "IntencaoDeMidia",
+              "IntencaoDeMensagem", "IntencaoDeLigacao", "NucleoControle",
+              "pedidoNucleo"):
     exigir(termo in tarefas, f"tarefas_da_voz.dart sem {termo}")
+intencao = ler(LIB / "core" / "intencao.dart")
+for termo in ("interpretarSpotify", "interpretarMidia", "interpretarMensagem",
+              "interpretarLigacao"):
+    exigir(termo in intencao, f"intencao.dart sem {termo}")
 exigir("tocar|toca|toque|clicar|clica|clique" in tarefas and "tela" in tarefas,
        "tarefas_da_voz.dart não preserva a prioridade da automação de tela")
 exigir("_tarefas.executar(texto)" in conversa,
@@ -124,8 +129,8 @@ exigir("respostaVisita(" in visita and "ajustesVisita" in visita,
        "modo de visita deixou de usar as regras puras")
 
 # 6. Versão, documentação e suíte.
-exigir("version: 2.3.0+230000" in pubspec,
-       "pubspec sem a versão 2.3.0+230000")
+exigir("version: 2.3.1+230001" in pubspec,
+       "pubspec sem a versão 2.3.1+230001")
 exigir("## 1.90.0" in changelog, "CHANGELOG sem o bloco 1.90.0")
 for termo in ("voz mais veloz", "núcleo", "mudo", "modo de visita"):
     exigir(termo.lower() in changelog.lower(),

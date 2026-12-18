@@ -1,3 +1,20 @@
+## 2.3.1 — duas chaves Fish Audio na voz externa
+
+### O que mudou
+
+- **Rodízio e failover de chaves**: a voz externa passa a usar duas chaves do
+  Fish Audio (`FISHAUDIO_API_KEY_1` e `FISHAUDIO_API_KEY_2`, passadas por
+  `--dart-define`; no desktop/CI valem as do ambiente, sem credencial no
+  repositório). A chave que começa cada resposta alterna para poupar cota; em
+  401/402/403/429 ou falha de conexão o app tenta a outra antes de desistir; o
+  422 continua sem gastar a segunda chave, porque o problema é o pedido.
+- Sem chave no build, vale a chave guardada no cofre do aparelho, como antes.
+
+### Limites
+
+- Nenhum APK 2.3.1 foi compilado ou publicado até agora; a esteira só roda com
+  a tag autorizada pelo dono. Nada foi testado em aparelho físico.
+
 ## 2.3.0 — modo ULTRON, voz externa confiável e frases offline
 
 ### O que mudou

@@ -2,7 +2,7 @@
 
 O que este contrato prende, sem aparelho:
 
-1. o APK do Flutter continua sem declarar CALL_PHONE (regra do bloco 117);
+1. o APK declara CALL_PHONE (F2, 2.3.0) e continua sem SEND_SMS;
 2. o canal `ligar` do app confere se a permissão está declarada antes de pedi-la;
 3. sem a permissão declarada, abre o discador com o número pronto em vez de
    responder "permissão negada";
@@ -34,10 +34,11 @@ aparelho = ler(ANDROID / "JarvisAparelho.kt")
 manifesto = ler(TOOL / "prepare_android_sistema.py") + ler(TOOL / "prepare_android_kws.py")
 pacote = json.loads(ler(RAIZ / "package.json"))
 
-# 1. A permissão de telefone continua fora do APK, de propósito.
-for proibida in ("CALL_PHONE", "SEND_SMS"):
-    exigir(f"android.permission.{proibida}" not in manifesto,
-           f"{proibida} voltou ao manifesto gerado pelo app")
+# 1. CALL_PHONE entrou no F2 (2.3.0) para ligar de verdade; SEND_SMS fica fora.
+exigir("android.permission.CALL_PHONE" in manifesto,
+       "CALL_PHONE saiu do manifesto gerado pelo app")
+exigir("android.permission.SEND_SMS" not in manifesto,
+       "SEND_SMS voltou ao manifesto gerado pelo app")
 
 # 2. O caminho da ligação no app pergunta antes se a permissão existe.
 exigir("private fun permissaoDeclarada(permissao: String): Boolean" in aparelho,
