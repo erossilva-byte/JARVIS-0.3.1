@@ -22,6 +22,12 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
   de privacidade + mapa de dados e botão “Apagar todos os dados”, testes de
   comportamento, pareamento com limite de força bruta + auditoria local,
   `SECURITY.md` e política de release. Detalhes em `CHANGELOG.md`.
+- **Bloco 155 (quarentena de provedores)**: falha por cota, chave recusada,
+  servidor ou rede coloca o provedor em pausa temporária (10, 30, 3 e 1 minuto;
+  45 s no Zero-Key). A ordem de tentativa prefere os saudáveis, e a resposta em
+  segundo plano, o resumo tático, o Hermes e o streaming passam para o próximo
+  configurado na mesma pergunta. A tela de Provedores mostra a pausa e o motivo;
+  trocar a chave ou acertar uma chamada limpa a pausa.
 
 ### Limites
 
@@ -32,6 +38,8 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
   testes e contratos rodando em máquina de desenvolvimento.
 - A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
   previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
+- A pausa da quarentena de provedores vive na memória do serviço: reiniciar o
+  app limpa a pausa, e a próxima falha volta a colocar o provedor em pausa.
 
 ## 2.3.2 — correções
 

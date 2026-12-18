@@ -45,6 +45,17 @@ instalação por cima continua aceita pelo Android. Mesmo pacote
 - **ADENDO G — governança e acessibilidade**: `SECURITY.md`,
   `docs/POLITICA-VERSIONAMENTO-RELEASE.md` e
   `docs/ACESSIBILIDADE-2.4.0.md`; `LICENSE` segue pendente de definição.
+- **Bloco 155 — quarentena de provedores**: quando um provedor falha por cota
+  (429), chave recusada (401/403), servidor (5xx) ou rede, ele fica em pausa
+  temporária (10 min, 30 min, 3 min e 1 min; 45 s no Zero-Key). A ordem de
+  tentativa passa a preferir os provedores saudáveis, e a resposta em segundo
+  plano, o resumo tático, o Hermes e o streaming passam para o próximo
+  configurado na mesma pergunta. Se todos falharem, a mensagem traz o motivo
+  de cada um. A pausa zera em sucesso ou ao trocar/remover a chave e vive por
+  instância do serviço (reiniciar o app limpa a pausa). Regra pura em
+  `flutter_app/lib/core/roteador_provedores.dart`, testes em
+  `flutter_app/test/quarentena_provedores_test.dart` e contrato em
+  `tests/test_bloco_155.py`.
 - **Mantido da 2.3.2**: calibração honesta sem detector e teto de 16 frases
   igual no Dart e no Kotlin, com a palavra de ativação seguindo a persona.
 

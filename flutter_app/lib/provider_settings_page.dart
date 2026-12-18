@@ -276,7 +276,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
           const Eyebrow('PRIORIDADE DE ROTEAMENTO'),
           const SizedBox(height: 7),
           Text(
-              'Groq é o provedor principal. Os demais ficam disponíveis como alternativas configuradas individualmente. O Zero-Key fica por último: só responde quando nenhum provedor com chave está disponível.',
+              'Groq é o provedor principal. Os demais ficam disponíveis como alternativas configuradas individualmente. Se um provedor falhar por cota, servidor ou rede, ele fica em pausa temporária e a pergunta passa para o próximo configurado. O Zero-Key fica por último: só responde quando nenhum provedor com chave está disponível.',
               style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
           const SizedBox(height: 14),
           for (final provider in aiProviders) ...[
@@ -316,6 +316,17 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
                           '${modelos[provider.id] == null ? ' (padrão do app)' : ' (escolhido)'}',
                           key: ValueKey('modelo-atual-${provider.id}'),
                           style: TextStyle(fontSize: 9, color: muted)),
+                      if (service.quarentena.emQuarentena(provider.id))
+                        Text(
+                          'Em pausa por ${service.quarentena.motivo(provider.id)} · '
+                          'volta a ser tentado em '
+                          '${(service.quarentena.restante(provider.id).inSeconds / 60).ceil()} min',
+                          key: ValueKey('quarentena-${provider.id}'),
+                          style: const TextStyle(
+                              fontSize: 9,
+                              color: Color(0xFFFFC66D),
+                              height: 1.4),
+                        ),
                       if (configured[provider.id] == true &&
                           !provider.semChave)
                         Text(
