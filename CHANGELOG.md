@@ -1,3 +1,14 @@
+## 2.3.2 — correções
+
+### O que mudou
+
+- Correções desta versão em preparação.
+
+### Limites
+
+- Nenhum APK 2.3.2 foi compilado nem publicado até agora; a esteira só roda com
+  a tag autorizada pelo dono. Nada foi testado em aparelho físico.
+
 ## 2.3.1 — duas chaves Fish Audio na voz externa
 
 ### O que mudou

@@ -184,8 +184,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 2.3.1+230001" in pubspec,
-       "pubspec.yaml não está em 2.3.1+230001")
+exigir("version: 2.3.2+230002" in pubspec,
+       "pubspec.yaml não está em 2.3.2+230002")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

@@ -1,4 +1,23 @@
-# J.A.R.V.I.S. Nova 2.3.1
+# J.A.R.V.I.S. Nova 2.3.2
+
+## 2.3.2 — correções
+
+**Versão 2.3.2**, `versionCode 230002` — maior que o 230001 da 2.3.1, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`), nada de dado perdido.
+
+### O que entrou
+
+- Correções desta versão em preparação.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 2.3.2 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; o que existe é análise, testes e contratos
+  rodando em máquina de desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
 
 ## 2.3.1 — duas chaves Fish Audio na voz externa
 
