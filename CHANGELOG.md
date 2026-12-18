@@ -12,8 +12,9 @@
 
 ### Limites
 
-- Nenhum APK 2.3.1 foi compilado ou publicado até agora; a esteira só roda com
-  a tag autorizada pelo dono. Nada foi testado em aparelho físico.
+- APK 2.3.1 compilado e publicado no Release `android-v2.3.1`
+  (SHA-256 `98ed0fead1715cbb3321a585ca69f285c971b9d2e7b0ad99f2a900025b3897b1`);
+  nada foi testado em aparelho físico.
 
 ## 2.3.0 — modo ULTRON, voz externa confiável e frases offline
 
