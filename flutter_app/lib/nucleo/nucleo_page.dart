@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/hud.dart';
 import '../services/hud_service.dart';
 import '../ui_common.dart';
 import 'consumo_nucleo.dart';
@@ -28,6 +29,7 @@ class _NucleoPageState extends State<NucleoPage> {
   bool economico = false;
   bool hudAtivo = false;
   bool hudPermissao = true;
+  ConfigHud hudConfig = const ConfigHud();
   int tamanho = 112;
   int intervalo = 7;
   String aviso = '';
@@ -56,7 +58,35 @@ class _NucleoPageState extends State<NucleoPage> {
     setState(() {
       hudAtivo = ligado;
       hudPermissao = permitido;
+      hudConfig = HudConfig.config;
     });
+  }
+
+  /// Aplica a personalização na hora: grava e pede ao Android para redesenhar.
+  /// Sem a ponte nativa, a escolha fica para a próxima abertura e a tela avisa.
+  Future<void> _salvarHudConfig(ConfigHud nova) async {
+    final limpa = nova.normalizada();
+    setState(() => hudConfig = limpa);
+    final aplicou = await HudConfig.salvarEAplicar(limpa);
+    if (!mounted) return;
+    if (!aplicou && hudAtivo) {
+      setState(() => aviso =
+          'Personalização salva; a pílula vai usá-la quando o HUD abrir no Android.');
+    }
+  }
+
+  void _alternarBotaoHud(String chave) {
+    final atuais = hudConfig.botoesEfetivos.toSet();
+    if (atuais.contains(chave)) {
+      if (atuais.length <= 1) {
+        setState(() => aviso = 'Deixe pelo menos um botão ligado no HUD.');
+        return;
+      }
+      atuais.remove(chave);
+    } else {
+      atuais.add(chave);
+    }
+    unawaited(_salvarHudConfig(hudConfig.copyWith(botoes: atuais)));
   }
 
   Future<void> _carregar() async {
@@ -89,7 +119,7 @@ class _NucleoPageState extends State<NucleoPage> {
   Future<void> _alternarHud(bool ligar) async {
     try {
       if (ligar) {
-        final estado = await HudControle.mostrar();
+        final estado = await HudControle.mostrar(config: hudConfig);
         if (!estado.ativo) {
           if (!mounted) return;
           setState(() {
@@ -322,8 +352,12 @@ class _NucleoPageState extends State<NucleoPage> {
         appBar: AppBar(
           title: const Text('Núcleo flutuante', style: TextStyle(fontSize: 15)),
         ),
-        body: ListView(
+        // Coluna rolável em vez de lista preguiçosa: as opções do HUD deixaram
+        // a tela longa e todos os controles precisam existir na árvore.
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Eyebrow('NÚCLEO FLUTUANTE'),
             const SizedBox(height: 8),
@@ -433,9 +467,10 @@ class _NucleoPageState extends State<NucleoPage> {
               subtitle: Text(
                 hudAtivo
                     ? 'Hora, silêncio e música na pílula; toque nela para os '
-                        '12 botões.'
-                    : 'Hora, silêncio e música na pílula, com 12 botões. Precisa '
-                        'de “Exibir sobre outros apps”.',
+                        '${hudConfig.botoesEfetivos.length} botões.'
+                    : 'Hora, silêncio e música na pílula, com '
+                        '${hudConfig.botoesEfetivos.length} botões. Precisa de '
+                        '“Exibir sobre outros apps”.',
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
             ),
@@ -450,6 +485,107 @@ class _NucleoPageState extends State<NucleoPage> {
                 icon: const Icon(Icons.layers_rounded, size: 16),
                 label: const Text('Autorizar “Exibir sobre outros apps”'),
               ),
+            const SizedBox(height: 10),
+            const Text('Personalizar o HUD',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 4),
+            Text('Posição na tela',
+                style: TextStyle(color: muted, fontSize: 11)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final posicao in PosicaoHud.values)
+                  ChoiceChip(
+                    key: ValueKey('hud-pos-${posicao.name}'),
+                    selected: hudConfig.posicao == posicao,
+                    onSelected: (_) => unawaited(_salvarHudConfig(
+                        hudConfig.copyWith(posicao: posicao))),
+                    label: Text(posicao.rotulo,
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+                'Tamanho · ${(hudConfig.escala * 100).round()}%',
+                style: const TextStyle(fontSize: 12)),
+            Slider(
+              key: const ValueKey('hud-escala'),
+              value: hudConfig.escala,
+              min: ConfigHud.escalaMin,
+              max: ConfigHud.escalaMax,
+              divisions: 14,
+              activeColor: cyan,
+              label: '${(hudConfig.escala * 100).round()}%',
+              onChanged: (valor) =>
+                  setState(() => hudConfig = hudConfig.copyWith(escala: valor)),
+              onChangeEnd: (valor) => unawaited(_salvarHudConfig(
+                  hudConfig.copyWith(escala: valor))),
+            ),
+            Text(
+                'Opacidade · ${(hudConfig.opacidade * 100).round()}%',
+                style: const TextStyle(fontSize: 12)),
+            Slider(
+              key: const ValueKey('hud-opacidade'),
+              value: hudConfig.opacidade,
+              min: ConfigHud.opacidadeMin,
+              max: ConfigHud.opacidadeMax,
+              divisions: 13,
+              activeColor: cyan,
+              label: '${(hudConfig.opacidade * 100).round()}%',
+              onChanged: (valor) =>
+                  setState(() => hudConfig = hudConfig.copyWith(opacidade: valor)),
+              onChangeEnd: (valor) => unawaited(_salvarHudConfig(
+                  hudConfig.copyWith(opacidade: valor))),
+            ),
+            SwitchListTile(
+              key: const ValueKey('hud-hora'),
+              contentPadding: EdgeInsets.zero,
+              value: hudConfig.mostrarHora,
+              onChanged: (valor) => unawaited(_salvarHudConfig(
+                  hudConfig.copyWith(mostrarHora: valor))),
+              activeThumbColor: cyan,
+              title: const Text('Mostrar a hora na pílula',
+                  style: TextStyle(fontSize: 13)),
+            ),
+            SwitchListTile(
+              key: const ValueKey('hud-animacoes'),
+              contentPadding: EdgeInsets.zero,
+              value: hudConfig.animacoes,
+              onChanged: (valor) => unawaited(_salvarHudConfig(
+                  hudConfig.copyWith(animacoes: valor))),
+              activeThumbColor: cyan,
+              title: const Text('Animações do HUD',
+                  style: TextStyle(fontSize: 13)),
+              subtitle: Text(
+                'Abrir e fechar o painel suavemente e pulsar quando há música.',
+                style: TextStyle(color: muted, fontSize: 10.5),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('Botões visíveis',
+                style: TextStyle(color: muted, fontSize: 11)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final acao in acoesDoHud)
+                  FilterChip(
+                    key: ValueKey('hud-botao-${acao.chave}'),
+                    selected: hudConfig.botoesEfetivos.contains(acao.chave),
+                    onSelected: (_) => _alternarBotaoHud(acao.chave),
+                    label: Text(acao.rotulo,
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+              ],
+            ),
+            Text(
+              'Arraste a pílula no Android para mudar de lugar.',
+              style: TextStyle(color: muted, fontSize: 10.5),
+            ),
             const SizedBox(height: 8),
             const Eyebrow('MEDIÇÃO'),
             const SizedBox(height: 6),
@@ -607,6 +743,7 @@ class _NucleoPageState extends State<NucleoPage> {
               style: TextStyle(color: muted, fontSize: 11, height: 1.55),
             ),
           ],
+          ),
         ),
       );
 }

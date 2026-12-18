@@ -1,3 +1,63 @@
+## 2.4.0 — ULTRON completo, HUD personalizável, ações reais e ADENDO A–G
+
+**Versão 2.4.0**, `versionCode 240000` — maior que o 230002 da 2.3.2, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`).
+
+### O que entrou
+
+- **ULTRON (Etapa 1)**: filosofia de ficção mais próxima do filme, mantendo o
+  recuo obrigatório em assunto sensível; terceira chave Fish Audio e campo de
+  ID de voz do ULTRON; palavra de ativação própria do ULTRON (mais variantes);
+  animação de retorno ULTRON → JARVIS e destruição do núcleo do JARVIS na
+  ativação do ULTRON.
+- **HUD personalizável (Etapa 2)**: 13 ações (inclui lanterna), posição,
+  escala, opacidade, hora, animações, escolha dos botões, arraste salvo e
+  estado de voz no HUD nativo; configuração na tela Núcleo.
+- **Ações reais com retorno honesto (Etapa 3)**: ligar com permissão de
+  telefone e de contatos pedida em contexto; mensagem sem toque toca em
+  Enviar mesmo com Autopilot em “Perguntar” quando o pedido é direto, e só
+  marca sucesso com envio confirmado; WhatsApp/Gmail avisam quando falta
+  contato; SMS usa a conversa pronta com toque assistido (sem `SEND_SMS`);
+  pausar/continuar música confirmam a sessão de mídia antes de responder.
+- **ADENDO A — permissões**: mapa de permissões em `docs/PERMISSOES-ANDROID.md`
+  com finalidade e teste de negação; explicação antes do diálogo do sistema;
+  `minSdk 26`, `targetSdk` vigente e `foregroundServiceType` documentados.
+- **ADENDO B — OTA**: antes de instalar, o APK precisa do mesmo certificado de
+  assinatura do app instalado e de `versionCode` maior; SHA-256 continua
+  obrigatório. Travas em `JarvisAtualizacao.kt`, regra pura em
+  `validacao_atualizacao.dart` e testes de hash, assinatura e versão.
+- **ADENDO C — Electron e web**: `no-sandbox` removido (sandbox sempre ligado),
+  `preload.js` valida nome e argumentos, `shell.openExternal` só aceita
+  `https/http/mailto/tel`, CSP com `object-src 'none'`, `base-uri 'none'` e
+  `frame-ancestors 'none'`, zoom do navegador liberado no viewport.
+- **ADENDO D — LGPD**: `docs/POLITICA-PRIVACIDADE.md` e `docs/MAPA-DE-DADOS.md`;
+  botão “Apagar todos os dados” na tela de Backup (`BackupService.apagarTudo`)
+  limpa preferências, fichas, cofre e backups locais; exportação cifrada já
+  existente documentada.
+- **ADENDO E — qualidade**: testes de comportamento para validação de OTA,
+  limite de força bruta do pareamento e apagamento total; checklist de QA
+  físico em `docs/QA-APARELHO-FISICO.md`; contrato novo
+  `tests/test_atualizacao_ota_extra.py` na esteira.
+- **ADENDO F — pareamento**: limite de 10 falhas por IP em 10 minutos com
+  bloqueio de 15 minutos (`ControleDeForcaBruta`), auditoria local sem token
+  (`PareamentoService.auditoria`), revogação por `/jarvis/esquecer` mantida.
+- **ADENDO G — governança e acessibilidade**: `SECURITY.md`,
+  `docs/POLITICA-VERSIONAMENTO-RELEASE.md` e
+  `docs/ACESSIBILIDADE-2.4.0.md`; `LICENSE` segue pendente de definição.
+- **Mantido da 2.3.2**: calibração honesta sem detector e teto de 16 frases
+  igual no Dart e no Kotlin, com a palavra de ativação seguindo a persona.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 2.4.0 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada foi testado em
+  aparelho físico; o que existe é análise, testes e contratos em máquina de
+  desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
+- `npm audit` e `integration_test` em aparelho não rodaram neste ambiente.
+
 ## 2.3.2 — correções
 
 ### O que mudou

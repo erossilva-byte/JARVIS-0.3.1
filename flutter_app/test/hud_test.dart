@@ -4,8 +4,10 @@ import 'package:jarvis_nova/core/hud.dart';
 import 'package:jarvis_nova/services/acessibilidade_service.dart';
 import 'package:jarvis_nova/services/acessibilidade_store.dart';
 import 'package:jarvis_nova/services/aparelho_service.dart';
+import 'package:jarvis_nova/services/comandos_android_service.dart';
 import 'package:jarvis_nova/services/fala_jarvis.dart';
 import 'package:jarvis_nova/services/hud_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ConsentimentoFalso implements ConsentimentoAcessibilidade {
   const ConsentimentoFalso();
@@ -31,10 +33,12 @@ void main() {
     expect(problemasDoHud(), isEmpty);
   });
 
-  test('são doze ações, com chaves únicas e rótulos', () {
-    expect(acoesDoHud.length, 12);
-    expect(acoesDoHud.map((a) => a.chave).toSet().length, 12);
+  test('são treze ações, com chaves únicas e rótulos', () {
+    expect(acoesDoHud.length, 13);
+    expect(acoesDoHud.map((a) => a.chave).toSet().length, 13);
     expect(acaoDoHud('musica')?.rotulo, 'Música');
+    expect(acaoDoHud('lanterna')?.rotulo, 'Lanterna');
+    expect(acaoDoHud('lanterna')?.noAparelho, isFalse);
     expect(acaoDoHud('naoExiste'), isNull);
     expect(acaoDoHud(' inicio ')?.chave, 'inicio');
     // Volume, toque, início, voltar e fechar não dependem do Flutter.
@@ -57,6 +61,58 @@ void main() {
     ]) {
       expect(acaoDoHud(chave)?.noAparelho, isFalse, reason: chave);
     }
+  });
+
+  test('a configuração do HUD corta a faixa, descarta botão e faz ida e volta', () {
+    expect(problemasDoHud(), isEmpty);
+    final config = const ConfigHud(
+      posicao: PosicaoHud.baseDireita,
+      escala: 9,
+      opacidade: .1,
+      mostrarHora: false,
+      animacoes: false,
+      botoes: {'falar', 'lanterna', 'naoExiste'},
+    ).normalizada();
+    expect(config.escala, ConfigHud.escalaMax);
+    expect(config.opacidade, ConfigHud.opacidadeMin);
+    expect(config.botoesEfetivos, ['falar', 'lanterna']);
+    final copia = ConfigHud.deMapa(config.paraMapa());
+    expect(copia.posicao, PosicaoHud.baseDireita);
+    expect(copia.mostrarHora, isFalse);
+    expect(copia.animacoes, isFalse);
+    expect(copia.botoesEfetivos, ['falar', 'lanterna']);
+    expect(const ConfigHud(botoes: {'naoExiste'}).botoesEfetivos.length,
+        acoesDoHud.length,
+        reason: 'sem botão válido, o HUD não pode ficar vazio');
+    expect(
+        hudEmLinha(const EstadoDoHud(hora: '14:32'),
+            config: const ConfigHud(mostrarHora: false)),
+        'sem música');
+    expect(hudEmLinha(const EstadoDoHud(voz: 'ouvindo')), 'ouvindo · sem música');
+  });
+
+  test('a personalização do HUD grava e relê nas preferências', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    HudConfig.reiniciarParaTeste();
+    await HudConfig.salvarConfig(const ConfigHud(
+      posicao: PosicaoHud.topoCentro,
+      escala: 1.2,
+      opacidade: .75,
+      mostrarHora: false,
+      animacoes: false,
+      botoes: {'falar', 'musica'},
+    ));
+    expect(HudConfig.config.posicao, PosicaoHud.topoCentro);
+    expect(HudConfig.config.escala, 1.2);
+    HudConfig.reiniciarParaTeste();
+    await HudConfig.carregar();
+    expect(HudConfig.config.posicao, PosicaoHud.topoCentro);
+    expect(HudConfig.config.opacidade, .75);
+    expect(HudConfig.config.mostrarHora, isFalse);
+    expect(HudConfig.config.animacoes, isFalse);
+    expect(HudConfig.config.botoesEfetivos, ['falar', 'musica']);
+    HudConfig.reiniciarParaTeste();
   });
 
   test('a pílula junta hora, silêncio e música sem inventar', () {
@@ -123,6 +179,14 @@ void main() {
           aparelho: AparelhoService(canal: canal),
           acessibilidade: acessibilidade ?? _AcessibilidadeNenhuma(),
           fala: fala ?? _FalaFalsa(),
+          comandos: ExecutorComandosAndroid(
+            chamada: (metodo, argumentos) async {
+              final registro = <Object?, Object?>{'metodo': metodo};
+              registro.addAll(argumentos);
+              chamadas.add(registro);
+              return {'ligada': true, 'mensagem': 'Lanterna ligada.'};
+            },
+          ),
         );
 
     test('id desconhecido devolve texto, não silêncio', () async {
@@ -178,6 +242,14 @@ void main() {
       expect(chamadas.last['acao'], 'proxima');
       await acoes().executar('anterior');
       expect(chamadas.last['acao'], 'anterior');
+    });
+
+    test('"lanterna" alterna pelo canal de comandos do Android', () async {
+      final texto = await acoes().executar('lanterna');
+      expect(chamadas.last['metodo'], 'lanterna');
+      expect(chamadas.last['ligar'], isNull,
+          reason: 'sem valor, o Android alterna o estado real da lanterna');
+      expect(texto, 'Lanterna ligada.');
     });
   });
 

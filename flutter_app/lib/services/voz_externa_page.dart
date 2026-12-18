@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/diagnostico_voz.dart';
 import '../core/frases_offline.dart';
+import '../core/persona.dart';
 import '../core/plano_fala.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
@@ -30,11 +31,13 @@ class _VozExternaPageState extends State<VozExternaPage> {
   late final FrasesOfflineService _offline =
       widget.frasesOffline ?? FrasesOfflineService(voz: _servico);
   final campoId = TextEditingController();
+  final campoIdUltron = TextEditingController();
   final campoChave = TextEditingController();
   String id = idVozPadrao;
+  String idUltron = idVozPadraoUltron;
   bool ativa = false;
   bool temChave = false;
-  /// Este build traz chave(s) de `FISHAUDIO_API_KEY_1/2`; a do cofre fica de
+  /// Este build traz chave(s) de `FISHAUDIO_API_KEY_1/2/3`; a do cofre fica de
   /// reserva apenas quando o build não traz nenhuma.
   bool chavesDoBuild = false;
   bool sempre = false;
@@ -55,6 +58,8 @@ class _VozExternaPageState extends State<VozExternaPage> {
 
   Future<void> _carregar() async {
     final atual = await _servico.id();
+    final atualUltron =
+        await _servico.idDaPersona(Persona.ultron) ?? idVozPadraoUltron;
     final ligada = await _servico.ativa();
     final chave = await _servico.lerChave();
     // Preferências novas: aparelho antigo ou cofre indisponível cai no padrão.
@@ -68,6 +73,8 @@ class _VozExternaPageState extends State<VozExternaPage> {
     setState(() {
       id = atual;
       campoId.text = atual;
+      idUltron = atualUltron;
+      campoIdUltron.text = atualUltron;
       ativa = ligada;
       temChave = chave != null;
       chavesDoBuild = chavesDoAmbiente().isNotEmpty;
@@ -87,6 +94,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
   @override
   void dispose() {
     campoId.dispose();
+    campoIdUltron.dispose();
     campoChave.dispose();
     super.dispose();
   }
@@ -94,6 +102,18 @@ class _VozExternaPageState extends State<VozExternaPage> {
   Future<void> _salvarId() async {
     await _servico.gravarId(campoId.text);
     await _carregar();
+  }
+
+  /// ID secundário: é a voz que o ULTRON usa quando a persona dele está ativa.
+  Future<void> _salvarIdUltron() async {
+    final texto = campoIdUltron.text.trim();
+    await _servico.gravarIdDaPersona(
+        Persona.ultron, idVozValido(texto) ? texto : '');
+    await _carregar();
+    if (!mounted) return;
+    setState(() => status = idVozValido(texto)
+        ? 'ID de voz do ULTRON salvo. Ao ativar o ULTRON, a voz muda para ele.'
+        : 'ID do ULTRON apagado: ele volta ao ID padrão do ULTRON.');
   }
 
   Future<void> _salvarChave() async {
@@ -300,6 +320,23 @@ class _VozExternaPageState extends State<VozExternaPage> {
         ),
         const SizedBox(height: 16),
         TextField(
+          key: const ValueKey('voz-id-ultron-campo'),
+          controller: campoIdUltron,
+          decoration: InputDecoration(
+              labelText: 'ID de voz do ULTRON (secundário)',
+              hintText: idVozPadraoUltron,
+              helperText: 'Separado do ID do JARVIS: ao ativar o ULTRON, a voz '
+                  'passa a ser esta. Padrão do app: $idVozPadraoUltron'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-id-ultron-salvar'),
+          onPressed: _salvarIdUltron,
+          icon: const Icon(Icons.save_rounded, size: 18),
+          label: const Text('Salvar ID do ULTRON'),
+        ),
+        const SizedBox(height: 16),
+        TextField(
           key: const ValueKey('voz-chave-campo'),
           controller: campoChave,
           obscureText: true,
@@ -309,8 +346,8 @@ class _VozExternaPageState extends State<VozExternaPage> {
               labelText: 'Chave da API ($nomeServicoVoz)',
               helperText: chavesDoBuild
                   ? 'Este build usa as chaves definidas em '
-                      '$nomeChaveVoz1/$nomeChaveVoz2; a chave salva aqui só '
-                      'vale quando o build não traz nenhuma.'
+                      '$nomeChaveVoz1/$nomeChaveVoz2/$nomeChaveVoz3; a chave '
+                      'salva aqui só vale quando o build não traz nenhuma.'
                   : temChave
                       ? 'Já existe uma chave salva no cofre; cole outra só '
                           'para trocar.'

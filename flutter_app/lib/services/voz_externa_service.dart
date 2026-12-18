@@ -58,9 +58,11 @@ List<String> chavesDoAmbiente() {
 
   juntar(const String.fromEnvironment(nomeChaveVoz1));
   juntar(const String.fromEnvironment(nomeChaveVoz2));
+  juntar(const String.fromEnvironment(nomeChaveVoz3));
   try {
     juntar(Platform.environment[nomeChaveVoz1] ?? '');
     juntar(Platform.environment[nomeChaveVoz2] ?? '');
+    juntar(Platform.environment[nomeChaveVoz3] ?? '');
   } catch (_) {
     // Plataforma sem `Platform.environment`: ficam só as do build.
   }
@@ -284,8 +286,8 @@ class VozExternaService {
   final MethodChannel _canal;
   final List<String> Function() _chavesAmbiente;
 
-  /// Índice da chave que começa a próxima geração: com duas, as frases
-  /// alternam entre elas em vez de gastar a primeira até acabar.
+  /// Índice da chave que começa a próxima geração: com duas ou três, as
+  /// frases alternam entre elas em vez de gastar a primeira até acabar.
   static int _proximaChave = 0;
 
   /// Volta o rodízio ao começo (testes e depuração).
@@ -421,8 +423,13 @@ class VozExternaService {
     }
     final falhou = ultimo!;
     if (tentadas < 2) return falhou;
+    final rotulo = tentadas == 2
+        ? 'duas'
+        : tentadas == 3
+            ? 'três'
+            : '$tentadas';
     return ResultadoVozExterna(
-      erro: '${falhou.erro} As duas chaves do serviço foram tentadas.',
+      erro: '${falhou.erro} As $rotulo chaves do serviço foram tentadas.',
       status: falhou.status,
     );
   }

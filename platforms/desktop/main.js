@@ -41,10 +41,24 @@ if (plat === 'linux' && process.env.JARVIS_GPU !== '1') {
     // Versão de Electron sem a opção: segue com o padrão.
   }
 }
-// AppImage em distro sem o helper setuid do Chromium configurado não abre.
-// JARVIS_SEM_SANDBOX=1 liga a saída de emergência, sem mudar o padrão.
-if (plat === 'linux' && process.env.JARVIS_SEM_SANDBOX === '1') {
-  try { app.commandLine.appendSwitch('no-sandbox'); } catch (e) {}
+// O sandbox do Chromium fica sempre ligado (ADENDO C): não existe variável de
+// ambiente que desligue o isolamento. Em distro sem o helper do sandbox, o
+// caminho é o pacote tar.gz/AppImage com runtime estático, não abrir sem sandbox.
+
+const ESQUEMAS_EXTERNOS = new Set(['https:', 'http:', 'mailto:', 'tel:']);
+
+/** Abre link só nos esquemas permitidos; recusa qualquer outro. */
+function abrirExterno(url) {
+  let alvo;
+  try {
+    alvo = new URL(String(url || '').trim());
+  } catch (e) {
+    throw new Error('Link inválido.');
+  }
+  if (!ESQUEMAS_EXTERNOS.has(alvo.protocol)) {
+    throw new Error('Esquema de link não permitido: ' + alvo.protocol);
+  }
+  return shell.openExternal(alvo.toString());
 }
 
 function criarJanela() {
@@ -160,17 +174,17 @@ const acoes = {
     const entrada = APPS[chaveApp];
     const alvo = entrada && entrada[chave];
     if (!alvo) throw new Error('App não cadastrado neste sistema');
-    if (/^[a-z][a-z0-9+.-]+:/i.test(alvo)) return shell.openExternal(alvo);
+    if (/^[a-z][a-z0-9+.-]+:/i.test(alvo)) return abrirExterno(alvo);
     rodar(alvo, []);
   },
   ligar: async ({ numero }) => {
     if (!numeroOk(numero)) throw new Error('Número inválido');
-    return shell.openExternal('tel:' + numero);
+    return abrirExterno('tel:' + numero);
   },
   whatsapp: async ({ numero, texto }) => {
     if (!numeroOk(numero)) throw new Error('Número inválido');
     const t = String(texto || '').slice(0, 1000);
-    return shell.openExternal(`https://wa.me/${numero.replace('+', '')}?text=${encodeURIComponent(t)}`);
+    return abrirExterno(`https://wa.me/${numero.replace('+', '')}?text=${encodeURIComponent(t)}`);
   },
   controle_midia_pc: async ({ comando }) => {
     const c = String(comando || 'pausar').toLowerCase();
@@ -209,7 +223,7 @@ const acoes = {
     if (assunto) params.push('subject=' + encodeURIComponent(String(assunto).slice(0, 200)));
     if (texto) params.push('body=' + encodeURIComponent(String(texto).slice(0, 4000)));
     const uri = 'mailto:' + destinatario + (params.length ? '?' + params.join('&') : '');
-    await shell.openExternal(uri);
+    await abrirExterno(uri);
     return { ok: true, incerto: true, info: 'Abri o aplicativo de e-mail padrão com o rascunho. Revise e envie manualmente.' };
   },
   bloquear_tela: async () => {
@@ -317,7 +331,7 @@ const acoesPC = {
   pesquisar_web: async ({ consulta }) => {
     const q = String(consulta || '').slice(0, 300);
     if (!q.trim()) throw new Error('Consulta vazia.');
-    return shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(q));
+    return abrirExterno('https://www.google.com/search?q=' + encodeURIComponent(q));
   }
 };
 Object.assign(acoes, acoesPC);

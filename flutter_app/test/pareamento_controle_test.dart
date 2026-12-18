@@ -62,6 +62,44 @@ class _Memoria implements ArmazenamentoDePareamento {
 }
 
 void main() {
+  test('limite de força bruta bloqueia o IP após 10 erros e libera depois', () {
+    final controle = ControleDeForcaBruta();
+    final t0 = DateTime.utc(2026, 12, 18, 12);
+    for (var i = 0; i < limiteFalhasPareamento; i++) {
+      expect(controle.bloqueado('192.168.0.50', t0), isFalse);
+      controle.registrarFalha('192.168.0.50', t0);
+    }
+    expect(controle.bloqueado('192.168.0.50', t0), isTrue);
+    expect(controle.segundosBloqueado('192.168.0.50', t0),
+        bloqueioPareamento.inSeconds);
+    // Outro IP não é afetado.
+    expect(controle.bloqueado('192.168.0.51', t0), isFalse);
+    // Depois do bloqueio, volta a tentar.
+    final depois = t0.add(bloqueioPareamento);
+    expect(controle.bloqueado('192.168.0.50', depois), isFalse);
+  });
+
+  test('sucesso zera falhas recentes do IP', () {
+    final controle = ControleDeForcaBruta();
+    final t0 = DateTime.utc(2026, 12, 18, 12);
+    for (var i = 0; i < 9; i++) {
+      controle.registrarFalha('192.168.0.50', t0);
+    }
+    controle.registrarSucesso('192.168.0.50');
+    controle.registrarFalha('192.168.0.50', t0);
+    expect(controle.bloqueado('192.168.0.50', t0), isFalse);
+  });
+
+  test('pareamento registra auditoria local sem expor token', () async {
+    final servico = await _servico();
+    addTearDown(servico.fechar);
+    await _parear(servico);
+    expect(servico.auditoria.any((e) => e.contains('parear:ok')), isTrue);
+    for (final evento in servico.auditoria) {
+      expect(evento, isNot(contains(servico.registro!.token)));
+    }
+  }, skip: false);
+
   test('pareamento com credencial de controle guarda porta e token', () async {
     final servico = await _servico();
     final resposta = await _parear(servico,

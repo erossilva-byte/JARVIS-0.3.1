@@ -261,6 +261,23 @@ void main() {
     expect(await servico.listar(), isEmpty);
   });
 
+  test('apagarTudo limpa prefs, pessoas, cofre e backups, sem tocar em fora',
+      () async {
+    final backup = await servico.exportar(senha: _senha);
+    expect(backup.ok, isTrue, reason: backup.erro);
+    await File('${pasta.path}/outro.json').writeAsString('{}');
+
+    final total = await servico.apagarTudo();
+
+    expect(total, greaterThan(0));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), isEmpty);
+    expect(pessoasFalso.valores, isEmpty);
+    expect(cofreFalso.valores, isEmpty);
+    expect(await servico.listar(), isEmpty);
+    expect(await File('${pasta.path}/outro.json').exists(), isTrue);
+  });
+
   test('listar ignora arquivo de fora e apagar remove só o escolhido',
       () async {
     final primeiro = await servico.exportar(senha: _senha);

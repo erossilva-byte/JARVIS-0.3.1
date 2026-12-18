@@ -19,7 +19,7 @@ void main() {
   final servico = _ler('lib/services/hud_service.dart');
   final app = _ler('lib/main.dart');
 
-  test('as 12 ações são as mesmas do Kotlin', () {
+  test('as 13 ações são as mesmas do Kotlin', () {
     final inicio = hud.indexOf('val BOTOES = listOf(');
     expect(inicio, greaterThanOrEqualTo(0),
         reason: 'a lista BOTOES sumiu do JarvisHud');
@@ -67,5 +67,30 @@ void main() {
     expect(hud, contains('RINGER_MODE_NORMAL'));
     expect(hud, contains('MEDIA_SESSION_SERVICE'));
     expect(hud, contains('METADATA_KEY_TITLE'));
+  });
+
+  test('o HUD é personalizável e o Dart e o Kotlin falam as mesmas chaves', () {
+    expect(hud, contains('"aplicarConfig"'));
+    expect(servico, contains("'aplicarConfig'"));
+    for (final campo in const [
+      'posicao',
+      'escala',
+      'opacidade',
+      'mostrarHora',
+      'animacoes',
+      'botoes',
+    ]) {
+      expect(hud, contains('"$campo"'), reason: 'Kotlin sem $campo');
+    }
+    expect(servico, contains('paraMapa()'));
+  });
+
+  test('o HUD tem arrasto, animação e pulso no aparelho', () {
+    expect(hud, contains('MotionEvent.ACTION_DOWN'));
+    expect(hud, contains('MotionEvent.ACTION_MOVE'));
+    expect(hud, contains('updateViewLayout'));
+    expect(hud, contains('ValueAnimator'));
+    expect(hud, contains('alternarPainel'));
+    expect(hud, contains('"lanterna"'));
   });
 }

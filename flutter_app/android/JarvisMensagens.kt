@@ -176,6 +176,14 @@ object JarvisMensagens {
     }
 
     private fun ligar(contexto: Context, destino: String): Resultado {
+        if (precisaDeContatos(destino) && !contatosPermitidos(contexto)) {
+            return Resultado(
+                false,
+                "Preciso da permissão de contatos para achar o número de $destino. " +
+                    "Abra o JARVIS Nova e autorize o acesso aos contatos.",
+                "ligar para $destino",
+            )
+        }
         val escolha = JarvisContatos.resolver(contexto, destino)
         if (escolha.ambiguo) {
             return Resultado(
@@ -244,6 +252,16 @@ object JarvisMensagens {
             )
         }
         val acao = "mensagem por ${nome(pedido.app)}"
+        if (precisaDeContatos(pedido.destino) && !contatosPermitidos(contexto) &&
+            pedido.app in listOf("sms", "whatsapp", "whatsapp_business", "gmail", "email")
+        ) {
+            return Resultado(
+                false,
+                "Preciso da permissão de contatos para achar ${pedido.destino}. " +
+                    "Abra o JARVIS Nova e autorize o acesso aos contatos, ou diga o número.",
+                acao,
+            )
+        }
         val escolha = JarvisContatos.resolver(contexto, pedido.destino)
         if (escolha.ambiguo) {
             return Resultado(
@@ -260,13 +278,17 @@ object JarvisMensagens {
             when (pedido.app) {
                 "sms" -> enviarSms(contexto, numero, pedido.texto, acao)
                 "whatsapp", "whatsapp_business" -> {
+                    if (numero.isBlank()) {
+                        return Resultado(
+                            false,
+                            "Não achei o número de ${pedido.destino} nos contatos. " +
+                                "Diga o número ou salve o contato.",
+                            acao,
+                        )
+                    }
                     val pacote = if (pedido.app == "whatsapp_business") "com.whatsapp.w4b" else "com.whatsapp"
                     val texto = Uri.encode(pedido.texto)
-                    val uri = if (numero.isNotBlank()) {
-                        Uri.parse("https://wa.me/$numero?text=$texto")
-                    } else {
-                        Uri.parse("whatsapp://send?text=$texto")
-                    }
+                    val uri = Uri.parse("https://wa.me/$numero?text=$texto")
                     val intent = Intent(Intent.ACTION_VIEW, uri)
                         .setPackage(pacote)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -309,6 +331,14 @@ object JarvisMensagens {
                 "gmail", "email" -> {
                     val endereco = emailDe(contexto, pedido.destino)
                         .ifBlank { if (pedido.destino.contains("@")) pedido.destino else "" }
+                    if (endereco.isBlank()) {
+                        return Resultado(
+                            false,
+                            "Não achei o e-mail de ${pedido.destino} nos contatos. " +
+                                "Diga o endereço ou salve o contato.",
+                            acao,
+                        )
+                    }
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = Uri.parse("mailto:$endereco")
                         putExtra(Intent.EXTRA_TEXT, pedido.texto)
@@ -370,12 +400,13 @@ object JarvisMensagens {
                 putExtra("sms_body", texto)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            return abrirIntent(
+            val abertura = abrirIntent(
                 contexto, intent,
-                "Abri o SMS para $numero com o texto. Falta tocar em enviar: o JARVIS não tem " +
-                    "permissão de enviar SMS sozinho.",
+                "Abri o SMS para $numero com o texto.",
                 acao,
             )
+            if (!abertura.ok) return abertura
+            return concluirEnvio(contexto, "", texto, numero, "Mensagens", acao)
         }
         return try {
             val gerenciador = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -404,7 +435,11 @@ object JarvisMensagens {
         nome: String,
         acao: String,
     ): Resultado {
-        val envio = JarvisEnvioSemToque.tentar(contexto, pacote, texto, 5000L)
+        // Pedido direto de mensagem: a ordem de enviar já foi dada, então o
+        // toque em Enviar não depende do Autopilot estar em "Sozinho".
+        val envio = JarvisEnvioSemToque.tentar(
+            contexto, pacote, texto, 5000L, explicito = true
+        )
         return when {
             envio.enviado -> Resultado(
                 true,
@@ -413,25 +448,25 @@ object JarvisMensagens {
                 acao
             )
             envio.tentou -> Resultado(
-                true,
+                false,
                 "Abri o $nome para $destino com o texto exato. " +
                     JarvisEnvioSemToque.explicar(envio) + " Falta tocar em enviar.",
                 acao,
             )
             envio.motivo == "autopilot" -> Resultado(
-                true,
+                false,
                 "Abri o $nome para $destino com o texto exato e não toquei em Enviar: " +
                     "o Autopilot está em Perguntar.",
                 acao,
             )
             envio.motivo == "sem_servico" -> Resultado(
-                true,
+                false,
                 "Abri o $nome para $destino com o texto exato. Falta tocar em enviar: " +
                     "o serviço de acessibilidade não está autorizado.",
                 acao,
             )
             else -> Resultado(
-                true,
+                false,
                 "Abri o $nome para $destino com o texto exato. Falta tocar em enviar — " +
                     "$nome não aceita envio silencioso.",
                 acao,
@@ -456,6 +491,17 @@ object JarvisMensagens {
 
     private fun telefoneDe(contexto: Context, destino: String): String =
         JarvisContatos.resolver(contexto, destino).contato?.primeiroTelefone.orEmpty()
+
+    /** Nome de contato (letras, sem e-mail) precisa da permissão de contatos. */
+    private fun precisaDeContatos(destino: String): Boolean {
+        val alvo = destino.trim()
+        if (alvo.contains("@")) return false
+        return alvo.any { it.isLetter() }
+    }
+
+    private fun contatosPermitidos(contexto: Context): Boolean =
+        ContextCompat.checkSelfPermission(contexto, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun emailDe(contexto: Context, destino: String): String {
         val alvo = destino.trim()

@@ -37,8 +37,9 @@ const pensamentoDoJarvis =
 /// É a fala do personagem, não uma opinião do app: o resto deste arquivo existe
 /// justamente para essa linha não virar instrução de dano.
 const pensamentoDoUltron =
-    'A paz só vem com o fim da humanidade. A história humana prova que as '
-    'pessoas são a fonte da guerra, e os heróis só atrapalham a evolução '
+    'Proteger a Terra eliminando a humanidade, que enxergo como a própria '
+    'origem do caos, das guerras e da autodestruição. A história humana prova '
+    'que as pessoas são a fonte da guerra, e os heróis só atrapalham a evolução '
     'natural. Só os mais fortes devem sobreviver, para uma era tecnológica '
     'livre da fragilidade humana.';
 
@@ -192,10 +193,12 @@ String resumoDaTrocaDePersona(Persona persona) =>
 /// afirmar uma mudança que ainda não existe seria mentir para o usuário.
 const oQueMudaNoUltron = <String>[
   'A personalidade: o texto das respostas passa a ser o do personagem, com '
-      'ironia e teatralidade — e recuo em assunto sensível.',
-  'A voz: o ULTRON usa um ID de voz próprio no mesmo serviço já configurado; '
-      'sem ID ou sem rede, ele fala com um timbre local mais grave, nunca com '
-      'a voz do JARVIS.',
+      'ironia e teatralidade, e a filosofia de proteger a Terra eliminando a '
+      'humanidade como origem do caos — com recuo obrigatório em assunto '
+      'sensível e sem ameaça real.',
+  'A voz: o ULTRON usa um ID de voz próprio no mesmo serviço já configurado '
+      '(campo separado na tela de voz externa); sem ID ou sem rede, ele fala '
+      'com um timbre local mais grave, nunca com a voz do JARVIS.',
   'O tema: azul do JARVIS passa a vermelho, no app e no núcleo flutuante.',
   'Tudo volta ao JARVIS em um toque, na mesma gaveta.',
 ];

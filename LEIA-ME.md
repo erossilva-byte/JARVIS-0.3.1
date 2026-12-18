@@ -1,4 +1,38 @@
-# J.A.R.V.I.S. Nova 2.3.2
+# J.A.R.V.I.S. Nova 2.4.0
+
+## 2.4.0 — ULTRON, HUD, ações reais e ADENDO A–G
+
+**Versão 2.4.0**, `versionCode 240000` — maior que o 230002 da 2.3.2, então a
+instalação por cima continua aceita pelo Android. Mesmo pacote
+(`com.jarvis.nova`).
+
+### O que entrou
+
+- **Etapa 1 (ULTRON)**: filosofia de ficção com recuo em assunto sensível,
+  terceira chave Fish Audio e ID de voz do ULTRON, palavra de ativação própria,
+  animação de retorno ULTRON → JARVIS e destruição do núcleo na ativação.
+- **Etapa 2 (HUD)**: 13 ações, posição, escala, opacidade, hora, animações,
+  escolha de botões, arraste salvo e estado de voz no HUD nativo.
+- **Etapa 3 (ações reais)**: ligação e mensagem pedem as permissões certas em
+  contexto; mensagem direta toca em Enviar e só confirma com envio real;
+  WhatsApp/Gmail avisam quando falta contato; SMS sem `SEND_SMS`; pausa e
+  continuação da música confirmam a sessão.
+- **ADENDO A–G**: mapa de permissões, OTA confere certificado de assinatura e
+  `versionCode`, Electron sem `no-sandbox` com CSP e links restritos, política
+  de privacidade + mapa de dados e botão “Apagar todos os dados”, testes de
+  comportamento, pareamento com limite de força bruta + auditoria local,
+  `SECURITY.md` e política de release. Detalhes em `CHANGELOG.md`.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 2.4.0 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; o que existe é análise, testes e contratos
+  rodando em máquina de desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
+
+## 2.3.2 — correções
 
 ## 2.3.2 — correções
 

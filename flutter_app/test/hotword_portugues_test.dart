@@ -155,7 +155,19 @@ void main() {
     expect(HotwordUltron.nomeAmigavel('Ultron'), 'Ultron');
     expect(HotwordUltron.nomeAmigavel('▁E I ▁ UL T R O N'), 'Ei Ultron');
     expect(HotwordUltron.nomeAmigavel('▁O LA ▁ UL T R O N'), 'Olá Ultron');
+    expect(HotwordUltron.nomeAmigavel('▁O I ▁ UL T R O N'), 'Oi Ultron');
+    expect(HotwordUltron.nomeAmigavel('▁A LO ▁ UL T R O N'), 'Alô Ultron');
     // Frase do JARVIS continua legível mesmo com a persona ULTRON ativa.
     expect(HotwordUltron.nomeAmigavel('▁O LA ▁JA R VI S'), 'Olá Jarvis');
+  });
+
+  test('o ULTRON tem variações extras de pronúncia e frases de tratamento', () {
+    expect(HotwordUltron.variantes.length, lessThanOrEqualTo(HotwordUltron.limite));
+    for (final id in ['ultro', 'ultrom', 'ei-ultron', 'oi-ultron', 'alo-ultron', 'ola-ultron']) {
+      expect(HotwordUltron.porId(id), isNotNull, reason: 'frase $id ausente');
+    }
+    expect(HotwordUltron.idsPadrao, containsAll(['ultron', 'ei-ultron', 'ola-ultron']));
+    final linhas = HotwordUltron.linhas(HotwordUltron.idsPadrao);
+    expect(linhas.toSet().length, linhas.length);
   });
 }

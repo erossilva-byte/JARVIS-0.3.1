@@ -311,6 +311,8 @@ void main() {
 
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 800));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('backup-aviso')), findsOneWidget);
   });
 

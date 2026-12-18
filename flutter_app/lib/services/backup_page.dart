@@ -176,6 +176,58 @@ class _BackupPageState extends State<BackupPage> {
         'cifrado pela sua senha.');
   }
 
+  // ------------------------------------------------------------- apagar tudo
+
+  Future<void> _apagarTudo() async {
+    final servico = await _servico;
+    if (servico == null || !mounted) return;
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Apagar todos os dados?'),
+        content: const Text(
+          'Isto apaga deste aparelho as preferências, a memória e o histórico, '
+          'as fichas de pessoas, as chaves de IA do cofre e os backups '
+          'guardados na pasta do app. Não dá para desfazer. Arquivos que você '
+          'copiou para fora do app não são tocados.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Cancelar')),
+          FilledButton(
+            key: const ValueKey('backup-apagar-tudo-confirmar'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Apagar tudo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true) return;
+    setState(() {
+      _ocupado = true;
+      _erro = null;
+      _aviso = null;
+    });
+    try {
+      final total = await servico.apagarTudo();
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _ultimaExportacao = null;
+        _aviso = '$total item(ns) apagados deste aparelho. Arquivos levados '
+            'para fora do app não são tocados.';
+      });
+      await _recarregar(servico);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _erro = 'Não foi possível apagar todos os dados.';
+      });
+    }
+  }
+
   // -------------------------------------------------------------- restaurar
 
   Future<void> _restaurarDoArquivo(ArquivoDeBackup arquivo) async {
@@ -467,6 +519,25 @@ class _BackupPageState extends State<BackupPage> {
             onPressed: _ocupado ? null : _restaurarTextoColado,
             icon: const Icon(Icons.restore_rounded),
             label: const Text('Conferir e restaurar o texto colado'),
+          ),
+          const SizedBox(height: 26),
+          const Eyebrow('PRIVACIDADE E LGPD'),
+          const SizedBox(height: 8),
+          Text(
+            'Exportar já entrega todos os dados do app num arquivo cifrado. '
+            'Para apagar tudo deste aparelho, use o botão abaixo: preferências, '
+            'memória, fichas, chaves e backups locais são removidos.',
+            key: const ValueKey('backup-lgpd-explicacao'),
+            style: TextStyle(color: muted, fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('backup-apagar-tudo'),
+            onPressed: _ocupado ? null : _apagarTudo,
+            icon: const Icon(Icons.delete_forever_rounded),
+            style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFF8A80)),
+            label: const Text('Apagar todos os dados'),
           ),
         ]),
       );

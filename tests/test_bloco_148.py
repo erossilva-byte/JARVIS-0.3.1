@@ -62,7 +62,8 @@ for termo in ("enum Persona", "pensamentoDoJarvis", "pensamentoDoUltron",
     exigir(termo in persona, f"persona.dart sem {termo}")
 exigir("proteção" in persona and "lealdade" in persona,
        "o pensamento do JARVIS perdeu o texto do dono")
-exigir("paz" in persona and "guerra" in persona,
+exigir("caos" in persona and "guerra" in persona and
+       "origem do caos" in persona,
        "o pensamento do ULTRON perdeu o texto do dono")
 exigir("FICÇÃO" in persona.upper(), "o prompt do ULTRON não declara ficção")
 for proibicao in ("Nunca ameace de verdade", "Nunca ensine, sugira ou descreva como ferir",

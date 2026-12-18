@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/hud.dart';
 import 'package:jarvis_nova/nucleo/nucleo_controle.dart';
 import 'package:jarvis_nova/services/hud_service.dart';
 import 'package:jarvis_nova/nucleo/nucleo_page.dart';
 import 'package:jarvis_nova/nucleo/nucleo_previa.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -351,6 +353,7 @@ void main() {
     setUp(() {
       hudChamadas.clear();
       HudConfig.reiniciarParaTeste();
+      SharedPreferences.setMockInitialValues({});
     });
 
     tearDown(() {
@@ -384,6 +387,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       expect(hudChamadas, contains('esconder'));
       expect(HudConfig.ativo, isFalse);
+    });
+
+    testWidgets('personaliza posição e botões e manda aplicar ao Android',
+        (tester) async {
+      responderHud();
+      await abrir(tester);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('hud-pos-topoCentro')));
+      await tester.tap(find.byKey(const ValueKey('hud-pos-topoCentro')));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(HudConfig.config.posicao.name, 'topoCentro');
+      expect(hudChamadas, contains('aplicarConfig'));
+
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('hud-botao-lanterna')));
+      await tester.tap(find.byKey(const ValueKey('hud-botao-lanterna')));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(HudConfig.config.botoesEfetivos, isNot(contains('lanterna')));
+      expect(HudConfig.config.botoesEfetivos.length, acoesDoHud.length - 1);
     });
 
     testWidgets('sem “Exibir sobre outros apps”, avisa e não finge',

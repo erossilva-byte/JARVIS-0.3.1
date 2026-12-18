@@ -24,6 +24,7 @@ Set<String> _listaKotlin(String fonte, String marcador) {
 void main() {
   final kotlin = _ler('android/JarvisConfirmacao.kt');
   final aparelho = _ler('android/JarvisAparelho.kt');
+  final mensagens = _ler('android/JarvisMensagens.kt');
   final envio = _ler('android/JarvisEnvioSemToque.kt');
   final sistema = _ler('tool/prepare_android_sistema.py');
   final kws = _ler('tool/prepare_android_kws.py');
@@ -78,5 +79,24 @@ void main() {
     expect(envio, contains('"autopilot"'));
     // E o toque só conta como enviado quando o texto aparece na conversa.
     expect(envio, contains('"confirmado"'));
+  });
+
+  test('pedido direto de mensagem toca em Enviar mesmo no Autopilot Perguntar', () {
+    expect(envio, contains('explicito: Boolean = false'));
+    expect(aparelho, contains('explicito = true'));
+    expect(mensagens, contains('explicito = true'));
+  });
+
+  test('ligar e mensagem pedem contatos antes de procurar o nome', () {
+    expect(aparelho, contains('READ_CONTACTS'));
+    expect(aparelho, contains('PEDIDO_CONTATOS'));
+    expect(aparelho, contains('acaoEsperandoContatos'));
+    expect(mensagens, contains('contatosPermitidos'));
+    // O resultado de enviar é honesto: ok só com envio confirmado.
+    expect(aparelho, contains('"ok" to envio.enviado'));
+    // SMS usa a conversa pronta com toque assistido, sem pedir SEND_SMS.
+    expect(aparelho, contains('smsto:'));
+    expect(mensagens, contains('concluirEnvio'));
+    expect(aparelho, contains('"ok" to envio.enviado'));
   });
 }

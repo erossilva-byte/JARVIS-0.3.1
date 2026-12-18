@@ -39,11 +39,42 @@ class HotwordUltron {
       grupo: HotwordPortugues.grupoNome,
     ),
     VarianteHotword(
+      id: 'ultro',
+      frase: 'Ultro',
+      tokens: '▁ UL T R O',
+      dica: '“UL-tro”, sem o N final',
+      grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
+      id: 'ultrom',
+      frase: 'Ultrom',
+      tokens: '▁ UL T R O M',
+      dica: '“UL-trom”, com M no fim',
+      grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
       id: 'ei-ultron',
       frase: 'Ei Ultron',
       tokens: '▁E I ▁ UL T R O N',
       dica: '“ei UL-tron”, as duas palavras seguidas',
       grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'oi-ultron',
+      frase: 'Oi Ultron',
+      tokens: '▁O I ▁ UL T R O N',
+      dica: '“oi UL-tron”',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'alo-ultron',
+      frase: 'Alô Ultron',
+      tokens: '▁A LO ▁ UL T R O N',
+      dica: '“a-lô UL-tron”',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
     ),
     VarianteHotword(
       id: 'ola-ultron',
@@ -51,6 +82,7 @@ class HotwordUltron {
       tokens: '▁O LA ▁ UL T R O N',
       dica: '“o-lá UL-tron”',
       grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
     ),
   ];
 

@@ -35,7 +35,7 @@ Future<void> main() async {
   await HudConfig.carregar();
   if (HudConfig.ativo) {
     try {
-      await HudControle.mostrar();
+      await HudControle.mostrar(config: HudConfig.config);
     } catch (_) {
       // Sem a ponte Android a pílula não existe; o app abre normalmente.
     }

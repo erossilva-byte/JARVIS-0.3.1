@@ -199,6 +199,44 @@ void main() {
     expect(autorizacao, 'Bearer chave-do-cofre');
   });
 
+  test('três chaves: a terceira assume quando as duas primeiras falham',
+      () async {
+    final usadas = <String?>[];
+    final servico =
+        _servico(const ['chave-1', 'chave-2', 'chave-3'], (pedido) async {
+      usadas.add(pedido.headers['Authorization']);
+      if (usadas.length < 3) {
+        return http.Response('{"message":"quota"}', 429);
+      }
+      return http.Response.bytes(_audio, 200);
+    });
+
+    final resultado = await servico.gerar('Oi.');
+
+    expect(resultado.ok, isTrue, reason: resultado.erro);
+    expect(usadas, [
+      'Bearer chave-1',
+      'Bearer chave-2',
+      'Bearer chave-3',
+    ]);
+  });
+
+  test('as três chaves recusadas: o erro diz que as três foram tentadas',
+      () async {
+    var pedidos = 0;
+    final servico =
+        _servico(const ['chave-1', 'chave-2', 'chave-3'], (pedido) async {
+      pedidos++;
+      return http.Response('{"message":"invalid api key"}', 401);
+    });
+
+    final resultado = await servico.gerar('Oi.');
+
+    expect(resultado.ok, isFalse);
+    expect(pedidos, 3);
+    expect(resultado.erro, contains('três chaves'));
+  });
+
   test('chave repetida no build não vira duas tentativas', () async {
     var pedidos = 0;
     final servico =

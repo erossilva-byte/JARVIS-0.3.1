@@ -15,11 +15,10 @@ import 'services/kws_controller.dart';
 import 'services/abrir_tela.dart';
 import 'core/identidade_do_assistente.dart';
 import 'core/persona.dart';
-import 'core/sequencia_ativacao.dart';
 import 'services/aparelho_service.dart';
 import 'services/arquivos_page.dart';
 import 'services/ativacao_ultron_page.dart';
-import 'services/fala_jarvis.dart';
+import 'services/retorno_jarvis_page.dart';
 import 'services/persona_store.dart';
 import 'services/atualizacao_page.dart';
 import 'services/conversa_store.dart';
@@ -28,6 +27,7 @@ import 'services/localizacao_service.dart';
 import 'services/gestos_page.dart';
 import 'services/habilidades_page.dart';
 import 'services/historico_page.dart';
+import 'services/hud_service.dart';
 import 'services/kws_settings_page.dart';
 import 'services/memoria_page.dart';
 import 'services/palco_page.dart';
@@ -153,9 +153,21 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
 
   /// Mostra o aviso "JARVIS ATIVO" e confirma com o Android que a tela veio
   /// para a frente e o microfone está ativo.
+  /// Avisa o HUD nativo do estado falado, sem atrapalhar se ele não existir.
+  void _avisarHudVoz(String estado) {
+    unawaited(() async {
+      try {
+        await HudControle.informarVoz(estado);
+      } catch (_) {
+        // Fora do Android ou HUD desligado: nada a avisar.
+      }
+    }());
+  }
+
   void _marcarAtivo(String palavra) {
     if (!mounted) return;
     setState(() => ativo = true);
+    _avisarHudVoz('ouvindo');
     unawaited(() async {
       try {
         await AparelhoService().ativarEmSegundoPlano();
@@ -186,6 +198,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     ativoTimer?.cancel();
     if (!mounted || !ativo) return;
     setState(() => ativo = false);
+    _avisarHudVoz('');
   }
 
   /// Liga e desliga o mudo do microfone pela tela principal.
@@ -521,18 +534,16 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   Future<void> _abrirUltron() async {
     final personaAntes = PersonaAtual.atual;
     if (PersonaAtual.atual == Persona.ultron) {
-      final gravou = await PersonaAtual.definir(Persona.jarvis);
-      unawaited(jarvisKwsController.aplicarHotword());
+      // Cena de volta: o núcleo do ULTRON vira o do JARVIS devagar e a
+      // transição é falada nos dois sentidos. A persona só troca ao terminar.
+      final gravou = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const RetornoJarvisPage()));
       if (!mounted) return;
-      setState(() {});
-      // Transição falada nos dois sentidos: a volta ao JARVIS também fala.
-      try {
-        await FalaJarvis().falar(textoDesativacaoUltron,
-            persona: Persona.jarvis);
-      } catch (_) {
-        // A voz não é obrigatória para a troca valer.
+      if (PersonaAtual.atual != personaAntes) {
+        unawaited(jarvisKwsController.aplicarHotword());
       }
-      if (!mounted) return;
+      setState(() {});
+      if (gravou == null) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(gravou
             ? 'JARVIS de volta: persona, voz e núcleo restaurados.'

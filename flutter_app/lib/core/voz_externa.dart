@@ -38,6 +38,10 @@ const nomeServicoVoz = 'Fish Audio';
 const nomeChaveVoz1 = 'FISHAUDIO_API_KEY_1';
 const nomeChaveVoz2 = 'FISHAUDIO_API_KEY_2';
 
+/// Terceira chave, reservada para ampliar a cota — e a chave extra que o
+/// build pode usar para a voz do ULTRON sem gastar a cota do JARVIS.
+const nomeChaveVoz3 = 'FISHAUDIO_API_KEY_3';
+
 /// Endereço de síntese do Fish Audio.
 const enderecoVozExterna = 'https://api.fish.audio/v1/tts';
 

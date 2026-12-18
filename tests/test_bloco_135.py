@@ -151,7 +151,9 @@ principal = ler(RAIZ / "platforms" / "desktop" / "main.js")
 exigir("disableHardwareAcceleration" in principal,
        "PC no Linux ainda inicia a GPU")
 exigir("JARVIS_GPU" in principal, "sem opção de religar a aceleração")
-exigir("JARVIS_SEM_SANDBOX" in principal, "sem saída para distro sem sandbox")
+exigir("appendSwitch('no-sandbox')" not in principal and
+       "JARVIS_SEM_SANDBOX" not in principal,
+       "main.js ainda permite desligar o sandbox do Chromium (ADENDO C)")
 
 # 11. Home, central do aparelho e versão.
 exigir((LIB / "services" / "cartao_aparelho.dart").is_file(),
@@ -163,10 +165,10 @@ exigir("abrir-dispositivo-central" in inicio, "atalho do status do celular ausen
 dispositivo = ler(LIB / "services" / "dispositivo_page.dart")
 for chave in ("reconectar-notificacoes", "cartao-clima", "clima-temperatura"):
     exigir(chave in dispositivo, f"central do aparelho sem {chave}")
-exigir("version: 2.3.2+230002" in pubspec, "pubspec não está em 2.3.2+230002")
-exigir(pacote.get("version") == "2.3.2", "package.json fora da versão")
+exigir("version: 2.4.0+240000" in pubspec, "pubspec não está em 2.4.0+240000")
+exigir(pacote.get("version") == "2.4.0", "package.json fora da versão")
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("versionCode") == 230002, "versionCode fora da versão")
+exigir(versao.get("versionCode") == 240000, "versionCode fora da versão")
 
 # 12. Suíte e relatório.
 alvo = pacote.get("scripts", {}).get("test:all", "")

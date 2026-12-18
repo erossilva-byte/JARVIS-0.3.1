@@ -108,6 +108,90 @@ class JarvisAtualizacao(private val activity: Activity) :
     private fun podeInstalar(): Boolean =
         Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()
 
+    private fun hexSha256(dados: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(dados)
+            .joinToString("") { String.format(Locale.US, "%02x", it) }
+
+    /** Impressões SHA-256 dos certificados do app instalado. */
+    private fun assinaturasInstaladas(): Set<String> {
+        val pm = activity.packageManager
+        return try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageInfo(
+                    activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                val lista = info.signingInfo?.apkContentsSigners
+                    ?: info.signingInfo?.signingCertificateHistory
+                    ?: emptyArray()
+                lista.map { hexSha256(it.toByteArray()) }.toSet()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
+                @Suppress("DEPRECATION")
+                (info.signatures ?: emptyArray()).map { hexSha256(it.toByteArray()) }.toSet()
+            }
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    /** Impressões SHA-256 dos certificados do APK baixado, sem instalar. */
+    private fun assinaturasDoApk(apk: File): Set<String> {
+        val pm = activity.packageManager
+        return try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageArchiveInfo(
+                    apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                val lista = info?.signingInfo?.apkContentsSigners
+                    ?: info?.signingInfo?.signingCertificateHistory
+                    ?: emptyArray()
+                lista.map { hexSha256(it.toByteArray()) }.toSet()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNATURES)
+                @Suppress("DEPRECATION")
+                (info?.signatures ?: emptyArray()).map { hexSha256(it.toByteArray()) }.toSet()
+            }
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun codigoDoApk(apk: File): Long {
+        val info = activity.packageManager.getPackageArchiveInfo(apk.absolutePath, 0) ?: return -1
+        return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode
+        else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    }
+
+    /**
+     * Validação antes de abrir o instalador: mesmo certificado do app
+     * instalado e versionCode maior que o atual. Devolve o motivo ou null.
+     */
+    private fun problemaDoApk(apk: File): String? {
+        val novo = codigoDoApk(apk)
+        if (novo <= 0) return "O arquivo baixado não é um APK válido; ele foi apagado."
+        val instalado = codigoInstalado(infoInstalada())
+        if (instalado > 0 && novo <= instalado) {
+            return "O APK baixado tem versionCode $novo, menor ou igual ao instalado " +
+                "($instalado). Instalação recusada para não descer de versão."
+        }
+        val esperadas = assinaturasInstaladas()
+        val encontradas = assinaturasDoApk(apk)
+        if (esperadas.isEmpty() || encontradas.isEmpty() ||
+            encontradas.none { it in esperadas }
+        ) {
+            return "O APK baixado não tem a mesma assinatura do app instalado. " +
+                "Ele foi recusado e apagado; baixe de novo pelo release oficial."
+        }
+        return null
+    }
+
     private fun httpGetTexto(endereco: String, limiteBytes: Long): String {
         val conexao = URL(endereco).openConnection() as HttpURLConnection
         conexao.connectTimeout = TIMEOUT_MS
@@ -366,6 +450,11 @@ class JarvisAtualizacao(private val activity: Activity) :
                                     "($calculado ≠ $publicado); o download foi descartado"
                             )
                         }
+                        val problema = problemaDoApk(destino)
+                        if (problema != null) {
+                            destino.delete()
+                            throw RuntimeException(problema)
+                        }
                         val resposta = mapOf(
                             "sha256" to calculado,
                             "bytes" to destino.length(),
@@ -408,6 +497,16 @@ class JarvisAtualizacao(private val activity: Activity) :
                             "mensagem" to "Nenhuma atualização baixada ainda. Baixe e confira o SHA-256 antes de instalar.",
                         )
                     )
+                    return
+                }
+                val problemaApk = problemaDoApk(apk)
+                if (problemaApk != null) {
+                    if (problemaApk.contains("assinatura") ||
+                        problemaApk.contains("não é um APK")
+                    ) {
+                        apk.delete()
+                    }
+                    result.success(mapOf("ok" to false, "mensagem" to problemaApk))
                     return
                 }
                 if (!podeInstalar()) {

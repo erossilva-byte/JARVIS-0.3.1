@@ -36,6 +36,21 @@ class _ServicoFalso extends VozExternaService {
     idGravado = id;
   }
 
+  String? idUltronGravado;
+
+  @override
+  Future<String?> idDaPersona(Persona persona) async =>
+      persona == Persona.ultron ? idVozPadraoUltron : idVozPadrao;
+
+  @override
+  Future<void> gravarIdDaPersona(Persona persona, String id) async {
+    if (persona == Persona.ultron) {
+      idUltronGravado = id;
+    } else {
+      idGravado = id;
+    }
+  }
+
   @override
   Future<void> definirAtiva(bool ativa) async {
     ativaAgora = ativa;
@@ -141,6 +156,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(servico.ativaAgora, isTrue);
+  });
+
+  testWidgets('salvar o ID secundário do ULTRON grava no campo dele',
+      (tester) async {
+    _telaAlta(tester);
+    final servico = _ServicoFalso();
+    await tester.pumpWidget(
+        MaterialApp(home: VozExternaPage(servico: servico)));
+    await tester.pumpAndSettle();
+
+    const idNovo = '1877b947e3354efca2a87808fc6e0fd9';
+    await tester.enterText(
+        find.byKey(const ValueKey('voz-id-ultron-campo')), idNovo);
+    await tester.tap(find.byKey(const ValueKey('voz-id-ultron-salvar')));
+    await tester.pumpAndSettle();
+
+    expect(servico.idUltronGravado, idNovo);
+    expect(servico.idGravado, isNull,
+        reason: 'o ID do ULTRON não pode sobrescrever o do JARVIS');
+    expect(find.textContaining('ID de voz do ULTRON salvo'), findsOneWidget);
   });
 
   testWidgets('"sempre externa" e prazo viram configuração da fala',

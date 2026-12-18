@@ -349,10 +349,11 @@ class _AtualizacaoPageState extends State<AtualizacaoPage> {
                   style: const TextStyle(fontSize: 11.5, height: 1.45)),
             ),
           Text(
-            'Limites reais: a atualização só instala por cima se o APK vier '
-            'assinado com a mesma chave do instalado; o APK da esteira é arm64. '
-            'O Android sempre pede confirmação — não há instalação silenciosa, '
-            'nem root, nem permissão de todos os arquivos.',
+            'Limites reais: antes de abrir o instalador, o JARVIS confere o '
+            'SHA-256 publicado, se o certificado de assinatura do APK é o mesmo '
+            'do app instalado e se o versionCode é maior que o atual; se algo '
+            'não bater, o APK é recusado. O APK da esteira é arm64 e o Android '
+            'sempre pede confirmação — não há instalação silenciosa nem root.',
             style: TextStyle(fontSize: 9.5, color: muted, height: 1.5),
           ),
         ],

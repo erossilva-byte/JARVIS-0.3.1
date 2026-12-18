@@ -8,6 +8,7 @@ import '../core/hud.dart';
 import '../core/tela_assistida.dart';
 import 'acessibilidade_service.dart';
 import 'aparelho_service.dart';
+import 'comandos_android_service.dart';
 import 'fala_jarvis.dart';
 
 /// Ponte com a pílula flutuante do Android.
@@ -24,11 +25,25 @@ class HudControle {
   static Future<EstadoDoHud> estado() async =>
       EstadoDoHud.deMapa(await canal.invokeMethod<Object?>('estado'));
 
-  static Future<EstadoDoHud> mostrar() async =>
-      EstadoDoHud.deMapa(await canal.invokeMethod<Object?>('mostrar'));
+  static Future<EstadoDoHud> mostrar({ConfigHud? config}) async =>
+      EstadoDoHud.deMapa(await canal.invokeMethod<Object?>(
+          'mostrar', config == null ? null : {'config': config.paraMapa()}));
 
   static Future<EstadoDoHud> esconder() async =>
       EstadoDoHud.deMapa(await canal.invokeMethod<Object?>('esconder'));
+
+  /// Reaplica posição, tamanho, opacidade, botões e animações na pílula.
+  ///
+  /// Fora do Android (teste, desktop) o canal não existe: o erro sobe para
+  /// quem chamou decidir mostrar ou ignorar, nunca fingir que aplicou.
+  static Future<EstadoDoHud> aplicarConfig(ConfigHud config) async =>
+      EstadoDoHud.deMapa(await canal.invokeMethod<Object?>(
+          'aplicarConfig', {'config': config.paraMapa()}));
+
+  /// Informa ao HUD o estado falado do JARVIS (`ouvindo`, `falando`,
+  /// `pensando` ou vazio). A pílula mostra e anima sem consultar o Flutter.
+  static Future<void> informarVoz(String estado) =>
+      canal.invokeMethod<void>('voz', {'voz': estado});
 
   static Future<void> abrirAjusteSobreposicao() =>
       canal.invokeMethod<void>('abrirAjusteSobreposicao');
@@ -55,21 +70,47 @@ class HudConfig {
   HudConfig._();
 
   static const chaveHudAtivo = 'jarvis.hud.ativo';
+  static const chavePosicao = 'jarvis.hud.posicao';
+  static const chaveEscala = 'jarvis.hud.escala';
+  static const chaveOpacidade = 'jarvis.hud.opacidade';
+  static const chaveHora = 'jarvis.hud.hora';
+  static const chaveAnimacoes = 'jarvis.hud.animacoes';
+  static const chaveBotoes = 'jarvis.hud.botoes';
 
   static bool _carregada = false;
   static bool _ativo = false;
+  static ConfigHud _config = const ConfigHud();
 
   static bool get carregada => _carregada;
   static bool get ativo => _ativo;
+  static ConfigHud get config => _config;
 
   static Future<void> carregar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _ativo = prefs.getBool(chaveHudAtivo) ?? false;
+      _config = ConfigHud(
+        posicao: posicaoHudDe(prefs.getString(chavePosicao)),
+        escala: prefs.getDouble(chaveEscala) ?? ConfigHud.escalaPadrao,
+        opacidade:
+            prefs.getDouble(chaveOpacidade) ?? ConfigHud.opacidadePadrao,
+        mostrarHora: prefs.getBool(chaveHora) ?? true,
+        animacoes: prefs.getBool(chaveAnimacoes) ?? true,
+        botoes: _lerBotoes(prefs.getString(chaveBotoes)),
+      ).normalizada();
     } catch (_) {
       _ativo = false;
+      _config = const ConfigHud();
     }
     _carregada = true;
+  }
+
+  static Set<String> _lerBotoes(String? texto) {
+    if (texto == null || texto.trim().isEmpty) return <String>{};
+    return {
+      for (final chave in texto.split(','))
+        if (chave.trim().isNotEmpty) chave.trim(),
+    };
   }
 
   /// Grava a escolha e volta na hora: a pílula abre sem esperar o disco.
@@ -88,9 +129,42 @@ class HudConfig {
     }
   }
 
+  /// Guarda a personalização no disco e pede ao Android para reaplicar na
+  /// hora. A lista de botões vai como texto separado por vírgula para o
+  /// Kotlin ler do mesmo jeito que o resto das preferências.
+  static Future<void> salvarConfig(ConfigHud nova) async {
+    final limpa = nova.normalizada();
+    _config = limpa;
+    _carregada = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(chavePosicao, limpa.posicao.name);
+      await prefs.setDouble(chaveEscala, limpa.escala);
+      await prefs.setDouble(chaveOpacidade, limpa.opacidade);
+      await prefs.setBool(chaveHora, limpa.mostrarHora);
+      await prefs.setBool(chaveAnimacoes, limpa.animacoes);
+      await prefs.setString(chaveBotoes, limpa.botoesEfetivos.join(','));
+    } catch (_) {
+      // Sem armazenamento a escolha vale só nesta sessão.
+    }
+  }
+
+  /// Salva a personalização e reaplica no Android; devolve `false` quando a
+  /// ponte nativa não respondeu (fora do Android ou serviço fechado).
+  static Future<bool> salvarEAplicar(ConfigHud nova) async {
+    await salvarConfig(nova);
+    try {
+      await HudControle.aplicarConfig(nova.normalizada());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static void reiniciarParaTeste() {
     _carregada = false;
     _ativo = false;
+    _config = const ConfigHud();
   }
 }
 
@@ -100,13 +174,16 @@ class HudAcoes {
     AparelhoService? aparelho,
     AcessibilidadeService? acessibilidade,
     FalaJarvis? fala,
+    ExecutorComandosAndroid? comandos,
   })  : _aparelho = aparelho ?? AparelhoService(),
         _acessibilidade = acessibilidade ?? AcessibilidadeService(),
-        _fala = fala ?? FalaJarvis();
+        _fala = fala ?? FalaJarvis(),
+        _comandos = comandos ?? ExecutorComandosAndroid();
 
   final AparelhoService _aparelho;
   final AcessibilidadeService _acessibilidade;
   final FalaJarvis _fala;
+  final ExecutorComandosAndroid _comandos;
 
   /// Devolve a frase curta para a pílula mostrar (toast). Nunca lança.
   ///
@@ -123,6 +200,7 @@ class HudAcoes {
         'musica' => await _musica(),
         'proxima' => await _spotify(const PedidoSpotify(AcaoSpotify.proxima)),
         'anterior' => await _spotify(const PedidoSpotify(AcaoSpotify.anterior)),
+        'lanterna' => await _lanterna(),
         _ => 'Ação sem caminho: ${acao.chave}',
       };
     } catch (erro) {
@@ -153,5 +231,12 @@ class HudAcoes {
   Future<String> _spotify(PedidoSpotify pedido) async {
     final resultado = await _aparelho.spotify(pedido);
     return resultado.mensagem;
+  }
+
+  /// Alterna a lanterna pelo mesmo canal de comandos que a voz usa. O Android
+  /// confirma o estado real e devolve a mensagem; falha vira texto, não silêncio.
+  Future<String> _lanterna() async {
+    final resultado = await _comandos.executar('lanterna');
+    return resultado?.mensagem ?? 'Não reconheci o comando de lanterna.';
   }
 }

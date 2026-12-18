@@ -109,6 +109,8 @@ EXCLUIDOS = {
     "modo_visita": "fluxo de segurança com PIN e bloqueio; não abre por voz",
     "pareamento": "mostra um código na tela para o PC digitar; abrir por voz não ajuda e "
         "exporia o fluxo de pareamento a um comando falado",
+    "retorno_jarvis": "cena da volta do ULTRON para o JARVIS, aberta só pela própria "
+        "transição de persona com o texto de desativação; abrir por voz pularia a leitura",
     "tutorial": "tela de leitura: link de chave e pedido de permissão exigem ver o "
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
 }
@@ -184,8 +186,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 2.3.2+230002" in pubspec,
-       "pubspec.yaml não está em 2.3.2+230002")
+exigir("version: 2.4.0+240000" in pubspec,
+       "pubspec.yaml não está em 2.4.0+240000")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

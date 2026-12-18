@@ -51,6 +51,17 @@ class PareamentoService {
   final Future<Object?> Function(EnvelopeDeComando comando)? executarComando;
 
   final RegistroDeComandos _comandos = RegistroDeComandos();
+  final ControleDeForcaBruta _forcaBruta = ControleDeForcaBruta();
+  final List<String> _auditoria = <String>[];
+
+  /// Últimos eventos locais de pareamento e comando (ADENDO F). Nada sai do
+  /// aparelho; é só para conferir quem pareou, quem falhou e o que foi pedido.
+  List<String> get auditoria => List<String>.unmodifiable(_auditoria);
+
+  void _anotar(String evento) {
+    _auditoria.add('${_agora().toIso8601String()} $evento');
+    if (_auditoria.length > 100) _auditoria.removeAt(0);
+  }
 
   /// Guarda o pareamento entre aberturas do app; nulo não grava nada.
   ///
@@ -224,6 +235,15 @@ class PareamentoService {
   }
 
   Future<void> _parear(HttpRequest pedido, String remoto) async {
+    final agora = _agora();
+    if (_forcaBruta.bloqueado(remoto, agora)) {
+      final restam = _forcaBruta.segundosBloqueado(remoto, agora);
+      await _responder(pedido, 429, {
+        'erro': 'Muitas tentativas erradas. Tente de novo em $restam segundos.',
+        'tenteEmSegundos': restam,
+      });
+      return;
+    }
     final aberta = oferta;
     if (aberta == null) {
       await _responder(pedido, 409, {
@@ -244,15 +264,18 @@ class PareamentoService {
       await _responder(pedido, 400, {'erro': 'faltou dispositivo ou prova'});
       return;
     }
-    if (!aberta.conferirProva(prova, agora: _agora())) {
+    if (!aberta.conferirProva(prova, agora: agora)) {
       final restam = aberta.tentativasRestantes;
       if (restam <= 0) oferta = null;
+      _forcaBruta.registrarFalha(remoto, agora);
+      _anotar('parear:falha ip=$remoto');
       await _responder(pedido, 403, {
         'erro': 'código incorreto',
         'tentativasRestantes': restam < 0 ? 0 : restam,
       });
       return;
     }
+    _forcaBruta.registrarSucesso(remoto);
     final token = tokenDePareamento(_sorteio());
     // O PC entrega a credencial de controle no mesmo corpo do pareamento. Se
     // ela vier torta, o pareamento continua só de leitura — nunca meio ligado.
@@ -270,6 +293,7 @@ class PareamentoService {
     if (guardado != null) await guardado.salvar(registro!);
     oferta = null;
     aoMudar?.call();
+    _anotar('parear:ok dispositivo=${registro!.dispositivo}');
     await _responder(pedido, 200, {
       'token': token,
       'dispositivo': registro!.dispositivo,
@@ -316,10 +340,12 @@ class PareamentoService {
     }
     final comando = validacao.comando!;
     _comandos.registrar(comando.id, agora);
+    _anotar('comando:${comando.acao} id=${comando.id}');
     try {
       final resultado = await executar(comando).timeout(const Duration(seconds: 10));
       await _responder(pedido, 200, {'ok': true, 'id': comando.id, 'resultado': resultado});
     } catch (_) {
+      _anotar('comando:falha id=${comando.id}');
       await _responder(pedido, 500, {
         'ok': false,
         'id': comando.id,
@@ -348,6 +374,7 @@ class PareamentoService {
       return;
     }
     esquecer();
+    _anotar('parear:esquecido');
     await _responder(pedido, 200, {'esquecido': true});
   }
 
