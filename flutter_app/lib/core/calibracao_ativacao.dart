@@ -13,6 +13,7 @@ class CalibracaoAtivacao {
   CalibracaoAtivacao({
     required this.sensibilidade,
     this.tentativas = tentativasPadrao,
+    this.frase = 'Jarvis',
   }) : assert(tentativas > 0);
 
   static const int tentativasPadrao = 3;
@@ -22,6 +23,9 @@ class CalibracaoAtivacao {
 
   /// Quantas vezes a frase será pedida.
   final int tentativas;
+
+  /// Palavra que a pessoa deve falar: “Jarvis” ou “Ultron”, conforme a persona.
+  final String frase;
 
   final List<bool> _detectados = <bool>[];
 
@@ -78,7 +82,7 @@ class CalibracaoAtivacao {
   /// Explicação do resultado, com o que fazer em seguida.
   String get explicacao {
     if (!concluida) {
-      return 'Fale “Jarvis” de forma natural, de onde você costuma chamar. '
+      return 'Fale “$frase” de forma natural, de onde você costuma chamar. '
           'Cada tentativa tem alguns segundos para ser reconhecida.';
     }
     final valor = sugerida ?? sensibilidade;
@@ -93,8 +97,8 @@ class CalibracaoAtivacao {
     if (acertos == 0 && noTeto) {
       return 'Nem na sensibilidade máxima o detector reconheceu. Isso não é '
           'ajuste de limiar: confira o microfone (permissão e distância), o '
-          'ruído do ambiente e a pronúncia. O modelo é inglês lendo “Jarvis”; '
-          'vale tentar as variantes “Ei Jarvis” e “Olá Jarvis” na lista de '
+          'ruído do ambiente e a pronúncia. O modelo é inglês lendo “$frase”; '
+          'vale tentar as variantes “Ei $frase” e “Olá $frase” na lista de '
           'frases.';
     }
     return 'Com ${AtivacaoSensibilidade.rotulo(sensibilidade)} '

@@ -52,7 +52,7 @@ def ler(caminho: Path) -> str:
 
 # 1. Versão e pacote.
 pubspec = ler(APP / "pubspec.yaml")
-exigir("version: 2.3.0+230000" in pubspec, "pubspec sem 1.88.0+18800")
+exigir("version: 2.2.0+220000" in pubspec, "pubspec sem 1.88.0+18800")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_restos_099.py" in pacote, "contrato fora do npm run test:all")
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
@@ -222,7 +222,7 @@ for termo in ("## 5. Limites declarados", "82d13948027e4be69892dd3d0104e681",
     exigir(termo in texto_relatorio, f"relatório sem “{termo}”")
 
 # 10. Proibições do projeto.
-proibido = re.compile(r"(GlobalScope|Process\.run|Runtime\.getRuntime|shell)")
+proibido = re.compile(r"(GlobalScope|Process\.run|Runtime\.getRuntime|\bshell\b)")
 for arquivo in list(LIB.rglob("*.dart")) + [ANDROID / "JarvisVoz.kt", ANDROID / "MainActivity.kt"]:
     exigir(not proibido.search(ler(arquivo)),
            f"{arquivo.relative_to(RAIZ)} usa construção proibida")

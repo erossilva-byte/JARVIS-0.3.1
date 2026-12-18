@@ -78,7 +78,12 @@ Map<String, Object?> negociacao({required bool comando}) => {
 ({String protocolo, List<String> recursos}) lerNegociacao(Object? dados) {
   final mapa = dados is Map ? dados : const <String, Object?>{};
   final bruto = (mapa['protocolo'] ?? '').toString().trim();
-  final protocolo = bruto == protocoloAtual || bruto == protocoloLegado ? bruto : protocoloLegado;
+  // jarvis/3 é o protocolo da ponte assinada (bloco 170).
+  final protocolo = bruto == protocoloAtual ||
+          bruto == protocoloLegado ||
+          bruto == 'jarvis/3'
+      ? bruto
+      : protocoloLegado;
   final anunciados = mapa['recursos'];
   final recursos = <String>[];
   if (anunciados is List) {
@@ -100,7 +105,9 @@ Map<String, Object?> negociacao({required bool comando}) => {
 /// O outro lado aceita comando? Só vale com protocolo 2 **e** recurso dito.
 bool aceitaComando(Object? dados) {
   final lido = lerNegociacao(dados);
-  return lido.protocolo == protocoloAtual && lido.recursos.contains(recursoComando);
+  return (lido.protocolo == protocoloAtual ||
+          lido.protocolo == 'jarvis/3') &&
+      lido.recursos.contains(recursoComando);
 }
 
 /// Comando já validado, pronto para executar.
@@ -162,10 +169,11 @@ ValidacaoDeComando validarComando(
   Object? dados, {
   required DateTime agora,
   required Set<String> idsUsados,
+  String protocoloEsperado = protocoloAtual,
 }) {
   final mapa = dados is Map ? dados : const <String, Object?>{};
   final protocolo = (mapa['protocolo'] ?? '').toString().trim();
-  if (protocolo != protocoloAtual) {
+  if (protocolo != protocoloEsperado) {
     return ValidacaoDeComando.recusado('O PC falou um protocolo que este celular não conhece.', codigoHttp: 400);
   }
   final id = (mapa['id'] ?? '').toString().trim().toLowerCase();

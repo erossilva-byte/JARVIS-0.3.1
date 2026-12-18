@@ -8,6 +8,7 @@ import '../ui_common.dart';
 import 'aparelho_service.dart';
 import 'clima_service.dart';
 import 'voz_jarvis.dart';
+import '../core/texto_vivo.dart';
 
 /// Central do aparelho — status, notificações e localização.
 ///
@@ -151,9 +152,9 @@ class _DispositivoPageState extends State<DispositivoPage> {
     try {
       await _servico.abrirAjustesNotificacoes();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            'Autorize o JARVIS Nova em “Acesso a notificações” e volte para atualizar.'),
+            comPersona('Autorize o JARVIS Nova em “Acesso a notificações” e volte para atualizar.')),
       ));
     } on AparelhoIndisponivel catch (erro) {
       if (!mounted) return;
@@ -317,7 +318,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Buscar por nome ou pacote',
-              hintStyle: TextStyle(fontSize: 11, color: muted),
+              hintStyle: const TextStyle(fontSize: 11, color: muted),
               prefixIcon: const Icon(Icons.search_rounded, size: 18),
               filled: true,
               fillColor: panel,
@@ -329,7 +330,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
           ),
           const SizedBox(height: 8),
           if (apps.isEmpty)
-            Padding(
+            const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
                 'Nenhum app encontrado com essa busca.',
@@ -343,7 +344,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
               contentPadding: EdgeInsets.zero,
               title: Text(app.nome, style: const TextStyle(fontSize: 12)),
               subtitle: Text(app.pacote,
-                  style: TextStyle(fontSize: 10, color: muted)),
+                  style: const TextStyle(fontSize: 10, color: muted)),
               trailing: TextButton(
                 key: ValueKey('abrir-app-${app.pacote}'),
                 onPressed: () => _abrir(app.pacote, app.nome),
@@ -351,7 +352,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
               ),
             ),
           const SizedBox(height: 16),
-          Text(
+          const Text(
             'Estes números vêm do Android (ActivityManager, StatFs, '
             'bateria, ConnectivityManager). As notificações só aparecem depois '
             'que você autoriza “Acesso a notificações”; elas ficam só na memória '
@@ -387,7 +388,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
             children: [
               if (clima != null) ...[
                 Row(children: [
-                  Icon(Icons.thermostat_rounded, color: cyan, size: 22),
+                  const Icon(Icons.thermostat_rounded, color: cyan, size: 22),
                   const SizedBox(width: 8),
                   Text(clima.temperaturaRotulo,
                       key: const ValueKey('clima-temperatura'),
@@ -411,7 +412,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                     if (clima.ventoKmh != null)
                       'vento ${clima.ventoKmh!.round()} km/h',
                   ].join(' · '),
-                  style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
+                  style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4),
                 ),
               ] else
                 Text(
@@ -429,7 +430,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                     ? 'Consultando…'
                     : 'Atualizar clima'),
               ),
-              Text(
+              const Text(
                 'Fonte: Open-Meteo, sem chave, consultada com a última posição '
                 'guardada no aparelho. Nenhuma permissão é pedida por aqui.',
                 style: TextStyle(color: muted, fontSize: 10, height: 1.4),
@@ -460,7 +461,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
             children: [
               Text(
                 _acessoNotificacoes
-                    ? 'Acesso autorizado. Só o que o Android entregar ao JARVIS aparece aqui.'
+                    ? comPersona('Acesso autorizado. Só o que o Android entregar ao JARVIS aparece aqui.')
                     : 'Sem acesso às notificações. O Android exige uma autorização separada, '
                         'em Configurações → Notificações → Acesso a notificações.',
                 style: const TextStyle(fontSize: 11.5, height: 1.4),
@@ -475,7 +476,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                 ),
               ] else ...[
                 if (_notificacoes.isEmpty)
-                  Padding(
+                  const Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                       'Nenhuma notificação foi entregue desde que o app abriu. '
@@ -498,7 +499,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                     ),
                     subtitle: Text(
                       '${_notificacoes[i].app} · ${_notificacoes[i].texto}',
-                      style: TextStyle(fontSize: 10, color: muted),
+                      style: const TextStyle(fontSize: 10, color: muted),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -600,7 +601,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                 Text(
                   'Coordenadas ${local.coordenadas} · ${local.precisaoRotulo} · '
                   '${local.fonteRotulo} (${local.idadeRotulo})',
-                  style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
+                  style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4),
                 ),
                 if (local.aviso.trim().isNotEmpty)
                   Padding(
@@ -611,7 +612,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
                   ),
               ],
               const SizedBox(height: 8),
-              Text(
+              const Text(
                 'A localização é lida no próprio aparelho e não é guardada nem enviada pelo app. '
                 'O endereço aproximado, quando aparece, vem do Geocoder do Android e pode falhar '
                 'sem internet.',
@@ -654,7 +655,7 @@ class _DispositivoPageState extends State<DispositivoPage> {
             SizedBox(
               width: 112,
               child: Text(rotulo,
-                  style: TextStyle(fontSize: 11, color: muted)),
+                  style: const TextStyle(fontSize: 11, color: muted)),
             ),
             Expanded(
               child: Text(valor, style: const TextStyle(fontSize: 12)),

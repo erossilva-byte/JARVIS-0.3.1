@@ -60,7 +60,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_083-ativacao-mais-confiavel.md")
 
 # 1. Versão, changelog, suíte e relatório.
-exigir("version: 2.3.0+230000" in pubspec,
+exigir("version: 2.2.0+220000" in pubspec,
        "versão não atualizada para 1.70.0")
 exigir("1.70.0" in changelog and "sensibilidade" in changelog.lower(),
        "CHANGELOG sem o bloco 1.70.0 da sensibilidade")
@@ -83,7 +83,9 @@ exigir("coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)" in servico,
        "sensibilidade gravada sem limitar a 0–100")
 exigir("\n            75," not in servico,
        "serviço ainda passa a sensibilidade fixa 75 ao motor")
-exigir("val sensibilidade = sensibilidadeDe(applicationContext)" in servico,
+# O bloco 169 aplica o extra do ULTRON com sensibilidadeDoModo.
+exigir("val sensibilidade = sensibilidadeDe(applicationContext)" in servico or
+       "val sensibilidade = sensibilidadeDoModo(applicationContext)" in servico,
        "motor não recebe a sensibilidade escolhida")
 exigir("            sensibilidade,\n" in servico,
        "sensibilidade não chega ao construtor do JarvisKwsEngine")

@@ -151,10 +151,7 @@ AgenteEspecializado agentePorId(String? id) {
 ///
 /// Não promete ferramenta que o app não tem: manda dizer o que falta.
 String instrucaoDoAgente(AgenteEspecializado agente) {
-  return 'Você é o J.A.R.V.I.S. Nova, no domínio ${agente.nome}: ${agente.dominio}. '
-      'Responda em português do Brasil, curto e direto. Não invente dado, '
-      'número nem efeito que não possa ser verificado no aparelho. Se o pedido '
-      'depender de algo que o app não tem, diga o que falta em uma frase.';
+  return 'Você é o J.A.R.V.I.S. Nova, no domínio ${agente.nome}: ${agente.dominio}. ' 'Responda em português do Brasil, curto e direto. Não invente dado, ' 'número nem efeito que não possa ser verificado no aparelho. Se o pedido ' 'depender de algo que o app não tem, diga o que falta em uma frase.';
 }
 
 /// Texto da tela de agentes: quem é quem e para onde o pedido vai.

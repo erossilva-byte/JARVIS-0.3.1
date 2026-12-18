@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/gestos.dart';
 import '../ui_common.dart';
 import 'sensores_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela dos gestos com o aparelho: virar para calar e modo noturno.
 ///
@@ -138,7 +139,7 @@ class _GestosPageState extends State<GestosPage> {
                     semSensor
                         ? 'Sem acelerômetro neste aparelho.'
                         : 'Para a fala na hora; a resposta escrita continua.',
-                    style: TextStyle(fontSize: 10, color: muted),
+                    style: const TextStyle(fontSize: 10, color: muted),
                   ),
                   ),
                 ),
@@ -163,7 +164,7 @@ class _GestosPageState extends State<GestosPage> {
                   title: const Text('Brilho baixo e voz mais suave',
                       style: TextStyle(fontSize: 12)),
                   subtitle: Text(
-                    'Vale só na janela do JARVIS; a voz sai em 45% do volume.',
+                    comPersona('Vale só na janela do JARVIS; a voz sai em 45% do volume.'),
                     style: TextStyle(fontSize: 10, color: muted),
                   ),
                   ),
@@ -201,7 +202,7 @@ class _GestosPageState extends State<GestosPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('· $limite',
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 10.5, color: muted, height: 1.4)),
                   ),
               ],
@@ -224,7 +225,7 @@ class _GestosPageState extends State<GestosPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: TextStyle(
+                style: const TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

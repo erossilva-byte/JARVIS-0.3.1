@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/habilidades.dart';
 import '../ui_common.dart';
 import 'habilidades_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela das habilidades em Markdown carregadas do aparelho.
 ///
@@ -81,11 +82,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cada habilidade é um arquivo .md dentro de uma pasta Skills/ '
-                  'ou Habilidades/. O cabeçalho (frontmatter) traz o nome e os '
-                  'gatilhos; o corpo é o passo a passo. O JARVIS carrega do '
-                  'próprio aparelho e só usa a habilidade quando a sua pergunta '
-                  'casa com um gatilho.',
+                  comPersona('Cada habilidade é um arquivo .md dentro de uma pasta Skills/ ' 'ou Habilidades/. O cabeçalho (frontmatter) traz o nome e os ' 'gatilhos; o corpo é o passo a passo. O JARVIS carrega do ' 'próprio aparelho e só usa a habilidade quando a sua pergunta ' 'casa com um gatilho.'),
                   style: TextStyle(fontSize: 11, height: 1.45, color: muted),
                 ),
                 const SizedBox(height: 8),
@@ -138,7 +135,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                           : 'Origem: pasta ${carregado.pastaNome} · '
                               '${carregado.lidas} arquivo(s) lido(s).',
                   key: const ValueKey('habilidades-origem'),
-                  style: TextStyle(fontSize: 11, color: muted, height: 1.4),
+                  style: const TextStyle(fontSize: 11, color: muted, height: 1.4),
                 ),
                 if (carregado != null && carregado.aviso.isNotEmpty)
                   Padding(
@@ -151,7 +148,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                             color: Color(0xFFFFC66D))),
                   ),
                 if (habilidades.isEmpty && carregado != null)
-                  Padding(
+                  const Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Nenhuma habilidade carregada ainda.',
                         key: ValueKey('habilidades-vazio'),
@@ -177,7 +174,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
                             child: Text(habilidades[i].descricao,
-                                style: TextStyle(
+                                style: const TextStyle(
                                     fontSize: 10.5,
                                     color: muted,
                                     height: 1.4)),
@@ -187,13 +184,13 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                                 'Ativa com: ${habilidades[i].gatilhos.join(', ')}',
-                                style: TextStyle(
+                                style: const TextStyle(
                                     fontSize: 10, color: cyan)),
                           ),
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(habilidades[i].origem,
-                              style: TextStyle(
+                              style: const TextStyle(
                                   fontSize: 9.5, color: muted)),
                         ),
                       ],
@@ -220,7 +217,7 @@ class _HabilidadesPageState extends State<HabilidadesPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: TextStyle(
+                style: const TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

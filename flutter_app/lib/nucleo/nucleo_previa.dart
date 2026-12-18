@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../hologram.dart';
 
-/// Prévia do mesmo núcleo, sem fundo: esfera no JARVIS, casca angular no
-/// ULTRON — o painter escolhe pela persona ativa, então a prévia nunca mostra
-/// um desenho e a janela flutuante outro.
+/// Prévia do mesmo núcleo: esfera geodésica girando, sem fundo.
 ///
 /// O desenho de verdade é feito no Android por cima dos outros apps; aqui ele
 /// aparece grande, no app, para a pessoa ver o que vai ligar antes de ligar.
@@ -37,10 +35,7 @@ class _NucleoPreviaState extends State<NucleoPrevia>
           animation: giro,
           builder: (_, __) => RepaintBoundary(
             child: CustomPaint(
-              // O ciclo da prévia é de 9 s: o painter precisa dele para
-              // converter o giro em segundos e acertar o relógio dos clarões.
-              painter: HologramPainter(giro.value, Offset.zero,
-                  fundo: false, ciclo: giro.duration!),
+              painter: HologramPainter(giro.value, Offset.zero, fundo: false),
               child: const SizedBox.expand(),
             ),
           ),

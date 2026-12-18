@@ -1,7 +1,7 @@
 name: jarvis_nova
 description: Interface nativa Flutter do J.A.R.V.I.S. Nova.
 publish_to: none
-version: 2.3.0+230000
+version: 2.5.1+251000
 environment:
   sdk: ">=3.4.0 <4.0.0"
   flutter: ">=3.47.0"
@@ -28,3 +28,6 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/hotwords/
+    - assets/sons/

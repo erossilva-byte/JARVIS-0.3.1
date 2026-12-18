@@ -25,6 +25,14 @@ class _ServicoFalso extends VozExternaService {
   @override
   Future<String?> lerChave() async => comChave ? 'sk-falsa' : null;
 
+  // Sem estes dois, a tela consultaria o cofre e as preferências de verdade:
+  // no teste de widget o canal não responde e a carga ficaria pendurada.
+  @override
+  Future<String?> lerChaveUltron() async => null;
+
+  @override
+  Future<String> idUltron() async => '';
+
   @override
   Future<void> gravarChave(String chave) async {
     chaveGravada = chave;
@@ -36,13 +44,28 @@ class _ServicoFalso extends VozExternaService {
     idGravado = id;
   }
 
+  String? idUltronGravado;
+
+  @override
+  Future<String?> idDaPersona(Persona persona) async =>
+      persona == Persona.ultron ? idVozPadraoUltron : idVozPadrao;
+
+  @override
+  Future<void> gravarIdDaPersona(Persona persona, String id) async {
+    if (persona == Persona.ultron) {
+      idUltronGravado = id;
+    } else {
+      idGravado = id;
+    }
+  }
+
   @override
   Future<void> definirAtiva(bool ativa) async {
     ativaAgora = ativa;
   }
 
   @override
-  Future<ResultadoVozExterna> gerar(String texto, {Persona persona = personaPadrao}) async {
+  Future<ResultadoVozExterna> gerar(String texto, {Persona? persona}) async {
     testes++;
     if (!comChave) {
       return const ResultadoVozExterna(

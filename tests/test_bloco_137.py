@@ -83,13 +83,16 @@ for permissao in permissoes:
     exigir(permissao in declaradas,
            f"tutorial lista {permissao}, que não está no manifesto gerado")
 
-# 4. Ligar e SMS continuam fora do manifesto (contrato do bloco 117) e o
-# tutorial diz isso, em vez de prometer um popup que nunca aparece.
-for proibida in ("CALL_PHONE", "SEND_SMS"):
+# 4. SMS continua fora do manifesto (contrato do bloco 117). CALL_PHONE
+# entrou no F2 (2.3.0) para ligar de verdade, com confirmação; o tutorial só
+# pode listar permissão que existe no manifesto.
+for proibida in ("SEND_SMS",):
     exigir(proibida not in manifesto_sistema,
            f"{proibida} voltou ao manifesto gerado")
     exigir(proibida not in conteudo,
            f"tutorial lista a permissão proibida {proibida}")
+exigir("CALL_PHONE" in manifesto_sistema,
+       "CALL_PHONE deveria estar no manifesto gerado (F2)")
 exigir("limitesDeAcao" in conteudo, "tutorial sem a lista do que ele não faz")
 for termo in ("discador", "SMS", "acessibilidade"):
     exigir(termo in conteudo.split("limitesDeAcao")[1],

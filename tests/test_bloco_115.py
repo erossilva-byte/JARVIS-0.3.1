@@ -139,9 +139,13 @@ exigir('"envioSemToque"' in acessibilidade_kt and
        '"definirEnvioSemToque"' in acessibilidade_kt,
        "o canal de acessibilidade não lê/grava o interruptor")
 
-exigir("JarvisEnvioSemToque.tentar(" in aparelho_kt,
+# O bloco 188 passou a chamar a versão com retentativa; o envio sem toque
+# continua sendo o mesmo.
+exigir("JarvisEnvioSemToque.tentarComRetentativa(" in aparelho_kt or
+       "JarvisEnvioSemToque.tentar(" in aparelho_kt,
        "o app aberto não usa o envio sem toque")
-exigir("JarvisEnvioSemToque.tentar(" in mensagens_kt,
+exigir("JarvisEnvioSemToque.tentarComRetentativa(" in mensagens_kt or
+       "JarvisEnvioSemToque.tentar(" in mensagens_kt,
        "o segundo plano não usa o envio sem toque")
 exigir("concluirEnvio(" in mensagens_kt,
        "o segundo plano não informa o resultado do envio")
@@ -158,8 +162,8 @@ exigir("envioSemToque()" in servico_acess and
        "o serviço de acessibilidade do app não lê/grava o interruptor")
 
 # 6. Versão, docs e registros.
-exigir("version: 2.3.0+230000" in pubspec,
-       "pubspec.yaml não está em 2.3.0+230000")
+exigir("version: 2.2.0+220000" in pubspec,
+       "pubspec.yaml não está em 2.2.0+220000")
 exigir("## 1.92.0" in changelog, "CHANGELOG.md não tem o bloco 1.92.0")
 exigir(relatorio.is_file(),
        "falta docs/relatorios/2026-11-25_115-mensagem-sem-toque-e-app-com-acao.md")

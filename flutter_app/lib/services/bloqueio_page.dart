@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/seguranca.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'biometria_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela de bloqueio do JARVIS.
 ///
@@ -161,7 +163,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
       verificando = true;
       erro = null;
     });
-    final resultado = await biometria.autenticar(motivo: 'Desbloquear o JARVIS');
+    final resultado = await biometria.autenticar(motivo: comPersona('Desbloquear o JARVIS'));
     if (!mounted) return;
     if (resultado.ok) {
       await widget.porta.registrarDesbloqueio();
@@ -180,7 +182,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
 
   Future<void> _recuperar() async {
     final confirmado = await biometria.confirmarCredencialDoAparelho(
-        motivo: 'Confirme o PIN ou padrão do aparelho para redefinir o PIN do JARVIS');
+        motivo: comPersona('Confirme o PIN ou padrão do aparelho para redefinir o PIN do JARVIS'));
     if (!mounted) return;
     if (!confirmado.ok) {
       setState(() => aviso = confirmado.mensagem);
@@ -188,8 +190,8 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
     }
     final novo = await showDialog<String>(
       context: context,
-      builder: (_) => const DialogoNovoPin(
-        titulo: 'Redefinir o PIN do JARVIS',
+      builder: (_) => DialogoNovoPin(
+        titulo: comPersona('Redefinir o PIN do JARVIS'),
         confirmar: 'Redefinir',
       ),
     );
@@ -222,11 +224,11 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.shield_rounded, color: cyan, size: 26),
+                  const Icon(Icons.shield_rounded, color: cyan, size: 26),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('J.A.R.V.I.S. BLOQUEADO',
-                        style: TextStyle(
+                    child: Text(TextosDasTelas.atual.bloqueioTitulo,
+                        style: const TextStyle(
                             color: cyan,
                             fontSize: 11,
                             letterSpacing: 2,
@@ -237,7 +239,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                       key: const ValueKey('bloqueio-configurar'),
                       tooltip: 'Configurações da tela de bloqueio',
                       onPressed: widget.aoConfigurar,
-                      icon: Icon(Icons.tune_rounded, color: muted),
+                      icon: const Icon(Icons.tune_rounded, color: muted),
                     ),
                 ],
               ),
@@ -248,8 +250,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
               ),
               const SizedBox(height: 6),
               Text(
-                'O PIN fica só neste aparelho, guardado como código irreversível. '
-                'O JARVIS não vê o que você digita.',
+                comPersona('O PIN fica só neste aparelho, guardado como código irreversível. ' 'O JARVIS não vê o que você digita.'),
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
               ),
               const SizedBox(height: 20),
@@ -263,12 +264,12 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                 ),
                 alignment: Alignment.center,
                 child: digitos == 0
-                    ? Text('• • • •',
+                    ? const Text('• • • •',
                         style: TextStyle(
                             color: muted, fontSize: 20, letterSpacing: 6))
                     : Text(
                         List.filled(digitos, '●').join(' '),
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: cyan, fontSize: 20, letterSpacing: 6),
                       ),
               ),
@@ -276,7 +277,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
               Text(
                 '$digitos de $tamanhoMaxPin dígitos · mínimo $tamanhoMinPin',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: muted, fontSize: 10),
+                style: const TextStyle(color: muted, fontSize: 10),
               ),
               if (carregando) ... [
                 const SizedBox(height: 10),
@@ -345,7 +346,7 @@ class _TelaBloqueioState extends State<TelaBloqueio> {
                 onPressed: verificando ? null : _recuperar,
                 child: const Text('Esqueci o PIN'),
               ),
-              Text(
+              const Text(
                 'A recuperação exige a credencial do próprio aparelho (PIN, padrão ou senha da tela). '
                 'Sem ela, só reinstalando o app — e os dados locais são perdidos.',
                 textAlign: TextAlign.center,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'core/textos_da_inicio.dart';
 import 'ui_common.dart';
 
 /// Painel lateral: navegação e o estado real do detector local.
@@ -15,8 +16,6 @@ class JarvisDrawer extends StatelessWidget {
     required this.onTutorial,
     required this.kwsLabel,
     required this.kwsColor,
-    this.onUltron,
-    this.ultronLabel = 'MODO ULTRON',
   });
 
   final ValueChanged<int> onSelectTab;
@@ -30,33 +29,33 @@ class JarvisDrawer extends StatelessWidget {
   final String kwsLabel;
   final Color kwsColor;
 
-  /// Ativa ou desativa a persona ULTRON. Opcional para quem só monta a gaveta.
-  final VoidCallback? onUltron;
-  final String ultronLabel;
-
   @override
-  Widget build(BuildContext context) => Drawer(
-        backgroundColor: panel,
+  Widget build(BuildContext context) {
+    // Nome e rótulo do menu seguem a persona em vigor (Fase 5.3).
+    final textos = TextosDaInicio.atual;
+    return Drawer(
+        backgroundColor: const Color(0xFF080F1B),
         child: SafeArea(
             child: Column(children: [
           Padding(
-              padding: EdgeInsets.fromLTRB(18, 24, 18, 18),
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
               child: Row(children: [
-                BrandMark(), SizedBox(width: 12),
+                const BrandMark(),
+                const SizedBox(width: 12),
                 // Expanded + ellipsis: sem isso o cabeçalho estoura 68 px na largura da gaveta.
                 Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('COMMAND CENTER',
+                      Text(textos.rotuloMenu,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                               color: cyan, fontSize: 10, letterSpacing: 2)),
-                      Text('J.A.R.V.I.S. Nova',
+                      Text(textos.tituloMenu,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.w600)),
                     ])),
               ])),
@@ -75,22 +74,6 @@ class JarvisDrawer extends StatelessWidget {
               Navigator.pop(context);
               onNucleo();
             }),
-            if (onUltron != null)
-              ListTile(
-                key: const ValueKey('gaveta-ultron'),
-                dense: true,
-                leading: const Icon(Icons.warning_amber_rounded,
-                    color: Color(0xFFFF4D3D), size: 20),
-                title: Text(ultronLabel,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFFFF8A80))),
-                trailing:
-                    Icon(Icons.chevron_right_rounded, color: muted, size: 18),
-                onTap: () {
-                  Navigator.pop(context);
-                  onUltron!();
-                },
-              ),
             _item(Icons.psychology_rounded, 'IA Core', () {
               Navigator.pop(context);
               onProviders();
@@ -174,7 +157,7 @@ class JarvisDrawer extends StatelessWidget {
               child: Row(children: [
                 Icon(Icons.circle, size: 8, color: kwsColor),
                 const SizedBox(width: 9),
-                Expanded(
+                const Expanded(
                     child: Text('VOZ LOCAL',
                         style: TextStyle(
                             fontSize: 9, color: muted, letterSpacing: 1.5))),
@@ -188,12 +171,14 @@ class JarvisDrawer extends StatelessWidget {
               ])),
         ])),
       );
+  }
 
   Widget _item(IconData icon, String title, VoidCallback onTap) => ListTile(
         dense: true,
         leading: Icon(icon, color: cyan, size: 20),
         title: Text(title, style: const TextStyle(fontSize: 13)),
-        trailing: Icon(Icons.chevron_right_rounded, color: muted, size: 18),
+        trailing:
+            const Icon(Icons.chevron_right_rounded, color: muted, size: 18),
         onTap: onTap,
       );
 }

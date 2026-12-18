@@ -22,6 +22,12 @@ permissoes = [
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     # Chamada completada de verdade: sem CALL_PHONE o app só abre o discador.
     "android.permission.CALL_PHONE",
+    # Escolher o chip (SIM) da ligação: sem READ_PHONE_STATE não há lista de
+    # contas de telefone. Pedida só quando o usuário diz "no chip 2".
+    "android.permission.READ_PHONE_STATE",
+    # Encerrar a chamada por voz (Android 9+): sem ANSWER_PHONE_CALLS o
+    # TelecomManager.endCall() é recusado. Pedida só quando a voz pede.
+    "android.permission.ANSWER_PHONE_CALLS",
     # Biblioteca de música do aparelho (o player toca o arquivo, não só busca).
     "android.permission.READ_MEDIA_AUDIO",
     # Serviço de música em primeiro plano (obrigatório a partir do Android 14).

@@ -1,11 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/diagnostico_voz.dart';
-import '../core/frases_offline.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
-import 'frases_offline_service.dart';
 import 'voz_externa_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Voz externa: o ID, a chave e o botão de teste.
 ///
@@ -13,12 +11,9 @@ import 'voz_externa_service.dart';
 /// desligada, e voz ligada. A chave é escrita no cofre do aparelho e nunca é
 /// relida para a tela.
 class VozExternaPage extends StatefulWidget {
-  const VozExternaPage({super.key, this.servico, this.frasesOffline});
+  const VozExternaPage({super.key, this.servico});
 
   final VozExternaService? servico;
-
-  /// Pacote de frases offline; testes e telas podem injetar outra pasta.
-  final FrasesOfflineService? frasesOffline;
 
   @override
   State<VozExternaPage> createState() => _VozExternaPageState();
@@ -26,53 +21,76 @@ class VozExternaPage extends StatefulWidget {
 
 class _VozExternaPageState extends State<VozExternaPage> {
   late final VozExternaService _servico = widget.servico ?? VozExternaService();
-  late final FrasesOfflineService _offline =
-      widget.frasesOffline ?? FrasesOfflineService(voz: _servico);
   final campoId = TextEditingController();
+  final campoIdUltron = TextEditingController();
   final campoChave = TextEditingController();
+  // ULTRON: ID e chave próprios; vazios significam "usa o principal".
+  final campoIdUltron = TextEditingController();
+  final campoChaveUltron = TextEditingController();
   String id = idVozPadrao;
+  String idUltron = '';
   bool ativa = false;
   bool temChave = false;
+  bool temChaveUltron = false;
   String status = '';
   bool ocupado = false;
-  EstadoPacoteOffline? _pacote;
-  bool _gerando = false;
-  String _statusPacote = '';
 
   @override
   void initState() {
     super.initState();
     _carregar();
-    // Só LÊ o que já está no aparelho: nada é gerado nem baixado sozinho.
-    _carregarPacote();
   }
 
   Future<void> _carregar() async {
     final atual = await _servico.id();
+    final daUltron = await _servico.idUltron();
     final ligada = await _servico.ativa();
     final chave = await _servico.lerChave();
+    final chaveUltron = await _servico.lerChaveUltron();
     if (!mounted) return;
     setState(() {
       id = atual;
       campoId.text = atual;
+      idUltron = daUltron;
+      campoIdUltron.text = daUltron;
       ativa = ligada;
       temChave = chave != null;
+      temChaveUltron = chaveUltron != null;
       status = resumoVozExterna(atual, ativa: ligada, temChave: chave != null);
     });
     // A conversa lê este retrato em vez de consultar o cofre a cada frase.
-    VozExternaConfig.definir(ativa: ligada, temChave: chave != null);
+    VozExternaConfig.definir(
+      ativa: ligada,
+      temChave: chave != null,
+      temChaveUltron: chaveUltron != null,
+    );
   }
 
   @override
   void dispose() {
     campoId.dispose();
+    campoIdUltron.dispose();
     campoChave.dispose();
+    campoIdUltron.dispose();
+    campoChaveUltron.dispose();
     super.dispose();
   }
 
   Future<void> _salvarId() async {
     await _servico.gravarId(campoId.text);
     await _carregar();
+  }
+
+  /// ID secundário: é a voz que o ULTRON usa quando a persona dele está ativa.
+  Future<void> _salvarIdUltron() async {
+    final texto = campoIdUltron.text.trim();
+    await _servico.gravarIdDaPersona(
+        Persona.ultron, idVozValido(texto) ? texto : '');
+    await _carregar();
+    if (!mounted) return;
+    setState(() => status = idVozValido(texto)
+        ? 'ID de voz do ULTRON salvo. Ao ativar o ULTRON, a voz muda para ele.'
+        : 'ID do ULTRON apagado: ele volta ao ID padrão do ULTRON.');
   }
 
   Future<void> _salvarChave() async {
@@ -89,11 +107,33 @@ class _VozExternaPageState extends State<VozExternaPage> {
         'para a tela.');
   }
 
+  Future<void> _salvarIdUltron() async {
+    await _servico.gravarIdUltron(campoIdUltron.text);
+    await _carregar();
+  }
+
+  Future<void> _salvarChaveUltron() async {
+    final texto = campoChaveUltron.text.trim();
+    if (texto.isEmpty) {
+      setState(() => status = 'Cole a chave do ULTRON para salvar.');
+      return;
+    }
+    await _servico.gravarChaveUltron(texto);
+    campoChaveUltron.clear();
+    await _carregar();
+    if (!mounted) return;
+    setState(() => status = 'Chave do ULTRON salva no cofre do aparelho. '
+        'Agora as duas personas podem ter cotas separadas.');
+  }
+
   Future<void> _alternar(bool valor) async {
     await _servico.definirAtiva(valor);
     await _carregar();
     VozExternaConfig.definir(
-        ativa: valor, temChave: await _servico.lerChave() != null);
+      ativa: valor,
+      temChave: await _servico.lerChave() != null,
+      temChaveUltron: await _servico.lerChaveUltron() != null,
+    );
   }
 
   Future<void> _testar() async {
@@ -102,7 +142,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
       status = 'Gerando o áudio…';
     });
     final resultado = await _servico
-        .gerar('Bom dia. Eu sou o JARVIS. Esta é a voz externa configurada.');
+        .gerar(comPersona('Bom dia. Eu sou o JARVIS. Esta é a voz externa configurada.'));
     if (!mounted) return;
     if (!resultado.ok) {
       setState(() {
@@ -122,109 +162,6 @@ class _VozExternaPageState extends State<VozExternaPage> {
     });
   }
 
-  /// Mostra o que aconteceu de verdade na última tentativa — sem a chave.
-  void _abrirDiagnostico() {
-    final texto = resumoDoDiagnostico(
-      DiarioDaVoz.ultimo,
-      ativa: ativa,
-      temChave: temChave,
-      prazo: prazoVozExternaPadrao,
-    );
-    showDialog<void>(
-      context: context,
-      builder: (contexto) => AlertDialog(
-        title: const Text('Diagnóstico da voz', style: TextStyle(fontSize: 16)),
-        content: SingleChildScrollView(
-          child: Text(texto,
-              key: const ValueKey('voz-externa-diagnostico-texto'),
-              style: const TextStyle(fontSize: 12, height: 1.5)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contexto).pop(),
-            child: const Text('Fechar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _carregarPacote() async {
-    final estado = await _offline.estado();
-    if (!mounted) return;
-    setState(() => _pacote = estado);
-  }
-
-  Future<void> _gerarPacote() async {
-    setState(() {
-      _gerando = true;
-      _statusPacote = 'Gerando 0 de ${frasesOffline.length} frases…';
-    });
-    final resultado = await _offline.gerar(aoProgredir: (feitas, total) {
-      if (!mounted) return;
-      setState(() => _statusPacote = 'Gerando $feitas de $total frases…');
-    });
-    final estado = await _offline.estado();
-    if (!mounted) return;
-    final faltam = resultado.total - resultado.prontas;
-    setState(() {
-      _gerando = false;
-      _pacote = estado;
-      _statusPacote = faltam == 0 && resultado.total > 0
-          ? 'Pacote completo: ${estado.prontas} frases, '
-              '${formatarBytes(estado.bytes)}.'
-          : 'Ficaram $faltam frases de fora. ${resultado.motivo} '
-              'A voz do aparelho continua valendo.';
-    });
-  }
-
-  Future<void> _apagarPacote() async {
-    final apagou = await _offline.apagar();
-    final estado = await _offline.estado();
-    if (!mounted) return;
-    setState(() {
-      _pacote = estado;
-      _statusPacote = apagou
-          ? 'Pacote apagado. As frases voltam a precisar de internet.'
-          : 'Não consegui apagar o pacote neste aparelho.';
-    });
-  }
-
-  Future<void> _conferirVozAndroid() async {
-    final tem = await _offline.vozAndroidPtBr();
-    if (!mounted) return;
-    setState(() => _statusPacote = tem
-        ? 'O Android confirmou voz pt-BR instalada: ela fala offline '
-            'qualquer texto, com qualidade menor que a do ID.'
-        : 'O Android não confirmou voz pt-BR instalada. Abra a voz do Android '
-            'e baixe o pacote de português do Brasil.');
-  }
-
-  Future<void> _abrirVozAndroid() async {
-    final abriu = await _offline.abrirVozAndroid();
-    if (!mounted) return;
-    setState(() => _statusPacote = abriu
-        ? 'Abri a tela de voz do Android. O download do idioma é feito lá, '
-            'não pelo JARVIS.'
-        : 'O Android não abriu a tela de voz deste aparelho.');
-  }
-
-  String get _textoPacote {
-    final pacote = _pacote;
-    if (pacote == null) return 'Conferindo o pacote no aparelho…';
-    if (pacote.total == 0) return 'Nenhuma frase prevista no catálogo.';
-    final quando = pacote.atualizadoEm;
-    final data = quando == null
-        ? ''
-        : ' · atualizado em ${quando.day.toString().padLeft(2, '0')}/'
-            '${quando.month.toString().padLeft(2, '0')}';
-    final corrompidas = pacote.corrompidas > 0
-        ? ' · ${pacote.corrompidas} arquivo(s) corrompido(s)'
-        : '';
-    return '${pacote.prontas} de ${pacote.total} frases prontas · '
-        '${formatarBytes(pacote.bytes)}$data$corrompidas';
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(
@@ -238,7 +175,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
         const SizedBox(height: 7),
         Text(resumoVozExterna(id, ativa: ativa, temChave: temChave),
             key: const ValueKey('voz-externa-resumo'),
-            style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
+            style: const TextStyle(color: muted, height: 1.5, fontSize: 12)),
         const SizedBox(height: 16),
         TextField(
           key: const ValueKey('voz-id-campo'),
@@ -258,6 +195,23 @@ class _VozExternaPageState extends State<VozExternaPage> {
         ),
         const SizedBox(height: 16),
         TextField(
+          key: const ValueKey('voz-id-ultron-campo'),
+          controller: campoIdUltron,
+          decoration: InputDecoration(
+              labelText: 'ID de voz do ULTRON (secundário)',
+              hintText: idVozPadraoUltron,
+              helperText: 'Separado do ID do JARVIS: ao ativar o ULTRON, a voz '
+                  'passa a ser esta. Padrão do app: $idVozPadraoUltron'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-id-ultron-salvar'),
+          onPressed: _salvarIdUltron,
+          icon: const Icon(Icons.save_rounded, size: 18),
+          label: const Text('Salvar ID do ULTRON'),
+        ),
+        const SizedBox(height: 16),
+        TextField(
           key: const ValueKey('voz-chave-campo'),
           controller: campoChave,
           obscureText: true,
@@ -265,11 +219,15 @@ class _VozExternaPageState extends State<VozExternaPage> {
           enableSuggestions: false,
           decoration: InputDecoration(
               labelText: 'Chave da API ($nomeServicoVoz)',
-              helperText: temChave
-                  ? 'Já existe uma chave salva no cofre; cole outra só para '
-                      'trocar.'
-                  : 'Crie a chave em fish.audio → API keys. Ela fica no '
-                      'cofre do aparelho e não volta para a tela.'),
+              helperText: chavesDoBuild
+                  ? 'Este build usa as chaves definidas em '
+                      '$nomeChaveVoz1/$nomeChaveVoz2/$nomeChaveVoz3; a chave '
+                      'salva aqui só vale quando o build não traz nenhuma.'
+                  : temChave
+                      ? 'Já existe uma chave salva no cofre; cole outra só '
+                          'para trocar.'
+                      : 'Crie a chave em fish.audio → API keys. Ela fica no '
+                          'cofre do aparelho e não volta para a tela.'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -277,6 +235,59 @@ class _VozExternaPageState extends State<VozExternaPage> {
           onPressed: _salvarChave,
           icon: const Icon(Icons.key_rounded, size: 18),
           label: const Text('Salvar chave'),
+        ),
+        const SizedBox(height: 10),
+        // O status fica junto das ações que o produzem, antes das opções do
+        // ULTRON, para não sumir no fim de uma lista longa.
+        if (status.isNotEmpty)
+          Text(status,
+              key: const ValueKey('voz-externa-status'),
+              style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 18),
+        const Eyebrow('MODO ULTRON'),
+        const SizedBox(height: 6),
+        const Text(
+            'ID e chave próprios do ULTRON. Em branco, o ULTRON usa o ID e a '
+            'chave principais — assim não é preciso uma segunda conta para '
+            'experimentar o modo.',
+            style: TextStyle(color: muted, fontSize: 11, height: 1.45)),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('voz-ultron-id-campo'),
+          controller: campoIdUltron,
+          decoration: const InputDecoration(
+              labelText: 'ID de voz do ULTRON (opcional)',
+              hintText: 'vazio = usa o ID principal',
+              helperText: 'Cole o reference_id da voz seca do ULTRON.'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-ultron-id-salvar'),
+          onPressed: _salvarIdUltron,
+          icon: const Icon(Icons.save_rounded, size: 18),
+          label: const Text('Salvar ID do ULTRON'),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const ValueKey('voz-ultron-chave-campo'),
+          controller: campoChaveUltron,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+              labelText: 'Chave da API do ULTRON (opcional)',
+              helperText: temChaveUltron
+                  ? 'Já existe uma chave do ULTRON no cofre; cole outra só '
+                      'para trocar.'
+                  : 'Vazia, o ULTRON gasta a cota da chave principal. Em erro '
+                      '402/429 o app tenta a outra chave antes da voz local.'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('voz-ultron-chave-salvar'),
+          onPressed: _salvarChaveUltron,
+          icon: const Icon(Icons.key_rounded, size: 18),
+          label: const Text('Salvar chave do ULTRON'),
         ),
         const SizedBox(height: 8),
         SwitchListTile(
@@ -287,7 +298,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
           title: const Text('Usar esta voz nas respostas',
               style: TextStyle(fontSize: 12.5)),
           subtitle: Text(
-              'Desligada, o JARVIS fala com a voz do aparelho.',
+              comPersona('Desligada, o JARVIS fala com a voz do aparelho.'),
               style: TextStyle(color: muted, fontSize: 10.5)),
         ),
         const SizedBox(height: 8),
@@ -297,105 +308,6 @@ class _VozExternaPageState extends State<VozExternaPage> {
           icon: const Icon(Icons.play_circle_outline_rounded),
           label: Text(ocupado ? 'Testando…' : 'Testar voz'),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const ValueKey('voz-externa-diagnostico'),
-          onPressed: _abrirDiagnostico,
-          icon: const Icon(Icons.monitor_heart_outlined, size: 18),
-          label: const Text('Diagnóstico da voz'),
-        ),
-        const SizedBox(height: 12),
-        if (status.isNotEmpty)
-          Text(status,
-              key: const ValueKey('voz-externa-status'),
-              style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
-        const SizedBox(height: 18),
-        const Eyebrow('VOZ OFFLINE'),
-        const SizedBox(height: 6),
-        Text(
-          'A voz do ID é um clone na nuvem: os pesos não são baixáveis. Sem '
-          'internet, tocam apenas as frases previstas abaixo, geradas uma vez '
-          'com essa voz. Qualquer outro texto continua precisando da nuvem.',
-          key: const ValueKey('voz-offline-explicacao'),
-          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
-        ),
-        const SizedBox(height: 8),
-        Text(_textoPacote,
-            key: const ValueKey('voz-offline-estado'),
-            style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
-        const SizedBox(height: 4),
-        Text(
-          'Tamanho estimado do pacote: '
-          '${formatarBytes(bytesEstimadosDoPacote())}. Nada é baixado sozinho '
-          'e nada entra no APK.',
-          key: const ValueKey('voz-offline-estimativa'),
-          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
-        ),
-        const SizedBox(height: 8),
-        if (!temChave)
-           Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Sem chave salva, as frases não podem ser geradas agora. A voz '
-              'do aparelho continua valendo.',
-              key: ValueKey('voz-offline-sem-chave'),
-              style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
-            ),
-          ),
-        Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              key: const ValueKey('voz-offline-gerar'),
-              onPressed: (_gerando || !temChave) ? null : _gerarPacote,
-              icon: const Icon(Icons.download_rounded, size: 18),
-              label: Text(_gerando ? 'Gerando…' : 'Gerar/atualizar'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('voz-offline-apagar'),
-            onPressed: _gerando ? null : _apagarPacote,
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            label: const Text('Apagar'),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        const Text('Voz do Android (pt-BR)',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400)),
-        const SizedBox(height: 4),
-         Text(
-          'O próprio Android sintetiza qualquer texto sem internet, com '
-          'qualidade menor. O pacote de idioma é baixado na tela do sistema, '
-          'nunca pelo JARVIS.',
-          key: ValueKey('voz-offline-android-texto'),
-          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const ValueKey('voz-offline-android-abrir'),
-              onPressed: _abrirVozAndroid,
-              icon: const Icon(Icons.record_voice_over_outlined, size: 18),
-              label: const Text('Abrir voz do Android'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('voz-offline-android-conferir'),
-            onPressed: _conferirVozAndroid,
-            icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-            label: const Text('Conferir'),
-          ),
-        ]),
-        if (_statusPacote.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(_statusPacote,
-                key: const ValueKey('voz-offline-status'),
-                style:
-                     TextStyle(color: cyan, fontSize: 11, height: 1.45)),
-          ),
         const SizedBox(height: 18),
         const Eyebrow('O QUE ISSO MUDA'),
         const SizedBox(height: 6),
@@ -403,12 +315,12 @@ class _VozExternaPageState extends State<VozExternaPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline_rounded, size: 14, color: muted),
+              const Icon(Icons.info_outline_rounded, size: 14, color: muted),
               const SizedBox(width: 7),
               Expanded(
                   child: Text(limite,
                       key: const ValueKey('voz-externa-limite'),
-                      style: TextStyle(
+                      style: const TextStyle(
                           color: muted, fontSize: 10.5, height: 1.45))),
             ]),
           ),

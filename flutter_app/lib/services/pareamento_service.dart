@@ -7,6 +7,7 @@ import '../core/certificado.dart';
 import '../core/comando_remoto.dart';
 import '../core/controle_pc.dart';
 import '../core/pareamento.dart';
+import '../core/ponte_remota.dart';
 import 'pareamento_store.dart';
 
 /// Canal de pareamento do celular: um servidor HTTP só na rede local.
@@ -51,6 +52,17 @@ class PareamentoService {
   final Future<Object?> Function(EnvelopeDeComando comando)? executarComando;
 
   final RegistroDeComandos _comandos = RegistroDeComandos();
+  final ControleDeForcaBruta _forcaBruta = ControleDeForcaBruta();
+  final List<String> _auditoria = <String>[];
+
+  /// Últimos eventos locais de pareamento e comando (ADENDO F). Nada sai do
+  /// aparelho; é só para conferir quem pareou, quem falhou e o que foi pedido.
+  List<String> get auditoria => List<String>.unmodifiable(_auditoria);
+
+  void _anotar(String evento) {
+    _auditoria.add('${_agora().toIso8601String()} $evento');
+    if (_auditoria.length > 100) _auditoria.removeAt(0);
+  }
 
   /// Guarda o pareamento entre aberturas do app; nulo não grava nada.
   ///
@@ -69,6 +81,10 @@ class PareamentoService {
 
   /// Injetável para teste; o padrão gera o certificado de verdade.
   final CertificadoDoCanal Function()? gerarCertificado;
+
+  /// Aceita pedidos vindos do túnel (Tailscale)? A tela liga isto no cartão
+  /// da ponte. Desligado, só a rede local fala com o celular.
+  bool permitirTunel = false;
 
   /// O canal está de pé com TLS? Sem certificado ele nem sobe.
   bool get seguro => certificado != null;
@@ -177,8 +193,11 @@ class PareamentoService {
 
   Future<void> _atender(HttpRequest pedido) async {
     final remoto = pedido.connectionInfo?.remoteAddress.address ?? '';
-    // Fora da LAN (ou sem informação de origem), nada é respondido.
-    if (!enderecoDaRedeLocal(remoto)) {
+    // Fora da LAN (ou sem informação de origem), nada é respondido. O túnel
+    // só entra com o interruptor ligado; e, lá, o comando precisa de assinatura.
+    final daRedeLocal = enderecoDaRedeLocal(remoto);
+    final doTunel = permitirTunel && enderecoDeTunel(remoto);
+    if (!daRedeLocal && !doTunel) {
       await _responder(pedido, 403, {'erro': 'fora da rede local'});
       return;
     }
@@ -216,7 +235,9 @@ class PareamentoService {
       'versao': versao,
       'tls': true,
       'impressao': impressao,
-      ...negociacao(comando: executarComando != null),
+      ...(permitirTunel
+          ? negociacaoDaPonte(comando: executarComando != null)
+          : negociacao(comando: executarComando != null)),
       'desafio': aberta.desafio,
       'expiraEmSegundos': aberta.segundosRestantes(_agora()),
       'tentativas': aberta.tentativasRestantes,
@@ -224,6 +245,15 @@ class PareamentoService {
   }
 
   Future<void> _parear(HttpRequest pedido, String remoto) async {
+    final agora = _agora();
+    if (_forcaBruta.bloqueado(remoto, agora)) {
+      final restam = _forcaBruta.segundosBloqueado(remoto, agora);
+      await _responder(pedido, 429, {
+        'erro': 'Muitas tentativas erradas. Tente de novo em $restam segundos.',
+        'tenteEmSegundos': restam,
+      });
+      return;
+    }
     final aberta = oferta;
     if (aberta == null) {
       await _responder(pedido, 409, {
@@ -244,15 +274,18 @@ class PareamentoService {
       await _responder(pedido, 400, {'erro': 'faltou dispositivo ou prova'});
       return;
     }
-    if (!aberta.conferirProva(prova, agora: _agora())) {
+    if (!aberta.conferirProva(prova, agora: agora)) {
       final restam = aberta.tentativasRestantes;
       if (restam <= 0) oferta = null;
+      _forcaBruta.registrarFalha(remoto, agora);
+      _anotar('parear:falha ip=$remoto');
       await _responder(pedido, 403, {
         'erro': 'código incorreto',
         'tentativasRestantes': restam < 0 ? 0 : restam,
       });
       return;
     }
+    _forcaBruta.registrarSucesso(remoto);
     final token = tokenDePareamento(_sorteio());
     // O PC entrega a credencial de controle no mesmo corpo do pareamento. Se
     // ela vier torta, o pareamento continua só de leitura — nunca meio ligado.
@@ -270,6 +303,7 @@ class PareamentoService {
     if (guardado != null) await guardado.salvar(registro!);
     oferta = null;
     aoMudar?.call();
+    _anotar('parear:ok dispositivo=${registro!.dispositivo}');
     await _responder(pedido, 200, {
       'token': token,
       'dispositivo': registro!.dispositivo,
@@ -277,7 +311,9 @@ class PareamentoService {
       'versao': versao,
       'tls': true,
       'impressao': impressao,
-      ...negociacao(comando: executarComando != null),
+      ...(permitirTunel
+          ? negociacaoDaPonte(comando: executarComando != null)
+          : negociacao(comando: executarComando != null)),
     });
   }
 
@@ -298,10 +334,14 @@ class PareamentoService {
       return;
     }
     final agora = _agora();
-    final validacao = validarComando(
+    final remoto = pedido.connectionInfo?.remoteAddress.address ?? '';
+    final doTunel = permitirTunel && enderecoDeTunel(remoto);
+    final validacao = validarComandoNaPonte(
       await _corpo(pedido),
       agora: agora,
       idsUsados: _comandos.idsUsados,
+      chaveDaPonte: registro == null ? null : chaveDaPonte(registro!.token),
+      exigirAssinatura: doTunel,
     );
     if (!validacao.ok) {
       await _responder(pedido, validacao.codigoHttp, {'ok': false, 'erro': validacao.erro});
@@ -316,10 +356,12 @@ class PareamentoService {
     }
     final comando = validacao.comando!;
     _comandos.registrar(comando.id, agora);
+    _anotar('comando:${comando.acao} id=${comando.id}');
     try {
       final resultado = await executar(comando).timeout(const Duration(seconds: 10));
       await _responder(pedido, 200, {'ok': true, 'id': comando.id, 'resultado': resultado});
     } catch (_) {
+      _anotar('comando:falha id=${comando.id}');
       await _responder(pedido, 500, {
         'ok': false,
         'id': comando.id,
@@ -348,6 +390,7 @@ class PareamentoService {
       return;
     }
     esquecer();
+    _anotar('parear:esquecido');
     await _responder(pedido, 200, {'esquecido': true});
   }
 

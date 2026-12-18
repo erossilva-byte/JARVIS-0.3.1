@@ -84,7 +84,7 @@ class _BackupPageState extends State<BackupPage> {
                       'Escolha uma senha de pelo menos 8 caracteres: sem ela o '
                       'arquivo não abre, nem por você.'
                   : 'Digite a senha usada quando este backup foi criado.',
-              style: TextStyle(fontSize: 12, color: muted, height: 1.45),
+              style: const TextStyle(fontSize: 12, color: muted, height: 1.45),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -176,6 +176,58 @@ class _BackupPageState extends State<BackupPage> {
         'cifrado pela sua senha.');
   }
 
+  // ------------------------------------------------------------- apagar tudo
+
+  Future<void> _apagarTudo() async {
+    final servico = await _servico;
+    if (servico == null || !mounted) return;
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Apagar todos os dados?'),
+        content: const Text(
+          'Isto apaga deste aparelho as preferências, a memória e o histórico, '
+          'as fichas de pessoas, as chaves de IA do cofre e os backups '
+          'guardados na pasta do app. Não dá para desfazer. Arquivos que você '
+          'copiou para fora do app não são tocados.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Cancelar')),
+          FilledButton(
+            key: const ValueKey('backup-apagar-tudo-confirmar'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Apagar tudo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true) return;
+    setState(() {
+      _ocupado = true;
+      _erro = null;
+      _aviso = null;
+    });
+    try {
+      final total = await servico.apagarTudo();
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _ultimaExportacao = null;
+        _aviso = '$total item(ns) apagados deste aparelho. Arquivos levados '
+            'para fora do app não são tocados.';
+      });
+      await _recarregar(servico);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _erro = 'Não foi possível apagar todos os dados.';
+      });
+    }
+  }
+
   // -------------------------------------------------------------- restaurar
 
   Future<void> _restaurarDoArquivo(ArquivoDeBackup arquivo) async {
@@ -228,7 +280,7 @@ class _BackupPageState extends State<BackupPage> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text('• $problema',
                     key: const ValueKey('backup-problema'),
-                    style: TextStyle(fontSize: 12, color: muted)),
+                    style: const TextStyle(fontSize: 12, color: muted)),
               ),
           ]),
           actions: [
@@ -255,7 +307,7 @@ class _BackupPageState extends State<BackupPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(children: [
-                Icon(Icons.check_circle_outline,
+                const Icon(Icons.check_circle_outline,
                     size: 14, color: cyan),
                 const SizedBox(width: 6),
                 Expanded(
@@ -263,11 +315,11 @@ class _BackupPageState extends State<BackupPage> {
                         '${nomesDasSecoes[secao]}: '
                         '${conferencia.contagens[secao] ?? conferencia.contagens['pessoas'] ?? 0} '
                         'item(ns) verificados',
-                        style: TextStyle(fontSize: 12, color: muted))),
+                        style: const TextStyle(fontSize: 12, color: muted))),
               ]),
             ),
           const SizedBox(height: 10),
-          Text(
+          const Text(
               'Uma cópia do estado atual deste aparelho é gravada antes de '
               'sobrescrever. Conversas, memória e bloqueio não são tocados.',
               key: ValueKey('backup-aviso-copia'),
@@ -324,7 +376,7 @@ class _BackupPageState extends State<BackupPage> {
             Text(
                 'Cópia do estado anterior: '
                 '${resultado.snapshot!.split('/').last}',
-                style: TextStyle(fontSize: 11, color: muted)),
+                style: const TextStyle(fontSize: 11, color: muted)),
           ],
         ]),
         actions: [
@@ -380,7 +432,7 @@ class _BackupPageState extends State<BackupPage> {
           const Text('Seus dados num arquivo, com senha',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
-          Text(
+          const Text(
             'Entram no arquivo: preferências do app (humor, palavra de '
             'ativação, voz externa, acessibilidade, Zero-Key, modelo por '
             'provedor), fichas de pessoas, tarefas, rotinas e automações, e as '
@@ -391,7 +443,7 @@ class _BackupPageState extends State<BackupPage> {
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),
           ),
           const SizedBox(height: 12),
-          Text(
+          const Text(
             'O arquivo sai cifrado (AES-256-GCM) com a senha que você digitar. '
             'Sem essa senha ele não abre — nem por você, nem por ninguém. '
             'Guarde-a junto do arquivo; se perder a senha, o backup é lixo.',
@@ -430,7 +482,7 @@ class _BackupPageState extends State<BackupPage> {
           const Eyebrow('BACKUPS NESTE APARELHO'),
           const SizedBox(height: 8),
           if (_arquivos.isEmpty)
-            Text(
+            const Text(
               'Nenhum backup nesta pasta ainda. A pasta é privada do app: para '
               'levar o arquivo a outro celular, use “Copiar o texto” e cole lá.',
               key: ValueKey('backup-lista-vazia'),
@@ -445,7 +497,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 26),
           const Eyebrow('DE OUTRO APARELHO'),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'Cole aqui o conteúdo de um backup trazido de outro celular. O '
             'texto inteiro, do abre e fecha chaves até o fim.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -467,6 +519,25 @@ class _BackupPageState extends State<BackupPage> {
             onPressed: _ocupado ? null : _restaurarTextoColado,
             icon: const Icon(Icons.restore_rounded),
             label: const Text('Conferir e restaurar o texto colado'),
+          ),
+          const SizedBox(height: 26),
+          const Eyebrow('PRIVACIDADE E LGPD'),
+          const SizedBox(height: 8),
+          Text(
+            'Exportar já entrega todos os dados do app num arquivo cifrado. '
+            'Para apagar tudo deste aparelho, use o botão abaixo: preferências, '
+            'memória, fichas, chaves e backups locais são removidos.',
+            key: const ValueKey('backup-lgpd-explicacao'),
+            style: TextStyle(color: muted, fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('backup-apagar-tudo'),
+            onPressed: _ocupado ? null : _apagarTudo,
+            icon: const Icon(Icons.delete_forever_rounded),
+            style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFF8A80)),
+            label: const Text('Apagar todos os dados'),
           ),
         ]),
       );
@@ -525,11 +596,11 @@ class _CartaoExportacao extends StatelessWidget {
           const SizedBox(height: 4),
           Text(resumo,
               key: const ValueKey('backup-arquivo-resumo'),
-              style: TextStyle(fontSize: 12, color: muted, height: 1.45)),
+              style: const TextStyle(fontSize: 12, color: muted, height: 1.45)),
           const SizedBox(height: 4),
           Text('${(arquivo.tamanho / 1024).toStringAsFixed(1)} kB · '
               'SHA-256 ${digest.substring(0, digest.length < 16 ? digest.length : 16)}…',
-              style: TextStyle(fontSize: 11, color: muted)),
+              style: const TextStyle(fontSize: 11, color: muted)),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const ValueKey('backup-copiar-texto'),
@@ -559,7 +630,7 @@ class _LinhaBackup extends StatelessWidget {
         decoration: BoxDecoration(
             color: panel, borderRadius: BorderRadius.circular(10)),
         child: Row(children: [
-          Icon(Icons.inventory_2_outlined, size: 16, color: cyan),
+          const Icon(Icons.inventory_2_outlined, size: 16, color: cyan),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -569,7 +640,7 @@ class _LinhaBackup extends StatelessWidget {
               Text(
                   '${dataLegivel(arquivo.modificado.toIso8601String())} · '
                   '${(arquivo.tamanho / 1024).toStringAsFixed(1)} kB',
-                  style: TextStyle(fontSize: 10.5, color: muted)),
+                  style: const TextStyle(fontSize: 10.5, color: muted)),
             ]),
           ),
           TextButton(

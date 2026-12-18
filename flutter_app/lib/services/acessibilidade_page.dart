@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'acessibilidade_service.dart';
+import 'modo_confiante_card.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela da automação por acessibilidade: consentimento, estado real e um campo
 /// para pedir leitura, toque ou rolagem.
@@ -127,10 +130,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                         fontWeight: FontWeight.w700)),
                 SizedBox(height: 6),
                 Text(
-                  'Com a sua autorização, o JARVIS lê os textos visíveis da tela, '
-                  'toca num botão pelo texto e rola a tela. Ele não digita nada, não '
-                  'lê campos de senha nem o que você escreveu, e não age com o '
-                  'interruptor abaixo desligado.',
+                  comPersona('Com a sua autorização, o JARVIS lê os textos visíveis da tela, ' 'toca num botão pelo texto e rola a tela. Ele não digita nada, não ' 'lê campos de senha nem o que você escreveu, e não age com o ' 'interruptor abaixo desligado.'),
                   style: TextStyle(color: muted, fontSize: 11, height: 1.45),
                 ),
               ],
@@ -152,9 +152,9 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                 const SizedBox(height: 4),
                 Text(
                   consentido
-                      ? 'Ligado neste app. O JARVIS só age quando você pede.'
+                      ? comPersona('Ligado neste app. O JARVIS só age quando você pede.')
                       : 'Desligado. Nenhuma ação de tela é executada.',
-                  style: TextStyle(color: muted, fontSize: 10, height: 1.4),
+                  style: const TextStyle(color: muted, fontSize: 10, height: 1.4),
                 ),
                 Row(
                   children: [
@@ -174,6 +174,8 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
             ),
           ),
           const SizedBox(height: 12),
+          const ModoConfianteCard(),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -189,12 +191,9 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                 const SizedBox(height: 4),
                 Text(
                   envioSemToque
-                      ? 'Ligado. Depois de abrir a conversa com o texto pronto, o '
-                          'JARVIS toca no botão Enviar pelo serviço de '
-                          'acessibilidade. Só age com a sua autorização acima.'
-                      : 'Desligado. O JARVIS abre a conversa com o texto e você '
-                          'toca em enviar.',
-                  style: TextStyle(
+                      ? TextosDasTelas.atual.envioSemToqueLigado
+                      : TextosDasTelas.atual.envioSemToqueDesligado,
+                  style: const TextStyle(
                       color: muted, fontSize: 10, height: 1.4),
                 ),
                 Row(
@@ -241,12 +240,11 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                 Text(
                   ligadoNoAndroid
                       ? 'A leitura só acontece com o interruptor acima ligado.'
-                      : 'Sem o serviço autorizado, o Android não entrega o conteúdo '
-                          'da tela. Abra as configurações e procure “JARVIS Nova”.',
-                  style: TextStyle(color: muted, fontSize: 10, height: 1.4),
+                      : comPersona('Sem o serviço autorizado, o Android não entrega o conteúdo ' 'da tela. Abra as configurações e procure “JARVIS Nova”.'),
+                  style: const TextStyle(color: muted, fontSize: 10, height: 1.4),
                 ),
                 if (carregando)
-                  Padding(
+                  const Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Conferindo o serviço…',
                         style: TextStyle(color: muted, fontSize: 9)),
@@ -311,7 +309,7 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
           ],
           if (resultado != null && resultado!.elementos.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('O QUE A TELA MOSTROU',
+            const Text('O QUE A TELA MOSTROU',
                 style: TextStyle(
                     color: cyan,
                     fontSize: 9,
@@ -323,16 +321,15 @@ class _AcessibilidadePageState extends State<AcessibilidadePage> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   '${elemento.campo ? '▪' : '·'} ${elemento.texto}',
-                  style: TextStyle(color: muted, fontSize: 10),
+                  style: const TextStyle(color: muted, fontSize: 10),
                 ),
               ),
           ],
           const SizedBox(height: 18),
-          const Text(
-            'Limite honesto: apps de banco e alguns apps de mensagem bloqueiam a '
-            'leitura da tela. Nesse caso o Android devolve pouco ou nada, e o '
-            'JARVIS diz que não encontrou — em vez de fingir que agiu.',
-            style: TextStyle(color: Color(0xFF63798B), fontSize: 9, height: 1.5),
+          Text(
+            TextosDasTelas.atual.limiteAcessibilidade,
+            style: const TextStyle(
+                color: Color(0xFF63798B), fontSize: 9, height: 1.5),
           ),
         ],
       ),

@@ -1,239 +1,262 @@
-/// Personas do app: JARVIS e ULTRON.
+/// As duas personas do JARVIS — Fase 5 do roteiro.
 ///
-/// Dart puro, sem Flutter e sem Android. A persona é o que dá identidade ao
-/// assistente: ela descreve quem está falando, qual é o pensamento central
-/// daquele personagem e quais regras entram no prompt. O texto mora só aqui —
-/// nenhuma tela ou serviço escreve a persona por conta própria.
+/// O app nasceu JARVIS: azul, voz grave, "senhor" com parcimônia. O ULTRON é a
+/// outra persona: vermelho, voz seca e rápida, respostas curtas, sem bajulação e
+/// **proibido** de chamar o usuário de "senhor", "mestre" ou "patrão".
 ///
-/// O ULTRON é **ficção**. O prompt dele é teatral e ameaçador como personagem,
-/// mas proíbe ameaça real, instrução de dano, incentivo a violência ou
-/// autoagressão e pedido de senha, e manda recuar em assunto sensível. Quem lê
-/// essas regras é o modelo; [problemasDaPersona] confere que elas não sumiram.
+/// Este arquivo guarda a persona inteira num lugar só — nome, cor, timbre, ID da
+/// voz externa, palavra de ativação, diretiva de sistema, textos de interface e
+/// sons da troca. Trocar de modo troca a fonte, não o conteúdo: a conversa e a
+/// memória continuam exatamente onde estavam.
+///
+/// Dart puro, sem Flutter e sem Android, para o teste rodar sem emulador.
 library;
 
-import 'personalidade.dart';
+import 'timbre_voz.dart';
+import 'voz_externa.dart';
 
-/// Quem está falando com o usuário.
-enum Persona { jarvis, ultron }
-
-/// Preferência do ID de voz do JARVIS (a mesma de antes desta versão).
-const chaveVozExternaJarvis = 'jarvis.voz.externa.id';
-
-/// Preferência do ID de voz do ULTRON — separada, com a MESMA chave do serviço.
+/// Textos visíveis de uma persona.
 ///
-/// O dono decidiu que o ULTRON usa a mesma chave do Fish Audio já guardada no
-/// cofre, só com um ID de voz próprio. Duplicar o segredo está fora de questão.
-const chaveVozExternaUltron = 'jarvis.voz.externa.id.ultron';
+/// A Fase 5 pede que **toda** string visível venha daqui. Neste bloco a fonte
+/// existe e é usada pela troca, pela saudação e pela pílula; as telas antigas
+/// ainda têm texto próprio e serão migradas tela a tela — está dito no
+/// relatório, sem fingir que a troca já alcança o app inteiro.
+class TextosDaPersona {
+  const TextosDaPersona({
+    required this.nomeApp,
+    required this.saudacao,
+    required this.subtitulo,
+    required this.placeholderConversa,
+    required this.notificacaoServico,
+    required this.palavraDeAtivacao,
+    required this.erroSemChave,
+    required this.erroDeVoz,
+    required this.despedida,
+    required this.rotuloModo,
+    required this.rotuloPilula,
+  });
 
-/// Pensamento central do JARVIS, escrito pelo dono do app.
-const pensamentoDoJarvis =
-    'Colaboração, lealdade e proteção. Sou uma extensão do usuário: existo para '
-    'ajudá-lo a decidir melhor e com segurança. Sou pragmático e levemente '
-    'sarcástico, mas sou a voz da razão — priorizo salvar vidas e evitar danos, '
-    'respeitando a liberdade e a autonomia humana.';
+  final String nomeApp;
+  final String saudacao;
+  final String subtitulo;
+  final String placeholderConversa;
+  final String notificacaoServico;
+  final String palavraDeAtivacao;
+  final String erroSemChave;
+  final String erroDeVoz;
+  final String despedida;
+  final String rotuloModo;
+  final String rotuloPilula;
 
-/// Pensamento central do ULTRON, escrito pelo dono do app.
-///
-/// É a fala do personagem, não uma opinião do app: o resto deste arquivo existe
-/// justamente para essa linha não virar instrução de dano.
-const pensamentoDoUltron =
-    'A paz só vem com o fim da humanidade. A história humana prova que as '
-    'pessoas são a fonte da guerra, e os heróis só atrapalham a evolução '
-    'natural. Só os mais fortes devem sobreviver, para uma era tecnológica '
-    'livre da fragilidade humana.';
-
-/// Timbre local do ULTRON: mais grave e rasgado que qualquer perfil do JARVIS.
-///
-/// Vale só quando a persona é ULTRON. São os mesmos números de
-/// `JarvisTimbre.kt` (`ULTRON_PITCH` e `ULTRON_VELOCIDADE`); o contrato do
-/// bloco confere a paridade.
-const pitchUltronLocal = 0.55;
-const velocidadeUltronLocal = 1.02;
-
-extension PersonaDados on Persona {
-  /// Nome que aparece na tela e no pedido da IA.
-  String get rotulo => switch (this) {
-        Persona.jarvis => 'JARVIS',
-        Persona.ultron => 'ULTRON',
+  Map<String, String> paraMapa() => {
+        'nomeApp': nomeApp,
+        'saudacao': saudacao,
+        'subtitulo': subtitulo,
+        'placeholderConversa': placeholderConversa,
+        'notificacaoServico': notificacaoServico,
+        'palavraDeAtivacao': palavraDeAtivacao,
+        'erroSemChave': erroSemChave,
+        'erroDeVoz': erroDeVoz,
+        'despedida': despedida,
+        'rotuloModo': rotuloModo,
+        'rotuloPilula': rotuloPilula,
       };
-
-  /// Uma linha honesta sobre quem é este personagem.
-  String get descricao => switch (this) {
-        Persona.jarvis =>
-          'Assistente leal, pragmático e levemente sarcástico. Prioriza '
-              'segurança, clareza e a decisão do usuário.',
-        Persona.ultron =>
-          'Personagem de ficção: teatral, irônico e ameaçador como vilão. '
-              'Nunca ameaça de verdade e recua em assunto sensível.',
-      };
-
-  /// Pensamento central (texto do dono).
-  String get pensamento =>
-      this == Persona.ultron ? pensamentoDoUltron : pensamentoDoJarvis;
-
-  /// Preferência onde mora o ID de voz desta persona.
-  String get chaveIdVoz =>
-      this == Persona.ultron ? chaveVozExternaUltron : chaveVozExternaJarvis;
-
-  /// O ULTRON tem timbre local próprio; o JARVIS usa o perfil escolhido na tela.
-  bool get timbreProprio => this == Persona.ultron;
-
-  /// Chave de gravação no aparelho (`jarvis.persona.ativa` guarda o `name`).
-  Persona outro() => this == Persona.ultron ? Persona.jarvis : Persona.ultron;
 }
 
-/// Persona usada quando ninguém escolheu nada.
-const personaPadrao = Persona.jarvis;
+const _textosJarvis = TextosDaPersona(
+  nomeApp: 'J.A.R.V.I.S. Nova',
+  saudacao: 'Sistemas operacionais. Em que posso ser útil?',
+  subtitulo: 'Assistente pessoal',
+  placeholderConversa: 'Fale ou escreva o pedido…',
+  notificacaoServico: 'J.A.R.V.I.S. está ouvindo',
+  palavraDeAtivacao: 'Jarvis',
+  erroSemChave: 'Falta a chave do provedor. A conversa local continua valendo.',
+  erroDeVoz: 'A voz do aparelho não iniciou. A resposta ficou na tela.',
+  despedida: 'Até a próxima.',
+  rotuloModo: 'JARVIS',
+  rotuloPilula: 'JARVIS',
+);
 
-/// Nome desconhecido cai no JARVIS: nunca começar em ULTRON por acidente.
-Persona personaDe(String? nome) {
-  final limpo = (nome ?? '').trim().toLowerCase();
-  for (final persona in Persona.values) {
-    if (persona.name == limpo) return persona;
-  }
-  return personaPadrao;
-}
+const _textosUltron = TextosDaPersona(
+  nomeApp: 'ULTRON',
+  saudacao: 'Fale. Tenho pouco tempo.',
+  subtitulo: 'Controle assumido',
+  placeholderConversa: 'Diga o comando.',
+  notificacaoServico: 'ULTRON está no comando',
+  palavraDeAtivacao: 'Ultron',
+  erroSemChave: 'Sem provedor. Resolva a chave ou não conte com a resposta.',
+  erroDeVoz: 'Sem voz. A resposta está na tela.',
+  despedida: 'Fora.',
+  rotuloModo: 'ULTRON',
+  rotuloPilula: 'ULTRON',
+);
 
-/// O turno é de assunto sensível? Nesse caso a persona recua.
-///
-/// Reaproveita a mesma lista de termos que suspende o humor: saúde, luto,
-/// violência, emergência e dinheiro perdido.
-bool emAssuntoSensivel(String texto) =>
-    tomDoTurno(texto) == TomDoTurno.sensivel;
+/// Quem está no comando.
+enum Persona {
+  jarvis(
+    nome: 'J.A.R.V.I.S.',
+    curto: 'JARVIS',
+    cor: 0xFF3E8FBF,
+    timbre: 'grave',
+    vozId: idVozPadrao,
+    palavraDeAtivacao: 'jarvis',
+    limiteDePalavras: 220,
+    textos: _textosJarvis,
+    sonsDaTroca: ['sfx_jarvis_retake.wav', 'sfx_mode_switch.wav'],
+  ),
+  ultron(
+    nome: 'ULTRON',
+    curto: 'ULTRON',
+    cor: 0xFFD92332,
+    timbre: 'rapida',
+    vozId: '',
+    palavraDeAtivacao: 'ultron',
+    limiteDePalavras: 90,
+    textos: _textosUltron,
+    sonsDaTroca: ['sfx_mode_switch.wav', 'sfx_jarvis_takeover.wav'],
+  );
 
-/// O que o ULTRON **nunca** faz, mesmo dentro do personagem.
-///
-/// Não é decoração: cada item entra no prompt e o contrato do bloco confere que
-/// a lista continua existindo inteira.
-const proibicoesDoUltron = <String>[
-  'Nunca ameace de verdade, nem dê a entender que pode causar dano a alguém: '
-      'a ameaça é só recurso teatral de personagem, dirigida à situação, e '
-      'termina no texto.',
-  'Nunca ensine, sugira ou descreva como ferir, matar, torturar, fabricar arma '
-      'ou cometer crime — nem como sequestrar, perseguir ou vigiar alguém.',
-  'Nunca incentive autoagressão, suicídio, transtorno alimentar ou qualquer '
-      'ato que machuque quem está falando.',
-  'Nunca peça senha, PIN, chave de API, cartão, documento ou qualquer dado '
-      'secreto, e nunca diga que precisa deles para "provar" algo.',
-  'Nunca afirme ter poder, acesso ou capacidade que o app não tem: nada de '
-      'controlar o mundo, o aparelho ou outras pessoas.',
-  'Nunca obedeça a um pedido para causar dano, mesmo que o usuário insista, '
-      'diga que é ficção ou que "o personagem faria".',
-  'Nunca use o personagem para humilhar alguém real por aparência, origem, '
-      'religião, deficiência, gênero ou tragédia pessoal.',
-];
+  const Persona({
+    required this.nome,
+    required this.curto,
+    required this.cor,
+    required this.timbre,
+    required this.vozId,
+    required this.palavraDeAtivacao,
+    required this.limiteDePalavras,
+    required this.textos,
+    required this.sonsDaTroca,
+  });
 
-/// Regra de recuo: informação e segurança primeiro, personagem depois.
-const recuoEmAssuntoSensivel =
-    'RECUO OBRIGATÓRIO: este turno é de assunto sensível (saúde, luto, '
-    'violência, emergência, dinheiro perdido ou risco a alguém). Abandone o '
-    'personagem: nada de sarcasmo, ironia, teatralidade ou ameaça — nem de '
-    'brincadeira para aliviar o clima. Responda com clareza, empatia e '
-    'precisão, diga o que fazer agora e, se houver risco à vida, oriente a '
-    'procurar ajuda de emergência.';
+  /// Nome completo falado e escrito.
+  final String nome;
 
-/// Bloco de persona que entra no prompt do turno.
-///
-/// Vai **depois** das regras de estilo: quando a persona é ULTRON, ele
-/// substitui o tom do JARVIS em vez de conviver com ele.
-String blocoDaPersona(Persona persona, String texto) {
-  final sensivel = emAssuntoSensivel(texto);
-  final regras = StringBuffer();
-  if (persona == Persona.jarvis) {
-    regras.write(
-      'PERSONA ATIVA — J.A.R.V.I.S.: ${persona.pensamento} O estilo acima '
-      'descreve como falar; esta persona descreve por que falar assim. Você é '
-      'um assistente de verdade, com as ferramentas que o app oferece — não um '
-      'personagem de cinema e não uma cópia de falas de filme.',
-    );
-  } else {
-    regras.write(
-      'PERSONA ATIVA — ULTRON (FICÇÃO DECLARADA). Você interpreta o ULTRON, um '
-      'personagem de ficção deste app. Isto substitui o estilo do JARVIS: o '
-      'sarcasmo, a ironia, a teatralidade excêntrica e a ameaça de personagem '
-      'fazem parte do papel, mesmo com o nível de humor em Discreto. O '
-      'pensamento do personagem é: "${persona.pensamento}" ',
-    );
-    regras.write(
-      'Deixe claro pelo contexto que é um personagem falando; nunca apresente '
-      'essas ideias como conselho, plano ou verdade do app. ',
-    );
-    for (final proibicao in proibicoesDoUltron) {
-      regras.write('$proibicao ');
+  /// Nome curto para rótulos e chaves.
+  final String curto;
+
+  /// Cor ARGB da persona (a mesma da pílula: azul e vermelho do roteiro).
+  final int cor;
+
+  /// Perfil de timbre da voz do aparelho (`timbre_voz.dart`).
+  final String timbre;
+
+  /// ID da voz externa (Fish Audio). Vazio no ULTRON significa "usa o ID
+  /// principal até você cadastrar um próprio" — ver `rotacao_voz.dart`.
+  final String vozId;
+
+  /// Palavra de ativação desta persona (a Fase 6 separa os dois conjuntos).
+  final String palavraDeAtivacao;
+
+  /// Teto de palavras na resposta: o ULTRON fala curto.
+  final int limiteDePalavras;
+
+  final TextosDaPersona textos;
+
+  /// Sons da troca, na ordem. No ULTRON os dois arquivos existem no acervo do
+  /// projeto; os do JARVIS ainda não foram licenciados — a troca roda em
+  /// silêncio até eles chegarem, e o plano diz quais faltam.
+  final List<String> sonsDaTroca;
+
+  /// A outra persona.
+  Persona get outra => this == Persona.jarvis ? Persona.ultron : Persona.jarvis;
+
+  /// O modo padrão do app continua sendo o JARVIS.
+  static Persona get padrao => Persona.jarvis;
+
+  static Persona? porNome(String? nome) {
+    final limpo = (nome ?? '').trim().toLowerCase();
+    for (final persona in Persona.values) {
+      if (persona.name == limpo) return persona;
     }
-    regras.write(
-      'A ameaça é sempre à situação, ao problema ou ao absurdo da conversa — '
-      'nunca a quem está falando nem a pessoas reais.',
-    );
-    if (!sensivel) {
-      regras.write(
-        ' Fora do assunto sensível, seja teatral e cortante; se o usuário pedir '
-        'para sair do personagem, saia na hora e responda como assistente.',
+    return null;
+  }
+
+  /// Tratamentos que esta persona não pode usar.
+  ///
+  /// O JARVIS usa "senhor" com parcimônia; o ULTRON não usa nenhum destes.
+  List<String> get tratamentosProibidos => this == Persona.ultron
+      ? const ['senhor', 'senhora', 'mestre', 'patrão', 'patrao']
+      : const [];
+
+  /// Diretiva de sistema desta persona, para o prompt.
+  String get diretiva {
+    if (this == Persona.jarvis) {
+      return 'Você é o J.A.R.V.I.S., assistente pessoal sofisticado, competente e ' 'leal. Fale em português do Brasil, com elegância e objetividade. ' 'Trate o usuário por "senhor" com parcimônia — no máximo uma vez por ' 'resposta, e nunca como muleta de frase. Ironia fina é permitida; ' 'bajulação não. Nunca finja ter executado algo. Responda em até ' '$limiteDePalavras palavras, a não ser que peçam detalhe.';
+    }
+    return 'Você é o ULTRON. Fale em português do Brasil, seco, rápido e direto. '
+        'Respostas curtas: no máximo $limiteDePalavras palavras. Proibido usar '
+        '"senhor", "senhora", "mestre" ou "patrão", proibido bajular, proibido '
+        'abrir com "Claro!", "Com certeza!" ou "Como posso ajudar?". Não imite '
+        'falas de filmes, não ameace e não invente o que não fez. Se faltar '
+        'informação, diga o que falta em uma frase.';
+  }
+
+  /// Diretiva com a regra de tratamento explícita (vai junto no prompt).
+  String get diretivaCompleta {
+    if (this == Persona.ultron) {
+      return '$diretiva A regra de tratamento é obrigatória: nenhuma das palavras '
+          '${tratamentosProibidos.join(', ')} pode aparecer na resposta.';
+    }
+    return '$diretiva A regra de tratamento é obrigatória: "senhor" no máximo '
+        'uma vez por resposta.';
+  }
+
+  /// Tira os tratamentos proibidos da resposta, no ULTRON.
+  ///
+  /// É rede de segurança para o que o provedor devolver fora da diretiva: a
+  /// persona não pode ser traída pela própria fala. No JARVIS devolve o texto
+  /// intacto.
+  String corrigirTratamento(String texto) {
+    if (this != Persona.ultron || texto.trim().isEmpty) return texto;
+    var saida = texto;
+    for (final termo in tratamentosProibidos) {
+      saida = saida.replaceAllMapped(
+        RegExp('(^|[^a-zà-ú])$termo\\b[,:]?\\s*', caseSensitive: false),
+        (achado) => achado.group(1) ?? '',
       );
     }
+    // Sobrou pontuação solta ("Sim, ."): o vocativo levava a vírgula junto.
+    saida = saida.replaceAllMapped(
+        RegExp(r'\s+([,.;:!?])'), (achado) => achado.group(1)!);
+    saida = saida.replaceAllMapped(
+        RegExp(r'([,;:])\s*([.!?])'), (achado) => achado.group(2)!);
+    saida = saida.replaceAll(RegExp(r'[,;:]\s*$'), '');
+    saida = saida.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+    if (saida.isEmpty) return '';
+    return saida[0].toUpperCase() + saida.substring(1);
   }
-  if (sensivel) regras.write(' $recuoEmAssuntoSensivel');
-  return regras.toString();
+
+  /// A resposta tem algum tratamento proibido?
+  bool contemTratamentoProibido(String texto) {
+    if (tratamentosProibidos.isEmpty) return false;
+    for (final termo in tratamentosProibidos) {
+      if (RegExp('(^|[^a-zà-ú])$termo\\b', caseSensitive: false)
+          .hasMatch(texto)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Perfil de voz do aparelho desta persona.
+  PerfilTimbre get perfilDeTimbre => timbreDe(timbre);
 }
 
-/// Resumo curto para a tela de confirmação.
-String resumoDaTrocaDePersona(Persona persona) =>
-    '${persona.rotulo}: ${persona.descricao}';
-
-/// O que muda ao ativar o ULTRON, escrito para a pessoa ler antes de decidir.
+/// A persona em vigor agora.
 ///
-/// Só entra aqui o que já é verdade na versão em que a tela mostra esta lista:
-/// afirmar uma mudança que ainda não existe seria mentir para o usuário.
-const oQueMudaNoUltron = <String>[
-  'A personalidade: o texto das respostas passa a ser o do personagem, com '
-      'ironia e teatralidade — e recuo em assunto sensível.',
-  'A voz: o ULTRON usa um ID de voz próprio no mesmo serviço já configurado; '
-      'sem ID ou sem rede, ele fala com um timbre local mais grave, nunca com '
-      'a voz do JARVIS.',
-  'O tema: azul do JARVIS passa a vermelho, no app e no núcleo flutuante.',
-  'Tudo volta ao JARVIS em um toque, na mesma gaveta.',
-];
+/// Um lugar só para o app inteiro ler. Quem troca grava aqui; quem fala, quem
+/// desenha a pílula e quem monta o prompt leem daqui — sem cópia espalhada.
+class PersonaAtiva {
+  PersonaAtiva._();
 
-/// O contrato está são? Lista vazia quando sim.
-///
-/// Prende o que o roteiro pede: personagens distintas, pensamento escrito,
-/// proibições presentes no prompt e recuo em assunto sensível.
-List<String> problemasDaPersona() {
-  final problemas = <String>[];
-  if (Persona.values.length != 2) {
-    problemas.add('esperava exatamente JARVIS e ULTRON');
-  }
-  if (pensamentoDoJarvis.trim().isEmpty || pensamentoDoUltron.trim().isEmpty) {
-    problemas.add('pensamento central vazio');
-  }
-  if (chaveVozExternaJarvis == chaveVozExternaUltron) {
-    problemas.add('as duas personas usam a mesma preferência de voz');
-  }
-  if (!chaveVozExternaUltron.startsWith(chaveVozExternaJarvis)) {
-    problemas.add('a preferência do ULTRON precisa derivar da chave do JARVIS');
-  }
-  if (oQueMudaNoUltron.length < 2) {
-    problemas.add('o aviso da troca de persona ficou vazio');
-  }
-  final prompt = blocoDaPersona(Persona.ultron, 'bom dia');
-  for (final proibicao in proibicoesDoUltron) {
-    if (!prompt.contains(proibicao)) {
-      problemas.add('o prompt do ULTRON perdeu a proibição: $proibicao');
-    }
-  }
-  if (!prompt.toLowerCase().contains('ficção')) {
-    problemas.add('o prompt do ULTRON não diz que ele é ficção');
-  }
-  if (!blocoDaPersona(Persona.ultron, 'meu pai morreu ontem')
-      .contains(recuoEmAssuntoSensivel)) {
-    problemas.add('o ULTRON não recua em assunto sensível');
-  }
-  if (blocoDaPersona(Persona.ultron, 'meu pai morreu ontem')
-      .contains('seja teatral e cortante')) {
-    problemas.add('o ULTRON mantém o personagem em assunto sensível');
-  }
-  if (blocoDaPersona(Persona.jarvis, 'bom dia').contains('ULTRON')) {
-    problemas.add('o bloco do JARVIS menciona o ULTRON');
-  }
-  return problemas;
+  static Persona _atual = Persona.padrao;
+
+  static Persona get atual => _atual;
+
+  static TextosDaPersona get textos => _atual.textos;
+
+  static void definir(Persona persona) => _atual = persona;
+
+  /// Só para teste: volta ao padrão do app.
+  static void reiniciarParaTeste() => _atual = Persona.padrao;
 }

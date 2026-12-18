@@ -6,10 +6,14 @@ import 'dart:convert';
 /// O fluxo chega em pedaços que não respeitam linha: um pedaço pode cortar uma linha no meio.
 /// Por isso o parser guarda o resto e só interpreta linhas completas.
 class SseParser {
-  SseParser({this.aoErro});
+  SseParser({this.aoErro, this.aoUso});
 
   /// Recebe o motivo quando uma linha `data:` vem malformada. O chamador decide se registra.
   final void Function(String motivo)? aoErro;
+
+  /// Recebe os tokens quando o provedor manda um bloco `usage` no fluxo
+  /// (bloco 203). O bloco pode vir sem `choices`; nesse caso não há texto.
+  final void Function(int entrada, int saida)? aoUso;
 
   String _resto = '';
 
@@ -48,6 +52,15 @@ class SseParser {
       final json = jsonDecode(dados);
       if (json is! Map) {
         return null;
+      }
+      final uso = json['usage'];
+      if (uso is Map) {
+        final entrada = uso['prompt_tokens'];
+        final saida = uso['completion_tokens'];
+        aoUso?.call(
+          entrada is num ? entrada.toInt() : 0,
+          saida is num ? saida.toInt() : 0,
+        );
       }
       final escolhas = json['choices'];
       if (escolhas is! List || escolhas.isEmpty) {

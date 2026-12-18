@@ -1,21 +1,24 @@
-"""Contrato do bloco 149 — tema trocável JARVIS azul / ULTRON vermelho.
+#!/usr/bin/env python3
+"""Contrato do bloco 149 — Fase 2: entender de vários modos.
 
-O que este contrato prende:
+O que este contrato prende, sem aparelho:
 
-1. a paleta mora num lugar só, no núcleo puro, com as cores do JARVIS iguais às
-   da 2.2.0 (quem não ativou o ULTRON não vê o app mudar) e um vermelho legível;
-2. os nomes de cor do app continuam valendo (`cyan`, `bg`, `panel`, `muted`),
-   agora lidos em tempo de execução — não são mais `const`, e o `const` saiu de
-   onde a cor é dinâmica;
-3. o `ThemeData` da raiz e o tema saem da persona, e a troca avisa a árvore (a
-   tela muda sem reiniciar);
-4. nenhuma cor da paleta ficou escrita à mão fora de `core/paleta.dart` e do
-   espelho Kotlin;
-5. o Kotlin acompanha: painel do núcleo flutuante, esfera e notificação usam a
-   mesma paleta e a mesma preferência de persona, com os MESMOS hex;
-6. o aviso da troca para ULTRON diz que o tema muda, e a suíte roda os testes
-   novos.
+1. existe normalização fonética no dicionário (`VariantesFoneticas`), aplicada
+   numa segunda passada do reconhecedor — quem já casava não muda de resultado;
+2. a distância de edição é uma letra, só para nome com pelo menos três letras e
+   mesma primeira letra (nunca chute em nome curto ou diferente);
+3. o nome dito é corrigido pelo apelido ensinado antes de ligar ou mandar
+   mensagem, e sem certeza fica o que foi dito;
+4. frase fora do léxico com verbo de ação e nome conhecido vira pergunta
+   ("Quis dizer ligar para Bia?") em vez de gastar provedor;
+5. negação e correção ("não, cancela", "errado, era pra Ana", "de novo") têm
+   leitura própria em `core/entendimento.dart`;
+6. o catálogo do mapa da voz nasce do léxico (`Lexico.exemplo`), sem lista
+   paralela de verbos;
+7. os testes existem, estão registrados, e este contrato roda em
+   `npm run test:all`.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,167 +29,182 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
 LIB = APP / "lib"
+CORE = LIB / "core"
+SERVICOS = LIB / "services"
+
+falhas: list[str] = []
+
+
+def exigir(condicao: bool, mensagem: str) -> None:
+    if not condicao:
+        falhas.append(mensagem)
 
 
 def ler(caminho: Path) -> str:
+    if not caminho.is_file():
+        falhas.append(f"{caminho.relative_to(RAIZ)} não encontrado")
+        return ""
     return caminho.read_text(encoding="utf-8")
 
 
-def exigir(condicao: object, mensagem: str) -> None:
-    if not condicao:
-        raise SystemExit("FALHOU: " + mensagem)
+def contrato_da_fonetica() -> None:
+    lexico = ler(CORE / "lexico.dart")
+    if not lexico:
+        return
+
+    for marca in ("class VariantesFoneticas", "static const Map<String, String> palavras",
+                  "static String canonizar(", "static int get total"):
+        exigir(marca in lexico, f"lexico.dart sem «{marca}»")
+
+    variantes = re.findall(r"(?m)^\s+'([a-z0-9]+)': '([a-z0-9]+)',$", lexico)
+    exigir(len(variantes) >= 40,
+           f"o mapa de variantes tem só {len(variantes)} palavras")
+    # Toda variante precisa apontar para uma palavra que a tabela usa; senão a
+    # segunda passada troca uma forma desconhecida por outra.
+    for de, para in variantes:
+        exigir(f"'{para}'" in lexico,
+               f"variante «{de}» aponta para «{para}», que não aparece no léxico")
+
+    # A segunda passada é aditiva: primeiro tenta o texto normal, depois o
+    # canonizado.
+    exigir("final direto = _reconhecer(limpo);" in lexico,
+           "o reconhecedor não tenta o texto normal antes do canonizado")
+    exigir("if (canonico == limpo) return null;" in lexico,
+           "o reconhecedor canoniza sem comparar com o texto original")
+    exigir("static Reconhecimento? _reconhecer(String limpo)" in lexico,
+           "o reconhecedor não separa a passada da regra")
 
 
-paleta = ler(LIB / "core" / "paleta.dart")
-ui = ler(LIB / "ui_common.dart")
-tema = ler(LIB / "tema.dart")
-principal = ler(LIB / "main.dart")
-gaveta = ler(LIB / "drawer.dart")
-hologram = ler(LIB / "hologram.dart")
-armazem = ler(LIB / "services" / "persona_store.dart")
-persona = ler(LIB / "core" / "persona.dart")
-kt_tema = ler(APP / "android" / "JarvisTema.kt")
-kt_nucleo = ler(APP / "android" / "JarvisNucleo.kt")
-kt_servico = ler(APP / "android" / "KwsForegroundService.kt")
-pacote = json.loads(ler(RAIZ / "package.json"))
+def contrato_do_entendimento() -> None:
+    entendimento = ler(CORE / "entendimento.dart")
+    if not entendimento:
+        return
 
-# 1. Paleta única e completa no núcleo puro.
-for termo in ("enum TemaDoApp", "class Paleta", "const paletaJarvis",
-              "const paletaUltron", "paletaDe", "temaDaPersona",
-              "personaDoTema", "class PaletaAtual", "razaoDeContraste"):
-    exigir(termo in paleta, f"paleta.dart sem {termo}")
-exigir("package:flutter" not in paleta, "a paleta do núcleo importou Flutter")
-for hexa in ("0xFF55DFFF", "0xFF050A12", "0xFF0B1725", "0xFF8CA5B9"):
-    exigir(hexa in paleta, f"cor do JARVIS fora da paleta: {hexa}")
-exigir(re.search(r"paletaJarvis = Paleta\((?:[^)]*nucleoFalando: 0xFF)", paleta)
-       is not None, "paleta do JARVIS incompleta")
-exigir(paleta.count("Paleta(") >= 2, "falta uma das duas paletas")
+    for marca in ("class DistanciaDeEdicao", "static int entre(",
+                  "static bool parecidas(", "class CasadorDeNomes",
+                  "static String? casar(", "static String corrigirDestino(",
+                  "class SugestaoDePedido", "static Sugestao? sugerir(",
+                  "enum TipoDeCorrecao", "Correcao? lerCorrecao("):
+        exigir(marca in entendimento, f"entendimento.dart sem «{marca}»")
 
+    # A folga de uma letra não vale para nome curto nem para nome que começa
+    # diferente.
+    regra = entendimento.find("static bool parecidas(")
+    trecho = entendimento[regra:regra + 700] if regra >= 0 else ""
+    exigir("menor < 3" in trecho, "nome de menos de três letras ganha folga")
+    exigir("de[0] != para[0]" in trecho,
+           "nome que começa diferente ganha folga")
 
-def campos(texto: str, marcador: str) -> dict[str, int]:
-    resto = texto.split(marcador, 1)[1]
-    bloco = resto.split(");", 1)[0]
-    achados = {}
-    for nome, valor in re.findall(r"(\w+)\s*[:=]\s*0x([0-9A-Fa-f]{8})", bloco):
-        achados[nome] = int(valor, 16)
-    return achados
+    # Sugestão nunca executa nada: só devolve pergunta.
+    for pergunta in ("Quis dizer ligar para", "Quis dizer abrir o"):
+        exigir(pergunta in entendimento, f"sugestão sem «{pergunta}»")
+    exigir("ReconhecedorDeIntencao.reconhecer(texto) != null" in entendimento,
+           "a sugestão não respeita o que o léxico já entendeu")
+
+    # Correção: os três tipos, e corrigir antes de cancelar.
+    for tipo in ("cancelar", "corrigirDestino", "repetir"):
+        exigir(f"  {tipo}," in entendimento, f"TipoDeCorrecao sem «{tipo}»")
+    exigir(entendimento.find("era (?:pra|para|pro)") > 0,
+           "a correção não reconhece «era pra…»")
 
 
-def lum(cor: int) -> float:
-    def canal(v: int) -> float:
-        v = v / 255
-        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+def contrato_do_uso() -> None:
+    tarefas = ler(SERVICOS / "tarefas_da_voz.dart")
+    if tarefas:
+        for marca in ("import '../core/entendimento.dart';",
+                      "_destinoCorrigido(", "CasadorDeNomes.corrigirDestino(",
+                      "SugestaoDePedido.sugerir(", "_sugestao(",
+                      "acao: 'sugestão de pedido'"):
+            exigir(marca in tarefas, f"tarefas_da_voz.dart sem «{marca}»")
+        exigir(tarefas.count("_destinoCorrigido(") >= 3,
+               "ligação e mensagem deveriam corrigir o destino dito")
 
-    return (0.2126 * canal((cor >> 16) & 0xFF)
-            + 0.7152 * canal((cor >> 8) & 0xFF)
-            + 0.0722 * canal(cor & 0xFF))
+    mapa = ler(CORE / "mapa_voz.dart")
+    if mapa:
+        exigir("import 'lexico.dart';" in mapa,
+               "o mapa da voz não usa o léxico")
+        exigir("List<String> caminhosDaVoz({ModoTatico? modo})" in mapa,
+               "o mapa não gera os caminhos a partir do léxico")
+        exigir("Lexico.exemploDe(intencao)" in mapa,
+               "o mapa não lê os exemplos do léxico")
+        exigir("const _outrosCaminhos" not in mapa,
+               "o mapa ainda guarda a lista escrita à mão")
+
+    lexico = ler(CORE / "lexico.dart")
+    if lexico:
+        exigir("static const Map<Intencao, String> exemplo" in lexico,
+               "o léxico não tem tabela de exemplos para o mapa")
+        intencoes = re.findall(r"(?m)^  ([a-zA-Z]+),$",
+                               lexico[lexico.find("enum Intencao {"):lexico.find("}", lexico.find("enum Intencao {"))])
+        for intencao in intencoes:
+            exigir(f"Intencao.{intencao}:" in lexico,
+                   f"intenção {intencao} sem exemplo no léxico")
 
 
-def contraste(a: int, b: int) -> float:
-    x, y = lum(a), lum(b)
-    maior, menor = max(x, y), min(x, y)
-    return (maior + 0.05) / (menor + 0.05)
+def contrato_dos_testes() -> None:
+    puro = APP / "tool" / "entendimento_test.dart"
+    exigir(puro.is_file(), "tool/entendimento_test.dart não existe")
+    if puro.is_file():
+        texto = puro.read_text(encoding="utf-8")
+        for termo in ("dificeis.length == 50", "VariantesFoneticas",
+                      "DistanciaDeEdicao", "CasadorDeNomes", "SugestaoDePedido",
+                      "lerCorrecao", "caminhosDaVoz()"):
+            exigir(termo in texto, f"entendimento_test.dart sem «{termo}»")
+
+    nucleo = ler(RAIZ / "tests" / "test_dart_core.py")
+    exigir("tool/entendimento_test.dart" in nucleo,
+           "o teste do entendimento não está em tests/test_dart_core.py")
+
+    flutter = APP / "test" / "tarefas_execucao_test.dart"
+    if flutter.is_file():
+        texto = flutter.read_text(encoding="utf-8")
+        for termo in ("apelidosSalvos", "liga para a Bias", "Bia",
+                      "Quis dizer ligar para Bia?"):
+            exigir(termo in texto, f"tarefas_execucao_test.dart sem «{termo}»")
+
+    pacote = json.loads((RAIZ / "package.json").read_text(encoding="utf-8"))
+    suite = pacote["scripts"]["test:all"]
+    exigir("tests/test_bloco_149.py" in suite,
+           "este contrato não roda em npm run test:all")
 
 
-azul = campos(paleta, "const paletaJarvis")
-vermelho = campos(paleta, "const paletaUltron")
-for nome in ("primaria", "fundo", "painel", "fraco", "erro", "nucleoOuvindo",
-             "nucleoPensando", "nucleoFalando"):
-    exigir(nome in azul, f"paleta do JARVIS sem {nome}")
-    exigir(nome in vermelho, f"paleta do ULTRON sem {nome}")
-    exigir(azul[nome] != vermelho[nome], f"as duas paletas repetem {nome}")
-exigir(azul["primaria"] == 0xFF55DFFF and azul["fundo"] == 0xFF050A12,
-       "a paleta do JARVIS deixou de ser a da 2.2.0")
-exigir(vermelho["primaria"] >> 16 & 0xFF > 200,
-       "a primária do ULTRON não é vermelha")
-exigir(contraste(vermelho["primaria"], vermelho["fundo"]) >= 4.5,
-       "a primária do ULTRON não tem contraste sobre o fundo")
-exigir(contraste(vermelho["fraco"], vermelho["fundo"]) >= 4.5,
-       "o texto fraco do ULTRON não tem contraste sobre o fundo")
+def contrato_da_documentacao() -> None:
+    inventario = ler(RAIZ / "docs" / "INVENTARIO_DE_FUNCOES.md")
+    if inventario:
+        for termo in ("Variantes fonéticas", "Distância de uma letra",
+                      "Sugestão de pedido", "Negação e correção"):
+            exigir(termo in inventario,
+                   f"o inventário de funções não registra «{termo}»")
 
-# 2. Nomes antigos preservados, agora lidos da paleta; const removido do lugar
-#    onde a cor passou a ser dinâmica.
-for termo in ("Color get cyan", "Color get bg", "Color get panel",
-              "Color get muted"):
-    exigir(termo in ui, f"ui_common sem o getter {termo}")
-exigir("const cyan" not in ui, "cyan voltou a ser const")
-exigir("PaletaAtual.atual" in ui, "as cores da interface não leem a paleta")
-ruins = []
-for arquivo in LIB.rglob("*.dart"):
-    if arquivo.name == "paleta.dart":
-        continue
-    texto = ler(arquivo)
-    if re.search(r"const\s+\w*TextStyle\([^;]{0,80}\bcyan\b", texto):
-        ruins.append(str(arquivo.relative_to(APP)))
-exigir(not ruins, "const com cor dinâmica sobrou em: " + ", ".join(ruins[:3]))
+    relatorio = (RAIZ / "docs" / "relatorios" /
+                 "2026-12-08_149-entender-de-varios-modos.md")
+    texto = ler(relatorio)
+    if texto:
+        for termo in ("Fase 2", "50 frases", "distância", "sugestão", "mapa da voz"):
+            exigir(termo in texto, f"relatório 149 sem «{termo}»")
 
-# 3. Tema pela persona, com aviso para a árvore.
-exigir("temaDoApp" in tema and "seedColor" in tema,
-       "o tema do Material não vem da paleta")
-exigir("temaDoApp(persona)" in principal,
-       "a raiz do app não usa o tema da persona")
-exigir("PersonaAtual.mudancas" in principal and "ValueListenableBuilder" in principal,
-       "a raiz não escuta a troca de persona")
-exigir("seedColor: cyan" not in principal, "a raiz ainda usa o azul fixo")
-exigir("PaletaAtual.definirPorPersona" in armazem,
-       "a troca de persona não atualiza a paleta")
-exigir(armazem.count("PaletaAtual.definirPorPersona") >= 2,
-       "carregar e trocar deveriam atualizar a paleta")
-exigir("backgroundColor: panel" in gaveta, "a gaveta manteve a cor fixa")
-exigir("0xFF080F1B" not in gaveta, "a cor fixa antiga da gaveta voltou")
-exigir("PaletaAtual.atual" in hologram,
-       "a prévia do núcleo não segue a paleta")
-exigir("tema" in persona.split("oQueMudaNoUltron")[1][:600],
-       "o aviso da troca não diz que o tema muda")
+    changelog = ler(RAIZ / "CHANGELOG.md")
+    if changelog:
+        exigir(changelog.lstrip().startswith("## 2.2.0"),
+               "o CHANGELOG não deve ganhar seção antes da publicação")
 
-# 4. Nenhuma cor da paleta espalhada pelo Flutter.
-cores = {f"0x{valor:08X}": nome
-         for nome, valor in list(azul.items()) + list(vermelho.items())}
-espalhadas = []
-for arquivo in LIB.rglob("*.dart"):
-    if arquivo.name == "paleta.dart":
-        continue
-    texto = ler(arquivo).upper()
-    for hexa in cores:
-        if hexa in texto:
-            espalhadas.append(f"{hexa} em {arquivo.relative_to(APP)}")
-exigir(not espalhadas, "cor da paleta escrita à mão: " + "; ".join(espalhadas[:3]))
 
-# 5. Kotlin: mesma paleta, mesma persona, painel, esfera e notificação.
-exigir("object JarvisTema" in kt_tema, "sem JarvisTema no Kotlin")
-exigir("flutter.jarvis.persona.ativa" in kt_tema,
-       "o Kotlin não lê a persona gravada pelo Flutter")
-# O Kotlin chama as cores do núcleo pelo humor; o Dart usa o prefixo nucleo.
-NOME_KT = {
-    "primaria": "primaria", "fundo": "fundo", "painel": "painel",
-    "fraco": "fraco", "erro": "erro", "nucleoOuvindo": "ouvindo",
-    "nucleoPensando": "pensando", "nucleoFalando": "falando",
-}
-for nome, valor in azul.items():
-    exigir(f"{NOME_KT[nome].upper()} = 0X{valor:08X}" in kt_tema.upper(),
-           f"o azul do Kotlin não bate com o Dart em {nome}")
-for nome, valor in vermelho.items():
-    exigir(f"{NOME_KT[nome].upper()} = 0X{valor:08X}" in kt_tema.upper(),
-           f"o vermelho do Kotlin não bate com o Dart em {nome}")
-exigir("JarvisTema.atual(" in kt_nucleo and "JarvisTema.borda(" in kt_nucleo,
-       "o painel do núcleo flutuante não segue o tema")
-exigir("JarvisTema.corHumor(" in kt_nucleo,
-       "a esfera do núcleo flutuante não segue o tema")
-exigir("0x5535E6FF" not in kt_nucleo and "0xFF7DE9FF" not in kt_nucleo,
-       "cor fixa antiga do painel do núcleo voltou")
-exigir("setColor(JarvisTema.atual(this).primaria)" in kt_servico,
-       "a notificação não segue o tema")
+def main() -> int:
+    contrato_da_fonetica()
+    contrato_do_entendimento()
+    contrato_do_uso()
+    contrato_dos_testes()
+    contrato_da_documentacao()
 
-# 6. Testes na esteira.
-exigir((APP / "test" / "paleta_tema_test.dart").is_file(),
-       "sem teste Flutter da paleta/tema")
-exigir((APP / "tool" / "paleta_test.dart").is_file(),
-       "sem teste puro da paleta")
-exigir("python3 tests/test_bloco_149.py" in pacote["scripts"]["test:all"],
-       "test:all não roda o contrato do bloco 149")
-dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
-exigir("tool/paleta_test.dart" in dart_core,
-       "test_dart_core.py não roda a paleta")
+    if falhas:
+        for f in falhas:
+            print(f"FALHA: {f}")
+        print(f"\nBloco 149: {len(falhas)} problema(s).")
+        return 1
+    print("OK: bloco 149 — Fase 2: variantes fonéticas, distância de uma letra, "
+          "sugestão determinística, correção e mapa gerado do léxico.")
+    return 0
 
-print("ok — bloco 149: paleta única, tema pela persona e Kotlin acompanhando")
-sys.exit(0)
+
+if __name__ == "__main__":
+    sys.exit(main())

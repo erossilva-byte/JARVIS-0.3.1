@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import '../core/roteador_provedores.dart';
 import '../core/sse.dart';
 import 'modelo_store.dart';
+import 'uso_do_dia_store.dart';
 import 'zero_key_store.dart';
 
 class AiProvider {
@@ -174,8 +176,15 @@ List<ModeloDoProvedor> lerModelos(String corpo) {
 
 /// Falha já traduzida para a interface. Nunca carrega a chave nem o corpo bruto.
 class ProviderException implements Exception {
-  const ProviderException(this.message);
+  const ProviderException(this.message, {this.status, this.falhaDeRede = false});
   final String message;
+
+  /// Código HTTP quando a falha veio do provedor; `null` em erro local.
+  final int? status;
+
+  /// `true` quando o problema foi tempo esgotado ou conexão.
+  final bool falhaDeRede;
+
   @override
   String toString() => message;
 }
@@ -221,16 +230,45 @@ class ProviderService {
       {required SecretStore secrets,
       http.Client? client,
       ZeroKeyStore? zeroKey,
-      ModeloStore? modelos})
+      ModeloStore? modelos,
+      UsoDoDiaStore? uso})
       : _secrets = secrets,
         _client = client ?? http.Client(),
         _zeroKey = zeroKey ?? PreferencesZeroKey(),
-        _modelos = modelos ?? PreferencesModeloStore();
+        _modelos = modelos ?? PreferencesModeloStore(),
+        _uso = uso ?? UsoDoDiaStore();
 
   final SecretStore _secrets;
   final http.Client _client;
   final ZeroKeyStore _zeroKey;
   final ModeloStore _modelos;
+  final UsoDoDiaStore _uso;
+
+  /// Anota uma resposta concluída no uso do dia (bloco 203).
+  ///
+  /// Lê `usage.prompt_tokens`/`completion_tokens` quando existem; sem eles a
+  /// chamada conta, mas os tokens não são inventados. Falha de gravação nunca
+  /// derruba a resposta do provedor.
+  Future<void> _anotarUso(Object? dados, {int entrada = 0, int saida = 0}) async {
+    var e = entrada;
+    var s = saida;
+    if (dados is Map && dados['usage'] is Map) {
+      final uso = dados['usage'] as Map;
+      final pe = uso['prompt_tokens'];
+      final cs = uso['completion_tokens'];
+      if (pe is num) e = pe.toInt();
+      if (cs is num) s = cs.toInt();
+      if (pe is! num && cs is! num) {
+        final total = uso['total_tokens'];
+        if (total is num) e = total.toInt();
+      }
+    }
+    try {
+      await _uso.registrar(entrada: e, saida: s);
+    } catch (_) {
+      // O uso é informativo; a resposta já saiu.
+    }
+  }
 
   Future<bool> isConfigured(String providerId) async {
     final provider = _provider(providerId);
@@ -300,13 +338,29 @@ class ProviderService {
     return lista;
   }
 
-  /// Retorna o primeiro provedor configurado respeitando a prioridade oficial.
-  /// A ordem de [aiProviders] mantém Groq como principal e OpenRouter como fallback.
-  Future<AiProvider?> firstConfiguredProvider() async {
-    for (final provider in aiProviders) {
-      if (await isConfigured(provider.id)) return provider;
-    }
-    return null;
+  /// Provedores configurados na ordem em que devem ser tentados.
+  ///
+  /// Saudáveis vêm primeiro na prioridade oficial; quem está em pausa fica
+  /// por último, ordenado por quem sai da pausa mais cedo. Assim uma falha
+  /// recente do Groq passa a vez para o próximo provedor configurado.
+  Future<List<AiProvider>> providersParaTentar({String? preferido}) async {
+    final configurados = await configuredProviders();
+    final porId = <String, AiProvider>{
+      for (final p in configurados) p.id: p,
+    };
+    final ordem = quarentena.ordenar(
+      porId.keys.toList(),
+      agora: _agora(),
+      preferido: preferido,
+    );
+    return <AiProvider>[for (final id in ordem) porId[id]!];
+  }
+
+  /// Primeiro provedor configurado fora da pausa (ou o primeiro da fila quando
+  /// todos estão em pausa). Mantém a prioridade oficial quando não há falhas.
+  Future<AiProvider?> firstConfiguredProvider({String? preferido}) async {
+    final lista = await providersParaTentar(preferido: preferido);
+    return lista.isEmpty ? null : lista.first;
   }
 
   Future<List<AiProvider>> configuredProviders() async {
@@ -315,6 +369,55 @@ class ProviderService {
       if (await isConfigured(provider.id)) configurados.add(provider);
     }
     return configurados;
+  }
+
+  /// Tenta responder com o provedor preferido e, se ele falhar, passa para os
+  /// próximos configurados respeitando a quarentena. Devolve o nome do provedor
+  /// que respondeu junto com o texto.
+  Future<({String providerId, String providerName, String text})>
+      completeComFallback(
+    List<Map<String, String>> messages, {
+    String? preferido,
+  }) async {
+    final ordem = await providersParaTentar(preferido: preferido);
+    if (ordem.isEmpty) {
+      throw const ProviderException(
+          'Nenhum provedor configurado. Cadastre uma chave em Provedores de IA ou ative o Zero-Key.');
+    }
+    final erros = <String>[];
+    ProviderException? unicoErro;
+    for (final provider in ordem) {
+      try {
+        final texto = await complete(provider.id, messages);
+        return (
+          providerId: provider.id,
+          providerName: provider.name,
+          text: texto,
+        );
+      } on ProviderException catch (erro) {
+        erros.add('${provider.name}: ${erro.message}');
+        if (ordem.length == 1) unicoErro = erro;
+      }
+    }
+    // Só um provedor configurado: mantém a mensagem original, sem prefixo.
+    if (unicoErro != null) throw unicoErro;
+    throw ProviderException(
+        'Nenhum provedor respondeu. ${erros.join(" · ")}');
+  }
+
+  void _anotarFalha(AiProvider provider,
+      {int? status, bool rede = false}) {
+    quarentena.anotarFalha(
+      provider.id,
+      status: status,
+      rede: rede,
+      semChave: provider.semChave,
+      agora: _agora(),
+    );
+  }
+
+  void _anotarSucesso(AiProvider provider) {
+    quarentena.anotarSucesso(provider.id);
   }
 
   Future<void> saveKey(String providerId, String rawKey) async {
@@ -335,6 +438,7 @@ class ProviderService {
     final trocada = avisoDeChaveTrocada(providerId, key);
     if (trocada != null) throw ArgumentError(trocada);
     await _secrets.write(providerId, key);
+    quarentena.limparPausa(providerId);
   }
 
   Future<void> removeKey(String providerId) async {
@@ -344,6 +448,7 @@ class ProviderService {
           'O provedor sem chave não tem chave para remover. Desligue o Zero-Key na tela.');
     }
     await _secrets.delete(providerId);
+    quarentena.limparPausa(providerId);
   }
 
   /// Últimos quatro caracteres da chave guardada, para o usuário conferir qual
@@ -395,6 +500,7 @@ class ProviderService {
           final data = jsonDecode(response.body);
           final content = data is Map ? data['choices'] : null;
           if (content is List && content.isNotEmpty) {
+            _anotarSucesso(provider);
             return ProviderCheck(
                 ok: true,
                 message: 'Conexão confirmada; o provedor respondeu.',
@@ -409,6 +515,7 @@ class ProviderService {
         // Só 404 indica modelo retirado; 401/403/429 não melhoram trocando o nome.
         if (status != 404) break;
       }
+      _anotarFalha(provider, status: status);
 
       // Não repassa o corpo bruto: alguns gateways ecoam metadados que não devem aparecer na UI.
       final message = switch (status) {
@@ -432,6 +539,7 @@ class ProviderService {
       };
       return ProviderCheck(ok: false, message: message);
     } on http.ClientException {
+      _anotarFalha(provider, rede: true);
       return const ProviderCheck(
           ok: false,
           message:
@@ -441,6 +549,7 @@ class ProviderService {
           ok: false, message: 'O provedor retornou uma resposta inválida.');
     } catch (error) {
       if (error is TimeoutException) {
+        _anotarFalha(provider, rede: true);
         return const ProviderCheck(
             ok: false,
             message: 'O teste excedeu 18 segundos e foi interrompido.');
@@ -472,15 +581,21 @@ class ProviderService {
         if (response.statusCode != 404 || i == modelos.length - 1) break;
       }
     } on TimeoutException {
+      _anotarFalha(provider, rede: true);
       throw ProviderException(
-          'O provedor ${provider.name} demorou mais de 30 segundos. Tente novamente.');
+          'O provedor ${provider.name} demorou mais de 30 segundos. Tente novamente.',
+          falhaDeRede: true);
     } on http.ClientException {
+      _anotarFalha(provider, rede: true);
       throw ProviderException(
-          'Não foi possível alcançar ${provider.name}. Verifique o Wi-Fi/5G e tente de novo.');
+          'Não foi possível alcançar ${provider.name}. Verifique o Wi-Fi/5G e tente de novo.',
+          falhaDeRede: true);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      _anotarFalha(provider, status: response.statusCode);
       throw ProviderException(
-          _mensagemHttp(provider, response.statusCode, modelo));
+          _mensagemHttp(provider, response.statusCode, modelo),
+          status: response.statusCode);
     }
     final data = jsonDecode(response.body);
     final choices = data is Map ? data['choices'] : null;
@@ -492,6 +607,7 @@ class ProviderService {
       throw ProviderException(
           'O provedor ${provider.name} retornou uma resposta vazia.');
     }
+    await _anotarUso(data);
     return content.trim();
   }
 
@@ -558,10 +674,7 @@ class ProviderService {
   Stream<String> streamComplete(
       String providerId, List<Map<String, String>> messages) async* {
     final preferido = _provider(providerId);
-    final ordem = [
-      preferido,
-      ...aiProviders.where((p) => p.id != preferido.id)
-    ];
+    final ordem = await providersParaTentar(preferido: preferido.id);
     Object? ultimoErro;
     for (final provider in ordem) {
       String? key;
@@ -574,12 +687,18 @@ class ProviderService {
       var entregouTexto = false;
       try {
         await for (final texto in _streamProvider(provider, key, messages)) {
+          if (!entregouTexto) _anotarSucesso(provider);
           entregouTexto = true;
           yield texto;
         }
+        _anotarSucesso(provider);
         return;
       } catch (erro) {
         ultimoErro = erro;
+        if (erro is ProviderException) {
+          _anotarFalha(provider,
+              status: erro.status, rede: erro.falhaDeRede);
+        }
         // Depois do primeiro token não dá para trocar de provedor sem duplicar
         // a resposta na tela; nesse caso a falha sobe para o chamador.
         if (entregouTexto) rethrow;
@@ -596,41 +715,61 @@ class ProviderService {
     List<Map<String, String>> messages,
   ) async* {
     late http.StreamedResponse resposta;
-    var modelo = provider.model;
-    try {
-      final modelos = await _modelosPara(provider);
-      for (var i = 0; i < modelos.length; i++) {
-        modelo = modelos[i];
-        final requisicao = http.Request('POST', Uri.parse(provider.endpoint))
-          ..headers.addAll(_cabecalhos(key, streaming: true))
-          ..body = jsonEncode({
-            'model': modelo,
-            'messages': messages,
-            'temperature': 0.4,
-            'stream': true,
-          });
-        resposta =
-            await _client.send(requisicao).timeout(const Duration(seconds: 30));
-        if (resposta.statusCode != 404 || i == modelos.length - 1) break;
-        await resposta.stream.drain<void>();
-      }
-    } on TimeoutException {
+          var modelo = provider.model;
+      try {
+        final modelos = await _modelosPara(provider);
+        for (var i = 0; i < modelos.length; i++) {
+          modelo = modelos[i];
+          http.Request pedido({required bool comUso}) =>
+              http.Request('POST', Uri.parse(provider.endpoint))
+                ..headers.addAll(_cabecalhos(key, streaming: true))
+                ..body = jsonEncode({
+                  'model': modelo,
+                  'messages': messages,
+                  'temperature': 0.4,
+                  'stream': true,
+                  if (comUso) 'stream_options': {'include_usage': true},
+                });
+          resposta = await _client
+              .send(pedido(comUso: true))
+              .timeout(const Duration(seconds: 30));
+          // Provedor que recusa `stream_options`: repete o mesmo pedido sem ele,
+          // em vez de perder a resposta só para contar tokens.
+          if (resposta.statusCode == 400) {
+            await resposta.stream.drain<void>();
+            resposta = await _client
+                .send(pedido(comUso: false))
+                .timeout(const Duration(seconds: 30));
+          }
+          if (resposta.statusCode != 404 || i == modelos.length - 1) break;
+          await resposta.stream.drain<void>();
+        }
+      } on TimeoutException {
       throw ProviderException(
-          'O provedor ${provider.name} demorou mais de 30 segundos. Tente novamente.');
+          'O provedor ${provider.name} demorou mais de 30 segundos. Tente novamente.',
+          falhaDeRede: true);
     } on http.ClientException {
       throw ProviderException(
-          'Não foi possível alcançar ${provider.name}. Verifique o Wi-Fi/5G e tente de novo.');
+          'Não foi possível alcançar ${provider.name}. Verifique o Wi-Fi/5G e tente de novo.',
+          falhaDeRede: true);
     }
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
       throw ProviderException(
-          _mensagemHttp(provider, resposta.statusCode, modelo));
+          _mensagemHttp(provider, resposta.statusCode, modelo),
+          status: resposta.statusCode);
     }
-    final parser = SseParser();
+    var tokensEntrada = 0;
+    var tokensSaida = 0;
+    final parser = SseParser(aoUso: (entrada, saida) {
+      tokensEntrada = entrada;
+      tokensSaida = saida;
+    });
     await for (final pedaco in resposta.stream.transform(utf8.decoder)) {
       for (final texto in parser.alimentar(pedaco)) {
         yield texto;
       }
     }
+    await _anotarUso(null, entrada: tokensEntrada, saida: tokensSaida);
   }
 
   /// Modelos tentados em ordem: o escolhido (se houver), o padrão do app e as

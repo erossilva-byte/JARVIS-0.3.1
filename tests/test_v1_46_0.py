@@ -46,7 +46,11 @@ checks = {
     "UI informa que o modelo KWS é inglês": "treinado em inglês" in html,
     "workflow instala o tokenizer": "sherpa-onnx==1.13.8" in release,
     "workflow prepara o modelo KWS": "preparar_kws.py android/app" in release and "baixar_sherpa.py android/app" in release,
-    "CI tem job de compilação Android": "android-build:" in ci and "./gradlew assembleDebug" in ci,
+    # Bloco 172: a esteira de branches compila o APK da linha Flutter; o build
+    # Capacitor e o artefato 1.110.0 saíram.
+    "CI compila o APK Flutter da branch": "flutter build apk --debug" in ci
+        and "npx cap add android" not in ci
+        and "jarvis-nova-1.110.0-apk-ci" not in ci,
     "documentação não declara validação física concluída": "precisão PT-BR" in docs and "ainda precisa ser medida" in docs,
 }
 for nome, ok in checks.items():

@@ -8,6 +8,7 @@ import 'aparelho_service.dart';
 import 'permissao_contatos.dart';
 import '../provider_settings_page.dart';
 import 'sistema_android.dart';
+import '../core/texto_vivo.dart';
 
 /// Aba Tutorial: as chaves de cada serviço, a lista de permissões que este APK
 /// pede e o estado real de cada função.
@@ -96,7 +97,7 @@ class _TutorialPageState extends State<TutorialPage> {
           const Text('O que este APK faz e o que ele precisa',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 8),
-          Text(
+          const Text(
               'As chaves de cada serviço de IA, a lista de permissões do '
               'aparelho e o estado real de cada função. O que não existe aqui '
               'está escrito como não existe.',
@@ -111,7 +112,7 @@ class _TutorialPageState extends State<TutorialPage> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: cyan.withValues(alpha: .25))),
               child: Text(aviso!,
-                  style: TextStyle(color: cyan, fontSize: 10.5, height: 1.45)),
+                  style: const TextStyle(color: cyan, fontSize: 10.5, height: 1.45)),
             ),
           ],
           const SizedBox(height: 15),
@@ -149,7 +150,7 @@ class _TutorialPageState extends State<TutorialPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(ondeColarAChave,
-              style: TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
+              style: const TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
           const SizedBox(height: 10),
           for (final link in linksDeChave) _linhaDeChave(link),
           const SizedBox(height: 4),
@@ -178,7 +179,7 @@ class _TutorialPageState extends State<TutorialPage> {
                         fontSize: 11.5, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(link.uso,
-                    style: TextStyle(
+                    style: const TextStyle(
                         color: muted, fontSize: 9.5)),
                 if (link.semChave)
                   const Padding(
@@ -204,16 +205,14 @@ class _TutorialPageState extends State<TutorialPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              'O que o JARVIS pede ao Android, para quê e o que deixa de '
-              'funcionar sem isso. “Pedir” abre o popup do Android; os acessos '
-              'especiais ficam nos Ajustes do próprio app.',
+              comPersona('O que o JARVIS pede ao Android, para quê e o que deixa de ' 'funcionar sem isso. “Pedir” abre o popup do Android; os acessos ' 'especiais ficam nos Ajustes do próprio app.'),
               style: TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
           const SizedBox(height: 9),
           FilledButton.icon(
             key: const ValueKey('tutorial-ajustes'),
             onPressed: ocupado ? null : _abrirAjustes,
             icon: const Icon(Icons.settings_rounded, size: 17),
-            label: const Text('Abrir Ajustes do JARVIS',
+            label: Text(comPersona('Abrir Ajustes do JARVIS'),
                 style: TextStyle(fontSize: 10)),
           ),
           const SizedBox(height: 11),
@@ -242,7 +241,7 @@ class _TutorialPageState extends State<TutorialPage> {
                           style: const TextStyle(
                               fontSize: 11.5, fontWeight: FontWeight.w600))),
                   if (permissao.especial)
-                    Text('acesso especial',
+                    const Text('acesso especial',
                         style: TextStyle(
                             color: muted,
                             fontSize: 8,
@@ -250,7 +249,7 @@ class _TutorialPageState extends State<TutorialPage> {
                 ]),
                 const SizedBox(height: 2),
                 Text(permissao.porque,
-                    style: TextStyle(color: muted, fontSize: 9.5)),
+                    style: const TextStyle(color: muted, fontSize: 9.5)),
                 const SizedBox(height: 2),
                 Text('sem ela: ${permissao.semEla}',
                     style: const TextStyle(
@@ -273,7 +272,7 @@ class _TutorialPageState extends State<TutorialPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 7),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.info_outline_rounded, color: muted, size: 14),
+                const Icon(Icons.info_outline_rounded, color: muted, size: 14),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(limite,
@@ -330,7 +329,7 @@ class _TutorialPageState extends State<TutorialPage> {
                   style: const TextStyle(
                       fontSize: 11, fontWeight: FontWeight.w600)),
               Text(situacao.titulo,
-                  style: TextStyle(color: muted, fontSize: 9.5)),
+                  style: const TextStyle(color: muted, fontSize: 9.5)),
             ])),
         const SizedBox(width: 8),
         Text(_rotuloCurto(situacao.estado),

@@ -6,6 +6,7 @@ import '../ui_common.dart';
 import 'abrir_sandbox.dart';
 import 'arquivo_sandbox.dart';
 import 'provider_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Modo programação: criar, analisar, modificar e explicar código, montar um
 /// prompt de pedido e guardar o resultado como texto.
@@ -222,9 +223,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
           Text(
-            'Criar, analisar, modificar e explicar erro, com uma área de código '
-            'para colar e conferir. O JARVIS devolve texto; nada roda neste '
-            'aparelho.',
+            comPersona('Criar, analisar, modificar e explicar erro, com uma área de código ' 'para colar e conferir. O JARVIS devolve texto; nada roda neste ' 'aparelho.'),
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),
           ),
           const SizedBox(height: 16),
@@ -258,7 +257,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
           const SizedBox(height: 8),
           Text(tarefa.descricao,
               key: const ValueKey('programacao-tarefa-descricao'),
-              style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
+              style: const TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: const ValueKey('programacao-linguagem'),
@@ -347,7 +346,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                   ? 'Consultando…'
                   : gerandoPrompt
                       ? 'Montar prompt'
-                      : 'Pedir ao JARVIS',
+                      : comPersona('Pedir ao JARVIS'),
             ),
           ),
           if (erroTela != null) ...[
@@ -365,7 +364,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
             const SizedBox(height: 10),
             Text(status,
                 key: const ValueKey('programacao-status'),
-                style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+                style: const TextStyle(color: cyan, fontSize: 11, height: 1.45)),
           ],
           const SizedBox(height: 16),
           _limites(),
@@ -404,7 +403,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
               '$linhas linha${linhas == 1 ? '' : 's'} · '
               '${campoCodigo.text.length} caracteres',
               key: const ValueKey('programacao-contador'),
-              style: TextStyle(color: muted, fontSize: 10),
+              style: const TextStyle(color: muted, fontSize: 10),
             ),
             const Spacer(),
             TextButton.icon(
@@ -471,12 +470,12 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                         blocos[i].linguagem.isEmpty
                             ? 'código'
                             : blocos[i].linguagem,
-                        style: TextStyle(color: cyan, fontSize: 10),
+                        style: const TextStyle(color: cyan, fontSize: 10),
                       ),
                       const Spacer(),
                       Text('${blocos[i].linhas} linhas',
                           style:
-                              TextStyle(color: muted, fontSize: 9.5)),
+                              const TextStyle(color: muted, fontSize: 9.5)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -541,7 +540,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
+          const Text(
             'Salvar grava um .txt na pasta isolada do app. O arquivo não vira '
             'programa e não é executado por ninguém.',
             style: TextStyle(color: muted, fontSize: 9.5, height: 1.4),
@@ -561,7 +560,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('LIMITES DESTE MODO',
+            const Text('LIMITES DESTE MODO',
                 style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
@@ -574,14 +573,14 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded,
+                    const Icon(Icons.info_outline_rounded,
                         size: 13, color: muted),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         limite,
                         key: const ValueKey('programacao-limite'),
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: muted, fontSize: 10.5, height: 1.45),
                       ),
                     ),

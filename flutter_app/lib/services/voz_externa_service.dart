@@ -6,34 +6,41 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/diagnostico_voz.dart';
 import '../core/persona.dart';
 import '../core/plano_fala.dart';
+import '../core/rotacao_voz.dart';
 import '../core/voz_externa.dart';
 import 'provider_service.dart';
 
-/// Preferências da voz externa: o ID de cada persona e se ela está ligada.
+/// Preferências da voz externa: o ID e se ela está ligada.
 ///
+/// Nem o ID nem a chave são segredo de cofre: o ID é preferência e a chave vai
+/// para o `SecretStore` (armazenamento seguro da plataforma).
 abstract interface class VozExternaStore {
   Future<String> id();
   Future<void> gravarId(String id);
-
-  /// ID do ULTRON: preferência separada, mesmo serviço e mesma chave.
-  Future<String?> idUltron();
-  Future<void> gravarIdUltron(String id);
-
   Future<bool> ativa();
   Future<void> definirAtiva(bool ativa);
 }
 
-const chaveVozExternaId = chaveVozExternaJarvis;
-const chaveVozExternaIdUltron = chaveVozExternaUltron;
+/// ID próprio do ULTRON; vazio significa "usa o ID principal".
+abstract interface class VozExternaUltronStore {
+  Future<String> idUltron();
+  Future<void> gravarIdUltron(String id);
+}
+
+const chaveVozExternaId = 'jarvis.voz.externa.id';
+const chaveVozExternaUltronId = 'jarvis.voz.externa.ultron.id';
 const chaveVozExternaAtiva = 'jarvis.voz.externa.ativa';
 
 /// Chave do serviço dentro do `PlatformSecretStore` (`jarvis.ai.<chave>`).
 const chaveSegredoVozExterna = 'vozExterna';
 
-class PreferencesVozExterna implements VozExternaStore {
+/// Chave secundária, exclusiva do ULTRON (Fase 5).
+const chaveSegredoVozUltron = 'vozExternaUltron';
+
+class PreferencesVozExterna
+    implements VozExternaStore, VozExternaUltronStore {
   @override
   Future<String> id() async {
     try {
@@ -51,22 +58,28 @@ class PreferencesVozExterna implements VozExternaStore {
     await prefs.setString(chaveVozExternaId, normalizarIdVoz(id));
   }
 
-  /// Nulo quando o aparelho nunca escolheu um ID para o ULTRON.
   @override
-  Future<String?> idUltron() async {
+  Future<String> idUltron() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final salvo = (prefs.getString(chaveVozExternaIdUltron) ?? '').trim();
-      return salvo.isEmpty ? null : salvo;
+      final salvo = prefs.getString(chaveVozExternaUltronId) ?? '';
+      // Vazio é resposta válida: o ULTRON herda o ID principal.
+      return idVozValido(salvo) ? salvo.trim() : '';
     } catch (_) {
-      return null;
+      return '';
     }
   }
 
   @override
   Future<void> gravarIdUltron(String id) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(chaveVozExternaIdUltron, id.trim());
+    final limpo = id.trim();
+    if (limpo.isEmpty) {
+      await prefs.remove(chaveVozExternaUltronId);
+      return;
+    }
+    await prefs.setString(
+        chaveVozExternaUltronId, idVozValido(limpo) ? limpo : '');
   }
 
   @override
@@ -97,28 +110,44 @@ class VozExternaConfig {
   static bool _carregada = false;
   static bool _ativa = false;
   static bool _temChave = false;
+  static bool _temChaveUltron = false;
 
   /// Só tenta a rede quando a voz está ligada e existe chave guardada.
-  static bool get pronta => _carregada && _ativa && _temChave;
+  static bool get pronta => _carregada && _ativa && (_temChave || _temChaveUltron);
+
+  /// A persona tem chave para falar agora?
+  ///
+  /// O JARVIS só usa a principal; o ULTRON usa a dele e, sem ela, a principal.
+  static bool prontaPara(Persona persona) =>
+      _carregada && _ativa && ChavesDeVoz(principal: _temChave, secundaria: _temChaveUltron)
+          .temChavePara(persona);
 
   static bool get ativa => _ativa;
   static bool get temChave => _temChave;
+  static bool get temChaveUltron => _temChaveUltron;
 
   static Future<void> carregar({VozExternaService? servico}) async {
     final alvo = servico ?? VozExternaService();
     try {
       _ativa = await alvo.ativa();
       _temChave = await alvo.lerChave() != null;
+      _temChaveUltron = await alvo.lerChaveUltron() != null;
     } catch (_) {
       _ativa = false;
       _temChave = false;
+      _temChaveUltron = false;
     }
     _carregada = true;
   }
 
-  static void definir({required bool ativa, required bool temChave}) {
+  static void definir({
+    required bool ativa,
+    required bool temChave,
+    bool? temChaveUltron,
+  }) {
     _ativa = ativa;
     _temChave = temChave;
+    _temChaveUltron = temChaveUltron ?? _temChaveUltron;
     _carregada = true;
   }
 
@@ -126,31 +155,29 @@ class VozExternaConfig {
     _carregada = false;
     _ativa = false;
     _temChave = false;
+    _temChaveUltron = false;
   }
 }
 
 /// Resultado de uma tentativa de falar com a voz externa.
 class ResultadoVozExterna {
-  const ResultadoVozExterna({this.audio, this.erro, this.status});
+  const ResultadoVozExterna({
+    this.audio,
+    this.erro,
+    this.qualChave = '',
+    this.personaUsada,
+  });
 
   final Uint8List? audio;
   final String? erro;
 
-  /// Status HTTP da tentativa; nulo quando não houve resposta (rede/prazo).
-  final int? status;
+  /// Chave que falou (`vozExterna` ou `vozExternaUltron`), para a tela relatar.
+  final String qualChave;
+
+  /// Persona da voz gerada.
+  final Persona? personaUsada;
 
   bool get ok => audio != null && erro == null;
-
-  /// Recusa que não se resolve no meio da mesma resposta: chave, cota,
-  /// pedido inválido. O resto da resposta fala no aparelho.
-  bool get recusaDefinitiva {
-    final codigo = status;
-    return codigo == 401 ||
-        codigo == 402 ||
-        codigo == 403 ||
-        codigo == 422 ||
-        codigo == 429;
-  }
 }
 
 /// Fala pelo serviço de voz usando o ID escolhido.
@@ -180,44 +207,48 @@ class VozExternaService {
     SecretStore? segredos,
     VozExternaStore? loja,
     MethodChannel canal = const MethodChannel('com.jarvis.nova/voz'),
-  }) : _cliente = cliente ?? http.Client(),
+  })  : _cliente = cliente ?? http.Client(),
         _segredos = segredos ?? PlatformSecretStore(),
         _loja = loja ?? PreferencesVozExterna(),
-        _canal = canal;
+        _canal = canal,
+        _chavesAmbiente = chavesAmbiente ?? chavesDoAmbiente;
 
   final http.Client _cliente;
   final SecretStore _segredos;
   final VozExternaStore _loja;
   final MethodChannel _canal;
+  final List<String> Function() _chavesAmbiente;
 
-  Future<String?> lerChave() async {
+  Future<String?> lerChave() => _lerSegredo(chaveSegredoVozExterna);
+
+  Future<String?> lerChaveUltron() => _lerSegredo(chaveSegredoVozUltron);
+
+  Future<String?> _lerSegredo(String nome) async {
     try {
-      final valor = await _segredos.read(chaveSegredoVozExterna);
+      final valor = await _segredos.read(nome);
       return valor == null || valor.trim().isEmpty ? null : valor.trim();
     } catch (_) {
       return null;
     }
   }
 
+  /// Primeira chave disponível; nulo quando não há nenhuma.
+  Future<String?> lerChave() async {
+    final lista = await chaves();
+    return lista.isEmpty ? null : lista.first;
+  }
+
   Future<void> gravarChave(String chave) =>
       _segredos.write(chaveSegredoVozExterna, chave.trim());
 
+  Future<void> gravarChaveUltron(String chave) =>
+      _segredos.write(chaveSegredoVozUltron, chave.trim());
+
   Future<void> apagarChave() => _segredos.delete(chaveSegredoVozExterna);
 
+  Future<void> apagarChaveUltron() => _segredos.delete(chaveSegredoVozUltron);
+
   Future<String> id() => _loja.id();
-
-  /// ID da persona pedida; nulo quando o ULTRON ainda não tem um.
-  ///
-  /// O JARVIS cai no ID padrão do app; o ULTRON nunca herda o ID do JARVIS.
-  Future<String?> idDaPersona(Persona persona) async {
-    if (persona == Persona.jarvis) return _loja.id();
-    final salvo = ((await _loja.idUltron()) ?? '').trim();
-    return idVozValido(salvo) ? salvo : null;
-  }
-
-  /// Grava o ID da persona no campo dela (um campo por persona).
-  Future<void> gravarIdDaPersona(Persona persona, String id) =>
-      persona == Persona.jarvis ? _loja.gravarId(id) : _loja.gravarIdUltron(id);
 
   Future<bool> ativa() => _loja.ativa();
 
@@ -225,80 +256,167 @@ class VozExternaService {
 
   Future<void> gravarId(String id) => _loja.gravarId(id);
 
-  /// Gera o áudio do texto com o ID da persona pedida.
+  /// ID da voz para a persona: o ULTRON usa o dele; sem um próprio válido,
+  /// herda o principal (economiza cadastro e chave).
+  Future<String> idDaPersona(Persona persona) async {
+    if (persona == Persona.ultron) {
+      final propria = await idUltron();
+      if (idVozValido(propria)) return propria;
+    }
+    final principal = await _loja.id();
+    if (idVozValido(principal)) return principal;
+    return idVozValido(persona.vozId) ? persona.vozId : idVozPadrao;
+  }
+
+  Future<String> idUltron() async {
+    // As duas interfaces são independentes; o teste de tipo sozinho não
+    // promove, então o cast é explícito depois da conferência.
+    final loja = _loja is VozExternaUltronStore
+        ? _loja as VozExternaUltronStore
+        : null;
+    return loja == null ? '' : loja.idUltron();
+  }
+
+  Future<void> gravarIdUltron(String id) async {
+    if (_loja is VozExternaUltronStore) {
+      await (_loja as VozExternaUltronStore).gravarIdUltron(id);
+    }
+  }
+
+  /// Gera o áudio do texto com o ID e a chave da persona.
   ///
-  /// [persona] padrão é o JARVIS: o caminho antigo continua igual. Com ULTRON e
-  /// sem ID próprio, a chamada nem sai — a voz do aparelho (timbre do ULTRON)
-  /// assume, em vez de tocar a voz do JARVIS.
-  Future<ResultadoVozExterna> gerar(
-    String texto, {
-    Persona persona = Persona.jarvis,
-  }) async {
+  /// Duas chaves, duas cotas: o ULTRON tenta a dele e, em 402/429, a principal
+  /// antes de o aparelho falar. O resultado diz qual chave falou.
+  Future<ResultadoVozExterna> gerar(String texto, {Persona? persona}) async {
     final limpo = texto.trim();
+    final alvo = persona ?? PersonaAtiva.atual;
     if (limpo.isEmpty) {
-      return const ResultadoVozExterna(erro: 'Não há texto para falar.');
-    }
-    final chave = await lerChave();
-    if (chave == null) {
-      return const ResultadoVozExterna(
-          erro: 'Falta a chave do serviço de voz. A voz do aparelho continua '
-              'valendo até você cadastrar a chave.');
-    }
-    final id = await idDaPersona(persona);
-    if (id == null) {
       return ResultadoVozExterna(
-          erro: persona == Persona.ultron
-              ? avisoSemIdUltron
-              : 'O ID de voz não tem formato válido (16 a 40 letras, números, '
-                  'hífen ou sublinhado).');
+          erro: 'Não há texto para falar.', personaUsada: alvo);
     }
-    // A mesma frase com a mesma voz já foi gerada? Então não há por que gastar
-    // cota nem tempo de nuvem de novo.
-    final chaveCache = chaveCacheFala('$id|$limpo');
-    final relogio = Stopwatch()..start();
+    final chaves = ChavesDeVoz(
+      principal: await lerChave() != null,
+      secundaria: await lerChaveUltron() != null,
+    );
+    if (!chaves.temChavePara(alvo)) {
+      return ResultadoVozExterna(
+          erro: alvo == Persona.ultron
+              ? 'Falta a chave do serviço de voz para o ULTRON. A voz do '
+                  'aparelho continua valendo até você cadastrar a chave.'
+              : 'Falta a chave do serviço de voz. A voz do aparelho continua '
+                  'valendo até você cadastrar a chave.',
+          personaUsada: alvo);
+    }
+    final id = await idDaPersona(alvo);
+    if (!idVozValido(id)) {
+      return ResultadoVozExterna(
+          erro: 'O ID de voz não tem formato válido (16 a 40 letras, números, '
+              'hífen ou sublinhado).',
+          personaUsada: alvo);
+    }
+    // A mesma frase, na mesma voz e na mesma persona já foi gerada? Então não
+    // há por que gastar cota nem tempo de nuvem de novo.
+    final chaveCache = chaveCacheFala(
+        chaveDeCacheDaFala(persona: alvo, idVoz: id, texto: limpo));
     final emCache = await _lerCache(chaveCache);
     if (emCache != null) {
       acertosCache++;
-      DiarioDaVoz.registrarTentativa(
-          cache: true, latenciaMs: relogio.elapsedMilliseconds);
-      return ResultadoVozExterna(audio: emCache, status: 200);
+      return ResultadoVozExterna(
+          audio: emCache,
+          qualChave: RotacaoDeVoz.cache,
+          personaUsada: alvo);
     }
-    try {
-      chamadasRede++;
-      final resposta = await _cliente
-          .post(
-            Uri.parse(urlVozExterna()),
-            // A chave vai só no Authorization; ela nunca entra na URL nem no
-            // corpo, para não sobrar em log de servidor ou histórico.
-            headers: cabecalhosVozExterna(chave),
-            body: jsonEncode(corpoVozExterna(limpo, id: id)),
-          )
-          // A rede pode demorar mais que a fala: quem chama aplica o prazo da
-          // frase; este limite só evita requisição pendurada para sempre.
-          .timeout(const Duration(seconds: 20));
-      final ms = relogio.elapsedMilliseconds;
-      if (resposta.statusCode == 200 && resposta.bodyBytes.isNotEmpty) {
-        await _gravarCache(chaveCache, resposta.bodyBytes);
-        DiarioDaVoz.registrarTentativa(status: 200, latenciaMs: ms);
-        return ResultadoVozExterna(audio: resposta.bodyBytes, status: 200);
+
+    final rotacao = RotacaoDeVoz(chaves: chaves, persona: alvo);
+    ResultadoVozExterna? ultimo;
+    while (rotacao.chaveAtual != null) {
+      final nome = rotacao.chaveAtual!;
+      final chave = nome == ChavesDeVoz.nomeSecundaria
+          ? await lerChaveUltron()
+          : await lerChave();
+      if (chave == null) {
+        rotacao.proxima();
+        continue;
       }
-      // O status sozinho não explica nada (422 pode ser ID, modelo ou plano):
-      // a mensagem do serviço vai junto para a tela de diagnóstico.
-      final motivo =
-          mensagemDoErroVozExterna(resposta.statusCode, resposta.body);
-      DiarioDaVoz.registrarTentativa(
-        status: resposta.statusCode,
-        latenciaMs: ms,
-        erro: motivo,
-        respostaServico: detalheDoServico(resposta.body),
-      );
-      return ResultadoVozExterna(erro: motivo, status: resposta.statusCode);
-    } catch (e) {
-      final motivo = 'Sem resposta do serviço de voz: ${_motivo(e)}';
-      DiarioDaVoz.registrarTentativa(
-          latenciaMs: relogio.elapsedMilliseconds, erro: motivo);
-      return ResultadoVozExterna(erro: motivo);
+      try {
+        chamadasRede++;
+        final resposta = await _cliente
+            .post(
+              Uri.parse(urlVozExterna()),
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'audio/mpeg',
+                // A chave vai só neste cabeçalho; ela nunca entra na URL nem
+                // no corpo, para não sobrar em log de servidor ou histórico.
+                'Authorization': 'Bearer $chave',
+              },
+              body: jsonEncode(corpoVozExterna(limpo, id: id)),
+            )
+            // Prazo curto: quem chama já aplica um limite menor para a voz do
+            // aparelho assumir; 30 s só deixava a requisição pendurada.
+            .timeout(const Duration(seconds: 12));
+        if (resposta.statusCode == 200 && resposta.bodyBytes.isNotEmpty) {
+          await _gravarCache(chaveCache, resposta.bodyBytes);
+          return ResultadoVozExterna(
+              audio: resposta.bodyBytes,
+              qualChave: nome,
+              personaUsada: alvo);
+        }
+        if (RotacaoDeVoz.erroDeCota(resposta.statusCode)) {
+          ultimo = ResultadoVozExterna(
+              erro: 'A cota do serviço de voz acabou ou está limitada agora.',
+              qualChave: nome,
+              personaUsada: alvo);
+          rotacao.proxima();
+          continue;
+        }
+        switch (resposta.statusCode) {
+          case 401:
+          case 403:
+            return ResultadoVozExterna(
+                erro: 'A chave do $nomeServicoVoz foi recusada pelo serviço de '
+                    'voz. Confira a credencial em vez de trocar o ID.',
+                qualChave: nome,
+                personaUsada: alvo);
+          case 422:
+            return ResultadoVozExterna(
+                erro: 'O $nomeServicoVoz recusou o pedido: confira o ID de voz.',
+                qualChave: nome,
+                personaUsada: alvo);
+          default:
+            return ResultadoVozExterna(
+                erro: 'O serviço respondeu ${resposta.statusCode} '
+                    'e não devolveu áudio.',
+                qualChave: nome,
+                personaUsada: alvo);
+        }
+      } catch (e) {
+        return ResultadoVozExterna(
+            erro: 'Sem resposta do serviço de voz: ${_motivo(e)}',
+            qualChave: nome,
+            personaUsada: alvo);
+      }
     }
+    if (ultimo != null) {
+      final tentadas = rotacao.tentativas;
+      return ResultadoVozExterna(
+        erro: tentadas > 1
+            ? '${ultimo.erro} Nenhuma das chaves disponíveis respondeu.'
+            : ultimo.erro,
+        qualChave: ultimo.qualChave,
+        personaUsada: alvo,
+      );
+    }
+    return ResultadoVozExterna(
+        erro: 'Nenhuma chave de voz disponível para esta persona.',
+        personaUsada: alvo);
+  }
+
+  /// Falha que a outra chave pode resolver: credencial, cota/limite ou rede.
+  bool _falhaDaChave(ResultadoVozExterna resultado) {
+    final status = resultado.status;
+    if (status == null) return true;
+    return status == 401 || status == 402 || status == 403 || status == 429;
   }
 
   /// Interrompe o MP3 da voz externa, se houver um tocando.
@@ -343,8 +461,8 @@ class VozExternaService {
       final pasta = await getTemporaryDirectory();
       final arquivo = File('${pasta.path}/jarvis_voz_externa.mp3');
       await arquivo.writeAsBytes(audio, flush: true);
-      final falou = await _canal
-          .invokeMethod<bool>('falarAudioAguardar', {'caminho': arquivo.path});
+      final falou = await _canal.invokeMethod<bool>(
+          'falarAudioAguardar', {'caminho': arquivo.path});
       return falou == true;
     } on MissingPluginException {
       return false;
@@ -389,9 +507,11 @@ class VozExternaService {
     if (pasta == null) return;
     try {
       File('${pasta.path}/$chave.mp3').writeAsBytesSync(audio, flush: true);
-      final arquivos = pasta.listSync().whereType<File>().toList()
-        ..sort(
-            (a, b) => a.statSync().modified.compareTo(b.statSync().modified));
+      final arquivos = pasta
+          .listSync()
+          .whereType<File>()
+          .toList()
+        ..sort((a, b) => a.statSync().modified.compareTo(b.statSync().modified));
       while (arquivos.length > maximoCache) {
         arquivos.removeAt(0).deleteSync();
       }

@@ -5,6 +5,9 @@
 /// com qual risco e qual permissão. Comando não reconhecido devolve `null` e segue para a conversa.
 library;
 
+import 'lexico.dart';
+import 'silencio_temporizado.dart';
+
 enum RiscoComando { baixo, medio, alto }
 
 class AcaoAndroid {
@@ -83,13 +86,24 @@ class ComandoLanterna extends ComandoAndroid {
 }
 
 class ComandoVolume extends ComandoAndroid {
-  const ComandoVolume({this.percentual, this.delta});
+  const ComandoVolume({this.percentual, this.delta, this.duracaoMinutos});
   final int? percentual;
   final int? delta;
+
+  /// Prazo do silêncio, em minutos; só existe quando o volume vai a zero e
+  /// deve voltar sozinho (botão “15/30/60 min” da pílula, bloco 198).
+  final int? duracaoMinutos;
+
+  /// É um silêncio com prazo?
+  bool get temporizado =>
+      duracaoMinutos != null && duracaoMinutos! > 0 && percentual == 0;
+
   @override
-  String get resumo => percentual != null
-      ? 'definir o volume em $percentual%'
-      : 'ajustar o volume em ${delta! > 0 ? '+' : ''}$delta%';
+  String get resumo => temporizado
+      ? 'silenciar por $duracaoMinutos minutos'
+      : percentual != null
+          ? 'definir o volume em $percentual%'
+          : 'ajustar o volume em ${delta! > 0 ? '+' : ''}$delta%';
 }
 
 class ComandoAbrirApp extends ComandoAndroid {
@@ -114,22 +128,10 @@ class ComandoAlarme extends ComandoAndroid {
       'abrir o alarme para ${hora.toString().padLeft(2, '0')}:${minuto.toString().padLeft(2, '0')}';
 }
 
-String _semAcento(String texto) {
-  const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
-  const para = 'aaaaaeeeeiiiiooooouuuuc';
-  final saida = StringBuffer();
-  for (final rune in texto.toLowerCase().runes) {
-    final caractere = String.fromCharCode(rune);
-    final indice = de.indexOf(caractere);
-    saida.write(indice < 0 ? caractere : para[indice]);
-  }
-  return saida.toString();
-}
-
-String _limpar(String texto) => _semAcento(texto)
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .replaceAll(RegExp(r'[?!.]+$'), '')
-    .trim();
+/// Normalização do pedido: acento e espaço vêm do dicionário único
+/// (`lexico.dart`); a pontuação final é regra deste interpretador e fica aqui.
+String _limpar(String texto) =>
+    Lexico.limpar(texto).replaceAll(RegExp(r'[?!.]+$'), '').trim();
 
 class InterpretadorComandos {
   const InterpretadorComandos._();
@@ -211,6 +213,13 @@ class InterpretadorComandos {
       }
     }
 
+    // Silêncio com prazo vem antes do volume comum: “silencia por 15 minutos”
+    // não é um número de volume, é o volume zero que volta sozinho (bloco 198).
+    final minutosDeSilencio = minutosDeSilencioDoPedido(original);
+    if (minutosDeSilencio != null) {
+      return ComandoVolume(percentual: 0, duracaoMinutos: minutosDeSilencio);
+    }
+
     final numero =
         _volumeNumero.firstMatch(limpo) ?? _volumePorcento.firstMatch(limpo);
     if (numero != null) {
@@ -229,6 +238,14 @@ class InterpretadorComandos {
       }
       if (RegExp(r'\b(silenciar|mudo|mutar)\b').hasMatch(limpo) &&
           limpo.length <= 24) {
+        return const ComandoVolume(percentual: 0);
+      }
+      // “silencia” no imperativo era a frase que a pílula mandava pelo botão de
+      // silêncio e não casava com “silenciar”. Só vale sozinho (ou com “o som”):
+      // “silencia a música” continua sendo pausa da música, não mudo geral.
+      if (RegExp(
+              r'^(?:jarvis,? )?(?:silencia|silencie)(?: (?:o )?(?:som|aparelho|celular|audio|tudo))?$')
+          .hasMatch(limpo)) {
         return const ComandoVolume(percentual: 0);
       }
     }

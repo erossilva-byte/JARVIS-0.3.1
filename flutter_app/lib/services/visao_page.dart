@@ -415,7 +415,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                           fontSize: 18, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   Text('${item.analise.objetos.length} objeto(s)',
-                      style: TextStyle(color: muted, fontSize: 11)),
+                      style: const TextStyle(color: muted, fontSize: 11)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -538,7 +538,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             if (objeto.confianca != null) ...[
               const SizedBox(height: 4),
               Text('Confiança informada: ${(objeto.confianca! * 100).round()}%',
-                  style: TextStyle(color: muted, fontSize: 11)),
+                  style: const TextStyle(color: muted, fontSize: 11)),
             ],
             const SizedBox(height: 12),
             Text(
@@ -548,7 +548,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
               style: const TextStyle(fontSize: 13, height: 1.45),
             ),
             const SizedBox(height: 12),
-            Text(
+            const Text(
               'Pessoas aparecem apenas como “Pessoa”. O app não reconhece rosto nem identifica quem está na imagem.',
               style: TextStyle(color: muted, fontSize: 11, height: 1.4),
             ),
@@ -597,10 +597,10 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('VISÃO SEGURA',
+          const Text('VISÃO SEGURA',
               style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'Câmera ao vivo para descrever objetos, ler textos e apontar onde cada coisa está. '
             'A foto é analisada uma vez; o app não guarda a imagem e não faz reconhecimento facial.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -609,7 +609,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
           _cartaoConsentimento(),
           if (carregandoConsentimento) ...[
             const SizedBox(height: 6),
-            Text('Carregando sua autorização…',
+            const Text('Carregando sua autorização…',
                 style: TextStyle(color: muted, fontSize: 10.5)),
           ],
           const SizedBox(height: 14),
@@ -679,7 +679,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             Text(
               '${imagem!.nome} · ${(imagem!.tamanho / 1024).toStringAsFixed(0)} kB · '
               '$larguraImagem×$alturaImagem',
-              style: TextStyle(color: muted, fontSize: 10),
+              style: const TextStyle(color: muted, fontSize: 10),
             ),
           ],
           if (videoPath != null) ...[
@@ -699,7 +699,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 8),
           if (carregandoProvedor)
-            Text('Verificando provedor com visão…',
+            const Text('Verificando provedor com visão…',
                 style: TextStyle(color: muted, fontSize: 11))
           else if (provedor == null)
             Container(
@@ -717,7 +717,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             )
           else
             Text('Análise por $provedor.',
-                style: TextStyle(color: muted, fontSize: 11)),
+                style: const TextStyle(color: muted, fontSize: 11)),
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey('analisar-imagem'),
@@ -734,7 +734,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             const SizedBox(height: 10),
             const LinearProgressIndicator(minHeight: 2),
             const SizedBox(height: 6),
-            Text(
+            const Text(
                 'O provedor está descrevendo a imagem. Isso pode levar alguns segundos.',
                 style: TextStyle(color: muted, fontSize: 10.5)),
           ],
@@ -773,7 +773,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             _resultado(colors),
           ],
           const SizedBox(height: 16),
-          Text(
+          const Text(
             'Sem reconhecimento facial, sem identificação de pessoas e sem armazenamento da imagem. '
             'Textos e objetos são descritos pelo que está visível; se algo estiver ilegível, a '
             'resposta deve dizer que não sabe.',
@@ -796,7 +796,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.shield_outlined, color: cyan, size: 21),
+          const Icon(Icons.shield_outlined, color: cyan, size: 21),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -808,7 +808,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                       fontSize: 12, fontWeight: FontWeight.w600, height: 1.3),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                const Text(
                   'A autorização fica salva nas configurações e vale para as próximas fotos. '
                   'Você pode revogar a qualquer momento. O app não guarda a foto e não mantém cópia.',
                   style: TextStyle(fontSize: 10.5, color: muted, height: 1.35),
@@ -926,7 +926,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
         ),
         Row(
           children: [
-            Icon(Icons.zoom_out_rounded, size: 17, color: muted),
+            const Icon(Icons.zoom_out_rounded, size: 17, color: muted),
             Expanded(
               child: Slider(
                 key: const ValueKey('zoom-camera'),
@@ -936,13 +936,13 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                 onChanged: gravando ? null : (valor) => _definirZoom(valor),
               ),
             ),
-            Icon(Icons.zoom_in_rounded, size: 17, color: muted),
+            const Icon(Icons.zoom_in_rounded, size: 17, color: muted),
           ],
         ),
         if (camera.erro != null)
           Text(camera.erro!,
               style: const TextStyle(color: Color(0xFFFFC66D), fontSize: 10.5)),
-        Text(
+        const Text(
           'O vídeo é gravado e salvo na galeria. Depois de parar, use “Analisar quadros” para ver até 6 instantes com balões.',
           style: TextStyle(color: muted, fontSize: 10, height: 1.35),
           textAlign: TextAlign.center,
@@ -975,9 +975,9 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              Icon(Icons.video_file_rounded, color: cyan, size: 20),
+              const Icon(Icons.video_file_rounded, color: cyan, size: 20),
               const SizedBox(width: 8),
-              Text('VÍDEO GRAVADO',
+              const Text('VÍDEO GRAVADO',
                   style: TextStyle(
                       color: cyan,
                       fontSize: 9,
@@ -985,7 +985,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                       fontWeight: FontWeight.w700)),
               const Spacer(),
               Text(formatarTempoVideo(videoDuracaoMs),
-                  style: TextStyle(color: muted, fontSize: 11)),
+                  style: const TextStyle(color: muted, fontSize: 11)),
             ],
           ),
           const SizedBox(height: 4),
@@ -993,7 +993,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             quadros.isEmpty
                 ? 'O vídeo foi salvo na galeria. A análise usa até 6 quadros distribuídos na duração.'
                 : '${quadros.length} quadros analisados. Toque em um instante para abrir a imagem com balões.',
-            style: TextStyle(color: muted, fontSize: 10.5, height: 1.35),
+            style: const TextStyle(color: muted, fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 9),
           FilledButton.icon(
@@ -1013,7 +1013,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             const LinearProgressIndicator(minHeight: 2),
             const SizedBox(height: 4),
-            Text('Cada quadro é enviado separadamente ao provedor.',
+            const Text('Cada quadro é enviado separadamente ao provedor.',
                 style: TextStyle(color: muted, fontSize: 9.5)),
           ],
           if (erroVideo != null) ...[
@@ -1051,7 +1051,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(quadros[i].quadro.tempo,
-                              style: TextStyle(
+                              style: const TextStyle(
                                   color: cyan,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700)),
@@ -1066,12 +1066,12 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
                           ),
                           Text(
                             '${quadros[i].analise.objetos.length} objeto(s) · toque para ver',
-                            style: TextStyle(color: muted, fontSize: 9),
+                            style: const TextStyle(color: muted, fontSize: 9),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded,
+                    const Icon(Icons.chevron_right_rounded,
                         color: muted, size: 18),
                   ],
                 ),

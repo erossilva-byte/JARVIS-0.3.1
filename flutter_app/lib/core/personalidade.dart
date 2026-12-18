@@ -5,8 +5,6 @@
 /// Não há fala pronta obrigatória nem imitação de filmes: o modelo recebe o estilo, não um roteiro.
 library;
 
-import 'persona.dart';
-
 enum NivelHumor { discreto, equilibrado, avancado }
 
 extension NivelHumorDados on NivelHumor {
@@ -192,8 +190,7 @@ String _temaDe(String texto) {
       _contem(texto, 'valeu')) {
     return 'agradecimento';
   }
-  if (RegExp(r'(arquivo|pdf|docx|xlsx|zip|planilha|documento)')
-      .hasMatch(texto)) {
+  if (RegExp(r'(arquivo|pdf|docx|xlsx|zip|planilha|documento)').hasMatch(texto)) {
     return 'arquivo';
   }
   if (RegExp(
@@ -250,18 +247,12 @@ class EstiloDoTurno {
   final String? angulo;
 }
 
-/// Monta o bloco de personalidade que entra no prompt, já ajustado ao tom do
-/// turno e à persona ativa.
-///
-/// A persona vem **depois** das regras de estilo porque, quando ela é o ULTRON,
-/// substitui o tom do JARVIS em vez de brigar com ele. O recuo em assunto
-/// sensível vale nas duas.
+/// Monta o bloco de personalidade que entra no prompt, já ajustado ao tom do turno.
 EstiloDoTurno estiloDoTurno(
   Personalidade personalidade,
   String texto, {
   List<String> recentes = const [],
   int semente = 0,
-  Persona persona = personaPadrao,
 }) {
   final tom = tomDoTurno(texto);
   final nivel = personalidade.nivel;
@@ -275,9 +266,7 @@ EstiloDoTurno estiloDoTurno(
     );
   } else {
     regras.write(
-      'PERSONALIDADE OBRIGATÓRIA — não é um extra opcional. Toda resposta deve soar como o '
-      'J.A.R.V.I.S.: inteligente, elegante, autoconfiante, leal e espirituoso. O humor vem do '
-      'modo de comentar a situação, integrado à explicação, e não de uma piada colada no fim. ',
+      'PERSONALIDADE OBRIGATÓRIA — não é um extra opcional. Toda resposta deve soar como o ' 'J.A.R.V.I.S.: inteligente, elegante, autoconfiante, leal e espirituoso. O humor vem do ' 'modo de comentar a situação, integrado à explicação, e não de uma piada colada no fim. ',
     );
     regras.write(nivel == NivelHumor.avancado
         ? 'Sarcasmo seco e deboche leve com frequência, variando o alvo: a situação, o problema, '
@@ -312,17 +301,12 @@ EstiloDoTurno estiloDoTurno(
 
   final angulo =
       sugerirAngulo(personalidade, texto, recentes: recentes, semente: semente);
-  // O banco de ângulos é do JARVIS: o ULTRON tem o humor dele na persona.
-  if (angulo != null && tom == TomDoTurno.comum && persona == Persona.jarvis) {
+  if (angulo != null && tom == TomDoTurno.comum) {
     regras.write(
       ' Ângulo de humor possível para este turno (adapte ao contexto; não copie literalmente e '
       'ignore se soar forçado): "$angulo"',
     );
   }
 
-  return EstiloDoTurno(
-    prompt: '${regras.toString()}\n\n${blocoDaPersona(persona, texto)}',
-    tom: tom,
-    angulo: persona == Persona.jarvis ? angulo : null,
-  );
+  return EstiloDoTurno(prompt: regras.toString(), tom: tom, angulo: angulo);
 }

@@ -179,4 +179,24 @@ void main() {
     expect(controller.status.listening, isFalse);
     expect(controller.error, contains('falha simulada'));
   });
+
+  test('falha passageira preserva sensibilidade, limiar e frases', () async {
+    gateway.current = const KwsStatus(
+      available: true,
+      listening: true,
+      engine: 'sherpa-onnx',
+      detail: 'escuta ativa',
+      sensibilidade: 90,
+      limiar: 0.20,
+      hotword: 3,
+      comandoAtivo: false,
+    );
+    await controller.refresh();
+    gateway.throwOnStart = true;
+    await controller.start();
+    expect(controller.phase, KwsPhase.error);
+    expect(controller.status.sensibilidade, 90);
+    expect(controller.status.limiar, 0.20);
+    expect(controller.status.hotword, 3);
+  });
 }

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:jarvis_nova/services/provider_service.dart';
+import 'package:jarvis_nova/services/uso_do_dia_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MemorySecrets implements SecretStore {
   final values = <String, String>{};
@@ -50,6 +52,25 @@ class ModelFallbackClient extends http.BaseClient {
           ? '{"choices":[{"message":{"content":"OK"}}]}'
           : '{"error":{"code":404}}'))),
       encontrado ? 200 : 404,
+      request: request,
+    );
+  }
+}
+
+class RecusaStreamOptionsClient extends http.BaseClient {
+  final List<String> corpos = [];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final corpo = (request as http.Request).body;
+    corpos.add(corpo);
+    final recusou = corpos.length == 1;
+    final texto = recusou
+        ? '{"error":"stream_options não suportado"}'
+        : 'data: {"choices":[{"delta":{"content":"OK"}}]}\n\n';
+    return http.StreamedResponse(
+      Stream<List<int>>.value(Uint8List.fromList(utf8.encode(texto))),
+      recusou ? 400 : 200,
       request: request,
     );
   }
@@ -216,6 +237,97 @@ void main() {
     final result = await service.testConnection('gemini');
     expect(result.ok, isFalse);
     expect(result.message, contains('Cadastre a chave'));
+    service.close();
+  });
+
+  test('resposta completa com usage soma tokens no uso do dia', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = UsoDoDiaStore(relogio: () => DateTime(2026, 12, 16, 10));
+    final service = ProviderService(
+      secrets: MemorySecrets()..values['groq'] = 'gsk_secret_test',
+      client: FakeClient(
+          200,
+          '{"choices":[{"message":{"content":"Oi"}}],'
+          '"usage":{"prompt_tokens":120,"completion_tokens":30}}'),
+      uso: store,
+    );
+
+    expect(await service.complete('groq', [
+      {'role': 'user', 'content': 'oi'},
+    ]), 'Oi');
+    final uso = await store.ler();
+    expect(uso.chamadas, 1);
+    expect(uso.tokensEntrada, 120);
+    expect(uso.tokensSaida, 30);
+    expect(uso.tokensTotal, 150);
+    service.close();
+  });
+
+  test('resposta completa sem usage conta chamada sem inventar tokens',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = UsoDoDiaStore(relogio: () => DateTime(2026, 12, 16, 10));
+    final service = ProviderService(
+      secrets: MemorySecrets()..values['groq'] = 'gsk_secret_test',
+      client: FakeClient(200, '{"choices":[{"message":{"content":"Oi"}}]}'),
+      uso: store,
+    );
+
+    expect(await service.complete('groq', [
+      {'role': 'user', 'content': 'oi'},
+    ]), 'Oi');
+    final uso = await store.ler();
+    expect(uso.chamadas, 1);
+    expect(uso.tokensTotal, 0);
+    expect(uso.texto(), contains('tokens não informados'));
+    service.close();
+  });
+
+  test('fluxo com usage no fim soma tokens e pede include_usage', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = UsoDoDiaStore(relogio: () => DateTime(2026, 12, 16, 10));
+    final client = FakeClient(
+        200,
+        'data: {"choices":[{"delta":{"content":"Oi"}}]}\n\n'
+        'data: {"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7}}\n\n'
+        'data: [DONE]\n\n');
+    final service = ProviderService(
+      secrets: MemorySecrets()..values['groq'] = 'gsk_secret_test',
+      client: client,
+      uso: store,
+    );
+
+    final texto = await service.streamComplete('groq', [
+      {'role': 'user', 'content': 'oi'},
+    ]).join();
+    expect(texto, 'Oi');
+    expect(client.lastRequest!.body, contains('"include_usage":true'));
+    final uso = await store.ler();
+    expect(uso.chamadas, 1);
+    expect(uso.tokensTotal, 18);
+    service.close();
+  });
+
+  test('provedor que recusa stream_options ainda entrega o texto', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = UsoDoDiaStore(relogio: () => DateTime(2026, 12, 16, 10));
+    final client = RecusaStreamOptionsClient();
+    final service = ProviderService(
+      secrets: MemorySecrets()..values['groq'] = 'gsk_secret_test',
+      client: client,
+      uso: store,
+    );
+
+    final texto = await service.streamComplete('groq', [
+      {'role': 'user', 'content': 'oi'},
+    ]).join();
+    expect(texto, 'OK');
+    expect(client.corpos.length, 2);
+    expect(client.corpos.first, contains('stream_options'));
+    expect(client.corpos.last, isNot(contains('stream_options')));
+    final uso = await store.ler();
+    expect(uso.chamadas, 1);
+    expect(uso.tokensTotal, 0);
     service.close();
   });
 }

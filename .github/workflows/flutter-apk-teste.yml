@@ -46,6 +46,13 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Conferir a versão com o VERSAO.json
+        # Bloco 172: a esteira de teste não conferia versão, então um APK de
+        # teste podia sair com número diferente do publicado. A regra é a mesma
+        # da esteira oficial e vem de um script só.
+        working-directory: .
+        run: python3 ci/conferir_versao.py
+
       - name: Baixar o runtime de voz neural e preparar o KWS
         run: |
           python3 ../baixar_sherpa.py android/app

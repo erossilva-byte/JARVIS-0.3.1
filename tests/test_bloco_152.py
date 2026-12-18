@@ -1,131 +1,237 @@
-"""Contrato do bloco 152 — MODO ULTRON no menu do núcleo flutuante.
+#!/usr/bin/env python3
+"""Contrato do bloco 152 — Fase 5: tela de takeover e humor do ULTRON.
 
-O que este contrato prende, sem aparelho:
+O que este contrato prende:
 
-1. o menu do núcleo (Kotlin) tem as duas entradas, e cada uma mostra o que o
-   toque faz: "MODO ULTRON" no JARVIS, "VOLTAR AO JARVIS" no ULTRON;
-2. a troca grava a MESMA preferência que a gaveta do app (`jarvis.persona.ativa`
-   em `FlutterSharedPreferences`, chave `flutter.jarvis.persona.ativa`), sem
-   criar chave nova, preferência nova ou duplicar segredo;
-3. a gravação é síncrona (`commit()`), porque o app pode reabrir na sequência,
-   e o retorno é conferido — gravação recusada não é anunciada como sucesso;
-4. o desenho relê a persona na hora (`recarregarTema()`), sem esperar o ciclo de
-   1 s nem reiniciar o núcleo;
-5. o lado Flutter relê a preferência quando o app volta ao primeiro plano
-   (`PersonaAtual.recarregar()` + `didChangeAppLifecycleState`), porque quem
-   trocou foi o menu do núcleo, por fora do Flutter;
-6. documentação e esteira: o documento da persona e o CHANGELOG falam do menu,
-   e o contrato roda no `test:all`.
+1. a tela de takeover existe com as cinco fases do plano, a cor de quem assume,
+   a linha falada e o botão de pular (`services/takeover_page.dart`);
+2. a tela não troca a persona sozinha: quem aplica é a conversa, depois dela;
+3. o humor do ULTRON nasce da ideologia dele — ineficiência, emoção, evolução,
+   ordem, burocracia e tempo —, é curto, determinístico e não ameaça;
+4. o humor entra no prompt só no ULTRON;
+5. os testes existem, estão registrados, e este contrato roda em
+   `npm run test:all`.
 """
+
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
-ANDROID = APP / "android"
 LIB = APP / "lib"
+CORE = LIB / "core"
+SERVICOS = LIB / "services"
+
+falhas: list[str] = []
+
+
+def exigir(condicao: bool, mensagem: str) -> None:
+    if not condicao:
+        falhas.append(mensagem)
 
 
 def ler(caminho: Path) -> str:
+    if not caminho.is_file():
+        falhas.append(f"{caminho.relative_to(RAIZ)} não encontrado")
+        return ""
     return caminho.read_text(encoding="utf-8")
 
 
-def exigir(condicao: object, mensagem: str) -> None:
-    if not condicao:
-        raise SystemExit("FALHOU: " + mensagem)
+def contrato_da_tela() -> None:
+    tela = ler(SERVICOS / "takeover_page.dart")
+    if not tela:
+        return
+
+    for marca in (
+        "class TakeoverPage extends StatefulWidget",
+        "final PlanoDeTroca plano;",
+        "final VoidCallback? aoConcluir;",
+        "SingleTickerProviderStateMixin",
+        "AnimationController(",
+        "duration: widget.plano.duracao,",
+        "Key('takeover-tela')",
+        "Key('takeover-fase')",
+        "Key('takeover-linha')",
+        "Key('takeover-pular')",
+        "PlanoDeTroca.fases.length",
+        "Color(plano.cor)",
+        "RadialGradient(",
+        "'Pular'",
+        "Navigator.of(context).pop(true)",
+        "HumorDoUltron.linhaDeTakeover()",
+    ):
+        exigir(marca in tela, f"takeover_page.dart sem «{marca}»")
+
+    # A tela não aplica a persona: só avisa quem chamou.
+    exigir("widget.aoConcluir?.call()" in tela,
+           "a tela precisa avisar o chamador ao concluir")
+    for proibido in ("PersonaAtiva.definir", "PersonaService", "troca.concluir("):
+        exigir(proibido not in tela,
+               f"a tela não deveria aplicar a persona sozinha: «{proibido}»")
+
+    # Pular encerra já, sem esperar o desenho.
+    exigir("_controle.stop();" in tela, "pular deveria parar a animação")
+    exigir("if (_concluido) return;" in tela,
+           "o fim da tela não pode chamar aoConcluir duas vezes")
+
+    # As fases do plano são as mesmas cinco, na ordem.
+    exigir("if (v < 0.15) return 0;" in tela, "fase 0 (escurecer) ausente")
+    exigir("if (v < 0.32) return 1;" in tela, "fase 1 (tomar a tela) ausente")
+    exigir("if (v < 0.60) return 2;" in tela, "fase 2 (linhas de sistema) ausente")
+    exigir("if (v < 0.85) return 3;" in tela, "fase 3 (falar a linha) ausente")
+    exigir("return 4;" in tela, "fase 4 (restaurar) ausente")
 
 
-kt_nucleo = ler(ANDROID / "JarvisNucleo.kt")
-kt_tema = ler(ANDROID / "JarvisTema.kt")
-gaveta = ler(LIB / "drawer.dart")
-loja = ler(LIB / "services" / "persona_store.dart")
-casa = ler(LIB / "home_screen.dart")
-pacote = json.loads(ler(RAIZ / "package.json"))
+def contrato_do_humor() -> None:
+    humor = ler(CORE / "humor_ultron.dart")
+    if not humor:
+        return
 
-# 1. As duas entradas, com o rótulo certo para cada persona.
-for rotulo in ('"MODO ULTRON"', '"VOLTAR AO JARVIS"'):
-    exigir(rotulo in kt_nucleo, f"o menu do núcleo não tem {rotulo}")
-exigir('if (JarvisTema.ehUltron(base)) "VOLTAR AO JARVIS" else "MODO ULTRON"'
-       in kt_nucleo,
-       "o rótulo do menu não segue a persona ativa")
-exigir("alternarPersona()" in kt_nucleo, "o item do menu não chama a troca")
-# A entrada tem que estar no menu do núcleo, não só existir no arquivo.
-inicio = kt_nucleo.index("private fun abrirMenu()")
-fim = kt_nucleo.index("private fun aplicarPosicaoMenu()")
-menu = kt_nucleo[inicio:fim]
-exigir("MODO ULTRON" in menu and "alternarPersona()" in menu,
-       "a troca de persona saiu do menu do núcleo")
+    for marca in (
+        "enum TemaDoHumor",
+        "ineficiencia",
+        "emocao",
+        "evolucao",
+        "ordem",
+        "burocracia",
+        "tempo",
+        "String get pensamento",
+        "const Map<TemaDoHumor, List<String>> tiradasDoUltron",
+        "class HumorDoUltron",
+        "static TemaDoHumor temaPara(String texto)",
+        "static String linhaPara(String texto)",
+        "static String linhaDeTakeover()",
+        "static String blocoDePrompt(Persona persona)",
+        "if (persona != Persona.ultron) return '';",
+    ):
+        exigir(marca in humor, f"humor_ultron.dart sem «{marca}»")
 
-# 2. Mesma preferência da gaveta: uma chave, uma preferência, nenhuma cópia.
-exigir('PREFS_FLUTTER = "FlutterSharedPreferences"' in kt_tema
-       and 'CHAVE_PERSONA = "flutter.jarvis.persona.ativa"' in kt_tema,
-       "o Kotlin deixou de ler a preferência do Flutter")
-exigir('static const chave = \'jarvis.persona.ativa\'' in loja,
-       "a chave da persona no Dart mudou sem o Kotlin acompanhar")
-exigir(kt_nucleo.count("persona.ativa") == 0,
-       "o núcleo inventou uma segunda chave de persona")
-exigir("getSharedPreferences" not in kt_nucleo,
-       "o núcleo abriu preferências por conta própria em vez de JarvisTema")
-exigir('fun definirPersona(contexto: Context, persona: String): Boolean'
-       in kt_tema,
-       "falta o ponto único que grava a persona no lado Android")
-exigir("definirPersona(base, nova)" in kt_nucleo,
-       "o menu do núcleo não usa o ponto único de gravação")
-exigir("commit()" in kt_tema, "a gravação não é síncrona (apply pode atrasar)")
-exigir("JarvisTema.ULTRON" in kt_nucleo and "JarvisTema.JARVIS" in kt_nucleo,
-       "o menu não usa os nomes de persona do tema")
+    # A escolha é determinística (semente, não sorte).
+    exigir("% lista.length" in humor,
+           "a tirada deveria ser escolhida por semente, não por sorte")
 
-# 3. Gravação recusada não é anunciada como sucesso.
-exigir("val gravou = JarvisTema.definirPersona(base, nova)" in kt_nucleo,
-       "o menu não confere se a escolha foi gravada")
-exigir("!gravou ->" in kt_nucleo,
-       "o menu anuncia a troca mesmo quando o aparelho não grava")
-exigir("Toast" in kt_nucleo and "import android.widget.Toast" in kt_nucleo,
-       "a troca não avisa nada na tela")
+    # Segurança: as tiradas não têm tratamento proibido nem ameaça. (O bloco de
+    # prompt cita as palavras proibidas de propósito, para proibi-las.)
+    inicio = humor.find("tiradasDoUltron")
+    fim = humor.find("class HumorDoUltron")
+    tiradas = humor[inicio:fim].lower() if inicio != -1 and fim > inicio else ""
+    for proibido in ("senhor", "mestre", "patrão", "destruir", "matar",
+                     "exterminar"):
+        exigir(proibido not in tiradas,
+               f"o humor não pode conter «{proibido}» nas tiradas")
+    exigir("Nunca ameace" in humor, "o bloco de prompt precisa proibir ameaça")
+    exigir("nunca imite fala de filme" in humor,
+           "o bloco de prompt precisa proibir imitação de filme")
+    exigir("no máximo uma tirada" in humor,
+           "o prompt precisa limitar a uma tirada por resposta")
 
-# 4. O desenho relê a persona na hora, sem reiniciar o núcleo.
-exigir("vista?.recarregarTema()" in kt_nucleo,
-       "o núcleo não relê a persona depois da troca")
-exigir("fun recarregarTema()" in kt_nucleo
-       and "ultimoTemaMs = 0L" in kt_nucleo,
-       "a releitura imediata do tema sumiu")
-exigir("JarvisTema.ehUltron(context)" in kt_nucleo,
-       "o desenho deixou de ler a persona do tema")
+    # A ideologia aparece no prompt, não só nas tiradas.
+    exigir("${t.rotulo}: ${t.pensamento}" in humor,
+           "o bloco de prompt não carrega a linha de pensamento")
 
-# 5. O app relê ao voltar ao primeiro plano (quem trocou foi o núcleo).
-exigir("static Future<void> recarregar()" in loja,
-       "PersonaAtual não relê a preferência")
-exigir("_prefs.reload()" in loja,
-       "a releitura não descarta o cache do plugin")
-exigir("WidgetsBindingObserver" in casa
-       and "didChangeAppLifecycleState(AppLifecycleState estado)" in casa,
-       "o app não observa o retorno ao primeiro plano")
-exigir("PersonaAtual.recarregar()" in casa,
-       "o app não relê a persona ao voltar do segundo plano")
-exigir("WidgetsBinding.instance.addObserver(this)" in casa
-       and "WidgetsBinding.instance.removeObserver(this)" in casa,
-       "o observador de ciclo de vida não é registrado/removido")
 
-# O teste Flutter cobre a releitura, e a gaveta continua sendo o outro caminho.
-teste = ler(APP / "test" / "persona_test.dart")
-exigir("PersonaAtual.recarregar()" in teste and "ultron" in teste,
-       "o teste não cobre a persona gravada por fora do Flutter")
-exigir("gaveta-ultron" in gaveta and "onUltron" in gaveta,
-       "a gaveta do app perdeu a entrada do ULTRON")
+def contrato_do_uso() -> None:
+    conversa = ler(SERVICOS / "voice_conversation_page.dart")
+    if conversa:
+        exigir("TakeoverPage(plano: plano)" in conversa,
+               "a conversa não abre a tela de takeover")
+        exigir("fullscreenDialog: true" in conversa,
+               "o takeover deveria ser uma tela cheia de diálogo")
+        # A persona muda só depois da tela.
+        pos_tela = conversa.find("TakeoverPage(plano: plano)")
+        pos_concluir = conversa.find("troca.concluir()", pos_tela)
+        exigir(pos_tela != -1 and pos_concluir > pos_tela,
+               "a conversa precisa concluir a troca depois da tela")
+        exigir("HumorDoUltron.blocoDePrompt(PersonaAtiva.atual)" in conversa,
+               "o humor do ULTRON não entra no prompt")
 
-# 6. Documentação e esteira.
-persona_doc = (RAIZ / "docs" / "PERSONA-2.3.0.md").read_text(encoding="utf-8")
-exigir("núcleo flutuante" in persona_doc.lower(),
-       "o documento da persona não fala do menu do núcleo")
-for rotulo in ("MODO ULTRON", "VOLTAR AO JARVIS"):
-    exigir(rotulo in persona_doc, f"o documento não cita {rotulo}")
-changelog = ler(RAIZ / "CHANGELOG.md")
-exigir("núcleo flutuante" in changelog.lower(),
-       "o CHANGELOG não registra a troca pelo núcleo flutuante")
-exigir("python3 tests/test_bloco_152.py" in pacote["scripts"]["test:all"],
-       "test:all não roda o contrato do bloco 152")
+    toca = ler(SERVICOS / "fala_jarvis.dart")
+    if toca:
+        exigir("PersonaAtiva.atual" in toca,
+               "a fala deveria consultar a persona em vigor")
 
-print("ok — bloco 152: MODO ULTRON no menu do núcleo, na mesma preferência")
-raise SystemExit(0)
+    # A conversa continua respondendo a linha depois do takeover.
+    if conversa:
+        exigir("mensagemRecebida: plano.linha" in conversa,
+               "a conversa não responde a linha do takeover")
+
+
+def contrato_dos_testes() -> None:
+    tela = APP / "test" / "takeover_page_test.dart"
+    exigir(tela.is_file(), "test/takeover_page_test.dart não existe")
+    if tela.is_file():
+        texto = tela.read_text(encoding="utf-8")
+        for termo in ("takeover-tela", "takeover-pular", "takeover-linha",
+                      "aoConcluir", "Pular", "Recuperei o controle",
+                      "0xFFD92332"):
+            exigir(termo in texto, f"takeover_page_test.dart sem «{termo}»")
+
+    conversa = APP / "test" / "conversa_persona_test.dart"
+    if conversa.is_file():
+        texto = conversa.read_text(encoding="utf-8")
+        for termo in ("takeover-tela", "takeover-pular",
+                      "a tela não troca a persona sozinha"):
+            exigir(termo in texto,
+                   f"conversa_persona_test.dart sem «{termo}»")
+
+    humor = APP / "tool" / "humor_ultron_test.dart"
+    exigir(humor.is_file(), "tool/humor_ultron_test.dart não existe")
+    if humor.is_file():
+        texto = humor.read_text(encoding="utf-8")
+        for termo in ("TemaDoHumor", "temaPara", "linhaDeTakeover",
+                      "blocoDePrompt", "Nunca ameace"):
+            exigir(termo in texto, f"humor_ultron_test.dart sem «{termo}»")
+
+    nucleo = ler(RAIZ / "tests" / "test_dart_core.py")
+    exigir("tool/humor_ultron_test.dart" in nucleo,
+           "o teste do humor não está em tests/test_dart_core.py")
+
+    pacote = json.loads((RAIZ / "package.json").read_text(encoding="utf-8"))
+    suite = pacote["scripts"]["test:all"]
+    exigir("tests/test_bloco_152.py" in suite,
+           "este contrato não roda em npm run test:all")
+
+
+def contrato_da_documentacao() -> None:
+    inventario = ler(RAIZ / "docs" / "INVENTARIO_DE_FUNCOES.md")
+    if inventario:
+        for termo in ("Bloco 152", "Takeover", "Humor do ULTRON",
+                      "TemaDoHumor", "takeover-pular"):
+            exigir(termo in inventario,
+                   f"o inventário de funções não registra «{termo}»")
+
+    relatorio = (RAIZ / "docs" / "relatorios" /
+                 "2026-12-09_152-tela-de-takeover.md")
+    texto = ler(relatorio)
+    if texto:
+        for termo in ("takeover", "ULTRON", "Pular", "humor", "ideologia"):
+            exigir(termo in texto, f"relatório 152 sem «{termo}»")
+
+    changelog = ler(RAIZ / "CHANGELOG.md")
+    if changelog:
+        exigir(changelog.lstrip().startswith("## 2.2.0"),
+               "o CHANGELOG não deve ganhar seção antes da publicação")
+
+
+def main() -> int:
+    contrato_da_tela()
+    contrato_do_humor()
+    contrato_do_uso()
+    contrato_dos_testes()
+    contrato_da_documentacao()
+
+    if falhas:
+        for f in falhas:
+            print(f"FALHA: {f}")
+        print(f"\nBloco 152: {len(falhas)} problema(s).")
+        return 1
+    print("OK: bloco 152 — tela de takeover com fases, cor, linha e botão de "
+          "pular; humor do ULTRON vindo da ideologia, sem ameaça.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

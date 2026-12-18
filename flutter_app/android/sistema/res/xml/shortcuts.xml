@@ -29,6 +29,19 @@
     <shortcut
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
+        android:shortcutId="jarvis_modo"
+        android:shortcutLongLabel="@string/atalho_modo_longo"
+        android:shortcutShortLabel="@string/atalho_modo_curto">
+        <intent
+            android:action="com.jarvis.nova.ACAO_MODO"
+            android:targetClass="com.jarvis.nova.MainActivity"
+            android:targetPackage="com.jarvis.nova" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutId="jarvis_historico"
         android:shortcutLongLabel="@string/atalho_historico_longo"
         android:shortcutShortLabel="@string/atalho_historico_curto">

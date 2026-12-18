@@ -7,6 +7,7 @@ import 'consumo_nucleo.dart';
 import 'medicao_nucleo.dart';
 import 'nucleo_controle.dart';
 import 'nucleo_previa.dart';
+import '../core/texto_vivo.dart';
 
 /// Liga o núcleo flutuante e ajusta tamanho e ritmo do teletransporte.
 ///
@@ -35,6 +36,33 @@ class _NucleoPageState extends State<NucleoPage> {
   void initState() {
     super.initState();
     unawaited(Future<void>.microtask(_carregar));
+  }
+
+  /// Aplica a personalização na hora: grava e pede ao Android para redesenhar.
+  /// Sem a ponte nativa, a escolha fica para a próxima abertura e a tela avisa.
+  Future<void> _salvarHudConfig(ConfigHud nova) async {
+    final limpa = nova.normalizada();
+    setState(() => hudConfig = limpa);
+    final aplicou = await HudConfig.salvarEAplicar(limpa);
+    if (!mounted) return;
+    if (!aplicou && hudAtivo) {
+      setState(() => aviso =
+          'Personalização salva; a pílula vai usá-la quando o HUD abrir no Android.');
+    }
+  }
+
+  void _alternarBotaoHud(String chave) {
+    final atuais = hudConfig.botoesEfetivos.toSet();
+    if (atuais.contains(chave)) {
+      if (atuais.length <= 1) {
+        setState(() => aviso = 'Deixe pelo menos um botão ligado no HUD.');
+        return;
+      }
+      atuais.remove(chave);
+    } else {
+      atuais.add(chave);
+    }
+    unawaited(_salvarHudConfig(hudConfig.copyWith(botoes: atuais)));
   }
 
   Future<void> _carregar() async {
@@ -268,18 +296,22 @@ class _NucleoPageState extends State<NucleoPage> {
         appBar: AppBar(
           title: const Text('Núcleo flutuante', style: TextStyle(fontSize: 15)),
         ),
-        body: ListView(
+        // Coluna rolável em vez de lista preguiçosa: as opções do HUD deixaram
+        // a tela longa e todos os controles precisam existir na árvore.
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Eyebrow('NÚCLEO FLUTUANTE'),
             const SizedBox(height: 8),
             const Text('Um núcleo 3D solto na tela',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            Text(
+            const Text(
               'Como os mascotes de desktop: ele fica pequeno por cima dos '
               'outros apps, gira, brilha e some para reaparecer em outro ponto. '
-              'O núcleo é calculado no aparelho — não é vídeo nem imagem.',
+              'A esfera é calculada no aparelho — não é vídeo nem imagem.',
               style: TextStyle(color: muted, height: 1.5, fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -295,7 +327,7 @@ class _NucleoPageState extends State<NucleoPage> {
               child: const NucleoPrevia(tamanho: 190),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Prévia no app. No sistema ele aparece com o tamanho escolhido '
               'abaixo.',
               style: TextStyle(color: muted, fontSize: 11),
@@ -315,7 +347,7 @@ class _NucleoPageState extends State<NucleoPage> {
                     : pausado
                         ? 'Ativo · pausado, parado neste ponto'
                         : 'Ativo · teletransporta a cada ~$intervalo s',
-                style: TextStyle(color: muted, fontSize: 11),
+                style: const TextStyle(color: muted, fontSize: 11),
               ),
             ),
             OutlinedButton.icon(
@@ -360,7 +392,7 @@ class _NucleoPageState extends State<NucleoPage> {
               activeThumbColor: cyan,
               title:
                   const Text('Modo econômico', style: TextStyle(fontSize: 14)),
-              subtitle: Text(
+              subtitle: const Text(
                 '20 quadros por segundo, brilho menor, para de desenhar com a '
                 'tela apagada e teletransporta com o dobro do intervalo.',
                 style: TextStyle(color: muted, fontSize: 11, height: 1.4),
@@ -402,7 +434,7 @@ class _NucleoPageState extends State<NucleoPage> {
             const SizedBox(height: 12),
             const Eyebrow('CONSUMO REAL'),
             const SizedBox(height: 6),
-            Text(
+            const Text(
               'O Android não entrega energia por janela sobreposta. Medimos o CPU '
               'do processo e a variação da bateria do aparelho: serve para '
               'comparar os modos, não para prometer watts por núcleo.',
@@ -416,7 +448,7 @@ class _NucleoPageState extends State<NucleoPage> {
                 '${consumo.modoAtual == "economico" ? "econômico" : "normal"}. '
                 'Pare para calcular.',
                 key: const ValueKey('nucleo-consumo-medindo'),
-                style: TextStyle(color: cyan, fontSize: 12),
+                style: const TextStyle(color: cyan, fontSize: 12),
               ),
             ],
             Wrap(
@@ -472,7 +504,7 @@ class _NucleoPageState extends State<NucleoPage> {
             ),
             if (pausado) ...[
               const SizedBox(height: 6),
-              Text(
+              const Text(
                 'Pausado: o núcleo continua visível e abre o app no toque, mas '
                 'não gira nem troca de lugar. Retome para voltar ao movimento.',
                 key: ValueKey('nucleo-pausado-aviso'),
@@ -517,12 +549,11 @@ class _NucleoPageState extends State<NucleoPage> {
             ],
             const SizedBox(height: 14),
             Text(
-              'O núcleo roda enquanto o JARVIS estiver em execução e gasta '
-              'bateria: ele redesenha o núcleo para girar. Toque nele para '
-              'abrir o app; arraste para mudar de lugar.',
+              comPersona('O núcleo roda enquanto o JARVIS estiver em execução e gasta ' 'bateria: ele redesenha a esfera para girar. Toque nele para ' 'abrir o app; arraste para mudar de lugar.'),
               style: TextStyle(color: muted, fontSize: 11, height: 1.55),
             ),
           ],
+          ),
         ),
       );
 }

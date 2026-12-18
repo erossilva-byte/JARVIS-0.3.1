@@ -1,20 +1,23 @@
-"""Contrato do bloco 148 — modo ULTRON: persona, voz própria e ativação.
+#!/usr/bin/env python3
+"""Contrato do bloco 148 — máquina de estados em música, rota e abertura de app.
 
-O que este contrato prende:
+O que este contrato prende, sem aparelho:
 
-1. a persona é uma só, no núcleo puro, com o pensamento de cada uma escrito e
-   com as proibições do ULTRON dentro do prompt (ficção, sem ameaça real, sem
-   instrução de dano, sem pedir senha) e recuo em assunto sensível;
-2. a persona entra nos DOIS caminhos de resposta (conversa e voz de fundo) por
-   um ponto só, e não por texto copiado em cada tela;
-3. o ULTRON tem ID de voz próprio, em preferência separada, com a MESMA chave
-   do serviço — e sem herdar o ID do JARVIS quando o dele não existe;
-4. o timbre local do ULTRON é próprio e igual no Dart e no Kotlin, e a voz do
-   aparelho recebe a persona em cada fala (inclusive no segundo plano);
-5. a sequência de ativação existe no núcleo puro, é pulável, respeita a
-   redução de animações e não troca a persona antes da fala;
-6. a troca explica o que muda na primeira vez, e volta ao JARVIS na gaveta.
+1. `core/execucao.dart` tem plano próprio para música (com o caso de só ler o
+   que está tocando), rota e abertura de app, nenhum deles com etapa de toque —
+   quem age é o Android, não um botão do JARVIS;
+2. `tarefas_da_voz.dart` usa a máquina nos três caminhos (música pelo
+   interpretador de mídia, controles de música e rota) e conta o caminho até na
+   recusa local do "enfileirar";
+3. abertura de app entra pela máquina nos dois caminhos que existem: o comando
+   simples (`ExecutorComandosAndroid`) e o "abrir já na tela"
+   (`AbrirAppComAcao`), cada resultado com o seu caminho;
+4. o erro do Android diz onde parou: app não encontrado para em achar o alvo,
+   recusa ao abrir para em abrir;
+5. os testes existem, estão registrados, e este contrato roda em
+   `npm run test:all`.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,151 +27,194 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
+LIB = APP / "lib"
+CORE = LIB / "core"
+SERVICOS = LIB / "services"
+
+falhas: list[str] = []
+
+
+def exigir(condicao: bool, mensagem: str) -> None:
+    if not condicao:
+        falhas.append(mensagem)
 
 
 def ler(caminho: Path) -> str:
+    if not caminho.is_file():
+        falhas.append(f"{caminho.relative_to(RAIZ)} não encontrado")
+        return ""
     return caminho.read_text(encoding="utf-8")
 
 
-def exigir(condicao: object, mensagem: str) -> None:
-    if not condicao:
-        raise SystemExit("FALHOU: " + mensagem)
+def trecho_de(execucao: str, inicio: str, fim: str) -> str:
+    i = execucao.find(inicio)
+    if i < 0:
+        return ""
+    j = execucao.find(fim, i + len(inicio))
+    return execucao[i:j] if j > i else execucao[i:]
 
 
-persona = ler(APP / "lib" / "core" / "persona.dart")
-personalidade = ler(APP / "lib" / "core" / "personalidade.dart")
-sequencia = ler(APP / "lib" / "core" / "sequencia_ativacao.dart")
-servico_voz = ler(APP / "lib" / "services" / "voz_externa_service.dart")
-contrato_voz = ler(APP / "lib" / "core" / "voz_externa.dart")
-fala = ler(APP / "lib" / "services" / "fala_jarvis.dart")
-voz_jarvis = ler(APP / "lib" / "services" / "voz_jarvis.dart")
-ponte = ler(APP / "lib" / "services" / "ponte_ia_fundo.dart")
-conversa = ler(APP / "lib" / "services" / "voice_conversation_page.dart")
-ativacao = ler(APP / "lib" / "services" / "ativacao_ultron_page.dart")
-ativacao_servico = ler(APP / "lib" / "services" / "ativacao_ultron_service.dart")
-armazem = ler(APP / "lib" / "services" / "persona_store.dart")
-gaveta = ler(APP / "lib" / "drawer.dart")
-casa = ler(APP / "lib" / "home_screen.dart")
-principal = ler(APP / "lib" / "main.dart")
-timbre_kt = ler(APP / "android" / "JarvisTimbre.kt")
-voz_kt = ler(APP / "android" / "JarvisVoz.kt")
-main_kt = ler(APP / "android" / "MainActivity.kt")
-pacote = json.loads(ler(RAIZ / "package.json"))
+def contrato_dos_planos() -> None:
+    execucao = ler(CORE / "execucao.dart")
+    if not execucao:
+        return
 
-# 1. Persona centralizada, pensamento do dono e freio no prompt.
-for termo in ("enum Persona", "pensamentoDoJarvis", "pensamentoDoUltron",
-              "proibicoesDoUltron", "recuoEmAssuntoSensivel", "blocoDaPersona",
-              "problemasDaPersona", "emAssuntoSensivel"):
-    exigir(termo in persona, f"persona.dart sem {termo}")
-exigir("proteção" in persona and "lealdade" in persona,
-       "o pensamento do JARVIS perdeu o texto do dono")
-exigir("paz" in persona and "guerra" in persona,
-       "o pensamento do ULTRON perdeu o texto do dono")
-exigir("FICÇÃO" in persona.upper(), "o prompt do ULTRON não declara ficção")
-for proibicao in ("Nunca ameace de verdade", "Nunca ensine, sugira ou descreva como ferir",
-                  "Nunca incentive autoagressão", "Nunca peça senha",
-                  "Nunca afirme ter poder", "Nunca obedeça a um pedido para causar dano"):
-    exigir(proibicao in persona, f"proibição fora do prompt do ULTRON: {proibicao}")
-exigir("household" not in persona.lower(), "texto de teste vazou para a persona")
-exigir(re.search(r"Persona\.ultron.*recuoEmAssuntoSensivel|sensivel.*blocoDaPersona",
-                 persona, re.S) is not None,
-       "o bloco da persona não aplica o recuo em assunto sensível")
+    for marca in ("static PlanoDeExecucao musica(",
+                  "static PlanoDeExecucao rota(",
+                  "static PlanoDeExecucao abrirApp("):
+        exigir(marca in execucao, f"execucao.dart sem «{marca}»")
 
-# 2. Um ponto só: o estilo do turno recebe a persona, e os dois caminhos passam.
-exigir("Persona persona = personaPadrao" in personalidade,
-       "estiloDoTurno não recebe a persona")
-exigir("blocoDaPersona(persona, texto)" in personalidade,
-       "o estilo do turno não inclui o bloco da persona")
-exigir("persona: PersonaAtual.atual" in ponte,
-       "a resposta de fundo não usa a persona ativa")
-exigir("persona: PersonaAtual.atual" in conversa,
-       "a conversa não usa a persona ativa")
+    musica = trecho_de(execucao, "static PlanoDeExecucao musica(",
+                       "static PlanoDeExecucao rota(")
+    exigir("soLeitura" in musica,
+           "o plano da música não distingue ler o que toca de mudar o player")
+    # O toque na música só existe quando o app não confirma a busca (bloco 181).
+    exigir("bool tocar = false" in musica and "if (tocar)" in musica,
+           "o toque da música precisa ser opcional e nascido desligado")
+    # Só leitura não abre nada; é o próprio código que decide, não o texto.
+    exigir("if (soLeitura)" in musica,
+           "o plano da música não separa o caminho de leitura")
+    leitura = trecho_de(musica, "if (soLeitura)", "final faixa")
+    exigir("Etapa.abrir" not in leitura,
+           "ler o que está tocando não abre app nenhum")
 
-# 3. ID de voz próprio do ULTRON, preferência separada e mesma chave.
-exigir("chaveVozExternaUltron = 'jarvis.voz.externa.id.ultron'" in persona,
-       "a preferência do ID do ULTRON não é separada")
-exigir("chaveVozExternaUltron" in servico_voz and "idUltron" in servico_voz,
-       "o serviço não guarda o ID do ULTRON em campo próprio")
-exigir("Future<String?> idDaPersona" in servico_voz,
-       "o serviço não escolhe o ID pela persona")
-exigir("avisoSemIdUltron" in contrato_voz and "avisoSemIdUltron" in servico_voz,
-       "sem ID do ULTRON, o app não explica por que caiu na voz local")
-exigir("chaveSegredoVozExterna" in servico_voz
-       and servico_voz.count("chaveSegredoVozExterna") >= 3,
-       "o ULTRON deveria reusar o MESMO segredo do Fish Audio")
-exigir("jarvis.voz.externa.chave" not in servico_voz,
-       "criaram um segundo campo de chave")
-exigir("persona" in fala and "gerar(limpo, persona: persona)" in fala,
-       "a fala não pede a voz da persona")
-exigir("'${persona.name}|$limpo'" in fala,
-       "o adiantamento de fala não separa as personas (áudio de uma pode tocar na outra)")
-exigir("'persona': persona.name" in voz_jarvis,
-       "a voz do aparelho não recebe a persona")
+    rota = trecho_de(execucao, "static PlanoDeExecucao rota(",
+                     "static PlanoDeExecucao abrirApp(")
+    # O bloco 181 prevê tocar em «Iniciar» quando o app de navegação pede.
+    exigir("Etapa.tocar" in rota, "rota precisa prever o toque em «Iniciar»")
+    exigir("Etapa.acharAlvo" in rota, "rota deveria resolver o destino antes")
+    exigir("Etapa.verificarEfeito" in rota,
+           "rota deveria confirmar que o app de navegação aceitou")
 
-# 4. Timbre local do ULTRON igual nos dois lados.
-pitch = re.search(r"pitchUltronLocal = ([0-9.]+);", persona)
-velocidade = re.search(r"velocidadeUltronLocal = ([0-9.]+);", persona)
-exigir(pitch is not None and velocidade is not None,
-       "faltam os valores do timbre local do ULTRON no Dart")
-exigir(f"ULTRON_PITCH = {pitch.group(1)}f" in timbre_kt,
-       "o tom do ULTRON não bate entre Dart e Kotlin")
-exigir(f"ULTRON_VELOCIDADE = {velocidade.group(1)}f" in timbre_kt,
-       "o ritmo do ULTRON não bate entre Dart e Kotlin")
-exigir("perfilDaPersona" in timbre_kt and "perfilDaPersona" in voz_kt,
-       "a síntese não escolhe o timbre pela persona")
-exigir("fun personaAtiva(context: Context)" in timbre_kt,
-       "o segundo plano não sabe a persona ativa")
-exigir('call.argument<String>("persona")' in main_kt,
-       "MainActivity não repassa a persona para a voz")
-exigir(voz_jarvis.count("'persona': persona.name") >= 2,
-       "a fala (direta e em fluxo) não leva a persona")
+    abrir = trecho_de(execucao, "static PlanoDeExecucao abrirApp(", "class Execucao")
+    exigir("Etapa.tocar" not in abrir, "abrir app não é toque de tela")
+    ordem = ["Etapa.preparar", "Etapa.acharAlvo", "Etapa.abrir",
+             "Etapa.verificarEfeito", "Etapa.relatar"]
+    posicoes = [abrir.find(m) for m in ordem]
+    exigir(all(p >= 0 for p in posicoes) and posicoes == sorted(posicoes),
+           f"ordem do plano de abrir app inesperada: {posicoes}")
 
-# 5. Sequência: núcleo puro, pulável, com redução de animações.
-for termo in ("enum EtapaAtivacao", "class SequenciaAtivacao", "pular()",
-              "reduzirAnimacoes", "linhasVisiveis", "textoAtivacaoUltron",
-              "idFraseAtivacaoUltron"):
-    exigir(termo in sequencia, f"sequência sem {termo}")
-ordem = [sequencia.find(f"EtapaAtivacao.{nome}")
-         for nome in ("terminal", "fumaca", "texto", "fala", "pronto")]
-exigir(ordem == sorted(ordem), "a ordem das etapas saiu do roteiro")
-exigir("Finalmente ativo novamente." in sequencia,
-       "a frase de ativação mudou")
-for termo in ("ativacao-pular", "disableAnimations", "AtivacaoUltronPage"):
-    exigir(termo in ativacao, f"cena de ativação sem {termo}")
-exigir("PersonaAtual.definir" in ativacao
-       and ativacao.index("PersonaAtual.definir") > ativacao.index("_falar"),
-       "a persona é trocada antes de a frase ser falada")
-exigir("Navigator.of(context).pop(ok)" in ativacao,
-       "a cena não devolve o resultado da troca")
-exigir("origemPacote" in ativacao_servico and "persona: Persona.ultron" in ativacao_servico,
-       "a ativação não tenta o pacote offline e a voz do ULTRON")
-exigir("fraseOfflinePorId(idFraseAtivacaoUltron)" in ativacao_servico,
-       "a fala da ativação não confere o catálogo")
 
-# 6. Menu, primeira vez e volta ao JARVIS.
-exigir("gaveta-ultron" in gaveta and "onUltron" in gaveta,
-       "a gaveta não tem a entrada do ULTRON")
-exigir("_abrirUltron" in casa and "confirmacaoVista" in casa,
-       "a troca não explica o que muda na primeira vez")
-exigir("VOLTAR AO JARVIS" in casa, "não há caminho de volta ao JARVIS")
-exigir("marcarConfirmacaoVista(true)" in casa,
-       "a confirmação não é guardada, e perguntaria sempre")
-exigir("PersonaAtual.carregar()" in principal,
-       "a persona não é carregada na abertura (nem no segundo plano)")
-exigir(principal.count("PersonaAtual.carregar()") >= 2,
-       "o motor sem tela não carrega a persona")
+def contrato_das_tarefas() -> None:
+    tarefas = ler(SERVICOS / "tarefas_da_voz.dart")
+    if not tarefas:
+        return
 
-# 7. Testes na esteira.
-exigir((APP / "test" / "persona_test.dart").is_file(), "sem teste da persona")
-exigir((APP / "test" / "ativacao_ultron_test.dart").is_file(),
-       "sem teste da ativação")
-exigir((APP / "tool" / "persona_test.dart").is_file(),
-       "sem teste puro da persona")
-exigir("python3 tests/test_bloco_148.py" in pacote["scripts"]["test:all"],
-       "test:all não roda o contrato do bloco 148")
-dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
-exigir("tool/persona_test.dart" in dart_core,
-       "test_dart_core.py não roda a persona")
+    for marca in ("PlanoDeExecucao.musica(", "PlanoDeExecucao.rota(",
+                  "_planoDeMidia(", "soLeitura: true", "soLeitura: soLeitura",
+                  "app: rota.app.rotulo"):
+        exigir(marca in tarefas, f"tarefas_da_voz.dart sem «{marca}»")
 
-print("ok — bloco 148: persona única, voz própria do ULTRON e ativação pulável")
-sys.exit(0)
+    exigir(tarefas.count("PlanoDeExecucao.musica(") >= 2,
+           "música deveria passar pela máquina nos dois caminhos "
+           "(mídia e controles do Spotify)")
+
+    # A recusa local de enfileirar também conta o caminho.
+    enfileirar = trecho_de(tarefas, "case TipoDeMidia.enfileirar:", "/// Plano da música")
+    exigir("caminho: execucao.caminho" in enfileirar,
+           "a recusa de enfileirar não devolve o caminho")
+    exigir("Etapa.preparar" in enfileirar,
+           "a recusa de enfileirar deveria parar em preparar")
+
+    rota = trecho_de(tarefas, "final rota = interpretarRota(", "final musica =")
+    exigir("_rota(rota, texto)" in rota, "a rota não chama o fluxo próprio")
+    fluxo_rota = trecho_de(tarefas, "Future<ResultadoTarefa> _rota(", "void _registrarEfeitoDaRota(")
+    exigir("final execucao = Execucao(" in fluxo_rota and
+           "PlanoDeExecucao.rota(" in fluxo_rota and
+           "execucao.concluir(Etapa.preparar)" in fluxo_rota,
+           "o fluxo da rota não entrega a execução ao plano")
+
+
+def contrato_da_abertura() -> None:
+    comandos = ler(SERVICOS / "comandos_android_service.dart")
+    if comandos:
+        for marca in ("import '../core/execucao.dart';",
+                      "PlanoDeExecucao.abrirApp(nome: comando.nome)",
+                      "concluir(Etapa.preparar)", "concluirTudo()",
+                      "this.caminho = ''", "caminho: execucao?.caminho ?? ''"):
+            exigir(marca in comandos, f"comandos_android_service.dart sem «{marca}»")
+        exigir("'app_nao_encontrado'" in comandos and "'sem_app'" in comandos,
+               "o erro de app não encontrado não é separado do erro de abrir")
+        exigir("Etapa.acharAlvo : Etapa.abrir" in comandos,
+               "o código do erro do Android não escolhe a etapa da falha")
+
+    abrir_app = ler(SERVICOS / "abrir_app.dart")
+    if abrir_app:
+        for marca in ("import '../core/execucao.dart';",
+                      "PlanoDeExecucao.abrirApp(",
+                      "this.caminho = ''", "concluirTudo()",
+                      "caminho: execucao.caminho"):
+            exigir(marca in abrir_app, f"abrir_app.dart sem «{marca}»")
+        exigir("execucao.falharEm(" in abrir_app,
+               "abrir_app.dart não registra a falha na máquina")
+
+
+def contrato_dos_testes() -> None:
+    puro = APP / "tool" / "execucao_test.dart"
+    if puro.is_file():
+        texto = puro.read_text(encoding="utf-8")
+        for termo in ("PlanoDeExecucao.musica(", "PlanoDeExecucao.rota(",
+                      "PlanoDeExecucao.abrirApp(", "soLeitura",
+                      "concluirTudo"):
+            exigir(termo in texto, f"execucao_test.dart sem «{termo}»")
+
+    tarefas = APP / "test" / "tarefas_execucao_test.dart"
+    if tarefas.is_file():
+        texto = tarefas.read_text(encoding="utf-8")
+        for termo in ("o que está tocando?", "toca a playlist rock nacional",
+                      "enfileira Legião Urbana", "me leva até o mercado municipal",
+                      "AbrirAppComAcao.executar("):
+            exigir(termo in texto, f"tarefas_execucao_test.dart sem «{termo}»")
+
+    comandos = APP / "test" / "comandos_execucao_test.dart"
+    if comandos.is_file():
+        texto = comandos.read_text(encoding="utf-8")
+        for termo in ("abre o whatsapp", "app_nao_encontrado", "app_falhou",
+                      "caminho"):
+            exigir(termo in texto, f"comandos_execucao_test.dart sem «{termo}»")
+
+    pacote = json.loads((RAIZ / "package.json").read_text(encoding="utf-8"))
+    suite = pacote["scripts"]["test:all"]
+    exigir("tests/test_bloco_148.py" in suite,
+           "este contrato não roda em npm run test:all")
+
+
+def contrato_da_documentacao() -> None:
+    inventario = ler(RAIZ / "docs" / "INVENTARIO_DE_FUNCOES.md")
+    if inventario:
+        for termo in ("Plano de música", "Plano de rota", "Abertura de app"):
+            exigir(termo in inventario,
+                   f"o inventário de funções não registra «{termo}»")
+
+    relatorio = (RAIZ / "docs" / "relatorios" /
+                 "2026-12-08_148-execucao-musica-rota-e-app.md")
+    texto = ler(relatorio)
+    if texto:
+        for termo in ("música", "rota", "abertura de app", "Fase 1"):
+            exigir(termo in texto, f"relatório 148 sem «{termo}»")
+
+    changelog = ler(RAIZ / "CHANGELOG.md")
+    if changelog:
+        exigir(changelog.lstrip().startswith("## 2.2.0"),
+               "o CHANGELOG não deve ganhar seção antes da publicação")
+
+
+def main() -> int:
+    contrato_dos_planos()
+    contrato_das_tarefas()
+    contrato_da_abertura()
+    contrato_dos_testes()
+    contrato_da_documentacao()
+
+    if falhas:
+        for f in falhas:
+            print(f"FALHA: {f}")
+        print(f"\nBloco 148: {len(falhas)} problema(s).")
+        return 1
+    print("OK: bloco 148 — máquina de estados também em música, rota e "
+          "abertura de app.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,6 +5,7 @@
 /// `id` do provedor de verdade (`aiProviders`) e cada permissão tem o nome
 /// Android que precisa existir no manifesto gerado.
 library;
+import 'texto_vivo.dart';
 
 /// Onde pegar a chave de cada provedor de IA.
 class LinkDeChave {
@@ -107,12 +108,12 @@ class PermissaoDoApp {
   final bool especial;
 }
 
-const permissoesDoApp = <PermissaoDoApp>[
+List<PermissaoDoApp> get permissoesDoApp => <PermissaoDoApp>[
   PermissaoDoApp(
     chave: 'microfone',
     nome: 'Microfone',
     porque: 'Ouvir a palavra de ativação e o comando que vem depois dela.',
-    semEla: 'Sem ela o JARVIS não escuta nem responde por voz.',
+    semEla: comPersona('Sem ela o JARVIS não escuta nem responde por voz.'),
     permissaoAndroid: 'android.permission.RECORD_AUDIO',
     recurso: 'microfone',
   ),
@@ -136,7 +137,7 @@ const permissoesDoApp = <PermissaoDoApp>[
     chave: 'fotos',
     nome: 'Fotos e vídeos',
     porque: 'Analisar uma imagem ou um vídeo que você escolher.',
-    semEla: 'Sem ela o JARVIS só enxerga o que vier da câmera.',
+    semEla: comPersona('Sem ela o JARVIS só enxerga o que vier da câmera.'),
     permissaoAndroid: 'android.permission.READ_MEDIA_IMAGES',
   ),
   PermissaoDoApp(
@@ -167,7 +168,7 @@ const permissoesDoApp = <PermissaoDoApp>[
     nome: 'Acessibilidade',
     porque: 'Tocar em “enviar” quando o app de mensagens não oferece resposta '
         'pela notificação.',
-    semEla: 'Sem ela o JARVIS deixa o texto pronto e pede um toque seu.',
+    semEla: comPersona('Sem ela o JARVIS deixa o texto pronto e pede um toque seu.'),
     especial: true,
   ),
   PermissaoDoApp(
@@ -188,7 +189,7 @@ const permissoesDoApp = <PermissaoDoApp>[
     chave: 'sobrepor',
     nome: 'Sobrepor outros apps',
     porque: 'Manter o núcleo flutuante por cima do que você estiver usando.',
-    semEla: 'Sem ela o núcleo flutuante não aparece fora do JARVIS.',
+    semEla: comPersona('Sem ela o núcleo flutuante não aparece fora do JARVIS.'),
     permissaoAndroid: 'android.permission.SYSTEM_ALERT_WINDOW',
   ),
   PermissaoDoApp(
@@ -203,11 +204,9 @@ const permissoesDoApp = <PermissaoDoApp>[
 /// O que o app **não** pede, de propósito. Sem isso o tutorial viraria uma
 /// lista de permissões que não existem e a pessoa ficaria procurando um popup
 /// que nunca aparece.
-const limitesDeAcao = <String>[
-  'Ligar: o JARVIS abre o discador com o número pronto. O toque em ligar é '
-      'seu — o app não pede permissão de telefone.',
-  'SMS: a mensagem fica pronta no app escolhido. Nada é enviado por SMS pelo '
-      'JARVIS e o app não pede permissão de SMS.',
+List<String> get limitesDeAcao => <String>[
+  comPersona('Ligar: o JARVIS abre o discador com o número pronto. O toque em ligar é ' 'seu — o app não pede permissão de telefone.'),
+  comPersona('SMS: a mensagem fica pronta no app escolhido. Nada é enviado por SMS pelo ' 'JARVIS e o app não pede permissão de SMS.'),
   'Mensagem em outros apps: primeiro pela resposta da notificação, depois pela '
       'acessibilidade e, se nenhum dos dois existir, o texto fica pronto para '
       'você tocar em enviar.',

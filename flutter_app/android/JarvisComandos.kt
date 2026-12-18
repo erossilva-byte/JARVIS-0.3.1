@@ -33,6 +33,21 @@ class JarvisComandos(private val activity: Activity) : MethodChannel.MethodCallH
     private var luzLigada = false
     private var pendenteLuz: Pair<Boolean, MethodChannel.Result>? = null
 
+    /** Canal e volume de antes do silêncio temporizado (bloco 198). */
+    private var silencioAnterior: Pair<Int, Int>? = null
+
+    /** Devolve o volume anterior quando o prazo do silêncio acaba. */
+    private val fimDoSilencio = Runnable {
+        val pendente = silencioAnterior ?: return@Runnable
+        silencioAnterior = null
+        try {
+            val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audio.setStreamVolume(pendente.first, pendente.second, 0)
+        } catch (_: Exception) {
+            // Sem o AudioManager o volume fica onde está; não há como restaurar.
+        }
+    }
+
     fun registrar(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CANAL)
             .setMethodCallHandler(this)
@@ -84,6 +99,7 @@ class JarvisComandos(private val activity: Activity) : MethodChannel.MethodCallH
                 call.argument<String>("canal") ?: "musica",
                 call.argument<Int>("percentual"),
                 call.argument<Int>("delta"),
+                call.argument<Int>("duracaoMinutos"),
                 result
             )
             "abrirApp" -> abrirApp(call.argument<String>("nome").orEmpty(), result)
@@ -172,12 +188,16 @@ class JarvisComandos(private val activity: Activity) : MethodChannel.MethodCallH
         nomeCanal: String,
         percentual: Int?,
         delta: Int?,
+        duracaoMinutos: Int?,
         result: MethodChannel.Result
     ) {
         val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val canal = canalDeAudio(nomeCanal)
         val maximo = audio.getStreamMaxVolume(canal).coerceAtLeast(1)
         val atual = audio.getStreamVolume(canal)
+        // Qualquer volume novo cancela a volta agendada do silêncio anterior.
+        handler.removeCallbacks(fimDoSilencio)
+        silencioAnterior = null
         val alvo = when {
             percentual != null -> (percentual.coerceIn(0, 100) * maximo / 100.0).roundToInt()
             delta != null -> (atual + delta * maximo / 100.0).roundToInt().coerceIn(0, maximo)
@@ -207,6 +227,28 @@ class JarvisComandos(private val activity: Activity) : MethodChannel.MethodCallH
             return
         }
         val lidoPercentual = (lido * 100.0 / maximo).roundToInt()
+        // Silêncio com prazo (bloco 198): guarda o volume de antes e agenda a
+        // volta. Se já estava em 0 não há o que devolver, e a frase diz isso.
+        val prazo = duracaoMinutos ?: 0
+        if (prazo > 0 && lido == 0) {
+            silencioAnterior = canal to atual
+            handler.postDelayed(fimDoSilencio, prazo * 60_000L)
+            val voltaTexto = if (atual == 0) {
+                "O volume já estava em 0%, então não há volume anterior para voltar."
+            } else {
+                "O som volta a ${(atual * 100.0 / maximo).roundToInt()}% em $prazo minutos."
+            }
+            result.success(
+                mapOf(
+                    "percentual" to lidoPercentual,
+                    "atual" to lido,
+                    "maximo" to maximo,
+                    "duracaoMinutos" to prazo,
+                    "mensagem" to "Volume silenciado por $prazo minutos. $voltaTexto"
+                )
+            )
+            return
+        }
         result.success(
             mapOf(
                 "percentual" to lidoPercentual,

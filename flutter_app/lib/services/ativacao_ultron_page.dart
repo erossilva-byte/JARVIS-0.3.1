@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/persona.dart';
 import '../core/sequencia_ativacao.dart';
+import '../core/transicao_nucleo.dart';
 import 'ativacao_ultron_service.dart';
 import 'persona_store.dart';
 
@@ -183,6 +184,24 @@ class _AtivacaoUltronPageState extends State<AtivacaoUltronPage>
               ),
             ),
           ),
+          // 0) o ULTRON destruindo o núcleo azul do JARVIS enquanto o terminal
+          // escreve: a esfera quebra e a casca vermelha toma o lugar.
+          if (!reduzir)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _sequencia.terminalApagado ? 0.18 : 0.9,
+                  duration: const Duration(seconds: 2),
+                  child: CustomPaint(
+                    key: const ValueKey('ativacao-destruicao'),
+                    painter: _DestruicaoPainter(
+                      progresso: fatorDestruicao(_ms),
+                      tempo: _ms / 1000,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // 1) terminal com as linhas aparecendo
           Positioned.fill(
             child: AnimatedOpacity(
@@ -281,6 +300,107 @@ class _AtivacaoUltronPageState extends State<AtivacaoUltronPage>
       ),
     );
   }
+}
+
+/// O núcleo azul do JARVIS racha e se parte enquanto a casca vermelha do
+/// ULTRON avança por cima. É a cena de ida: o terminal escreve por cima.
+class _DestruicaoPainter extends CustomPainter {
+  _DestruicaoPainter({required this.progresso, required this.tempo});
+
+  final double progresso;
+  final double tempo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centro = Offset(size.width / 2, size.height * 0.46);
+    final raio = size.shortestSide * 0.26;
+    final quebra = progresso.clamp(0.0, 1.0);
+
+    // Esfera azul do JARVIS, ainda inteira no começo.
+    final azul = (1 - quebra).clamp(0.0, 1.0);
+    if (azul > 0) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Color.fromRGBO(0, 212, 255, 0.85 * azul);
+      canvas.drawCircle(centro, raio, paint);
+      for (var i = 1; i < 4; i++) {
+        final fator = math.cos(i * math.pi / 8).abs();
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: centro, width: raio * 2 * fator, height: raio * 2),
+          paint,
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: centro, width: raio * 2, height: raio * 2 * fator),
+          paint..color = Color.fromRGBO(0, 212, 255, 0.55 * azul),
+        );
+      }
+      // Rachaduras que aumentam com a destruição.
+      final rachadura = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = Color.fromRGBO(255, 255, 255, 0.75 * quebra);
+      for (var i = 0; i < 5; i++) {
+        final angulo = i * math.pi * 2 / 5 + tempo * 0.2;
+        final meio = centro +
+            Offset(math.cos(angulo), math.sin(angulo)) * raio * 0.5 * quebra;
+        final ponta = centro +
+            Offset(math.cos(angulo + 0.35), math.sin(angulo + 0.35)) * raio;
+        canvas.drawLine(centro, meio, rachadura);
+        canvas.drawLine(meio, ponta, rachadura);
+      }
+    }
+
+    // Estilhaços azuis que se afastam do centro.
+    final aleatorio = math.Random(11);
+    for (var i = 0; i < 18; i++) {
+      final angulo = aleatorio.nextDouble() * math.pi * 2;
+      final distancia = raio * (0.4 + quebra * 1.4 * aleatorio.nextDouble());
+      final p = centro + Offset(math.cos(angulo), math.sin(angulo)) * distancia;
+      canvas.drawRect(
+        Rect.fromCenter(center: p, width: 3.2, height: 3.2),
+        Paint()
+          ..color = Color.fromRGBO(0, 212, 255, 0.6 * (1 - quebra)),
+      );
+    }
+
+    // Casca vermelha angular do ULTRON tomando o centro.
+    if (quebra > 0) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = Color.fromRGBO(255, 59, 48, 0.9 * quebra);
+      final giro = tempo * 0.9;
+      final pontos = <Offset>[
+        for (var i = 0; i < 8; i++)
+          centro +
+              Offset(
+                    math.cos(giro + i * math.pi / 4),
+                    math.sin(giro + i * math.pi / 4),
+                  ) *
+                  raio *
+                  (0.55 + 0.45 * quebra),
+      ];
+      for (var i = 0; i < 8; i++) {
+        for (var j = i + 1; j < 8; j++) {
+          if ((i + j) % 2 == 0) canvas.drawLine(pontos[i], pontos[j], paint);
+        }
+      }
+      canvas.drawCircle(
+        centro,
+        raio * 0.18 * quebra,
+        Paint()
+          ..color = Color.fromRGBO(255, 59, 48, 0.85 * quebra)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DestruicaoPainter oldDelegate) =>
+      oldDelegate.progresso != progresso || oldDelegate.tempo != tempo;
 }
 
 /// Fumaça vermelha lenta: manchas que sobem e se abrem atrás do texto.

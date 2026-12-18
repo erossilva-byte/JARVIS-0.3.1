@@ -9,8 +9,13 @@
  * fechada por `POST /jarvis/comando`. Celular antigo não anuncia nada e o PC
  * continua tratando como `jarvis/1`, só de leitura.
  *
+ * Protocolo `jarvis/3` (bloco 171): com a ponte ligada, o PC aceita o endereço
+ * do túnel (faixa 100.64.0.0/10 do Tailscale e nomes `*.ts.net`) e assina cada
+ * comando com HMAC-SHA256, na mesma mensagem canônica do celular. Sem a ponte,
+ * tudo continua como no protocolo 2: só rede local, sem assinatura.
+ *
  * O que este arquivo não faz: descobrir sozinho (a escolha da Etapa 3 é IP
- * manual) e falar com endereço fora da rede local.
+ * manual) e falar com endereço fora da rede local ou do túnel permitido.
  */
 'use strict';
 
@@ -31,8 +36,12 @@ const TEMPO_LIMITE_MS = 5000;
 // compara as listas para os dois lados não divergirem.
 const PROTOCOLO = 'jarvis/2';
 const PROTOCOLO_LEGADO = 'jarvis/1';
+// Espelho de `core/ponte_remota.dart` (bloco 170): mesmo protocolo, mesmo
+// recurso e mesma mensagem assinada. O teste do bloco 171 compara as duas.
+const PROTOCOLO_PONTE = 'jarvis/3';
 const RECURSO_STATUS = 'status';
 const RECURSO_COMANDO = 'comando';
+const RECURSO_PONTE = 'ponte';
 const ACOES_REMOTAS = {
   abrir_tela: ['memoria', 'pessoas', 'visao', 'historico', 'conversa'],
   // Ações sem argumento: a lista vazia é o contrato, não esquecimento.
@@ -44,12 +53,15 @@ const ACOES_REMOTAS = {
 function lerNegociacao(dados) {
   const mapa = dados && typeof dados === 'object' ? dados : {};
   const bruto = String(mapa.protocolo || '').trim();
-  const protocolo = bruto === PROTOCOLO || bruto === PROTOCOLO_LEGADO ? bruto : PROTOCOLO_LEGADO;
+  const protocolo = bruto === PROTOCOLO || bruto === PROTOCOLO_LEGADO || bruto === PROTOCOLO_PONTE
+    ? bruto
+    : PROTOCOLO_LEGADO;
   const recursos = [];
   if (Array.isArray(mapa.recursos)) {
     for (const item of mapa.recursos) {
       const nome = String(item || '').trim();
-      if ((nome === RECURSO_STATUS || nome === RECURSO_COMANDO) && !recursos.includes(nome)) {
+      if ((nome === RECURSO_STATUS || nome === RECURSO_COMANDO || nome === RECURSO_PONTE) &&
+          !recursos.includes(nome)) {
         recursos.push(nome);
       }
     }
@@ -63,7 +75,14 @@ function lerNegociacao(dados) {
 
 function aceitaComando(dados) {
   const lido = lerNegociacao(dados);
-  return lido.protocolo === PROTOCOLO && lido.recursos.includes(RECURSO_COMANDO);
+  return (lido.protocolo === PROTOCOLO || lido.protocolo === PROTOCOLO_PONTE) &&
+    lido.recursos.includes(RECURSO_COMANDO);
+}
+
+/// Aceita o recurso da ponte assinada?
+function aceitaPonte(dados) {
+  const lido = lerNegociacao(dados);
+  return lido.protocolo === PROTOCOLO_PONTE && lido.recursos.includes(RECURSO_PONTE);
 }
 
 /// Confere ação e argumento antes de qualquer rede.
@@ -124,7 +143,54 @@ function enderecoDaRedeLocal(host) {
   return false;
 }
 
-function enderecoDoCelular(bruto, portaPadrao = PORTA_PADRAO) {
+/// Faixa do Tailscale (100.64.0.0/10) e nomes MagicDNS `*.ts.net`.
+function enderecoDeTunel(host) {
+  const h = String(host || '').trim().toLowerCase().replace(/\[|\]/g, '');
+  if (!h) return false;
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (ipv4) {
+    const p = [1, 2, 3, 4].map((i) => Number(ipv4[i]));
+    if (p.some((n) => n > 255)) return false;
+    return p[0] === 100 && p[1] >= 64 && p[1] <= 127;
+  }
+  if (!h.endsWith('.ts.net')) return false;
+  const nome = h.slice(0, h.length - '.ts.net'.length);
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9-]+)*$/.test(nome);
+}
+
+/// LAN sempre vale; túnel só com `permitirTunel`.
+function enderecoAceitoNaPonte(host, permitirTunel = false) {
+  return enderecoDaRedeLocal(host) || (Boolean(permitirTunel) && enderecoDeTunel(host));
+}
+
+/// Chave da assinatura derivada do token — igual à do celular.
+function chaveDaPonte(token) {
+  return crypto
+    .createHmac('sha256', String(token || '').trim())
+    .update('jarvis/ponte/3', 'utf8')
+    .digest('hex');
+}
+
+/// Mensagem canônica: protocolo, id, hora, ação e tela, um por linha.
+function mensagemAssinada(pedido = {}) {
+  return [
+    PROTOCOLO_PONTE,
+    String(pedido.id || '').trim().toLowerCase(),
+    String(pedido.emitidoEm || '').trim(),
+    String(pedido.acao || '').trim(),
+    String((pedido.argumentos && pedido.argumentos.tela) || '').trim()
+  ].join('\n');
+}
+
+/// Assinatura HMAC-SHA256 da mensagem canônica, em hexadecimal.
+function assinarComando(token, pedido = {}) {
+  return crypto
+    .createHmac('sha256', chaveDaPonte(token))
+    .update(mensagemAssinada(pedido), 'utf8')
+    .digest('hex');
+}
+
+function enderecoDoCelular(bruto, portaPadrao = PORTA_PADRAO, permitirTunel = false) {
   let texto = String(bruto || '').trim();
   if (!texto) return null;
   texto = texto.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -140,7 +206,7 @@ function enderecoDoCelular(bruto, portaPadrao = PORTA_PADRAO) {
     porta = Number(partes[partes.length - 1]);
   }
   if (!Number.isInteger(porta) || porta <= 0 || porta > 65535) return null;
-  if (!enderecoDaRedeLocal(host)) return null;
+  if (!enderecoAceitoNaPonte(host, permitirTunel)) return null;
   return { host: host, porta: porta };
 }
 
@@ -306,6 +372,8 @@ function criarPareamento(opcoes = {}) {
   const buscar = opcoes.buscar || requisitarHttps;
   const nome = String(opcoes.nome || 'JARVIS no PC').slice(0, 80);
   const portaPadrao = Number(opcoes.portaPadrao) || PORTA_PADRAO;
+  // Ponte de túnel: desligada, o PC continua recusando endereço fora da LAN.
+  const permitirTunel = Boolean(opcoes.permitirTunel);
   // Impressão do certificado do servidor de controle deste PC. Vem do
   // `certificado.js` (arquivo `canal-pc.json`) e vai junto do token para o
   // celular saber a quem está mandando comando.
@@ -334,9 +402,11 @@ function criarPareamento(opcoes = {}) {
   }
 
   async function info(ip) {
-    const alvo = enderecoDoCelular(ip, portaPadrao);
+    const alvo = enderecoDoCelular(ip, portaPadrao, permitirTunel);
     if (!alvo) {
-      throw erro('Endereço fora da rede local. Use o IP que aparece no celular (192.168.x.x, 10.x.x.x ou 172.16–31.x.x).', 'endereco');
+      throw erro(permitirTunel
+        ? 'Endereço fora da rede local e do túnel. Use o IP da LAN ou o endereço do Tailscale (100.64–127.x.x ou nome *.ts.net).'
+        : 'Endereço fora da rede local. Use o IP que aparece no celular (192.168.x.x, 10.x.x.x ou 172.16–31.x.x).', 'endereco');
     }
     const url = 'https://' + alvo.host + ':' + alvo.porta + '/jarvis/info';
     // Antes de parear não há impressão presa: o certificado é aceito no
@@ -379,8 +449,12 @@ function criarPareamento(opcoes = {}) {
   async function parear(pedido = {}) {
     const codigo = codigoUtilizavel(pedido.codigo);
     if (!codigo) throw erro('Digite os 6 dígitos que aparecem no celular.', 'codigo');
-    const alvo = enderecoDoCelular(pedido.ip, portaPadrao);
-    if (!alvo) throw erro('Endereço fora da rede local. Use o IP que aparece no celular.', 'endereco');
+    const alvo = enderecoDoCelular(pedido.ip, portaPadrao, permitirTunel);
+    if (!alvo) {
+      throw erro(permitirTunel
+        ? 'Endereço fora da rede local e do túnel. Use o IP da LAN ou o endereço do Tailscale.'
+        : 'Endereço fora da rede local. Use o IP que aparece no celular.', 'endereco');
+    }
     const dados = await info(pedido.ip);
     const desafio = String((dados && dados.desafio) || '');
     if (!desafio) throw erro('O celular não devolveu desafio de pareamento.', 'protocolo');
@@ -481,19 +555,29 @@ function criarPareamento(opcoes = {}) {
       throw erro('Este celular está com o canal só de leitura (protocolo ' + registro.protocolo +
         '). Atualize o app do celular para usar comandos.', 'sem-recurso');
     }
+    // Endereço do registro é conferido de novo: um pareamento feito com a
+    // ponte ligada não pode falar depois que ela foi desligada.
+    if (!enderecoAceitoNaPonte(registro.ip, permitirTunel)) {
+      throw erro('O endereço deste pareamento não é mais aceito. Ligue a ponte ou pareie de novo na mesma rede.', 'endereco');
+    }
     const conferido = conferirPedidoDeComando(pedido);
     const id = crypto.randomBytes(16).toString('hex');
+    // Pelo túnel, o comando vai no protocolo 3 e assinado; na LAN, o protocolo
+    // 2 sem assinatura continua valendo para o celular antigo.
+    const doTunel = permitirTunel && enderecoDeTunel(registro.ip);
+    const pedidoAssinado = {
+      protocolo: doTunel ? PROTOCOLO_PONTE : PROTOCOLO,
+      id: id,
+      emitidoEm: new Date().toISOString(),
+      acao: conferido.acao,
+      argumentos: conferido.argumentos
+    };
+    if (doTunel) pedidoAssinado.assinatura = assinarComando(registro.token, pedidoAssinado);
     const url = 'https://' + registro.ip + ':' + registro.porta + '/jarvis/comando';
     const resposta = await comTempoLimite(buscar, url, {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, credenciais(registro)),
-      body: JSON.stringify({
-        protocolo: PROTOCOLO,
-        id: id,
-        emitidoEm: new Date().toISOString(),
-        acao: conferido.acao,
-        argumentos: conferido.argumentos
-      })
+      body: JSON.stringify(pedidoAssinado)
     }, TEMPO_LIMITE_MS, registro.impressao);
     let corpo = {};
     try { corpo = await resposta.json(); } catch (_) { corpo = {}; }
@@ -528,16 +612,33 @@ function criarPareamento(opcoes = {}) {
     return { esquecido: true };
   }
 
-  return { ler, estado, info, parear, status, enviarComando, esquecer };
+  return {
+    ler,
+    estado,
+    info,
+    parear,
+    status,
+    enviarComando,
+    esquecer,
+    permitirTunel
+  };
 }
 
 module.exports = {
   PORTA_PADRAO,
   PROTOCOLO,
   PROTOCOLO_LEGADO,
+  PROTOCOLO_PONTE,
   RECURSO_STATUS,
   RECURSO_COMANDO,
+  RECURSO_PONTE,
   ACOES_REMOTAS,
+  enderecoDeTunel,
+  enderecoAceitoNaPonte,
+  chaveDaPonte,
+  mensagemAssinada,
+  assinarComando,
+  aceitaPonte,
   normalizarCodigo,
   normalizarControle,
   codigoCurto,

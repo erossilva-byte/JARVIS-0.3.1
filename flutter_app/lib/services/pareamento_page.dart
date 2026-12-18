@@ -14,7 +14,9 @@ import 'certificado_store.dart';
 import 'descoberta_service.dart';
 import 'pareamento_service.dart';
 import 'pareamento_store_prefs.dart';
+import 'ponte_remota_card.dart';
 import 'qr_pareamento.dart';
+import '../core/texto_vivo.dart';
 
 /// Tela do pareamento com o PC.
 ///
@@ -177,7 +179,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
     try {
       final guardado = await CertificadoStore.abrir();
       servico.certificado =
-          await guardado.abrirOuGerar(nome: 'JARVIS no celular');
+          await guardado.abrirOuGerar(nome: comPersona('JARVIS no celular'));
     } catch (_) {
       // Sem pasta do app: o canal continua, com certificado só em memória.
     }
@@ -322,7 +324,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
                   Text(
                     formatarCodigoPareamento(oferta!.codigo),
                     key: const ValueKey('pareamento-codigo'),
-                    style: TextStyle(
+                    style: const TextStyle(
                         fontSize: 34,
                         letterSpacing: 6,
                         fontWeight: FontWeight.w500,
@@ -333,19 +335,18 @@ class _PareamentoPageState extends State<PareamentoPage> {
                     'Vale por ${oferta!.segundosRestantes()} s · '
                     '${oferta!.tentativasRestantes} tentativa(s).',
                     key: const ValueKey('pareamento-validade'),
-                    style: TextStyle(fontSize: 10.5, color: muted),
+                    style: const TextStyle(fontSize: 10.5, color: muted),
                   ),
                   if (servico.codigoCurto.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
                       'Canal seguro: ${servico.codigoCurto}',
                       key: const ValueKey('pareamento-canal-seguro'),
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 11, letterSpacing: 1, color: cyan),
                     ),
                     Text(
-                      'O JARVIS do PC mostra o mesmo código ao parear. Se o '
-                      'código for outro, não aceite.',
+                      comPersona('O JARVIS do PC mostra o mesmo código ao parear. Se o ' 'código for outro, não aceite.'),
                       style: TextStyle(fontSize: 10, color: muted, height: 1.35),
                     ),
                   ],
@@ -361,7 +362,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
+                    const Text(
                       'No PC, toque em “Ler o QR do celular” e aponte a câmera '
                       'para este código. Se preferir, digite o endereço e o '
                       'código acima.',
@@ -387,23 +388,24 @@ class _PareamentoPageState extends State<PareamentoPage> {
                   for (final ip in ips)
                     Text('$ip:${servico.portaAtual}',
                         key: ValueKey('pareamento-endereco-$ip'),
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 12, height: 1.5, color: cyan)),
                 const SizedBox(height: 8),
                 Text(
-                  'O JARVIS do PC encontra este celular sozinho enquanto o pareamento '
-                  'está aberto; digitar o endereço continua funcionando. Nada disso '
-                  'sai da rede local.',
+                  comPersona('O JARVIS do PC encontra este celular sozinho enquanto o pareamento ' 'está aberto; digitar o endereço continua funcionando. Nada disso ' 'sai da rede local.'),
                   style: TextStyle(fontSize: 10.5, color: muted, height: 1.4),
                 ),
               ],
             ),
           ),
+          PonteRemotaCard(
+            aoMudar: (ativo) => servico.permitirTunel = ativo,
+          ),
           _cartao(
             titulo: 'O QUE ESTE CANAL FAZ',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: const [
                 Text('· O PC lê o status do celular (bateria, memória, disco, rede).',
                     style: TextStyle(fontSize: 10.5, height: 1.4)),
                 Text(
@@ -446,7 +448,7 @@ class _PareamentoPageState extends State<PareamentoPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titulo,
-                style: TextStyle(
+                style: const TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.3,
                     color: cyan,

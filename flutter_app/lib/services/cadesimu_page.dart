@@ -76,7 +76,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
               border: Border.all(
                   color: const Color(0xFFFFC66D).withValues(alpha: .25)),
             ),
-            child: Row(
+            child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.visibility_outlined, color: Color(0xFFFFC66D)),
@@ -119,7 +119,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
           ],
           if (arquivo == null) ...[
             const SizedBox(height: 18),
-            Text(
+            const Text(
               'O CADeSIMU guarda o desenho em texto ISO-8859-1. A leitura preserva os bytes originais e não envia o arquivo a nenhum provedor.',
               style: TextStyle(color: muted, fontSize: 11, height: 1.5),
             ),
@@ -131,7 +131,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             Text(
                 '${arquivo!.tamanho} bytes · ${r.registros} registros · rodapé ${r.rodape ? 'presente' : 'ausente'}',
-                style: TextStyle(color: muted, fontSize: 10.5)),
+                style: const TextStyle(color: muted, fontSize: 10.5)),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -154,7 +154,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
             ),
             const SizedBox(height: 14),
             if (documento!.fios.isNotEmpty) ...[
-              Text('GEOMETRIA',
+              const Text('GEOMETRIA',
                   style: TextStyle(
                       color: cyan,
                       fontSize: 9,
@@ -179,7 +179,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
               const SizedBox(height: 14),
             ],
             if (r.textos.isNotEmpty) ...[
-              Text('TEXTOS DO DESENHO',
+              const Text('TEXTOS DO DESENHO',
                   style: TextStyle(
                       color: cyan,
                       fontSize: 9,
@@ -191,7 +191,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
                     style: const TextStyle(fontSize: 11, height: 1.5)),
               const SizedBox(height: 12),
             ],
-            Text('SÍMBOLOS',
+            const Text('SÍMBOLOS',
                 style: TextStyle(
                     color: cyan,
                     fontSize: 9,
@@ -199,7 +199,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 5),
             if (documento!.simbolos.isEmpty)
-              Text('Nenhum símbolo identificado.',
+              const Text('Nenhum símbolo identificado.',
                   style: TextStyle(color: muted, fontSize: 11))
             else
               for (final s in documento!.simbolos.take(100))
@@ -211,7 +211,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
                           width: 58,
                           child: Text('#${s.tipo}',
                               style:
-                                  TextStyle(color: cyan, fontSize: 10))),
+                                  const TextStyle(color: cyan, fontSize: 10))),
                       Expanded(
                         child: Text(
                           s.rotulo.isEmpty ? '(sem rótulo)' : s.rotulo,
@@ -223,13 +223,13 @@ class _CadesimuPageState extends State<CadesimuPage> {
                         s.x == null || s.y == null
                             ? 'sem posição'
                             : '${s.x},${s.y}',
-                        style: TextStyle(color: muted, fontSize: 9.5),
+                        style: const TextStyle(color: muted, fontSize: 9.5),
                       ),
                     ],
                   ),
                 ),
             if (documento!.simbolos.length > 100)
-              Padding(
+              const Padding(
                 padding: EdgeInsets.only(top: 5),
                 child: Text('Mostrando os primeiros 100 símbolos.',
                     style: TextStyle(color: muted, fontSize: 9.5)),
@@ -255,7 +255,7 @@ class _CadesimuPageState extends State<CadesimuPage> {
                       fontSize: 17, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(nome,
-                  style: TextStyle(
+                  style: const TextStyle(
                       color: muted, fontSize: 8, letterSpacing: 1)),
             ],
           ),

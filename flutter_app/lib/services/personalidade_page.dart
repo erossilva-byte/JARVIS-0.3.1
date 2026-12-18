@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/personalidade.dart';
+import '../core/textos_das_telas.dart';
 import '../ui_common.dart';
 import 'personalidade_store.dart';
 
@@ -71,10 +72,11 @@ class _PersonalidadePageState extends State<PersonalidadePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('COMO O J.A.R.V.I.S. FALA',
-              style: TextStyle(color: cyan, fontSize: 10, letterSpacing: 2)),
+          Text(TextosDasTelas.atual.personalidadeTitulo,
+              style: const TextStyle(
+                  color: cyan, fontSize: 10, letterSpacing: 2)),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'O nível vale para as respostas na conversa, digitada ou aberta pela voz. A informação '
             'vem sempre antes da graça, e a piada é com a situação — nunca com você.',
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
@@ -107,7 +109,7 @@ class _PersonalidadePageState extends State<PersonalidadePage> {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
+          const Text(
             'O nível não muda a voz sintetizada, não autentica ninguém e não altera o que a IA pode '
             'fazer. Ele só ajusta o estilo das respostas.',
             style: TextStyle(color: muted, fontSize: 11, height: 1.4),
@@ -152,7 +154,7 @@ class _PersonalidadePageState extends State<PersonalidadePage> {
                               fontWeight: FontWeight.w700, fontSize: 13)),
                       const SizedBox(height: 4),
                       Text(opcao.descricao,
-                          style: TextStyle(
+                          style: const TextStyle(
                               color: muted, fontSize: 11.5, height: 1.4)),
                     ],
                   ),

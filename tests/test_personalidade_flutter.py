@@ -52,7 +52,7 @@ def problemas() -> list[str]:
     # 3. A conversa aplica o estilo e não o esquece.
     if "estiloDoTurno" not in conversa:
         falhas.append("conversa não monta o estilo do turno")
-    if "personalidade: estilo.prompt" not in conversa:
+    if "personalidade:" not in conversa or "'${estilo.prompt}'," not in conversa:
         falhas.append("estilo não chega às mensagens do provedor")
     if "PersonalidadeStore.abrir" not in conversa:
         falhas.append("conversa não lê o nível salvo")

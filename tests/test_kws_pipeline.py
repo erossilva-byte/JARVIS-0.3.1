@@ -33,7 +33,8 @@ checks = {
     "serviço Flutter continua vivo após detectar": "ACTION_REARM" in flutter_service and "START_STICKY" in flutter_service and "scheduleRearme" in flutter_service,
     "atividade rearma o KWS depois do comando": "retomarKws()" in flutter_activity and "KwsForegroundService.rearm(this)" in flutter_activity,
     "serviço Flutter usa a sensibilidade escolhida na tela": (
-        "sensibilidadeDe(applicationContext)" in flutter_service
+        ("sensibilidadeDe(applicationContext)" in flutter_service
+         or "sensibilidadeDoModo(applicationContext)" in flutter_service)
         and "            sensibilidade,\n" in flutter_service
         and "\n            75," not in flutter_service
     ),

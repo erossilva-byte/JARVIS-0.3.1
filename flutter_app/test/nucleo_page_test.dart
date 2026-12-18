@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/hud.dart';
 import 'package:jarvis_nova/nucleo/nucleo_controle.dart';
 import 'package:jarvis_nova/nucleo/nucleo_page.dart';
 import 'package:jarvis_nova/nucleo/nucleo_previa.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

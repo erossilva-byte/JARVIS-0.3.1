@@ -82,7 +82,7 @@ for trecho in [
     "caminho == '/jarvis/comando'",
     "await _comando(pedido)",
     "if (!_autorizado(pedido)) {",
-    "validarComando(",
+    "validarComando",
     "validacao.codigoHttp",
     "_comandos.podeExecutar",
     "429",
@@ -92,7 +92,10 @@ for trecho in [
 ordem = servico.find("Future<void> _comando(HttpRequest pedido) async {")
 if ordem >= 0:
     corpo = servico[ordem:ordem + 1800]
-    exigir(corpo.find("_autorizado") < corpo.find("validarComando("),
+    pos_validar = corpo.find("validarComandoNaPonte(")
+    if pos_validar < 0:
+        pos_validar = corpo.find("validarComando(")
+    exigir(corpo.find("_autorizado") < pos_validar,
            "o comando precisa conferir o token antes de ler o corpo")
     exigir(corpo.find("_autorizado") < corpo.find("_corpo(pedido)"),
            "o celular lê o corpo antes de autenticar")

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/historico_voz.dart';
 import '../ui_common.dart';
 import 'historico_voz_service.dart';
+import '../core/texto_vivo.dart';
 
 /// Mostra o que o JARVIS executou, com horário e resultado real.
 ///
@@ -118,9 +119,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
                         fontWeight: FontWeight.w700)),
                 SizedBox(height: 6),
                 Text(
-                  'Cada comando que o JARVIS executou aparece aqui com o horário e o resultado '
-                  'lido do Android. Comando falado com o app aberto e comando executado em '
-                  'segundo plano entram na mesma lista.',
+                  comPersona('Cada comando que o JARVIS executou aparece aqui com o horário e o resultado ' 'lido do Android. Comando falado com o app aberto e comando executado em ' 'segundo plano entram na mesma lista.'),
                   style: TextStyle(color: muted, fontSize: 11, height: 1.45),
                 ),
                 SizedBox(height: 6),
@@ -150,7 +149,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
                 color: colors.surfaceContainerHighest.withValues(alpha: .22),
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Column(
+              child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.history_toggle_off_rounded, color: muted, size: 24),
@@ -170,14 +169,14 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
           if (!carregando && registros.isNotEmpty) ...[
             Text(resumoExecucoes(registros),
                 key: const ValueKey('resumo-historico-voz'),
-                style: TextStyle(
+                style: const TextStyle(
                     color: cyan, fontSize: 10.5, letterSpacing: .4)),
             const SizedBox(height: 6),
             for (final item in _agrupados(agora)) ...[
               if (item.dia != null) ...[
                 const SizedBox(height: 10),
                 Text(item.dia!.toUpperCase(),
-                    style: TextStyle(
+                    style: const TextStyle(
                         color: muted,
                         fontSize: 9,
                         letterSpacing: 1.3,
@@ -261,7 +260,7 @@ class _HistoricoVozPageState extends State<HistoricoVozPage> {
           if (registro.pedido != registro.titulo) ...[
             const SizedBox(height: 3),
             Text('Pedido: “${registro.pedido}”',
-                style: TextStyle(color: muted, fontSize: 10.5)),
+                style: const TextStyle(color: muted, fontSize: 10.5)),
           ],
           if (registro.mensagem.isNotEmpty) ...[
             const SizedBox(height: 5),

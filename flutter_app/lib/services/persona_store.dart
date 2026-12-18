@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/paleta.dart';
 import '../core/persona.dart';
+import 'hotword_store.dart';
 
 /// Guarda a persona ativa e se a explicação da troca já foi mostrada.
 ///
@@ -67,11 +68,26 @@ class PersonaAtual {
       // Preferência indisponível não troca de persona: fica o JARVIS.
       atual = personaPadrao;
     }
+    personaAtivaDoApp = atual;
     _carregada = true;
     // Antes do primeiro quadro: o app já abre na cor da persona gravada, sem
     // piscar azul quando o ULTRON estava ativo.
     PaletaAtual.definirPorPersona(atual);
     mudancas.value = atual;
+    await _garantirHotword(atual);
+  }
+
+  /// Grava as frases de ativação da persona se ainda não houver linhas.
+  ///
+  /// O serviço Android escolhe as frases pela persona gravada; sem esta
+  /// gravação, trocar para o ULTRON deixava a chave dele vazia e ele não
+  /// acordava com “Ultron”.
+  static Future<void> _garantirHotword(Persona persona) async {
+    try {
+      await HotwordStore(persona: persona).garantirGravado();
+    } catch (_) {
+      // A tela grava de novo quando a pessoa mexer; falha aqui não troca a persona.
+    }
   }
 
   /// Troca a persona na sessão e grava no aparelho.
@@ -81,9 +97,11 @@ class PersonaAtual {
   static Future<bool> definir(Persona persona) async {
     atual = persona;
     _carregada = true;
+    personaAtivaDoApp = persona;
     // Tema e persona são a mesma escolha: a troca vale na mesma hora.
     PaletaAtual.definirPorPersona(persona);
     mudancas.value = persona;
+    await _garantirHotword(persona);
     try {
       return await (await PersonaStore.abrir()).salvar(persona);
     } catch (_) {
@@ -104,13 +122,16 @@ class PersonaAtual {
     } catch (_) {
       return;
     }
+    personaAtivaDoApp = atual;
     _carregada = true;
     PaletaAtual.definirPorPersona(atual);
     mudancas.value = atual;
+    await _garantirHotword(atual);
   }
 
   static void reiniciarParaTeste() {
     atual = personaPadrao;
+    personaAtivaDoApp = personaPadrao;
     _carregada = false;
     PaletaAtual.reiniciarParaTeste();
     mudancas.value = personaPadrao;

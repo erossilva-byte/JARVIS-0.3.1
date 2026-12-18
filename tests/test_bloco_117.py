@@ -103,14 +103,16 @@ MAPA = {
     "voz_tela_cheia": "voz",
 }
 EXCLUIDOS = {
-    "ativacao_ultron": "cena de troca de persona, aberta só pela gaveta com o aviso "
-        "lido; abrir por voz mudaria personalidade e voz sem a pessoa ver o que muda",
     "conflitos": "precisa da lista de conflitos e do cofre; aberta vazia não mostra nada",
     "modo_visita": "fluxo de segurança com PIN e bloqueio; não abre por voz",
     "pareamento": "mostra um código na tela para o PC digitar; abrir por voz não ajuda e "
         "exporia o fluxo de pareamento a um comando falado",
+    "retorno_jarvis": "cena da volta do ULTRON para o JARVIS, aberta só pela própria "
+        "transição de persona com o texto de desativação; abrir por voz pularia a leitura",
     "tutorial": "tela de leitura: link de chave e pedido de permissão exigem ver o "
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
+    "takeover": "a troca de persona em si; abre pelo comando de persona, não como "
+        "tela do mapa",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")
@@ -165,8 +167,8 @@ for trecho in ["apelidos-lista", "apelidos-vazio", "servico.apelidos()"]:
     exigir(trecho in painel, f"o painel não mostra os apelidos ({trecho})")
 
 # 2. Mapa da voz.
-for trecho in ["String? respostaMapaDaVoz(", "List<CategoriaDaVoz> mapaDaVoz()",
-               "totalDeTelasPorVoz"]:
+# O bloco 169 deu ao mapa um modo tático opcional.
+for trecho in ["String? respostaMapaDaVoz(", "List<CategoriaDaVoz> mapaDaVoz(", "totalDeTelasPorVoz"]:
     exigir(trecho in mapa_dart, f"mapa_voz.dart não tem {trecho}")
 exigir("respostaMapaDaVoz(texto)" in conversa,
        "a conversa não responde a pergunta do mapa")
@@ -184,8 +186,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 2.3.0+230000" in pubspec,
-       "pubspec.yaml não está em 2.3.0+230000")
+exigir("version: 2.2.0+220000" in pubspec,
+       "pubspec.yaml não está em 2.2.0+220000")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

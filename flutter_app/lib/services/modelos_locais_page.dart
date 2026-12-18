@@ -37,7 +37,7 @@ class ModelosLocaisPage extends StatelessWidget {
             const Text('Sem motor local neste APK',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
-            Text(
+            const Text(
                 'O catálogo citava modelos locais, mas este build responde pelo '
                 'provedor de IA que você configurar. Nada aqui baixa modelo nem '
                 'promete operação offline com texto.',
@@ -54,7 +54,7 @@ class ModelosLocaisPage extends StatelessWidget {
                   const SizedBox(width: 7),
                   Expanded(
                       child: Text(item,
-                          style: TextStyle(
+                          style: const TextStyle(
                               color: muted, fontSize: 11, height: 1.45))),
                 ]),
               ),
@@ -70,7 +70,7 @@ class ModelosLocaisPage extends StatelessWidget {
                   Expanded(
                       child: Text(item,
                           key: const ValueKey('modelos-locais-limite'),
-                          style: TextStyle(
+                          style: const TextStyle(
                               color: muted, fontSize: 11, height: 1.45))),
                 ]),
               ),

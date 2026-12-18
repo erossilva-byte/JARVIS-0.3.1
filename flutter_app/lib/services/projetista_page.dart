@@ -4,6 +4,7 @@ import '../core/circuito.dart';
 import '../core/projetista.dart';
 import '../ui_common.dart';
 import 'circuito_page.dart';
+import '../core/texto_vivo.dart';
 
 /// Circuito por prompt: a pessoa descreve, o projetista monta e o simulador
 /// confere.
@@ -47,9 +48,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.w300)),
             const SizedBox(height: 7),
             Text(
-                'Diga tensão, carga e o que deve acontecer. O JARVIS monta o '
-                'circuito e roda a simulação antes de entregar; se não fechar, '
-                'ele diz o motivo em vez de desenhar errado.',
+                comPersona('Diga tensão, carga e o que deve acontecer. O JARVIS monta o ' 'circuito e roda a simulação antes de entregar; se não fechar, ' 'ele diz o motivo em vez de desenhar errado.'),
                 style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
             const SizedBox(height: 14),
             TextField(
@@ -83,9 +82,9 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                   child: ListTile(
                     dense: true,
                     title: Text(exemplo,
-                        style: TextStyle(fontSize: 11.5, color: muted)),
+                        style: const TextStyle(fontSize: 11.5, color: muted)),
                     trailing:
-                        Icon(Icons.north_west_rounded, size: 16, color: cyan),
+                        const Icon(Icons.north_west_rounded, size: 16, color: cyan),
                     onTap: () {
                       setState(() {
                         campo.text = exemplo;
@@ -96,7 +95,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                 ),
               ),
             const SizedBox(height: 10),
-            Text(
+            const Text(
                 'Limites: o simulador é de corrente contínua; trifásico, '
                 'transistor, CI e o .cad nativo do CADeSIMU não são montados '
                 'aqui.',
@@ -127,7 +126,7 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Text(projeto.motivo,
-                      style: TextStyle(
+                      style: const TextStyle(
                           color: muted, fontSize: 11, height: 1.45)),
                 ])),
           ]),
@@ -149,23 +148,23 @@ class _ProjetistaPageState extends State<ProjetistaPage> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Text(projeto.explicacao,
-              style: TextStyle(color: muted, fontSize: 11.5, height: 1.45)),
+              style: const TextStyle(color: muted, fontSize: 11.5, height: 1.45)),
           const SizedBox(height: 8),
           Text(
               '${circuito.elementos.length} trecho(s) · '
               '${simulado.calculado ? 'simulação fechada' : 'simulação falhou'} · '
               '${formatarNumero(simulado.potenciaTotal)} W no total',
               key: const ValueKey('projetista-simulacao'),
-              style: TextStyle(color: cyan, fontSize: 11)),
+              style: const TextStyle(color: cyan, fontSize: 11)),
           for (final aviso in projeto.avisos)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.info_outline_rounded, size: 14, color: muted),
+                const Icon(Icons.info_outline_rounded, size: 14, color: muted),
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(aviso,
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: muted, fontSize: 10.5, height: 1.4))),
               ]),
             ),

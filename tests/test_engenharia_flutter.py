@@ -7,19 +7,10 @@ import sys
 
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "flutter_app"
-ANDROID = APP / "android"
-_KOTLIN_GERADO = ANDROID / "app" / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova"
-# Num checkout sem `flutter create` a pasta gerada não existe: os fontes em
-# flutter_app/android são exatamente os que o build copia.
-_KOTLIN = _KOTLIN_GERADO if _KOTLIN_GERADO.is_dir() else ANDROID
 
 
 def ler(caminho: str) -> str:
     return (APP / caminho).read_text(encoding="utf-8")
-
-
-def ler_kotlin(nome: str) -> str:
-    return (_KOTLIN / nome).read_text(encoding="utf-8")
 
 
 falhas = []
@@ -37,7 +28,9 @@ pagina = ler("lib/services/circuito_page.dart")
 dispositivo = ler("lib/core/dispositivo.dart")
 pagina_dispositivo = ler("lib/services/dispositivo_page.dart")
 servico = ler("lib/services/aparelho_service.dart")
-kotlin = ler_kotlin("JarvisAparelho.kt")
+kotlin = ler(
+    "android/app/src/main/kotlin/com/jarvis/nova/JarvisAparelho.kt"
+)
 pubspec = (APP / "pubspec.yaml").read_text(encoding="utf-8")
 
 exigir("final bool sensor;" in circuito, "campo sensor ausente no modelo")
@@ -64,7 +57,7 @@ exigir('"abrirApp"' in kotlin, "canal Kotlin sem abrirApp")
 exigir("ActivityManager" in kotlin and "StatFs" in kotlin,
        "leitura de memória/armazenamento ausente")
 exigir("Central do aparelho" in pagina_dispositivo, "tela da central ausente")
-exigir("version: 2.3.0+230000" in pubspec, "versão não atualizada")
+exigir("version: 2.2.0+220000" in pubspec, "versão não atualizada")
 
 for caminho, proibido in [
     ("lib/core/engenharia.dart", "CADeSIMU"),

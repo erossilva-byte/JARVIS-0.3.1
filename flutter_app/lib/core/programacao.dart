@@ -137,13 +137,7 @@ String? validarPedidoCodigo(PedidoCodigo pedido) {
   return null;
 }
 
-const _baseSistema = 'Você é o JARVIS no modo programação. Responda em português '
-    'do Brasil, direto, sem elogio e sem introdução. Entregue o código em um '
-    'bloco cercado por três crases, com a linguagem na primeira linha. Não '
-    'diga que executou, testou, compilou ou rodou nada: você não tem terminal '
-    'nem sandbox, e quem cola o código num aparelho é a pessoa. Se faltar '
-    'informação, faça a pergunta antes de inventar API, biblioteca ou versão. '
-    'Quando houver risco de segurança, diga o risco em uma frase.';
+const _baseSistema = 'Você é o JARVIS no modo programação. Responda em português ' 'do Brasil, direto, sem elogio e sem introdução. Entregue o código em um ' 'bloco cercado por três crases, com a linguagem na primeira linha. Não ' 'diga que executou, testou, compilou ou rodou nada: você não tem terminal ' 'nem sandbox, e quem cola o código num aparelho é a pessoa. Se faltar ' 'informação, faça a pergunta antes de inventar API, biblioteca ou versão. ' 'Quando houver risco de segurança, diga o risco em uma frase.';
 
 /// Instrução de sistema para o pedido — específica por tarefa.
 String instrucaoProgramacao(TarefaCodigo tarefa, LinguagemCodigo linguagem) {

@@ -3,7 +3,9 @@ package com.jarvis.nova;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Process;
@@ -73,6 +75,22 @@ final class JarvisKwsEngine {
     private volatile Thread worker;
     private volatile KeywordSpotter spotter;
     private volatile OnlineStream stream;
+    /**
+     * Entrada de áudio pedida na tela: "auto", "aparelho", "fone" ou
+     * "bluetooth". Fica aqui para valer na próxima captura, sem passar pelo
+     * construtor (o serviço já cria o motor com cinco argumentos).
+     */
+    private static volatile String entradaPreferida = "";
+
+    /** Grava a entrada pedida; valor vazio ou "auto" deixa o sistema decidir. */
+    static void preferirEntrada(String valor) {
+        entradaPreferida = valor == null ? "" : valor.trim();
+    }
+
+    /** Entrada pedida agora; "auto" quando a tela não escolheu. */
+    static String entradaEmUso() {
+        return entradaPreferida.isEmpty() ? "auto" : entradaPreferida;
+    }
 
     JarvisKwsEngine(Context context, Listener listener, int sensitivity, String extraKeywords) {
         this(context, listener, sensitivity, extraKeywords, "");
@@ -131,7 +149,7 @@ final class JarvisKwsEngine {
             for (String item : extras.split("[,;\\n/]+")) {
                 String palavra = item.trim().replaceAll("[^\\p{L}\\p{N} ]", "").replaceAll("\\s+", " ");
                 if (palavra.length() >= 3 && palavra.length() <= 40) lista.add(palavra);
-                if (lista.size() >= 12) break;
+                if (lista.size() >= LIMITE_FRASES) break;
             }
         }
         return String.join("/", lista);
@@ -212,6 +230,38 @@ final class JarvisKwsEngine {
         }
     }
 
+    /**
+     * Pede ao AudioRecord o microfone escolhido na tela.
+     *
+     * Quando o aparelho não tem o tipo pedido, nada muda: a captura segue no
+     * microfone padrão. Falha aqui nunca impede o detector de abrir.
+     */
+    private void aplicarEntradaPreferida(AudioRecord audio) {
+        String preferida = entradaPreferida;
+        if (preferida.isEmpty() || "auto".equals(preferida)) return;
+        int tipo;
+        if ("fone".equals(preferida)) tipo = AudioDeviceInfo.TYPE_WIRED_HEADSET;
+        else if ("bluetooth".equals(preferida)) tipo = AudioDeviceInfo.TYPE_BLUETOOTH_SCO;
+        else if ("aparelho".equals(preferida)) tipo = AudioDeviceInfo.TYPE_BUILTIN_MIC;
+        else return;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            for (AudioDeviceInfo info : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                if (info.getType() != tipo) continue;
+                if (!audio.setPreferredDevice(info)) {
+                    listener.onState("O microfone escolhido não aceitou a troca; "
+                            + "o detector segue no microfone padrão.");
+                }
+                return;
+            }
+            listener.onState("O microfone escolhido não está conectado agora; "
+                    + "o detector segue no microfone padrão.");
+        } catch (Throwable ignored) {
+            // Sem o dispositivo, o microfone padrão continua valendo.
+        }
+    }
+
     private void runLoop() {
         AudioRecord audio = null;
         KeywordSpotter kws = null;
@@ -271,6 +321,7 @@ final class JarvisKwsEngine {
                 throw new IllegalStateException("Não foi possível inicializar o microfone para KWS.");
             }
             recorder = audio;
+            aplicarEntradaPreferida(audio);
             if (!running.get()) return;
             audio.startRecording();
             if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
@@ -369,9 +420,15 @@ final class JarvisKwsEngine {
      */
     private int gravarPalavrasChave(File dir) {
         palavrasLegiveis = keywords.replace('/', ',');
-        if (linhasHotword == null || linhasHotword.trim().isEmpty()) return 0;
+        if (linhasHotword == null || linhasHotword.trim().isEmpty()) {
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         Set<String> vocabulario = lerVocabulario(new File(dir, "tokens.txt"));
-        if (vocabulario.isEmpty()) return 0;
+        if (vocabulario.isEmpty()) {
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         List<String> validas = new ArrayList<>();
         for (String bruta : linhasHotword.split("\n")) {
             String linha = bruta.trim().replaceAll("\\s+", " ");
@@ -386,7 +443,12 @@ final class JarvisKwsEngine {
             if (completa) validas.add(linha);
             if (validas.size() >= LIMITE_FRASES) break;
         }
-        if (validas.isEmpty()) return 0;
+        if (validas.isEmpty()) {
+            // Nenhuma linha válida: devolve o conjunto de fábrica em vez de
+            // deixar o arquivo da seleção anterior valendo por engano.
+            restaurarPalavrasChaveDosAssets(dir);
+            return 0;
+        }
         File alvo = new File(dir, "keywords.txt");
         File temp = new File(dir, "keywords.txt.part");
         try (FileOutputStream out = new FileOutputStream(temp)) {
@@ -407,6 +469,29 @@ final class JarvisKwsEngine {
         }
         palavrasLegiveis = legivel.toString();
         return validas.size();
+    }
+
+    /**
+     * Devolve o keywords.txt dos assets para a pasta de trabalho.
+     *
+     * Roda quando a seleção chega vazia ou sem nenhuma linha válida. Antes o
+     * arquivo antigo (de uma seleção anterior) continuava em filesDir e o
+     * detector seguia com frases que a pessoa já tinha desligado.
+     */
+    private void restaurarPalavrasChaveDosAssets(File dir) {
+        File temp = new File(dir, "keywords.txt.part");
+        try (InputStream in = context.getAssets().open(MODEL_DIR + "/keywords.txt");
+             FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buffer = new byte[16 * 1024];
+            int lido;
+            while ((lido = in.read(buffer)) != -1) out.write(buffer, 0, lido);
+            out.getFD().sync();
+        } catch (Throwable e) {
+            temp.delete();
+            return;
+        }
+        File alvo = new File(dir, "keywords.txt");
+        if (!temp.renameTo(alvo)) temp.delete();
     }
 
     /** Junta os tokens de uma linha em letras comuns ("▁E I ▁JA R VI S" → "EI JARVIS"). */

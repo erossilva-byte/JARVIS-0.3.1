@@ -7,6 +7,8 @@
 /// Escopo estreito de propósito: ler, tocar e rolar. Nada de digitar.
 library;
 
+import 'lexico.dart';
+
 /// Teto de nós por leitura, igual ao do serviço nativo. Serve para a frase da
 /// leitura poder dizer onde parou.
 const limiteNosTela = 120;
@@ -75,20 +77,9 @@ class PararAutomacao extends ComandoDeTela {
   String get resumo => 'parar a automação de tela';
 }
 
-String _semAcento(String texto) {
-  const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
-  const para = 'aaaaaeeeeiiiiooooouuuuc';
-  final saida = StringBuffer();
-  for (final rune in texto.toLowerCase().runes) {
-    final caractere = String.fromCharCode(rune);
-    final indice = de.indexOf(caractere);
-    saida.write(indice < 0 ? caractere : para[indice]);
-  }
-  return saida.toString();
-}
-
-String _limpar(String texto) =>
-    _semAcento(texto).replaceAll(RegExp(r'\s+'), ' ').trim();
+/// Normalização do pedido: o dicionário único (`lexico.dart`) é a fonte de
+/// verdade dos verbos e da limpeza de texto; aqui não se mantém uma cópia.
+String _limpar(String texto) => Lexico.limpar(texto);
 
 class InterpretadorTela {
   const InterpretadorTela._();

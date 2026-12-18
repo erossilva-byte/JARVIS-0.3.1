@@ -9,6 +9,7 @@
 /// Este arquivo não conhece tela nem armazenamento: só o que pode ser dito e
 /// mostrado sem tocar em nada do dono do aparelho.
 library;
+import 'texto_vivo.dart';
 
 /// Quantos dígitos o PIN de coação aceita (mesma faixa do PIN principal).
 const tamanhoMinPinCoacao = 4;
@@ -27,9 +28,8 @@ Você está no $nomePromptModoVisita do JARVIS, em um aparelho sem dados configu
 ''';
 
 /// Primeira fala ao abrir o modo de visita: plausível para um app recém-instalado.
-const boasVindasVisita =
-    'Bom dia. Eu sou o JARVIS. Este aparelho ainda não tem um provedor de '
-    'inteligência configurado.';
+String get boasVindasVisita =>
+    comPersona('Bom dia. Eu sou o JARVIS. Este aparelho ainda não tem um provedor de ' 'inteligência configurado.');
 
 /// Resposta local do modo de visita — sem rede, sem provedor e sem dados.
 ///
@@ -59,7 +59,7 @@ String respostaVisita(String pergunta, {DateTime? agora}) {
     return 'Olá. Em que posso ajudar?';
   }
   if (texto.contains('quem é você') || texto.contains('seu nome')) {
-    return 'Sou o JARVIS, um assistente neste aparelho.';
+    return comPersona('Sou o JARVIS, um assistente neste aparelho.');
   }
   if (texto.contains('culinária') ||
       texto.contains('culinaria') ||

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/modo_tatico.dart';
 import '../core/pedido_abrir.dart';
 import '../pages.dart';
 import '../provider_settings_page.dart';
@@ -46,6 +47,7 @@ import '../services/voice_conversation_page.dart';
 import '../services/voz_externa_page.dart';
 import '../services/voz_tela_cheia_page.dart';
 import '../ui_common.dart';
+import '../core/texto_vivo.dart';
 
 /// Resultado de abrir uma tela do app por voz ou por pedido do Android.
 class ResultadoAbrir {
@@ -79,12 +81,18 @@ class AbrirTela {
   static Future<ResultadoAbrir> abrir(TelaJarvis tela,
       {String assunto = ''}) async {
     final acao = 'abrir ${tela.rotulo}';
+    // Modo tático: a mesma porta vale para a conversa, o segundo plano e o
+    // toque no app. Tela fora do modo não abre; a frase diz como liberar.
+    final bloqueio = ModoTaticoAtivo.bloqueioDaTela(tela);
+    if (bloqueio != null) {
+      return ResultadoAbrir(ok: false, acao: acao, mensagem: bloqueio);
+    }
     final destino = navegador.currentState;
     if (destino == null) {
       return ResultadoAbrir(
         ok: false,
         acao: acao,
-        mensagem: 'Abra o JARVIS para eu mostrar ${tela.rotulo}.',
+        mensagem: comPersona('Abra o JARVIS para eu mostrar ${tela.rotulo}.'),
       );
     }
     try {

@@ -68,11 +68,12 @@ preparo = ler(APP / "tool" / "prepare_android_sistema.py")
 home = ler(LIB / "home_screen.dart")
 principal = ler(ANDROID / "MainActivity.kt")
 servico = ler(ANDROID / "KwsForegroundService.kt")
+textos_modo = ler(ANDROID / "JarvisTextosDoModo.kt")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-23_105-especialidades-palco-e-microfone.md")
 
 # 1. Versão e suíte.
-exigir("version: 2.3.0+230000" in pubspec, "pubspec sem a versão 2.3.0+230000")
+exigir("version: 2.2.0+220000" in pubspec, "pubspec sem a versão 2.2.0+220000")
 exigir("## 1.88.6" in changelog, "CHANGELOG sem o bloco 1.88.6")
 exigir(relatorio.is_file(), "relatório do bloco 105 ausente")
 for comando in ("python3 tests/test_palco_especialidades.py",
@@ -180,7 +181,9 @@ for arquivo, texto in (("JarvisEscutaFundo.kt", escuta),
     exigir("2600L" in texto, f"{arquivo} sem folga de silêncio para pergunta")
 exigir("LIMITE_MS = 20_000L" in escuta,
        "escuta de fundo continua cortando a pergunta em 12 s")
-exigir("pergunta ou comando" in servico,
+# O texto do JARVIS migrou para JarvisTextosDoModo (persona JARVIS x ULTRON);
+# o serviço usa o helper, então o anúncio continua abrindo para pergunta.
+exigir("pergunta ou comando" in servico or "pergunta ou comando" in textos_modo,
        "serviço de fundo ainda anuncia só comando")
 exigir("pergunta" in fundo.lower() and "20 segundos" in fundo,
        "texto de limites do segundo plano não cita a pergunta")

@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/core/circuito.dart';
 import 'package:jarvis_nova/core/circuito_em_uso.dart';
 import 'package:jarvis_nova/core/historico_voz.dart';
@@ -14,7 +13,7 @@ class VozFalsa extends VozJarvis {
   final falas = <String>[];
 
   @override
-  Future<bool> falar(String texto, {Persona persona = personaPadrao}) async {
+  Future<bool> falar(String texto) async {
     falas.add(texto);
     return true;
   }

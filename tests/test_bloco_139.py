@@ -92,7 +92,9 @@ for termo in ("enum TipoDeMidia", "class PedidoDeMidia",
               "PedidoDeMidia? interpretarMidia", "TipoDeMidia.estado",
               "TipoDeMidia.playlist", "TipoDeMidia.enfileirar"):
     exigir(termo in midia, f"midia_voz.dart sem {termo!r}")
-exigir("interpretarMidia(texto)" in tarefas and "_midia(midia)" in tarefas,
+intencao = ler(CORE / "intencao.dart")
+exigir("interpretarMidia" in intencao and "IntencaoDeMidia" in tarefas
+       and "_midia(pedido)" in tarefas,
        "a conversa não usa os pedidos de mídia")
 exigir("midiaAtual" in tarefas and
        "Future<ResultadoAparelho> midiaAtual()" in ler(SERVICOS / "aparelho_service.dart"),

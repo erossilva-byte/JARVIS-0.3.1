@@ -47,13 +47,14 @@ class _HermesPageState extends State<HermesPage> {
     final injetado = widget.responder;
     if (injetado != null) return injetado(mensagens);
     final provedor = ProviderService(secrets: PlatformSecretStore());
-    final escolhido = await provedor.firstConfiguredProvider();
-    if (escolhido == null) {
+    final configurados = await provedor.providersParaTentar();
+    if (configurados.isEmpty) {
       throw const ProviderException(
           'Nenhum provedor de IA está configurado. Cadastre uma chave em '
           'Provedores de IA — o plano continua valendo sem ela.');
     }
-    return provedor.complete(escolhido.id, mensagens);
+    final resposta = await provedor.completeComFallback(mensagens);
+    return resposta.text;
   }
 
   Future<void> _executar() async {
@@ -96,7 +97,7 @@ class _HermesPageState extends State<HermesPage> {
           const Text('Um pedido, um agente, passos',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
           const SizedBox(height: 7),
-          Text(
+          const Text(
               'O Hermes classifica o pedido, escolhe o agente do domínio e '
               'decompõe o trabalho. Você vê o plano antes de qualquer chamada '
               'ao provedor.',
@@ -136,7 +137,7 @@ class _HermesPageState extends State<HermesPage> {
                             fontSize: 14, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Text(atual.rota.dominio,
-                        style: TextStyle(color: muted, fontSize: 11)),
+                        style: const TextStyle(color: muted, fontSize: 11)),
                     const SizedBox(height: 10),
                     for (var i = 0; i < atual.passos.length; i++)
                       Padding(
@@ -145,7 +146,7 @@ class _HermesPageState extends State<HermesPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('${i + 1}. ',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                       color: cyan, fontSize: 11.5)),
                               Expanded(
                                   child: Column(
@@ -161,7 +162,7 @@ class _HermesPageState extends State<HermesPage> {
                                         padding: const EdgeInsets.only(top: 4),
                                         child: Text(respostas[i]!,
                                             key: ValueKey('hermes-resposta-$i'),
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                                 color: muted, fontSize: 11)),
                                       ),
                                   ])),
@@ -170,7 +171,7 @@ class _HermesPageState extends State<HermesPage> {
                     const SizedBox(height: 4),
                     Text(atual.aviso,
                         key: const ValueKey('hermes-aviso'),
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: muted, fontSize: 10.5, height: 1.4)),
                   ]),
             ),
@@ -236,7 +237,7 @@ class _AgentesPageState extends State<AgentesPage> {
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w300)),
         const SizedBox(height: 6),
         Text(resumoEspecialidades(),
-            style: TextStyle(color: muted, height: 1.5, fontSize: 11.5)),
+            style: const TextStyle(color: muted, height: 1.5, fontSize: 11.5)),
         const SizedBox(height: 10),
         for (final especialidade in especialidadesJarvis)
           Padding(
@@ -256,14 +257,14 @@ class _AgentesPageState extends State<AgentesPage> {
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text(especialidade.chamada,
-                        style: TextStyle(color: cyan, fontSize: 10.5)),
+                        style: const TextStyle(color: cyan, fontSize: 10.5)),
                     const SizedBox(height: 4),
                     Text(especialidade.dominio,
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: muted, fontSize: 10.5, height: 1.4)),
                     const SizedBox(height: 5),
                     Text('ex.: ${especialidade.exemplos.first}',
-                        style: TextStyle(color: muted, fontSize: 10)),
+                        style: const TextStyle(color: muted, fontSize: 10)),
                   ]),
             ),
           ),
@@ -274,7 +275,7 @@ class _AgentesPageState extends State<AgentesPage> {
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
         const SizedBox(height: 7),
         Text(resumoDosAgentes(),
-            style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
+            style: const TextStyle(color: muted, height: 1.5, fontSize: 12)),
         const SizedBox(height: 14),
         TextField(
           key: const ValueKey('agentes-campo'),
@@ -289,7 +290,7 @@ class _AgentesPageState extends State<AgentesPage> {
           const SizedBox(height: 8),
           Text('Vai para: ${rota!.nome}',
               key: const ValueKey('agentes-rota'),
-              style: TextStyle(color: cyan, fontSize: 11.5)),
+              style: const TextStyle(color: cyan, fontSize: 11.5)),
         ],
         const SizedBox(height: 16),
         for (final agente in agentesEspecializados)
@@ -307,16 +308,16 @@ class _AgentesPageState extends State<AgentesPage> {
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text(agente.dominio,
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: muted, fontSize: 10.5, height: 1.4)),
                     const SizedBox(height: 5),
                     Text('ex.: ${agente.exemplos.first}',
-                        style: TextStyle(color: muted, fontSize: 10)),
+                        style: const TextStyle(color: muted, fontSize: 10)),
                   ]),
             ),
           ),
         const SizedBox(height: 8),
-        Text(
+        const Text(
             'O roteamento é por palavra-chave, na ordem do núcleo web. '
             'Ele escolhe a instrução que acompanha o pedido; não executa '
             'ferramenta nenhuma por conta própria.',

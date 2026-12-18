@@ -49,6 +49,7 @@ tarefas = ler(LIB / "services" / "tarefas_da_voz.dart")
 conversa = ler(LIB / "services" / "voice_conversation_page.dart")
 fundo_kt = ler(ANDROID / "JarvisFundo.kt")
 home = ler(LIB / "home_screen.dart")
+textos_inicio = ler(LIB / "core" / "textos_da_inicio.dart")
 centro = ler(LIB / "command_center.dart")
 visita = ler(LIB / "services" / "modo_visita_page.dart")
 pubspec = ler(APP / "pubspec.yaml")
@@ -76,9 +77,14 @@ exigir("PADRAO = \"grave\"" in timbre_kt and "timbrePadrao = 'grave'" in timbre_
        "perfil padrão diferente entre Dart e Kotlin")
 
 # 2. Tarefas na conversa.
-for termo in ("class TarefasDaVoz", "interpretarSpotify", "interpretarMensagem",
-              "interpretarLigacao", "NucleoControle", "pedidoNucleo"):
+for termo in ("class TarefasDaVoz", "InterpretadorUnico", "IntencaoDeMidia",
+              "IntencaoDeMensagem", "IntencaoDeLigacao", "NucleoControle",
+              "pedidoNucleo"):
     exigir(termo in tarefas, f"tarefas_da_voz.dart sem {termo}")
+intencao = ler(LIB / "core" / "intencao.dart")
+for termo in ("interpretarSpotify", "interpretarMidia", "interpretarMensagem",
+              "interpretarLigacao"):
+    exigir(termo in intencao, f"intencao.dart sem {termo}")
 exigir("tocar|toca|toque|clicar|clica|clique" in tarefas and "tela" in tarefas,
        "tarefas_da_voz.dart não preserva a prioridade da automação de tela")
 exigir("_tarefas.executar(texto)" in conversa,
@@ -111,7 +117,8 @@ exigir("mudo: mudo" in home and "onMute: _alternarMudo" in home,
        "a Central de Comando não recebe o mudo")
 exigir("ValueKey('mute-button')" in centro and "onMute" in centro,
        "command_center.dart sem o botão de mudo")
-exigir("JARVIS MUDO" in home,
+# O aviso por persona migrou para textos_da_inicio.dart; a tela usa o texto.
+exigir("JARVIS MUDO" in home or "MUDO · microfone desligado" in textos_inicio,
        "a tela não avisa que o microfone está desligado")
 
 # 5. Modo de visita.
@@ -124,8 +131,8 @@ exigir("respostaVisita(" in visita and "ajustesVisita" in visita,
        "modo de visita deixou de usar as regras puras")
 
 # 6. Versão, documentação e suíte.
-exigir("version: 2.3.0+230000" in pubspec,
-       "pubspec sem a versão 2.3.0+230000")
+exigir("version: 2.2.0+220000" in pubspec,
+       "pubspec sem a versão 2.2.0+220000")
 exigir("## 1.90.0" in changelog, "CHANGELOG sem o bloco 1.90.0")
 for termo in ("voz mais veloz", "núcleo", "mudo", "modo de visita"):
     exigir(termo.lower() in changelog.lower(),

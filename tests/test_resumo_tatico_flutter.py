@@ -53,7 +53,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_085-resposta-em-qualquer-modo-e-resumo-tatico.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 2.3.0+230000" in pubspec, "versão não atualizada para 1.72.0")
+exigir("version: 2.2.0+220000" in pubspec, "versão não atualizada para 1.72.0")
 exigir("1.72.0" in changelog and "resumo" in changelog.lower(),
        "CHANGELOG sem o bloco 1.72.0 do resumo")
 exigir("tests/test_resumo_tatico_flutter.py" in pacote,
@@ -84,7 +84,8 @@ exigir("return resultado.vazio ? null : resultado;" in nucleo,
 # 3. Serviço usa o provedor já configurado e devolve o motivo quando falha.
 exigir("firstConfiguredProvider()" in servico,
        "serviço não usa o provedor configurado")
-exigir("_provedor.complete(" in servico,
+exigir("_provedor.completeComFallback(" in servico or
+       "_provedor.complete(" in servico,
        "serviço não chama o provedor")
 exigir("mensagensResumoTatico(" in servico,
        "serviço não monta o pedido do resumo")

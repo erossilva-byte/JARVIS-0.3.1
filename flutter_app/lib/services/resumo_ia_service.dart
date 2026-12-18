@@ -53,20 +53,21 @@ class ResumoIaService {
       );
     }
     try {
-      final bruto = await _provedor.complete(
-        escolhido.id,
+      final resposta = await _provedor.completeComFallback(
         mensagensResumoTatico(lista, agora: agora),
       );
+      final bruto = resposta.text;
       final resumo = lerResumoTatico(bruto);
       if (resumo == null) {
         return ResultadoResumo(
           erro: 'O provedor respondeu num formato que não consegui ler. '
               'A triagem local está abaixo.',
           resumo: triagemLocal(lista),
-          provedor: escolhido.name,
+          provedor: resposta.providerName,
         );
       }
-      return ResultadoResumo(resumo: resumo, provedor: escolhido.name);
+      return ResultadoResumo(
+          resumo: resumo, provedor: resposta.providerName);
     } on ProviderException catch (erro) {
       return ResultadoResumo(
           erro: erro.message, resumo: triagemLocal(lista));

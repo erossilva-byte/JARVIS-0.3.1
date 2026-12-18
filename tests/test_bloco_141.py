@@ -78,9 +78,11 @@ for termo in ("ConfirmacaoDeToque? _confirmacaoTela", "_tela.lerVista()",
               "pendente.conferir(", "motivoDaRecusa(", "SituacaoDaConfirmacao",
               "if (decisao is PedirConfirmacao)"):
     exigir(termo in conversa, f"conversa sem {termo!r}")
-# A ordem importa: conferir antes de tocar.
-posicao_conferir = conversa.index("pendente.conferir(")
-posicao_toque = conversa.index("await _tela.executar(comando)")
+# A ordem importa: conferir antes de tocar (no caminho com confirmação; o
+# modo confiante tem outro método, que lê a tela antes de entrar aqui).
+bloco_confirmacao = conversa[conversa.index("Future<void> _executarNaTela("):]
+posicao_conferir = bloco_confirmacao.index("pendente.conferir(")
+posicao_toque = bloco_confirmacao.index("await _tela.executar(comando)")
 exigir(posicao_conferir < posicao_toque,
        "a conversa toca antes de conferir a tela")
 exigir("_confirmacaoTela = confirmacao" in conversa,

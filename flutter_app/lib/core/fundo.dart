@@ -4,6 +4,7 @@
 /// texto e as pendências mostradas na tela. A execução acontece no Kotlin, com o
 /// mesmo registro fechado de comandos de baixo risco.
 library;
+import 'texto_vivo.dart';
 
 /// Ações que o serviço consegue executar com o app fechado.
 const acoesEmSegundoPlano = <String>[
@@ -16,23 +17,18 @@ const acoesEmSegundoPlano = <String>[
 ];
 
 /// Limites que não devem ser escondidos do usuário.
-const limitesSegundoPlano = <String>[
+List<String> get limitesSegundoPlano => <String>[
   'Abrir apps e o alarme a partir do segundo plano exige “Exibir sobre outros apps” '
       'autorizado no Android; sem isso o sistema bloqueia a abertura. O microfone continua '
       'funcionando: lanterna e volume são executados e a abertura avisa que falta a autorização.',
-  'A fala — comando ou pergunta — é transcrita pelo reconhecimento offline pt-BR do '
-      'Android. Se esse pacote não estiver instalado, o JARVIS avisa em vez de enviar áudio '
-      'para a nuvem.',
+  comPersona('A fala — comando ou pergunta — é transcrita pelo reconhecimento offline pt-BR do ' 'Android. Se esse pacote não estiver instalado, o JARVIS avisa em vez de enviar áudio ' 'para a nuvem.'),
   'A escuta fica aberta por até 20 segundos: a pergunta longa cabe inteira e o microfone '
       'é liberado se ninguém falar. No Android 13+ o vocabulário de elétrica, programação e '
       'mídia entra como pista do reconhecedor local.',
-  'Perguntas livres usam o provedor de IA configurado, mas a ponte só existe enquanto '
-      'o app está vivo na memória. Se o Android tiver encerrado o app, o JARVIS avisa em '
-      'vez de inventar a resposta; abrir o app uma vez religa a ponte.',
+  comPersona('Perguntas livres usam o provedor de IA configurado, mas a ponte só existe enquanto ' 'o app está vivo na memória. Se o Android tiver encerrado o app, o JARVIS avisa em ' 'vez de inventar a resposta; abrir o app uma vez religa a ponte.'),
   'Com a tela aberta, o comando é sempre respondido na conversa — inclusive sem '
       '“Exibir sobre outros apps” autorizado.',
-  'O aviso “JARVIS ativo” é uma notificação de alta prioridade; no modo Não Perturbe '
-      'ela pode aparecer só na gaveta, sem surgir na tela.',
+  comPersona('O aviso “JARVIS ativo” é uma notificação de alta prioridade; no modo Não Perturbe ' 'ela pode aparecer só na gaveta, sem surgir na tela.'),
   'Depois de reiniciar o aparelho, o Android não deixa iniciar sozinho um serviço de '
       'microfone: a escuta volta quando o app é aberto uma vez.',
 ];
@@ -120,8 +116,7 @@ String resumoFundo(EstadoFundo estado) {
         'em segundo plano.';
   }
   if (!estado.servicoAtivo) {
-    return 'O detector não está ativo. Abra “Voz e palavra de ativação” e ligue a escuta '
-        'para o JARVIS responder com o app fechado.';
+    return comPersona('O detector não está ativo. Abra “Voz e palavra de ativação” e ligue a escuta ' 'para o JARVIS responder com o app fechado.');
   }
   if (estado.ouvindo) {
     return 'Escutando a palavra de ativação localmente. Chame “Jarvis” para perguntar ou '
@@ -143,8 +138,7 @@ List<String> pendenciasFundo(EstadoFundo estado) {
   }
   if (!estado.podeAbrirApps) {
     pendencias.add(
-        'Autorizar “Exibir sobre outros apps” para o JARVIS abrir apps e o alarme sozinho; '
-        'sem isso ele ainda ouve o comando e executa lanterna e volume.');
+        comPersona('Autorizar “Exibir sobre outros apps” para o JARVIS abrir apps e o alarme sozinho; ' 'sem isso ele ainda ouve o comando e executa lanterna e volume.'));
   }
   return pendencias;
 }

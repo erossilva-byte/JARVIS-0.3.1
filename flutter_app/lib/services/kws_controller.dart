@@ -1,7 +1,14 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../core/ativacao_sensibilidade.dart';
+import '../core/eco_da_fala.dart';
+import '../core/estado_voz.dart';
+import '../core/hotword_por_modo.dart';
+import '../core/persona.dart';
+import '../core/registro_ativacao.dart';
+import 'fala_jarvis.dart';
 import 'kws_bridge.dart';
+import 'registro_ativacao_store.dart';
 
 enum KwsPhase {
   unknown,
@@ -14,14 +21,31 @@ enum KwsPhase {
 }
 
 class KwsController extends ChangeNotifier {
-  KwsController({KwsGateway? gateway})
-      : _gateway = gateway ?? JarvisKwsBridge();
+  KwsController({
+    KwsGateway? gateway,
+    RegistroDaAtivacao? registro,
+    Future<void> Function()? pararFala,
+  })  : _gateway = gateway ?? JarvisKwsBridge(),
+        _registro = registro ?? const RegistroDeAtivacaoStore(),
+        _pararFala = pararFala ?? _pararFalaPadrao;
+
+  final Future<void> Function() _pararFala;
+
+  /// Eco (bloco 206): a captura abrindo com o JARVIS falando cala a fala.
+  static Future<void> _pararFalaPadrao() async {
+    try {
+      await FalaJarvis().parar();
+    } catch (_) {
+      // Sem canal de voz: não há fala para parar.
+    }
+  }
 
   static final StreamController<KwsCommandEvent> _commandBus =
       StreamController<KwsCommandEvent>.broadcast();
   static Stream<KwsCommandEvent> get commandBus => _commandBus.stream;
 
   final KwsGateway _gateway;
+  final RegistroDaAtivacao _registro;
   StreamSubscription<String>? _wakeSubscription;
   StreamSubscription<KwsCommandEvent>? _commandSubscription;
   KwsPhase _phase = KwsPhase.unknown;
@@ -34,6 +58,7 @@ class KwsController extends ChangeNotifier {
   String? _lastCommand;
   String? _commandMessage;
   String? _error;
+  bool _capturando = false;
   bool _busy = false;
   bool _disposed = false;
 
@@ -44,6 +69,28 @@ class KwsController extends ChangeNotifier {
   String? get commandMessage => _commandMessage;
   String? get error => _error;
   bool get busy => _busy;
+
+  /// O microfone está aberto para captar o comando agora (bloco 205).
+  ///
+  /// Vira verdadeiro no acordar da palavra de ativação e falso quando o
+  /// reconhecimento termina (resultado, erro ou pedido de repetição). O mesmo
+  /// valor alimenta [EstadoVoz.microfoneAberto], que segura a fala para o
+  /// JARVIS não se ouvir.
+  bool get capturando => _capturando;
+
+  void _definirCaptura(bool valor) {
+    final antes = _capturando;
+    _capturando = valor;
+    EstadoVoz.microfoneAberto = valor;
+    // Eco (bloco 206): o microfone reabriu com o JARVIS falando → cala a fala.
+    if (deveCalarFalaNaCaptura(
+      falando: FalaJarvis.falando,
+      capturando: valor,
+      jaEstavaCapturando: antes,
+    )) {
+      unawaited(_pararFala());
+    }
+  }
   int get sensibilidade => _status.sensibilidade;
   int get hotword => _status.hotword;
 
@@ -122,8 +169,17 @@ class KwsController extends ChangeNotifier {
     _wakeSubscription ??= _gateway.wakeEvents.listen((keyword) {
       if (_disposed) return;
       _lastWake = keyword;
+      // Fase 6: cada disparo entra no registro local (últimos 20), com a
+      // palavra legível e o conjunto que estava armado. O motor não manda nota
+      // de certeza; o registro diz "não informada" em vez de inventar uma.
+      unawaited(_registro.registrar(DisparoDaAtivacao(
+        momento: DateTime.now(),
+        palavra: HotwordDoModo.nomeAmigavel(keyword),
+        conjunto: PersonaAtiva.atual,
+      )));
       // A tela também fica sabendo da ativação para mostrar que o Jarvis
       // acordou e que o microfone está aberto.
+      _definirCaptura(true);
       _commandBus
           .add(KwsCommandEvent(type: 'wake', text: keyword, message: keyword));
       _notify();
@@ -138,13 +194,18 @@ class KwsController extends ChangeNotifier {
       if (event.type == 'command_result' && event.text.trim().isNotEmpty) {
         _lastCommand = event.text.trim();
         _commandMessage = null;
+        _definirCaptura(false);
       } else if (event.type == 'command_partial' &&
           event.text.trim().isNotEmpty) {
         _commandMessage = 'Reconhecendo: ${event.text.trim()}';
       } else if (event.type == 'command_status') {
         _commandMessage = event.message;
+        // “Ouvindo…” é a captura aberta; “Processando…” e “Não entendi” são
+        // a captura já fechada.
+        _definirCaptura(event.message.toLowerCase().contains('ouvindo'));
       } else if (event.type == 'command_error') {
         _commandMessage = event.message;
+        _definirCaptura(false);
       }
       _commandBus.add(event);
       _notify();
@@ -177,6 +238,7 @@ class KwsController extends ChangeNotifier {
   }
 
   void _fail(Object error) {
+    _definirCaptura(false);
     _error = error.toString();
     _phase = KwsPhase.error;
     _status = KwsStatus(
@@ -186,6 +248,13 @@ class KwsController extends ChangeNotifier {
       detail: _error!,
       ok: false,
       error: _error!,
+      // A falha não pode zerar o que a tela já sabia: sem estes campos, um
+      // erro passageiro mostrava sensibilidade 75 e 0 frases, como se o ajuste
+      // do aparelho tivesse sumido.
+      comandoAtivo: _status.comandoAtivo,
+      sensibilidade: _status.sensibilidade,
+      limiar: _status.limiar,
+      hotword: _status.hotword,
     );
     _notify();
   }
@@ -197,6 +266,7 @@ class KwsController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _definirCaptura(false);
     _wakeSubscription?.cancel();
     _commandSubscription?.cancel();
     super.dispose();
