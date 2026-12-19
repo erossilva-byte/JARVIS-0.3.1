@@ -72,12 +72,15 @@ exigir("versaoApp = '3.0.1'" in backup and "versionCode = 300001" in backup,
        "backup_service.dart fora da 3.0.1/300001")
 
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "build da 3.0.1 deveria estar pendente sem a esteira")
-exigir("sha256" not in build and "bytes" not in build,
-       "build pendente não pode carregar sha256/bytes de um APK que não existe")
+exigir(build.get("resultado") == "success",
+       "build da 3.0.1 deveria estar publicado no Release android-v3.0.1")
+exigir(build.get("sha256") ==
+       "9bad88fefc23e5140d915a493248d4c7212dac97b01033d4211fa524ed659309",
+       "sha256 do build da 3.0.1 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 120912324,
+       "bytes do APK 3.0.1 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("palavra de ativação", "não compilado", "nem publicado",
+for termo in ("palavra de ativação", "publicado no release android-v3.0.1",
               "aparelho físico"):
     exigir(termo in texto_versao, f"VERSAO.json não declara {termo!r}")
 

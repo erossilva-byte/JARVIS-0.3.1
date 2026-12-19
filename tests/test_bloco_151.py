@@ -71,12 +71,15 @@ exigir("versaoApp = '3.0.1'" in ler(LIB / "services" / "backup_service.dart"),
 
 # 2. Honestidade do registro de build.
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "VERSAO.json afirma build publicado sem a esteira")
-exigir("sha256" not in build and "bytes" not in build,
-       "build pendente não pode carregar sha256/bytes de um APK que não existe")
+exigir(build.get("resultado") == "success",
+       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.1")
+exigir(build.get("sha256") ==
+       "9bad88fefc23e5140d915a493248d4c7212dac97b01033d4211fa524ed659309",
+       "sha256 do build da 3.0.1 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 120912324,
+       "bytes do APK 3.0.1 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("não compilado", "nem publicado", "aparelho físico"):
+for termo in ("publicado no release android-v3.0.1", "aparelho físico"):
     exigir(termo in texto_versao,
            f"VERSAO.json não declara {termo!r}")
 exigir("clone na nuvem" in texto_versao,

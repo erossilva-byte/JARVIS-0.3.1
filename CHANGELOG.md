@@ -24,10 +24,12 @@ Mesmo pacote (`com.jarvis.nova`).
 
 ### Limites
 
-- Nenhum APK 3.0.1 foi compilado nem publicado ainda: a esteira só roda com a
-  tag autorizada pelo dono. Nada foi testado em aparelho físico; a taxa de
-  acerto das palavras de ativação e o volume da fala só podem ser conferidos
-  num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+- O APK 3.0.1 foi compilado e publicado no Release `android-v3.0.1` pela
+  esteira da tag `v3.0.1` (execução 50477162182, commit 9e3a361): SHA-256
+  `9bad88fefc23e5140d915a493248d4c7212dac97b01033d4211fa524ed659309`,
+  120912324 bytes. Nada foi testado em aparelho físico; a taxa de acerto das
+  palavras de ativação e o volume da fala só podem ser conferidos num
+  aparelho. A voz do ID é um clone na nuvem: não existe offline.
 
 ## 3.0.0 — Ilha dinâmica do JARVIS e ULTRON pela voz
 
