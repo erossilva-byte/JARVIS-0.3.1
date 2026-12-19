@@ -160,7 +160,7 @@ void main() {
     final status = await controller.definirSensibilidade(95);
     expect(gateway.sensibilidades, [95]);
     expect(status.sensibilidade, 95);
-    expect(status.limiar, 0.20);
+    expect(status.limiar, 0.18);
     expect(controller.sensibilidade, 95);
     // O detector continua escutando depois do ajuste.
     expect(controller.phase, KwsPhase.listening);

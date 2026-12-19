@@ -178,6 +178,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     expect(chamadas.any((c) => c.method == 'teleportar'), isFalse);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('nucleo-ativo')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('nucleo-ativo')));
     await tester.pump(const Duration(milliseconds: 60));
     await tester.ensureVisible(find.byKey(const ValueKey('nucleo-teleportar')));

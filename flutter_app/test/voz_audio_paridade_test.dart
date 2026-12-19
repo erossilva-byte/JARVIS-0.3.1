@@ -24,10 +24,11 @@ void main() {
     expect(voz, contains('AUDIOFOCUS_LOSS'));
   });
 
-  test('a música abaixa na mão e volta ao volume de antes', () {
-    expect(voz, contains('setStreamVolume(AudioManager.STREAM_MUSIC, alvo, 0)'));
-    expect(voz, contains('volumeDoUsuario'));
-    expect(voz, contains('AudioManager.STREAM_MUSIC, volumeDoUsuario, 0'));
+  test('o volume do canal de mídia não é mexido na mão', () {
+    // A voz do JARVIS toca no mesmo canal; mexer no volume abaixava a própria
+    // fala. O ducking fica por conta do foco de áudio pedido acima.
+    expect(voz, isNot(contains('setStreamVolume')));
+    expect(voz, isNot(contains('volumeDoUsuario')));
   });
 
   test('as duas vozes não falam ao mesmo tempo', () {

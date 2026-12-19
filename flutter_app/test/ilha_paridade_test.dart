@@ -5,7 +5,12 @@ import 'package:jarvis_nova/core/ilha.dart';
 
 /// Lê um arquivo do repositório a partir do pacote Flutter.
 String _ler(String caminho) {
-  for (final arquivo in [File(caminho), File('../$caminho')]) {
+  for (final arquivo in [
+    File(caminho),
+    File('../$caminho'),
+    File('../flutter_app/$caminho'),
+    File('flutter_app/$caminho'),
+  ]) {
     if (arquivo.existsSync()) return arquivo.readAsStringSync();
   }
   fail('não achei $caminho a partir de ${Directory.current.path}');

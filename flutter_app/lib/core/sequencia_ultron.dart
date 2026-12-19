@@ -86,19 +86,64 @@ bool pedeEraUltron(String texto) {
 int contarMencoesUltron(String texto) =>
     RegExp(r'\bultron\b').allMatches(normalizarFalaUltron(texto)).length;
 
+/// Distância de edição simples entre duas palavras curtas.
+int _distanciaEdicao(String a, String b) {
+  final linha = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    var anterior = linha[0];
+    linha[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final atual = linha[j];
+      final custo = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      var menor = anterior + custo;
+      if (linha[j] + 1 < menor) menor = linha[j] + 1;
+      if (linha[j - 1] + 1 < menor) menor = linha[j - 1] + 1;
+      linha[j] = menor;
+      anterior = atual;
+    }
+  }
+  return linha[b.length];
+}
+
+/// “ULTRON” ou um erro de uma letra só (“ULTON”, “ULTTRON”, “ULTRON”).
+///
+/// O reconhecimento de voz às vezes come uma letra do nome; isso não conta
+/// menção, mas também não pode ser tratado como assunto novo.
+bool _pareceUltron(String palavra) {
+  if (palavra == 'ultron') return true;
+  if (palavra.length < 4 || palavra.length > 9) return false;
+  return _distanciaEdicao(palavra, 'ultron') <= 1;
+}
+
+bool _temNomeAproximado(String texto) => normalizarFalaUltron(texto)
+    .split(' ')
+    .where((palavra) => palavra.isNotEmpty)
+    .any(_pareceUltron);
+
+const _enchimento = <String>{
+  'ei', 'oi', 'ola', 'alo', 'jarvis', 'por', 'favor', 'de', 'novo', 'outra',
+  'vez',
+};
+
 /// A frase é só o nome do ULTRON (com chamamento), sem mais pedido?
 ///
 /// “ULTRON”, “ei ULTRON”, “ULTRON, ULTRON” e “oi ULTRON” são consumidos pela
 /// sequência; “ULTRON é um vilão?” segue para a conversa depois de contar.
 bool falaSoMencionaUltron(String texto) {
-  final limpo = normalizarFalaUltron(texto);
-  final resto = limpo
-      .replaceAll(
-          RegExp(r'\b(ultron|ei|oi|ola|alo|jarvis|por favor|de novo|outra vez)\b'),
-          ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-  return limpo.isNotEmpty && resto.isEmpty;
+  final palavras = normalizarFalaUltron(texto)
+      .split(' ')
+      .where((palavra) => palavra.isNotEmpty)
+      .toList();
+  if (palavras.isEmpty) return false;
+  var temUltron = false;
+  for (final palavra in palavras) {
+    if (_pareceUltron(palavra)) {
+      temUltron = true;
+    } else if (!_enchimento.contains(palavra)) {
+      return false;
+    }
+  }
+  return temUltron;
 }
 
 /// Quantas linhas do terminal de reparo já apareceram decorrido [ms].
@@ -149,8 +194,10 @@ class SequenciaUltron {
     }
     final quantas = contarMencoesUltron(texto);
     if (reparoPendente) {
-      // Falou outra coisa (ou chamou o JARVIS): ele retoma e repara.
+      // Falou outra coisa (ou chamou o JARVIS): ele retoma e repara. Um nome
+      // ouvido com uma letra faltando (“ULTTRON”) não é assunto novo: ignora.
       if (quantas == 0) {
+        if (_temNomeAproximado(texto)) return EventoUltron.nenhum;
         fase = FaseUltron.reparando;
         return EventoUltron.reparar;
       }
