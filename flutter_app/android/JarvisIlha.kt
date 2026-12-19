@@ -38,6 +38,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -147,12 +148,13 @@ object JarvisIlha {
 
     /** Fim do reparo: o terminal some e os glitches zeram mesmo sem o Flutter. */
     private val fimDoReparo = Runnable {
-        if (!reparando) return
-        reparando = false
-        glitch = 0
-        reparoNivel = 0
-        recolher()
-        vista?.invalidate()
+        if (reparando) {
+            reparando = false
+            glitch = 0
+            reparoNivel = 0
+            recolher()
+            vista?.invalidate()
+        }
     }
 
     /** Registra o canal: o Flutter liga, desliga, personaliza e manda o ULTRON. */
