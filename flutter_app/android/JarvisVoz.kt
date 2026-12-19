@@ -36,17 +36,18 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
     private var mp3: MediaPlayer? = null
 
     /**
-     * Foco de áudio e ducking.
+     * Foco de áudio.
      *
-     * Quem fala tem a palavra: o app pede foco transitório (que manda os outros
-     * players abaixarem) e, porque app de música que ignora o foco existe, a
-     * música do usuário ainda é abaixada na mão e devolvida ao volume original
-     * quando a fala acaba. Sem isso o JARVIS falava por cima da música.
+     * Quem fala tem a palavra: o app pede foco transitório com
+     * `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, e o próprio Android abaixa os
+     * outros players e devolve o volume quando a fala termina. O volume do
+     * STREAM_MUSIC não é mexido na mão: a voz do JARVIS (TTS e MP3) toca no
+     * mesmo canal, então baixar o canal abaixava a própria fala do app — e, se
+     * um callback de fim se perdesse, a música do usuário ficava baixa.
      */
     private val audio =
         appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private var comFoco = false
-    private var volumeDoUsuario = -1
     private var focoPedido: AudioFocusRequest? = null
     private var falasAbertas = 0
 
@@ -143,46 +144,21 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         if (retorno != null) principal.post { retorno() }
     }
 
-    /** Volume da música enquanto o JARVIS fala: baixo o bastante para entender. */
-    private val nivelDuck = 0.3f
-
-    /** Pede o foco de áudio e abaixa a música antes de falar. */
+    /** Pede o foco de áudio antes de falar (os outros players abaixam sozinhos). */
     private fun assumirAudio() {
         val gerenciador = audio
         if (gerenciador != null) {
             if (!comFoco) comFoco = pedirFoco(gerenciador)
-            try {
-                val maximo = gerenciador.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                val atual = gerenciador.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (volumeDoUsuario < 0 && atual > 0) {
-                    volumeDoUsuario = atual
-                    val alvo = maxOf(1, (maximo * nivelDuck).toInt())
-                    if (atual > alvo) {
-                        gerenciador.setStreamVolume(AudioManager.STREAM_MUSIC, alvo, 0)
-                    }
-                }
-            } catch (_: Exception) {
-                // Volume protegido pelo aparelho: o foco sozinho já vale.
-            }
         }
         falasAbertas++
     }
 
-    /** Devolve a música e o foco quando a última fala terminou. */
+    /** Abandona o foco quando a última fala terminou. */
     private fun deixarAudio() {
         if (falasAbertas > 0) falasAbertas--
         if (falasAbertas > 0) return
         val gerenciador = audio
         if (gerenciador != null) {
-            try {
-                if (volumeDoUsuario >= 0) {
-                    gerenciador.setStreamVolume(
-                        AudioManager.STREAM_MUSIC, volumeDoUsuario, 0
-                    )
-                }
-            } catch (_: Exception) {
-                // Volume protegido: nada a devolver.
-            }
             try {
                 val pedido = focoPedido
                 if (pedido != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -197,7 +173,6 @@ class JarvisVoz(context: Context) : TextToSpeech.OnInitListener {
         }
         focoPedido = null
         comFoco = false
-        volumeDoUsuario = -1
     }
 
     /** Foco transitório: os outros players abaixam, e perdê-lo cala o JARVIS. */

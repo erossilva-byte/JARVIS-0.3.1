@@ -54,6 +54,19 @@ class KwsForegroundService : Service() {
         private const val CHAVE_HOTWORD_LINHAS_ULTRON = "flutter.jarvis.hotword.linhas.ultron"
         private const val CHAVE_PERSONA = "flutter.jarvis.persona.ativa"
 
+        /**
+         * Frases de fábrica do ULTRON (as mesmas de `HotwordUltron.idsPadrao`).
+         *
+         * Ficam aqui porque a persona também é trocada por fora do Flutter
+         * (menu do núcleo flutuante). Sem esta reserva, o detector ligava no
+         * modo ULTRON com a chave dele ainda vazia e caía nas frases do JARVIS:
+         * “Ultron” não acordava nada.
+         */
+        private const val LINHAS_ULTRON_PADRAO =
+            "▁ UL T R O N\n▁A U L T R O N\n▁O U L T R O N\n" +
+                "▁E I ▁ UL T R O N\n▁E I ▁A U L T R O N\n" +
+                "▁O I ▁ UL T R O N\n▁A LO ▁ UL T R O N\n▁O LA ▁ UL T R O N"
+
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
         private const val CHAVE_SENSIBILIDADE = "sensibilidade"
@@ -120,7 +133,9 @@ class KwsForegroundService : Service() {
             val reserva = if (ul) CHAVE_HOTWORD_LINHAS else CHAVE_HOTWORD_LINHAS_ULTRON
             val texto = prefs.getString(principal, "") ?: ""
             if (texto.isNotBlank()) return texto
-            return prefs.getString(reserva, "") ?: ""
+            val outro = prefs.getString(reserva, "") ?: ""
+            if (ul) return outro.ifBlank { LINHAS_ULTRON_PADRAO }
+            return outro
         }
 
         /** Quantas frases o detector aceita agora (para o diagnóstico). */

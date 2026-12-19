@@ -1,3 +1,81 @@
+## 3.0.1 — Correção da palavra de ativação e do volume da voz
+
+**Versão 3.0.1**, `versionCode 300001` — correção (sobe o terceiro número);
+maior que o 300000 da 3.0.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Palavra de ativação do ULTRON**: a troca de persona pelo núcleo flutuante
+  agora religa o detector com as frases do ULTRON, e o serviço Android usa as
+  frases de fábrica do ULTRON quando a chave dele ainda está vazia (antes caía
+  nas frases do JARVIS). Linhas antigas com token inválido são regravadas pelo
+  app.
+- **Palavras de ativação do ULTRON e do JARVIS**: novas pronúncias para o
+  ULTRON (“Aultron”, “Oultron” e “Ei Aultron”, ligadas de fábrica) e para o
+  JARVIS (“Jarvis” com V e I separados, desligada de fábrica); o limiar fica um
+  pouco mais aberto na mesma sensibilidade e o ganho de fala fraca sobe para
+  2x–4x.
+- **Volume quando o app fala**: a voz não abaixa mais o volume do canal de
+  mídia (o que abaixava a própria fala e podia deixar a música baixa); fica só
+  o foco de áudio, com o Android abaixando e devolvendo os outros players.
+- **Preservado da 3.0.0**: ilha dinâmica com a borda azul, glitches vermelhos,
+  terminal de reparo, calibração da palavra de ativação e o teto de 16 frases.
+
+### Limites
+
+- Nenhum APK 3.0.1 foi compilado nem publicado ainda: a esteira só roda com a
+  tag autorizada pelo dono. Nada foi testado em aparelho físico; a taxa de
+  acerto das palavras de ativação e o volume da fala só podem ser conferidos
+  num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+
+## 3.0.0 — Ilha dinâmica do JARVIS e ULTRON pela voz
+
+**Versão 3.0.0**, `versionCode 300000` — mudança grande (mais de uma função nova);
+maior que o 240000 da 2.4.0, então a instalação por cima continua aceita pelo
+Android. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Ilha dinâmica (`JarvisIlha.kt`)**: pílula nativa no topo da tela, por cima dos
+  outros apps, com o visual do JARVIS — fundo escuro, borda azul com brilho
+  (vermelha no modo ULTRON). Recolhida mostra relógio, música, voz ou o nome; um
+  toque abre; deslizar troca de página. Páginas: música (título, artista e
+  controles de anterior, tocar/pausar e próxima pela sessão de mídia), última
+  notificação recebida (app, título e texto; o toque abre o app de origem pelo
+  `PendingIntent`) e relógio com data. A notificação chega pelo
+  `JarvisNotificacaoListener`; o estado da voz vem do mesmo aviso do HUD.
+- **Personalização com 17 opções** (`core/ilha.dart`, `services/ilha_service.dart`
+  e tela `Ilha dinâmica`, aberta pelo Núcleo flutuante): posição, largura, altura
+  recolhida, altura aberta, raio dos cantos, opacidade do fundo, espessura e
+  brilho da borda, tempo para recolher sozinha, mostrar relógio, mostrar música,
+  mostrar notificações, mostrar voz, animações, pulsar com música, abrir com um
+  toque e seguir a cor da persona. Tem botões de teste (Glitch 1, Glitch 2,
+  Reparo) e Restaurar padrão.
+- **ULTRON pela voz (`core/sequencia_ultron.dart` e `services/ultron_cena.dart`)**:
+  dizer “a era de ULTRON comece” (ou “comece a era de ULTRON”) ativa o modo
+  ULTRON na hora. Dizer só “ULTRON” conta uma menção: na primeira e na segunda
+  aparecem glitches vermelhos na conversa e na ilha, com o ULTRON avançando
+  (“ULTRON”, “ULTRON DOMINANDO”); na terceira o modo é ativado pela mesma cena
+  da gaveta. Se o usuário falar só 1 ou 2 vezes e parar (12 segundos) ou disser
+  outra coisa, o JARVIS abre um terminal de reparo que isola os glitches e a
+  invasão, restaura os protocolos e volta ao normal.
+- **Contrato e testes**: `ilha_test.dart`, `sequencia_ultron_test.dart`,
+  `ilha_paridade_test.dart` e `tests/test_bloco_154.py`.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 3.0.0 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; a ilha, os controles de mídia e a leitura de
+  notificações só podem ser conferidos de verdade num aparelho. O que existe é
+  análise, testes e contratos rodando em máquina de desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
+- Preservado da 2.4.0: a palavra de ativação do ULTRON, a calibração, o teto de
+  16 frases, o HUD com 13 ações, as ações reais e o ADENDO A–G (incluindo a
+  ficção com recuo em assunto sensível e o SHA-256 do OTA).
+
 ## 2.4.0 — ULTRON completo, HUD personalizável, ações reais e ADENDO A–G
 
 **Versão 2.4.0**, `versionCode 240000` — maior que o 230002 da 2.3.2, então a

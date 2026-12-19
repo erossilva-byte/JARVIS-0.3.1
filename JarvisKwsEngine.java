@@ -99,18 +99,18 @@ final class JarvisKwsEngine {
      */
     static float limiarPara(int sensibilidade) {
         int s = Math.max(0, Math.min(100, sensibilidade));
-        if (s >= 85) return 0.20f;
-        if (s >= 70) return 0.25f;
-        if (s >= 45) return 0.33f;
-        if (s >= 20) return 0.42f;
+        if (s >= 85) return 0.18f;
+        if (s >= 70) return 0.22f;
+        if (s >= 45) return 0.30f;
+        if (s >= 20) return 0.40f;
         return 0.50f;
     }
 
     /** Pontuação das palavras-chave; sobe junto com a sensibilidade. */
     static float pontuacaoPalavra(int sensibilidade) {
         int s = Math.max(0, Math.min(100, sensibilidade));
-        if (s >= 85) return 2.0f;
-        if (s >= 70) return 1.8f;
+        if (s >= 85) return 2.2f;
+        if (s >= 70) return 2.0f;
         return 1.5f;
     }
 
@@ -343,8 +343,9 @@ final class JarvisKwsEngine {
         }
         double rms = Math.sqrt(soma / Math.max(1, n));
         float alvo = 1f;
-        if (rms > 0.0005 && rms < 0.02) {
-            alvo = (float) Math.min(4.0, 0.02 / rms);
+        if (rms > 0.0005 && rms < 0.04) {
+            // Fala fraca (longe do microfone) sobe 2x a 4x; fala normal fica em 1x.
+            alvo = (float) Math.min(4.0, 2.0 * (0.02 / rms));
         }
         float ganho = anterior * 0.7f + alvo * 0.3f;
         for (int i = 0; i < n; i++) {

@@ -156,6 +156,9 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         // HUD: a pílula fixa. A janela é nativa; as ações de app voltam pelo
         // canal e são executadas no Dart.
         JarvisHud.registrar(this, flutterEngine)
+        // Ilha dinâmica: pílula do topo com música, notificações, glitches do
+        // ULTRON e terminal de reparo. A janela é nativa.
+        JarvisIlha.registrar(this, flutterEngine)
         atualizacao = JarvisAtualizacao(this).also { it.registrar(flutterEngine) }
         voz = JarvisVoz(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_VOZ)
@@ -276,6 +279,17 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                     "definirHumor" -> {
                         JarvisNucleo.definirHumor(
                             call.argument<String>("humor") ?: "espera"
+                        )
+                        result.success(JarvisNucleo.estado(this))
+                    }
+                    "glitch" -> {
+                        JarvisNucleo.definirGlitch(call.argument<Int>("nivel") ?: 0)
+                        result.success(JarvisNucleo.estado(this))
+                    }
+                    "reparo" -> {
+                        JarvisNucleo.definirReparo(
+                            call.argument<Boolean>("ativo") == true,
+                            call.argument<Int>("nivel") ?: 0,
                         )
                         result.success(JarvisNucleo.estado(this))
                     }

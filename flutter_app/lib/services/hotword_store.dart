@@ -87,14 +87,18 @@ class HotwordStore implements PreferenciasHotword {
   Future<Set<String>> garantirGravado() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(_chaveLinhas) == null) {
-        final ids = await carregar();
+      final ids = await carregar();
+      // Regrava quando a chave ainda não existe ou quando as linhas gravadas
+      // não são as da tabela atual: uma versão antiga deixou linhas com token
+      // inexistente (ou sem as variações novas), e o motor descartaria tudo.
+      if (prefs.getString(_chaveLinhas) != _linhas(ids).join('\n')) {
         return await gravar(ids);
       }
+      return ids;
     } catch (_) {
       // Sem preferências, a tela ainda grava quando a pessoa mexer.
+      return carregar();
     }
-    return carregar();
   }
 }
 

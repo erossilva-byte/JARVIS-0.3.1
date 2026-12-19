@@ -6,9 +6,11 @@ import 'services/abrir_tela.dart';
 import 'services/autopilot_store.dart';
 import 'services/bloqueio_gate.dart';
 import 'services/hud_service.dart';
+import 'services/ilha_service.dart';
 import 'services/ponte_ia_fundo.dart';
 import 'services/persona_store.dart';
 import 'services/rotinas_ao_abrir.dart';
+import 'services/ultron_cena.dart';
 import 'services/voz_externa_service.dart';
 import 'tema.dart';
 
@@ -40,6 +42,15 @@ Future<void> main() async {
       // Sem a ponte Android a pílula não existe; o app abre normalmente.
     }
   }
+  // Ilha dinâmica: liga de volta se estava ligada, com a personalização salva.
+  await IlhaConfigStore.carregar();
+  if (IlhaConfigStore.ativo) {
+    try {
+      await IlhaControle.mostrar(config: IlhaConfigStore.config);
+    } catch (_) {
+      // Sem a ponte Android a ilha não existe; o app abre normalmente.
+    }
+  }
   // Rotinas: o alarme toca com o app fechado; aqui os passos que venceram
   // nesse meio-tempo rodam e o próximo toque é reprogramado.
   RotinasAoAbrir.iniciar();
@@ -61,6 +72,15 @@ Future<void> mainFundo() async {
   await VozExternaConfig.carregar();
   // O segundo plano respeita a persona ativa, inclusive na voz.
   await PersonaAtual.carregar();
+  // A ilha dinâmica também sobe no motor sem tela, para aparecer com o app fechado.
+  await IlhaConfigStore.carregar();
+  if (IlhaConfigStore.ativo) {
+    try {
+      await IlhaControle.mostrar(config: IlhaConfigStore.config);
+    } catch (_) {
+      // Sem a ponte Android a ilha não existe; o segundo plano segue igual.
+    }
+  }
   // O Autopilot do segundo plano é o mesmo da tela, lido na mesma preferência.
   await AutopilotConfig.carregar();
   PonteIaFundo.ligar();
@@ -80,6 +100,10 @@ class JarvisApp extends StatelessWidget {
               // qualquer outra, inclusive quando o pedido chega do serviço de
               // segundo plano.
               navigatorKey: AbrirTela.navegador,
+              // Os glitches do ULTRON aparecem em qualquer tela do app.
+              navigatorObservers: [ultronGlitch.observador],
+              builder: (context, child) => UltronGlitchGlobal(
+                  child: child ?? const SizedBox.shrink()),
               title: nomeCompletoDoAssistente(persona),
               theme: temaDoApp(persona),
               home: const BloqueioGate(child: LegacyHomeScreen()));

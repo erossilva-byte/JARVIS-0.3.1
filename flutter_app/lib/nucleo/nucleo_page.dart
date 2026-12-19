@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/hud.dart';
 import '../services/hud_service.dart';
+import '../services/ilha_dinamica_page.dart';
 import '../ui_common.dart';
 import 'consumo_nucleo.dart';
 import 'medicao_nucleo.dart';
@@ -585,6 +586,24 @@ class _NucleoPageState extends State<NucleoPage> {
             Text(
               'Arraste a pílula no Android para mudar de lugar.',
               style: TextStyle(color: muted, fontSize: 10.5),
+            ),
+            const SizedBox(height: 8),
+            const Eyebrow('ILHA DINÂMICA'),
+            const SizedBox(height: 4),
+            Text(
+              'Pílula do topo com bordas azuis, relógio, música com controles '
+              'e notificações. Tem visual do JARVIS e recebe os glitches '
+              'vermelhos do modo ULTRON.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.45),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              key: const ValueKey('abrir-ilha-dinamica'),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const IlhaDinamicaPage())),
+              icon: const Icon(Icons.dynamic_feed_rounded, size: 18),
+              label: const Text('Personalizar a ilha dinâmica'),
             ),
             const SizedBox(height: 8),
             const Eyebrow('MEDIÇÃO'),

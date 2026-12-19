@@ -67,6 +67,14 @@ class HotwordPortugues {
       grupo: grupoNome,
       padrao: true,
     ),
+    // Mesmo nome, com V e I separados: cobre quem fala “jar-vis” bem devagar.
+    VarianteHotword(
+      id: 'jarvis-letras',
+      frase: 'Jarvis',
+      tokens: '▁JA R V I S',
+      dica: '“DJÁR-vis”, com o V e o I bem separados',
+      grupo: grupoNome,
+    ),
     VarianteHotword(
       id: 'javis',
       frase: 'Javis',

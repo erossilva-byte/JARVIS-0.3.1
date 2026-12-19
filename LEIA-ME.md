@@ -1,4 +1,64 @@
-# J.A.R.V.I.S. Nova 2.4.0
+# J.A.R.V.I.S. Nova 3.0.1
+
+## 3.0.1 — Correção da palavra de ativação e do volume da voz
+
+**Versão 3.0.1**, `versionCode 300001` — correção (sobe o terceiro número);
+maior que o 300000 da 3.0.0. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Palavra de ativação do ULTRON**: trocar para o ULTRON pelo núcleo flutuante
+  agora religa o detector com as frases do ULTRON, e o serviço Android usa as
+  frases de fábrica do ULTRON quando a chave dele ainda está vazia. Linhas
+  antigas inválidas são regravadas.
+- **Melhorias nas palavras do ULTRON e do JARVIS**: novas pronúncias (“Aultron”,
+  “Oultron”, “Ei Aultron” e “Jarvis” com V e I separados), limiar um pouco mais
+  aberto e ganho maior para fala fraca.
+- **Volume quando o app fala**: a voz não mexe mais no volume do canal de
+  mídia; fica só o foco de áudio, que abaixa e devolve os outros players.
+- **Preservado da 3.0.0**: ilha dinâmica com borda azul, glitches, terminal de
+  reparo, calibração, teto de 16 frases, backup e restauração.
+
+### Limites
+
+- Nenhum APK 3.0.1 foi compilado nem publicado ainda; nada foi testado em
+  aparelho físico. A taxa de acerto da palavra de ativação e o volume da fala
+  só podem ser conferidos num aparelho. A voz do ID é um clone na nuvem: não
+  existe offline.
+
+## 3.0.0 — Ilha dinâmica e ULTRON pela voz
+
+**Versão 3.0.0**, `versionCode 300000` — mudança grande (mais de uma função nova);
+maior que o 240000 da 2.4.0, então a instalação por cima continua aceita pelo
+Android. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Ilha dinâmica**: pílula do topo com bordas azuis do JARVIS, por cima dos
+  outros apps. Relógio, música com controles (anterior, tocar/pausar, próxima),
+  última notificação e estado da voz. Toque abre, deslizar troca de página,
+  toque na notificação abre o app de origem. Personalização com 17 opções na tela
+  Núcleo flutuante › Ilha dinâmica (posição, tamanhos, raio, opacidade, borda,
+  brilho, tempo de recolher, conteúdos, animações, pulsar, abrir com toque e
+  seguir a persona), com Glitch 1, Glitch 2, Reparo e Restaurar padrão.
+- **ULTRON pela voz**: “a era de ULTRON comece” (ou “comece a era de ULTRON”)
+  ativa o modo ULTRON. “ULTRON” dito sozinho conta uma menção: 1 e 2 mostram
+  glitches vermelhos na conversa e na ilha; a 3ª ativa o modo. Com 1 ou 2
+  menções, o silêncio (12 s) ou outra fala faz o JARVIS abrir o terminal de
+  reparo, arrumar os glitches e a invasão e voltar ao normal.
+- **Preservado da 2.4.0**: palavra de ativação do ULTRON, calibração, teto de 16
+  frases, HUD com 13 ações, ações reais e ADENDO A–G. Detalhes em `CHANGELOG.md`
+  e `docs/ILHA-DINAMICA-3.0.0.md`.
+
+### Limites
+
+- **Compilação Android real**: nenhum APK 3.0.0 foi compilado nem publicado até
+  agora — a esteira só roda com a tag autorizada pelo dono. Nada desta versão
+  foi testado em aparelho físico; a ilha, os controles de mídia e a leitura de
+  notificações só podem ser conferidos de verdade num aparelho. O que existe é
+  análise, testes e contratos rodando em máquina de desenvolvimento.
+- A voz do ID é um clone na nuvem: **não existe offline**. Só as 12 frases
+  previstas tocam sem internet; o resto precisa de rede ou da voz do Android.
 
 ## 2.4.0 — ULTRON, HUD, ações reais e ADENDO A–G
 

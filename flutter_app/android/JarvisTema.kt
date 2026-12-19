@@ -84,7 +84,7 @@ object JarvisTema {
      */
     fun definirPersona(contexto: Context, persona: String): Boolean {
         val alvo = if (persona == ULTRON) ULTRON else JARVIS
-        return try {
+        val gravou = try {
             contexto
                 .getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
                 .edit()
@@ -93,6 +93,14 @@ object JarvisTema {
         } catch (_: Exception) {
             false
         }
+        // Troca pelo núcleo flutuante também precisa religar o detector: as
+        // frases de ativação mudam junto com a persona (“Jarvis” ↔ “Ultron”).
+        try {
+            KwsForegroundService.aplicarHotword(contexto)
+        } catch (_: Exception) {
+            // Serviço desligado ou sem permissão: a próxima abertura aplica.
+        }
+        return gravou
     }
 
     fun atual(contexto: Context): Paleta = if (ehUltron(contexto)) VERMELHO else AZUL

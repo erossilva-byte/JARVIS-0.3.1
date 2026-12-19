@@ -12,6 +12,7 @@ import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.BatteryManager
@@ -53,6 +54,7 @@ import kotlin.random.Random
  */
 object JarvisNucleo {
     private const val CANAL = "com.jarvis.nova/nucleo"
+    const val DURACAO_REPARO_MS = 4_800L
     private const val TAMANHO_PADRAO_DP = 112
     private const val INTERVALO_PADRAO_MS = 7_000L
     private const val FOLGA_DP = 8
@@ -69,6 +71,10 @@ object JarvisNucleo {
     private var pausado = false
     private var economico = false
     private var humor = HumorNucleo.ESPERA
+    private var glitch = 0
+    private var reparoAtivo = false
+    private var reparoInicio = 0L
+    private var reparoNivel = 0
     private var receptorRegistrado = false
     private var menu: View? = null
     private var menuLayout: WindowManager.LayoutParams? = null
@@ -98,6 +104,39 @@ object JarvisNucleo {
     private val soltar = Runnable {
         arrastando = false
         agendarTeletransporte()
+    }
+    /** Fim do reparo no núcleo: some o terminal e os glitches zeram sozinhos. */
+    private val fimDoReparo = Runnable {
+        if (!reparoAtivo) return@Runnable
+        reparoAtivo = false
+        reparoNivel = 0
+        glitch = 0
+        vista?.definirGlitch(0)
+        vista?.definirReparo(false, 0L)
+    }
+
+    /** Glitches vermelhos do ULTRON no núcleo: 0 apaga, 1 e 2 avançam, 3 domina. */
+    fun definirGlitch(nivel: Int) {
+        glitch = nivel.coerceIn(0, 3)
+        vista?.definirGlitch(glitch)
+    }
+
+    /** Abre (e fecha sozinho em 4,8 s) o terminal de reparo do JARVIS. */
+    fun definirReparo(ativoReparo: Boolean, nivel: Int) {
+        principal.removeCallbacks(fimDoReparo)
+        if (!ativoReparo) {
+            reparoAtivo = false
+            reparoNivel = 0
+            vista?.definirReparo(false, 0L)
+            return
+        }
+        reparoAtivo = true
+        reparoInicio = SystemClock.uptimeMillis()
+        reparoNivel = nivel.coerceIn(0, 3)
+        if (glitch == 0 && reparoNivel > 0) glitch = reparoNivel
+        vista?.definirGlitch(glitch)
+        vista?.definirReparo(true, reparoInicio)
+        principal.postDelayed(fimDoReparo, DURACAO_REPARO_MS)
     }
     private val teletransportarSozinho = object : Runnable {
         override fun run() {
@@ -175,6 +214,8 @@ object JarvisNucleo {
             registrarTela(base)
             desenho.definirEconomico(economico)
             desenho.definirHumor(humor)
+            desenho.definirGlitch(glitch)
+            desenho.definirReparo(reparoAtivo, reparoInicio)
             moverParaPontoAleatorio()
             if (estavaPausado) {
                 pausado = true
@@ -194,10 +235,15 @@ object JarvisNucleo {
     fun parar() {
         principal.removeCallbacks(teletransportarSozinho)
         principal.removeCallbacks(soltar)
+        principal.removeCallbacks(fimDoReparo)
         ativo = false
         arrastando = false
         pausado = false
         economico = false
+        glitch = 0
+        reparoAtivo = false
+        reparoNivel = 0
+        reparoInicio = 0L
         fecharMenu()
         removerReceptor()
         val desenho = vista
@@ -781,6 +827,20 @@ private class NucleoView(contexto: Context) : View(contexto) {
     private var suspenso = false
     private var economico = false
     private var humor = HumorNucleo.ESPERA
+    private var glitchNivel = 0
+    private var reparando = false
+    private var reparoInicio = 0L
+    private val tintaInvasao = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val tintaInvasaoLinha = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val tintaGlitchTexto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
 
     /**
      * Persona em vigor. É relida uma vez por segundo, não a cada quadro: a
@@ -877,6 +937,19 @@ private class NucleoView(contexto: Context) : View(contexto) {
     fun definirHumor(valor: String) {
         if (!HumorNucleo.valido(valor) || valor == humor) return
         humor = valor
+        postInvalidateOnAnimation()
+    }
+
+    /** Glitches vermelhos do ULTRON no núcleo: 0 apaga, 1 e 2 avançam, 3 domina. */
+    fun definirGlitch(nivel: Int) {
+        glitchNivel = nivel.coerceIn(0, 3)
+        postInvalidateOnAnimation()
+    }
+
+    /** Terminal de reparo do JARVIS desenhado em volta do núcleo. */
+    fun definirReparo(ativo: Boolean, inicio: Long) {
+        reparando = ativo
+        reparoInicio = inicio
         postInvalidateOnAnimation()
     }
 
@@ -977,7 +1050,92 @@ private class NucleoView(contexto: Context) : View(contexto) {
         if (ultron) desenharClaraoUltron(canvas, centroX, centroY, raio, tempo)
         if (economico) canvas.restore()
 
-        if (!pausado) postInvalidateOnAnimation()
+        if (glitchNivel > 0 || reparando) {
+            desenharInvasao(canvas, centroX, centroY, raio, tempo)
+        }
+        if (!pausado || glitchNivel > 0 || reparando) postInvalidateOnAnimation()
+    }
+
+    /**
+     * Invasão do ULTRON no núcleo: véu vermelho, lascas rasgadas, veias
+     * entrando pelas bordas e aro vermelho, com o aviso embaixo. No reparo, o
+     * aro e o texto ficam verdes e mostram a porcentagem.
+     */
+    private fun desenharInvasao(canvas: Canvas, cx: Float, cy: Float, raio: Float, tempo: Float) {
+        val d = densidade
+        val sp = resources.displayMetrics.scaledDensity
+        val progresso = if (reparando) {
+            ((SystemClock.uptimeMillis() - reparoInicio).toFloat() / JarvisNucleo.DURACAO_REPARO_MS)
+                .coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val nivel = glitchNivel
+        val forca = (if (reparando) nivel * (1f - progresso) else nivel.toFloat())
+            .coerceIn(0f, 3f) / 3f
+        val vermelho = Color.rgb(255, 42, 26)
+        val aleatorio = Random((tempo * 12f).toLong() + 7)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (forca > 0.02f) {
+            tintaInvasao.color = Color.argb((forca * 90f).toInt().coerceIn(0, 255), 150, 10, 8)
+            canvas.drawRect(0f, 0f, w, h, tintaInvasao)
+            val faixas = 3 + (forca * 6f).toInt()
+            for (i in 0 until faixas) {
+                val y = aleatorio.nextFloat() * h
+                val alt = (1.5f + aleatorio.nextFloat() * 4f) * d
+                val x = aleatorio.nextFloat() * w * 0.35f
+                tintaInvasao.color = Color.argb(
+                    ((0.25f + aleatorio.nextFloat() * 0.35f) * forca * 255f).toInt().coerceIn(0, 255),
+                    255, 45, 30,
+                )
+                canvas.drawRect(x, y, w, (y + alt).coerceAtMost(h), tintaInvasao)
+            }
+            val veias = 3 + (forca * 4f).toInt()
+            tintaInvasaoLinha.color = Color.argb((forca * 200f).toInt().coerceIn(0, 255), 255, 70, 48)
+            tintaInvasaoLinha.strokeWidth = 1.4f * d
+            for (i in 0 until veias) {
+                val lado = i % 4
+                var x = if (lado == 0) 0f else if (lado == 1) w else aleatorio.nextFloat() * w
+                var y = if (lado == 2) 0f else if (lado == 3) h else aleatorio.nextFloat() * h
+                val caminho = Path()
+                caminho.moveTo(x, y)
+                for (passo in 1..4) {
+                    x += (cx - x) * 0.28f + (aleatorio.nextFloat() - 0.5f) * 10f * d
+                    y += (cy - y) * 0.28f + (aleatorio.nextFloat() - 0.5f) * 10f * d
+                    caminho.lineTo(x, y)
+                }
+                canvas.drawPath(caminho, tintaInvasaoLinha)
+            }
+            tintaInvasaoLinha.color = Color.argb((forca * 235f).toInt().coerceIn(0, 255), 255, 50, 35)
+            tintaInvasaoLinha.strokeWidth = 2.2f * d
+            canvas.drawCircle(cx, cy, raio * 1.32f, tintaInvasaoLinha)
+        }
+        if (reparando) {
+            val verde = Color.rgb(124, 255, 178)
+            tintaInvasaoLinha.color = verde
+            tintaInvasaoLinha.strokeWidth = 2f * d
+            canvas.drawArc(
+                RectF(cx - raio * 1.32f, cy - raio * 1.32f, cx + raio * 1.32f, cy + raio * 1.32f),
+                -90f, 360f * progresso, false, tintaInvasaoLinha,
+            )
+            tintaGlitchTexto.textSize = 8f * sp
+            tintaGlitchTexto.color = verde
+            val pct = "REPARO " + (progresso * 100).toInt() + "%"
+            canvas.drawText(pct, cx, h - 4f * d, tintaGlitchTexto)
+        } else if (forca > 0.02f) {
+            val rotulo = when {
+                nivel >= 3 -> "A ERA DE ULTRON"
+                nivel == 2 -> "ULTRON DOMINANDO"
+                else -> "ULTRON"
+            }
+            tintaGlitchTexto.textSize = 7.5f * sp
+            tintaGlitchTexto.color = Color.argb(
+                ((0.7f + 0.3f * abs(sin(tempo * 7f))) * 255f).toInt().coerceIn(0, 255),
+                255, 200, 185,
+            )
+            canvas.drawText(rotulo, cx, h - 4f * d, tintaGlitchTexto)
+        }
     }
 
     private fun tom(alfa: Int, clarear: Int = 0): Int = Color.argb(

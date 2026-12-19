@@ -49,7 +49,7 @@ class KwsStatus {
     this.error = '',
     this.comandoAtivo = false,
     this.sensibilidade = AtivacaoSensibilidade.padrao,
-    this.limiar = 0.25,
+    this.limiar = 0.22,
     this.hotword = 0,
   });
   final bool available;

@@ -308,6 +308,7 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisConfirmacao.kt", kotlin / "JarvisConfirmacao.kt")
     shutil.copy2(ANDROID / "JarvisBuscaNaTela.kt", kotlin / "JarvisBuscaNaTela.kt")
     shutil.copy2(ANDROID / "JarvisHud.kt", kotlin / "JarvisHud.kt")
+    shutil.copy2(ANDROID / "JarvisIlha.kt", kotlin / "JarvisIlha.kt")
     shutil.copy2(ANDROID / "JarvisContatos.kt", kotlin / "JarvisContatos.kt")
     shutil.copy2(ANDROID / "JarvisApelidos.kt", kotlin / "JarvisApelidos.kt")
     shutil.copy2(ANDROID / "JarvisMapaVoz.kt", kotlin / "JarvisMapaVoz.kt")

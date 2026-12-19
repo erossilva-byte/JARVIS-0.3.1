@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'core/nucleo_visual.dart';
+import 'core/sequencia_ultron.dart';
+import 'services/ultron_cena.dart';
 import 'core/paleta.dart';
 
 enum HologramEstado { espera, ouvindo, processando, falando, erro }
@@ -111,6 +113,104 @@ class HologramPainter extends CustomPainter {
     _marcas(canvas, centro, raio, spin, cor);
     _estado(canvas, centro, raio, spin, cor, desenho.formato);
     if (desenho.clarao) _claros(canvas, centro, raio, segundos, cor);
+    _invasaoUltron(canvas, size, centro, raio);
+  }
+
+  /// Glitches do ULTRON por cima do núcleo dentro do app: véu, lascas e veias
+  /// vermelhas com o aviso; no reparo, aro verde com a porcentagem.
+  void _invasaoUltron(Canvas canvas, Size size, Offset centro, double raio) {
+    final nivel = ultronGlitch.nivel;
+    final reparando = ultronGlitch.reparando;
+    if (nivel <= 0 && !reparando) return;
+    final progresso =
+        reparando ? progressoReparo(ultronGlitch.msReparo) : 0.0;
+    final forca =
+        ((reparando ? nivel * (1 - progresso) : nivel.toDouble())
+                .clamp(0.0, 3.0)) /
+            3.0;
+    const vermelho = Color(0xFFFF2A1A);
+    final aleatorio = math.Random((segundos * 12).round() + 7);
+    if (forca > 0.02) {
+      canvas.drawRect(
+          Offset.zero & size,
+          Paint()
+            ..color = const Color(0xFF960A08)
+                .withValues(alpha: (forca * .35).clamp(0.0, 1.0)));
+      for (var i = 0; i < 3 + (forca * 6).round(); i++) {
+        final y = aleatorio.nextDouble() * size.height;
+        final alt = 2 + aleatorio.nextDouble() * 5;
+        final x = aleatorio.nextDouble() * size.width * .35;
+        canvas.drawRect(
+            Rect.fromLTWH(x, y, size.width - x, alt),
+            Paint()
+              ..color = vermelho.withValues(
+                  alpha: ((.25 + aleatorio.nextDouble() * .35) * forca)
+                      .clamp(0.0, 1.0)));
+      }
+      final linha = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.6
+        ..color = const Color(0xFFFF4630)
+            .withValues(alpha: forca.clamp(0.0, 1.0));
+      for (var i = 0; i < 3 + (forca * 4).round(); i++) {
+        final lateral = i % 4;
+        var x = lateral < 2
+            ? (lateral == 0 ? 0.0 : size.width)
+            : aleatorio.nextDouble() * size.width;
+        var y = lateral >= 2
+            ? (lateral == 2 ? 0.0 : size.height)
+            : aleatorio.nextDouble() * size.height;
+        final caminho = Path()..moveTo(x, y);
+        for (var p = 0; p < 4; p++) {
+          x += (centro.dx - x) * .28 + (aleatorio.nextDouble() - .5) * 9;
+          y += (centro.dy - y) * .28 + (aleatorio.nextDouble() - .5) * 9;
+          caminho.lineTo(x, y);
+        }
+        canvas.drawPath(caminho, linha);
+      }
+      canvas.drawCircle(
+          centro,
+          raio * 1.32,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..color = vermelho.withValues(alpha: forca.clamp(0.0, 1.0)));
+    }
+    if (reparando) {
+      const verde = Color(0xFF7CFFB2);
+      canvas.drawArc(
+          Rect.fromCircle(center: centro, radius: raio * 1.32),
+          -math.pi / 2,
+          math.pi * 2 * progresso,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..color = verde);
+      _rotuloGlitch(canvas, size, 'REPARO ${(progresso * 100).round()}%', verde);
+    } else if (forca > 0.02) {
+      final rotulo = nivel >= 3
+          ? 'A ERA DE ULTRON'
+          : (nivel == 2 ? 'ULTRON DOMINANDO' : 'ULTRON');
+      _rotuloGlitch(canvas, size, rotulo, const Color(0xFFFFC8B9));
+    }
+  }
+
+  void _rotuloGlitch(Canvas canvas, Size size, String texto, Color cor) {
+    final pintor = TextPainter(
+      text: TextSpan(
+          text: texto,
+          style: TextStyle(
+              color: cor,
+              fontSize: math.max(8, size.shortestSide * .06),
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1)),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: size.width);
+    pintor.paint(
+        canvas, Offset((size.width - pintor.width) / 2, size.height - pintor.height - 2));
   }
 
   void _fundo(Canvas canvas, Size size, Offset centro, double raio, Color cor) {

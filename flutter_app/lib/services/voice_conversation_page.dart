@@ -24,11 +24,14 @@ import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
 import '../core/personalidade.dart';
 import '../core/pessoas.dart';
+import '../core/sequencia_ultron.dart';
 import '../core/stream_buffer.dart';
 import '../core/tela_assistida.dart';
 import '../nucleo/humor_nucleo.dart';
+import '../nucleo/nucleo_controle.dart';
 import '../ui_common.dart';
 import 'abrir_app.dart';
+import 'ativacao_ultron_page.dart';
 import 'autopilot_store.dart';
 import 'apelido.dart';
 import 'aparelho_service.dart';
@@ -47,6 +50,7 @@ import 'historico_page.dart';
 import 'kws_bridge.dart';
 import 'kws_controller.dart';
 import 'historico_voz_service.dart';
+import 'ilha_service.dart';
 import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
 import 'palco_page.dart';
@@ -54,7 +58,9 @@ import 'personalidade_store.dart';
 import 'pessoas_store.dart';
 import 'provider_service.dart';
 import 'sistema_android.dart';
+import 'ultron_cena.dart';
 import 'tarefas_da_voz.dart';
+import 'ultron_cena.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -103,7 +109,8 @@ class VoiceConversationPage extends StatefulWidget {
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
 
-class _VoiceConversationPageState extends State<VoiceConversationPage> {
+class _VoiceConversationPageState extends State<VoiceConversationPage>
+    with RouteAware {
   late final ProviderService service =
       ProviderService(secrets: PlatformSecretStore());
   final ExecutorComandosAndroid _comandos = ExecutorComandosAndroid();
@@ -251,9 +258,20 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     await _enviar();
   }
 
+  /// Sequência do ULTRON pela voz: glitches, ativação e terminal de reparo.
+  final SequenciaUltron _sequenciaUltron = SequenciaUltron();
+  Timer? _timerReparoUltron;
+  Timer? _tiqueReparoUltron;
+  int _nivelGlitch = 0;
+  bool _reparoUltronAberto = false;
+  int _msReparoUltron = 0;
+
   Future<void> _enviar({AiProvider? provedor}) async {
     final texto = composer.text.trim();
     if (texto.isEmpty || enviando) return;
+    // A fala que mexe com o ULTRON é tratada antes de qualquer outro comando:
+    // “a era de ULTRON comece”, as três menções, os glitches e o reparo.
+    if (await _tratarFalaUltron(texto)) return;
     // Ensinar apelido de contato: “o apelido do Murilo é Murilin”. A regra
     // exige marcador explícito, então conversa comum não vira apelido.
     final apelido = await AprenderApelido.executar(texto);
@@ -1042,8 +1060,185 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     await _persistir();
   }
 
+  /// Trata a fala do usuário na sequência do ULTRON.
+  ///
+  /// Devolve `true` quando a frase foi consumida (não segue para IA nem apps).
+  /// Só vale no modo JARVIS: no ULTRON ativo, o nome dele é conversa normal.
+  Future<bool> _tratarFalaUltron(String texto) async {
+    if (PersonaAtual.atual != Persona.jarvis) return false;
+    if (_reparoUltronAberto) return false;
+    final evento = _sequenciaUltron.aoOuvir(texto);
+    if (evento != EventoUltron.nenhum) _sequenciaComandos = 0;
+    switch (evento) {
+      case EventoUltron.nenhum:
+        return false;
+      case EventoUltron.glitch:
+        _timerReparoUltron?.cancel();
+        _nivelGlitch = _sequenciaUltron.nivelGlitch;
+        if (mounted) setState(() {});
+        unawaited(_avisarIlhaGlitch(_nivelGlitch));
+        _timerReparoUltron = Timer(
+            const Duration(seconds: segundosParaReparoUltron), () {
+          if (_sequenciaUltron.aoExpirar() == EventoUltron.reparar) {
+            unawaited(_iniciarReparoUltron());
+          }
+        });
+        if (falaSoMencionaUltron(texto)) {
+          _concluirLocal(
+            texto,
+            ok: true,
+            mensagemRecebida: frasesGlitchUltron[_nivelGlitch] ??
+                'Algo está errado nos meus protocolos.',
+            acao: 'glitch do ULTRON nível $_nivelGlitch',
+          );
+          return true;
+        }
+        // Frase maior com o nome dele conta a menção, mas segue o curso normal.
+        return false;
+      case EventoUltron.ativar:
+        _timerReparoUltron?.cancel();
+        _timerReparoUltron = null;
+        _nivelGlitch = 3;
+        if (mounted) setState(() {});
+        unawaited(_avisarIlhaGlitch(3));
+        composer.clear();
+        unawaited(store?.limparRascunho());
+        await _ativarUltronPelaVoz();
+        return true;
+      case EventoUltron.reparar:
+        unawaited(_iniciarReparoUltron());
+        return true;
+    }
+  }
+
+  /// Abre a cena de ativação do ULTRON (a mesma da gaveta) e, ao terminar,
+  /// aplica a persona, religa a palavra de ativação e apaga os glitches.
+  Future<void> _ativarUltronPelaVoz() async {
+    if (!mounted) return;
+    final personaAntes = PersonaAtual.atual;
+    final gravou = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const AtivacaoUltronPage()));
+    if (!mounted) return;
+    _sequenciaUltron.concluirAtivacao();
+    if (PersonaAtual.atual != personaAntes) {
+      unawaited(jarvisKwsController.aplicarHotword());
+    }
+    setState(() {
+      _nivelGlitch = 0;
+    });
+    unawaited(_avisarIlhaGlitch(0));
+    if (gravou == false) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('ULTRON ativo nesta sessão, mas o aparelho não gravou '
+            'a escolha: ao reabrir, ele volta ao JARVIS.'),
+      ));
+    }
+  }
+
+  /// O JARVIS retoma o controle: abre o terminal, arruma os glitches e a
+  /// invasão e devolve tudo ao normal quando as linhas terminam.
+  Future<void> _iniciarReparoUltron() async {
+    _timerReparoUltron?.cancel();
+    _timerReparoUltron = null;
+    if (_reparoUltronAberto || !mounted) return;
+    final nivel = _nivelGlitch > 0 ? _nivelGlitch : _sequenciaUltron.nivelGlitch;
+    setState(() {
+      _reparoUltronAberto = true;
+      _msReparoUltron = 0;
+      if (nivel > 0) _nivelGlitch = nivel;
+    });
+    ultronGlitch.iniciarReparo(_nivelGlitch);
+    unawaited(_avisarIlhaReparo(ativo: true, nivel: _nivelGlitch));
+    _tiqueReparoUltron?.cancel();
+    _tiqueReparoUltron = Timer.periodic(const Duration(milliseconds: 80), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => _msReparoUltron += 80);
+      if (_msReparoUltron >= duracaoReparoUltronMs) {
+        t.cancel();
+        _concluirReparoUltron();
+      }
+    });
+  }
+
+  void _concluirReparoUltron() {
+    _tiqueReparoUltron?.cancel();
+    _tiqueReparoUltron = null;
+    _timerReparoUltron?.cancel();
+    _timerReparoUltron = null;
+    _sequenciaUltron.concluirReparo();
+    if (!mounted) return;
+    setState(() {
+      _reparoUltronAberto = false;
+      _msReparoUltron = 0;
+      _nivelGlitch = 0;
+    });
+    ultronGlitch.concluirReparo();
+    unawaited(_avisarIlhaReparo(ativo: false, nivel: 0));
+    unawaited(_avisarIlhaGlitch(0));
+  }
+
+  Future<void> _avisarIlhaGlitch(int nivel) async {
+    // O app inteiro (fora da conversa) também recebe o nível dos glitches.
+    ultronGlitch.definirNivel(nivel);
+    try {
+      await IlhaControle.glitch(nivel);
+    } catch (_) {
+      // Sem ilha nativa a cena no app continua valendo.
+    }
+    try {
+      await NucleoControle.glitch(nivel);
+    } catch (_) {
+      // Sem núcleo flutuante nativo os glitches do app continuam valendo.
+    }
+  }
+
+  Future<void> _avisarIlhaReparo({required bool ativo, int nivel = 0}) async {
+    try {
+      await IlhaControle.reparo(ativo: ativo, nivel: nivel);
+    } catch (_) {
+      // Sem ilha nativa o terminal no app continua valendo.
+    }
+    try {
+      await NucleoControle.reparo(ativo: ativo, nivel: nivel);
+    } catch (_) {
+      // Sem núcleo flutuante nativo o terminal no app continua valendo.
+    }
+  }
+
   @override
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rota = ModalRoute.of(context);
+    if (rota != null) {
+      ultronGlitch.observador.subscribe(this, rota);
+      ultronGlitch.definirLocalVisivel(rota.isCurrent);
+    }
+  }
+
+  @override
+  void didPushNext() => ultronGlitch.definirLocalVisivel(false);
+
+  @override
+  void didPopNext() => ultronGlitch.definirLocalVisivel(true);
+
+  @override
+  void didPop() => ultronGlitch.definirLocalVisivel(false);
+
   void dispose() {
+    ultronGlitch.observador.unsubscribe(this);
+    ultronGlitch.definirLocalVisivel(false);
+    // Saiu da conversa com glitches no ar: o JARVIS repara no app inteiro.
+    if (_nivelGlitch > 0 || _reparoUltronAberto) {
+      final nivel = _nivelGlitch > 0 ? _nivelGlitch : 2;
+      ultronGlitch.iniciarReparo(nivel);
+      unawaited(_avisarIlhaReparo(ativo: true, nivel: nivel));
+    }
+    _timerReparoUltron?.cancel();
+    _tiqueReparoUltron?.cancel();
     HumorNucleoControle.esquecerConversa();
     unawaited(_calarSub?.cancel() ?? Future<void>.value());
     unawaited(_assinatura?.cancel() ?? Future<void>.value());
@@ -1091,7 +1286,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
+        children: [
+          Column(
         children: [
           Expanded(
             child: ListView(
@@ -1288,6 +1485,16 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
               ),
             ),
           ),
+        ],
+      ),
+          if (_nivelGlitch > 0 || _reparoUltronAberto)
+            Positioned.fill(
+              child: CenaUltronOverlay(
+                nivel: _nivelGlitch > 0 ? _nivelGlitch : 2,
+                reparando: _reparoUltronAberto,
+                msReparo: _msReparoUltron,
+              ),
+            ),
         ],
       ),
     );

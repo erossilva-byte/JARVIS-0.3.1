@@ -225,6 +225,19 @@ class JarvisNotificacaoListener : NotificationListenerService() {
             )
         )
         if (responde) guardarRespondivel(n.key, n) else esquecer(n.key)
+        // A ilha dinâmica mostra a notificação nova; se estiver desligada ou
+        // sem a opção ligada, a chamada não faz nada.
+        try {
+            JarvisIlha.aoReceberNotificacao(
+                this,
+                nomeDoPacote(this, n.packageName),
+                titulo,
+                texto,
+                notificacao.contentIntent,
+            )
+        } catch (_: Exception) {
+            // A lista de notificações do JARVIS continua funcionando.
+        }
     }
 
     override fun onListenerDisconnected() {

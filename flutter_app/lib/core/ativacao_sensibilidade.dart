@@ -36,18 +36,18 @@ class AtivacaoSensibilidade {
   /// Limiar do modelo para a sensibilidade escolhida. Menor = acorda mais fácil.
   static double limiar(int valor) {
     final s = segura(valor);
-    if (s >= 85) return 0.20;
-    if (s >= 70) return 0.25;
-    if (s >= 45) return 0.33;
-    if (s >= 20) return 0.42;
+    if (s >= 85) return 0.18;
+    if (s >= 70) return 0.22;
+    if (s >= 45) return 0.30;
+    if (s >= 20) return 0.40;
     return 0.50;
   }
 
   /// Pontuação das palavras-chave, como no motor nativo.
   static double pontuacaoPalavra(int valor) {
     final s = segura(valor);
-    if (s >= 85) return 2.0;
-    if (s >= 70) return 1.8;
+    if (s >= 85) return 2.2;
+    if (s >= 70) return 2.0;
     return 1.5;
   }
 

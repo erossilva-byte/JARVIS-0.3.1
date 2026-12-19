@@ -99,6 +99,16 @@ class NucleoControle {
   static Future<void> definirHumor(HumorNucleo humor) =>
       canal.invokeMethod<void>('definirHumor', {'humor': humor.name});
 
+  /// Glitches vermelhos do ULTRON no núcleo flutuante: 0 apaga, 1 e 2 avançam,
+  /// 3 é a invasão dominando.
+  static Future<void> glitch(int nivel) =>
+      canal.invokeMethod<void>('glitch', {'nivel': nivel.clamp(0, 3)});
+
+  /// Abre e fecha o terminal de reparo do JARVIS no núcleo flutuante.
+  static Future<void> reparo({required bool ativo, int nivel = 0}) =>
+      canal.invokeMethod<void>(
+          'reparo', {'ativo': ativo, 'nivel': nivel.clamp(0, 3)});
+
   static Future<bool> teleportar() async =>
       await canal.invokeMethod<bool>('teleportar') ?? false;
 

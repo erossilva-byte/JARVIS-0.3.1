@@ -31,6 +31,25 @@ class HotwordUltron {
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
     ),
+    // No português do Brasil o L quase não se ouve: “Ultron” sai como
+    // “AU-tron” ou “OU-tron”. O vocabulário do modelo não tem “▁UL”, então os
+    // tokens abaixo aproximam esses sons com peças que existem no modelo.
+    VarianteHotword(
+      id: 'aultron',
+      frase: 'Aultron',
+      tokens: '▁A U L T R O N',
+      dica: '“AU-tron”, com o L quase mudo',
+      grupo: HotwordPortugues.grupoNome,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'oultron',
+      frase: 'Oultron',
+      tokens: '▁O U L T R O N',
+      dica: '“OU-tron”, com som de “ou” no começo',
+      grupo: HotwordPortugues.grupoNome,
+      padrao: true,
+    ),
     VarianteHotword(
       id: 'ultr',
       frase: 'Ultr',
@@ -51,6 +70,14 @@ class HotwordUltron {
       tokens: '▁ UL T R O M',
       dica: '“UL-trom”, com M no fim',
       grupo: HotwordPortugues.grupoNome,
+    ),
+    VarianteHotword(
+      id: 'ei-aultron',
+      frase: 'Ei Aultron',
+      tokens: '▁E I ▁A U L T R O N',
+      dica: '“ei AU-tron”, as duas palavras seguidas',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
     ),
     VarianteHotword(
       id: 'ei-ultron',

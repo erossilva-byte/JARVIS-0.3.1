@@ -150,6 +150,9 @@ object JarvisHud {
                 }
                 "voz" -> {
                     estadoVoz = chamada.argument<String>("voz").orEmpty()
+                    // A ilha dinâmica mostra o mesmo estado falado, sem precisar
+                    // de outro aviso do Flutter.
+                    JarvisIlha.definirVoz(estadoVoz)
                     atualizar()
                     resultado.success(estado())
                 }
