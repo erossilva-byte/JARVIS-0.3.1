@@ -61,7 +61,6 @@ import 'provider_service.dart';
 import 'sistema_android.dart';
 import 'ultron_cena.dart';
 import 'tarefas_da_voz.dart';
-import 'ultron_cena.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -1229,6 +1228,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   @override
   void didPop() => ultronGlitch.definirLocalVisivel(false);
 
+  @override
   void dispose() {
     ultronGlitch.observador.unsubscribe(this);
     ultronGlitch.definirLocalVisivel(false);
