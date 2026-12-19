@@ -26,8 +26,10 @@
     "docs/ILHA-DINAMICA-3.0.0.md"
   ],
   "build": {
-    "resultado": "pendente",
-    "observacao": "APK 3.0.3 ainda não compilado/publicado; CI roda na tag v3.0.3."
+    "resultado": "success",
+    "sha256": "7a4c27a4e9cef559b0499c76a3d59aad7a49986d83d32b4df72e270edbb26a74",
+    "bytes": 120912484,
+    "observacao": "A esteira do Flutter (execução 50487663938, tag v3.0.3, commit 4e21b58) conferiu versão e versionCode, rodou flutter analyze e flutter test, compilou o APK arm64 assinado com a chave de release e publicou o Release android-v3.0.3. O SHA-256 e o tamanho foram lidos do arquivo .sha256 publicado. Este registro confirma o build e a publicação, não o uso: nenhum APK 3.0.3 foi instalado num aparelho físico."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",

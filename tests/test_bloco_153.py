@@ -72,10 +72,13 @@ exigir("versaoApp = '3.0.3'" in backup and "versionCode = 300003" in backup,
        "backup_service.dart fora da 3.0.3/300003")
 
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "build da 3.0.3 deveria estar pendente: o APK ainda não foi compilado")
-exigir("sha256" not in build and "bytes" not in build,
-       "build pendente não pode carregar sha256/bytes de um APK que não existe")
+exigir(build.get("resultado") == "success",
+       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.3")
+exigir(build.get("sha256") ==
+       "7a4c27a4e9cef559b0499c76a3d59aad7a49986d83d32b4df72e270edbb26a74",
+       "sha256 do build da 3.0.3 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 120912484,
+       "bytes do APK 3.0.3 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("palavra de ativação", "android-v3.0.3",
               "aparelho físico"):
