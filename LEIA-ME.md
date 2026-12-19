@@ -22,11 +22,11 @@ maior que o 300001 da 3.0.1. Mesmo pacote (`com.jarvis.nova`).
 
 ### Limites
 
-- **Compilação Android real**: o APK 3.0.2 ainda não foi compilado nem
-  publicado no Release `android-v3.0.2`; a última publicação foi a 3.0.1.
-  Nada foi testado em aparelho físico. A taxa de acerto da palavra de ativação
-  só pode ser conferida num aparelho. A voz do ID é um clone na nuvem: não
-  existe offline.
+- **Compilação Android real**: o APK 3.0.2 foi compilado e publicado no
+  Release `android-v3.0.2` pela esteira da tag `v3.0.2` (SHA-256
+  `92b8ff05891b39ed87a751f77efd010ab98e06b01a8bc271e33c6d7ef980de8c`, 120912328 bytes). Nada foi testado em aparelho
+  físico. A taxa de acerto da palavra de ativação só pode ser conferida num
+  aparelho. A voz do ID é um clone na nuvem: não existe offline.
 
 ## 3.0.1 — Correção da palavra de ativação e do volume da voz
 
