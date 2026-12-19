@@ -22,6 +22,7 @@ import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
+import '../core/persona.dart';
 import '../core/personalidade.dart';
 import '../core/pessoas.dart';
 import '../core/sequencia_ultron.dart';

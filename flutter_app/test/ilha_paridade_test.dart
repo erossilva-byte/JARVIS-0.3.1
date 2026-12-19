@@ -82,7 +82,7 @@ void main() {
     expect(ilha, contains('transportControls'));
     expect(ilha, contains('skipToNext'));
     expect(ilha, contains('skipToPrevious'));
-    expect(ilha, contains('pending.send') || ilha, contains('intent.send()'));
+    expect(ilha, anyOf(contains('pending.send'), contains('intent.send()')));
   });
 
   test('o estado da voz do HUD também chega à ilha', () {

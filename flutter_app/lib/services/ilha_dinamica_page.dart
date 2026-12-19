@@ -518,11 +518,11 @@ class _PintorPreviaIlha extends CustomPainter {
           ).createShader(r));
     canvas.restore();
 
-    final forcaBrilho = config.brilhoBorda.clamp(0.0, 1.0);
-    final espessura = config.bordaEspessura.clamp(0.6, 5.0);
+    final double forcaBrilho = config.brilhoBorda.clamp(0.0, 1.0).toDouble();
+    final double espessura = config.bordaEspessura.clamp(0.6, 5.0).toDouble();
     if (forcaBrilho > 0.01) {
       final caixa = r.deflate(espessura / 2 + 0.5);
-      final raioBorda = math.max(0, raio - espessura / 2);
+      final double raioBorda = math.max(0.0, raio - espessura / 2).toDouble();
       // Resplandor difuso + halo próximo: brilho azul forte.
       _pilula(
           canvas,
@@ -547,7 +547,7 @@ class _PintorPreviaIlha extends CustomPainter {
     _pilula(
         canvas,
         r.deflate(espessura / 2 + 0.5),
-        math.max(0, raio - espessura / 2),
+        math.max(0.0, raio - espessura / 2).toDouble(),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = espessura
