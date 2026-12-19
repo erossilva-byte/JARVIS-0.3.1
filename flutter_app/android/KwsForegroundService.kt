@@ -64,8 +64,10 @@ class KwsForegroundService : Service() {
          */
         private const val LINHAS_ULTRON_PADRAO =
             "▁ UL T R O N\n▁A U L T R O N\n▁O U L T R O N\n" +
-                "▁E I ▁ UL T R O N\n▁E I ▁A U L T R O N\n" +
-                "▁O I ▁ UL T R O N\n▁A LO ▁ UL T R O N\n▁O LA ▁ UL T R O N"
+                "▁A U T R O N\n▁O U T R O N\n" +
+                "▁E I ▁A U L T R O N\n▁E I ▁ UL T R O N\n" +
+                "▁O I ▁ UL T R O N\n▁A LO ▁ UL T R O N\n" +
+                "▁O LA ▁ UL T R O N\n▁E I ▁A U T R O N\n▁O LA ▁A U T R O N"
 
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
@@ -121,21 +123,20 @@ class KwsForegroundService : Service() {
         /**
          * Linhas tokenizadas das frases escolhidas na tela.
          *
-         * A persona ativa escolhe a chave: o ULTRON tem a própria lista. Se a
-         * chave da persona ainda estiver vazia (aparelho que já usava o ULTRON
-         * antes desta correção), cai na do JARVIS para não perder a escuta.
-         * Vazio significa “usar o conjunto empacotado no APK”.
+         * Cada persona usa só as próprias frases: o JARVIS nunca herda as do
+         * ULTRON, e o ULTRON sem escolha gravada usa o conjunto de fábrica
+         * dele em vez das frases do JARVIS. Antes o ULTRON caía nas linhas do
+         * JARVIS (sempre gravadas) e “Ultron” não acordava nada.
+         * Vazio no JARVIS significa “usar o keywords.txt empacotado no APK”.
          */
         @JvmStatic fun linhasHotwordDe(context: Context): String {
             val prefs = context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
             val ul = ehUltron(context)
-            val principal = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS
-            val reserva = if (ul) CHAVE_HOTWORD_LINHAS else CHAVE_HOTWORD_LINHAS_ULTRON
-            val texto = prefs.getString(principal, "") ?: ""
+            val chave = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS
+            val texto = prefs.getString(chave, "") ?: ""
             if (texto.isNotBlank()) return texto
-            val outro = prefs.getString(reserva, "") ?: ""
-            if (ul) return outro.ifBlank { LINHAS_ULTRON_PADRAO }
-            return outro
+            if (ul) return LINHAS_ULTRON_PADRAO
+            return ""
         }
 
         /** Quantas frases o detector aceita agora (para o diagnóstico). */

@@ -60,7 +60,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_083-ativacao-mais-confiavel.md")
 
 # 1. Versão, changelog, suíte e relatório.
-exigir("version: 3.0.1+300001" in pubspec,
+exigir("version: 3.0.2+300002" in pubspec,
        "versão não atualizada para 1.70.0")
 exigir("1.70.0" in changelog and "sensibilidade" in changelog.lower(),
        "CHANGELOG sem o bloco 1.70.0 da sensibilidade")

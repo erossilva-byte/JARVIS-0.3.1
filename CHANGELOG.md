@@ -1,3 +1,35 @@
+## 3.0.2 — Palavra de ativação do ULTRON sem cair nas frases do JARVIS
+
+**Versão 3.0.2**, `versionCode 300002` — correção (sobe o terceiro número);
+maior que o 300001 da 3.0.1, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Palavra de ativação do ULTRON**: quando a chave de frases do ULTRON
+  estava vazia (por exemplo, ao trocar de persona pelo núcleo flutuante ou
+  antes de abrir a tela de palavras do ULTRON), o serviço Android caía nas
+  frases do JARVIS, que já estão sempre gravadas. As frases de fábrica do
+  ULTRON existiam, mas nunca eram usadas. Agora cada persona usa só as
+  próprias frases: JARVIS vazio usa o conjunto empacotado no APK e ULTRON
+  vazio usa as frases de fábrica do ULTRON. O JARVIS também deixou de herdar
+  as frases do ULTRON.
+- **Pronúncias do ULTRON**: entram “Autron” e “Outron” (sem o L, como se fala
+  no Brasil), “Ei Autron” e “Olá Autron”, ligadas de fábrica. O ULTRON passa a
+  ter 12 frases de fábrica (o teto continua 16). Quem já usava a lista antiga
+  recebe as frases novas ao abrir o app, sem perder as escolhas que fez.
+- **Preservado**: ilha dinâmica em qualquer borda com ações rápidas, glitches
+  vermelhos, terminal de reparo, ULTRON irritado com menções ao JARVIS, raios
+  na ativação, borda azul no JARVIS, calibração da palavra de ativação, teto de
+  16 frases e o volume da voz corrigido na 3.0.1.
+
+### Limites
+
+- O APK 3.0.2 ainda **não foi compilado nem publicado** no Release
+  `android-v3.0.2`; a última publicação foi a 3.0.1. Nada foi testado em
+  aparelho físico: a taxa de acerto das palavras de ativação só pode ser
+  conferida num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+
 ## 3.0.1 — Correção da palavra de ativação e do volume da voz
 
 **Versão 3.0.1**, `versionCode 300001` — correção (sobe o terceiro número);

@@ -77,8 +77,8 @@ for trecho in [
     exigir(trecho in testes, f"falta o teste: {trecho}")
 
 # 5. Versão, docs e registros.
-exigir("version: 3.0.1+300001" in pubspec,
-       "pubspec.yaml não está em 3.0.1+300001")
+exigir("version: 3.0.2+300002" in pubspec,
+       "pubspec.yaml não está em 3.0.2+300002")
 exigir("## 1.96.0" in changelog, "CHANGELOG.md não tem o bloco 1.96.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 119")
 exigir("test_bloco_119.py" in pacote, "package.json não roda o contrato 119")

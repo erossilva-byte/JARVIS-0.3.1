@@ -94,6 +94,17 @@ double fatorDestruicao(int ms) {
   return _limite(ms / (total * 0.9));
 }
 
+/// Quantos raios do núcleo do ULTRON já grudaram no JARVIS (0 a [total]).
+///
+/// Cada raio dispara num limiar de [progresso] e fica grudado até o fim:
+/// quanto mais perto da destruição, mais raios presos no núcleo azul.
+int raiosUltronAtivos(double progresso, {int total = 6}) {
+  final p = _limite(progresso);
+  if (p <= 0 || total <= 0) return 0;
+  if (p >= 1) return total;
+  return (p * total).ceil().clamp(0, total).toInt();
+}
+
 /// Diagnóstico do contrato: lista vazia quando está tudo no lugar.
 List<String> problemasDaTransicao() {
   final problemas = <String>[];
@@ -118,6 +129,12 @@ List<String> problemasDaTransicao() {
   }
   if (fatorDestruicao(0) != 0 || fatorDestruicao(999999) != 1) {
     problemas.add('a destruição precisa ir de 0 a 1');
+  }
+  if (raiosUltronAtivos(0) != 0 ||
+      raiosUltronAtivos(0.5) <= 0 ||
+      raiosUltronAtivos(0.9) < raiosUltronAtivos(0.5) ||
+      raiosUltronAtivos(1) != 6) {
+    problemas.add('os raios do ULTRON precisam grudar sem soltar');
   }
   final pular = SequenciaRetorno()..pular();
   if (!pular.concluida || !pular.naFala) {

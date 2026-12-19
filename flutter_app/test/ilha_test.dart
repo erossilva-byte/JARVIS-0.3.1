@@ -30,7 +30,7 @@ void main() {
 
   test('a ida e volta pelo canal preserva a personalização', () {
     const original = ConfigIlha(
-      posicao: PosicaoIlha.topoDireita,
+      posicao: PosicaoIlha.lateralDireita,
       largura: 300,
       altura: 48,
       alturaExpandida: 190,
@@ -47,9 +47,14 @@ void main() {
       expandirAoTocar: false,
       autoRecolher: 9,
       seguirPersona: false,
+      movel: false,
+      mostrarAcoes: false,
+      acaoLanterna: false,
+      acaoMusica: false,
+      acaoJarvis: false,
     );
     final redonda = ConfigIlha.deMapa(original.paraMapa());
-    expect(redonda.posicao, PosicaoIlha.topoDireita);
+    expect(redonda.posicao, PosicaoIlha.lateralDireita);
     expect(redonda.largura, 300);
     expect(redonda.altura, 48);
     expect(redonda.alturaExpandida, 190);
@@ -66,6 +71,39 @@ void main() {
     expect(redonda.expandirAoTocar, isFalse);
     expect(redonda.autoRecolher, 9);
     expect(redonda.seguirPersona, isFalse);
+    expect(redonda.movel, isFalse);
+    expect(redonda.mostrarAcoes, isFalse);
+    expect(redonda.acaoLanterna, isFalse);
+    expect(redonda.acaoMusica, isFalse);
+    expect(redonda.acaoJarvis, isFalse);
+  });
+
+  test('as oito posições cabem no topo, na base e nas laterais', () {
+    expect(PosicaoIlha.values.length, 8);
+    for (final posicao in PosicaoIlha.values) {
+      final volta = posicaoIlhaDe(posicao.name);
+      expect(volta, posicao);
+      expect(posicao.rotulo.trim(), isNotEmpty);
+    }
+    expect(posicaoIlhaDe('baseCentro'), PosicaoIlha.baseCentro);
+    expect(posicaoIlhaDe('lateralEsquerda'), PosicaoIlha.lateralEsquerda);
+    expect(posicaoIlhaDe('lateralDireita'), PosicaoIlha.lateralDireita);
+  });
+
+  test('as ações rápidas padrão são lanterna, música e JARVIS', () {
+    const padrao = ConfigIlha();
+    expect(acoesDaIlha(padrao), ['lanterna', 'musica', 'jarvis']);
+    expect(rotuloAcaoIlha('lanterna'), 'Lanterna');
+    expect(rotuloAcaoIlha('musica'), contains('Spotify'));
+    expect(rotuloAcaoIlha('jarvis'), contains('JARVIS'));
+    expect(acoesDaIlha(const ConfigIlha(mostrarAcoes: false)), isEmpty);
+    expect(
+        acoesDaIlha(
+            const ConfigIlha(acaoLanterna: false, acaoMusica: false)),
+        ['jarvis']);
+    expect(const ConfigIlha().movel, isTrue,
+        reason: 'a ilha já sai podendo ser arrastada');
+    expect(const ConfigIlha(movel: false).movel, isFalse);
   });
 
   test('mapa vazio ou inválido cai no padrão', () {
@@ -81,13 +119,19 @@ void main() {
 
   test('as páginas seguem o que está ligado e nunca ficam vazias', () {
     const padrao = ConfigIlha();
-    expect(paginasDaIlha(padrao), ['midia', 'notificacao', 'relogio']);
+    expect(paginasDaIlha(padrao),
+        ['acoes', 'midia', 'notificacao', 'relogio']);
     final soMusica = paginasDaIlha(const ConfigIlha(
-        mostrarHora: false, mostrarNotificacoes: false));
+        mostrarHora: false, mostrarNotificacoes: false, mostrarAcoes: false));
     expect(soMusica, ['midia']);
     final nada = paginasDaIlha(const ConfigIlha(
-        mostrarHora: false, mostrarMidia: false, mostrarNotificacoes: false));
+        mostrarHora: false,
+        mostrarMidia: false,
+        mostrarNotificacoes: false,
+        mostrarAcoes: false));
     expect(nada, ['relogio']);
+    final semAcoes = paginasDaIlha(const ConfigIlha(mostrarAcoes: false));
+    expect(semAcoes, ['midia', 'notificacao', 'relogio']);
   });
 
   test('o estado chega do Android sem inventar dados', () {
@@ -104,6 +148,7 @@ void main() {
       'notificacaoTexto': 'Chego em 10 min',
       'glitch': 9,
       'reparando': true,
+      'lanterna': true,
     });
     expect(estado.ativo, isTrue);
     expect(estado.faixa, 'Back in Black');
@@ -113,6 +158,7 @@ void main() {
     expect(estado.notificacaoTitulo, 'Ana');
     expect(estado.glitch, 3);
     expect(estado.reparando, isTrue);
+    expect(estado.lanterna, isTrue);
     final vazio = EstadoDaIlha.deMapa(null);
     expect(vazio.motivo, 'sem_resposta');
     expect(vazio.ativo, isFalse);

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/core/plano_fala.dart';
 import 'package:jarvis_nova/core/sequencia_ativacao.dart';
+import 'package:jarvis_nova/core/transicao_nucleo.dart';
 import 'package:jarvis_nova/services/ativacao_ultron_page.dart';
 import 'package:jarvis_nova/services/ativacao_ultron_service.dart';
 import 'package:jarvis_nova/services/fala_jarvis.dart';
@@ -122,6 +123,25 @@ void main() {
       expect(sequencia.linhasVisiveis(meio),
           lessThan(linhasTerminalAtivacao.length));
       expect(sequencia.linhasVisiveis(999999), linhasTerminalAtivacao.length);
+    });
+
+    test('os raios do ULTRON disparam e ficam grudados até o fim', () {
+      expect(raiosUltronAtivos(0), 0);
+      expect(raiosUltronAtivos(0.1), greaterThan(0));
+      expect(raiosUltronAtivos(0.5),
+          greaterThanOrEqualTo(raiosUltronAtivos(0.1)));
+      expect(raiosUltronAtivos(0.9),
+          greaterThanOrEqualTo(raiosUltronAtivos(0.5)));
+      expect(raiosUltronAtivos(1), 6);
+      expect(raiosUltronAtivos(1.5), 6);
+      final codigo = File('lib/services/ativacao_ultron_page.dart')
+          .existsSync()
+          ? File('lib/services/ativacao_ultron_page.dart').readAsStringSync()
+          : File('flutter_app/lib/services/ativacao_ultron_page.dart')
+              .readAsStringSync();
+      expect(codigo, contains('_desenharUltronERaios'));
+      expect(codigo, contains('raiosUltronAtivos'));
+      expect(codigo, contains('Ponta grudada no núcleo do JARVIS'));
     });
 
     test('o texto da cena é o mesmo do catálogo offline do ULTRON', () {

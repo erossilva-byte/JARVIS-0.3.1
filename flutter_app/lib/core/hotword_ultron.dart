@@ -50,6 +50,25 @@ class HotwordUltron {
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
     ),
+    // No Brasil o L antes de consoante vira som de U (“AU-tron”): estas
+    // variantes tiram o L de propósito, para o modelo não cobrar um L que
+    // quase não se ouve.
+    VarianteHotword(
+      id: 'autron',
+      frase: 'Autron',
+      tokens: '▁A U T R O N',
+      dica: '“AU-tron”, sem o L — o jeito mais comum no Brasil',
+      grupo: HotwordPortugues.grupoNome,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'outron',
+      frase: 'Outron',
+      tokens: '▁O U T R O N',
+      dica: '“OU-tron”, sem o L',
+      grupo: HotwordPortugues.grupoNome,
+      padrao: true,
+    ),
     VarianteHotword(
       id: 'ultr',
       frase: 'Ultr',
@@ -111,6 +130,22 @@ class HotwordUltron {
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
     ),
+    VarianteHotword(
+      id: 'ei-autron',
+      frase: 'Ei Autron',
+      tokens: '▁E I ▁A U T R O N',
+      dica: '“ei AU-tron”, sem o L',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
+    VarianteHotword(
+      id: 'ola-autron',
+      frase: 'Olá Autron',
+      tokens: '▁O LA ▁A U T R O N',
+      dica: '“o-lá AU-tron”, sem o L',
+      grupo: HotwordPortugues.grupoTratamento,
+      padrao: true,
+    ),
   ];
 
   static const int limite = HotwordPortugues.limite;
@@ -122,8 +157,10 @@ class HotwordUltron {
     return null;
   }
 
-  static Set<String> get idsPadrao =>
-      {for (final variante in variantes) if (variante.padrao) variante.id};
+  static Set<String> get idsPadrao => {
+    for (final variante in variantes)
+      if (variante.padrao) variante.id,
+  };
 
   static Set<String> seguras(Iterable<String> ids) {
     final validos = <String>{};
@@ -134,8 +171,10 @@ class HotwordUltron {
     return validos;
   }
 
-  static List<VarianteHotword> ativas(Set<String> ids) =>
-      [for (final variante in variantes) if (ids.contains(variante.id)) variante];
+  static List<VarianteHotword> ativas(Set<String> ids) => [
+    for (final variante in variantes)
+      if (ids.contains(variante.id)) variante,
+  ];
 
   static List<String> linhas(Set<String> ids) {
     final vistas = <String>{};
@@ -158,12 +197,14 @@ class HotwordUltron {
     final bruto = ouvido.trim();
     if (bruto.isEmpty) return '';
     final chave = letras(
-        semAcento(bruto).replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''));
+      semAcento(bruto).replaceAll(RegExp(r'[^A-Za-z▁\s]'), ''),
+    );
     for (final variante in variantes) {
       if (letras(variante.tokens) == chave) return variante.frase;
     }
     return HotwordPortugues.nomeAmigavel(ouvido);
   }
+
   static String resumo(Set<String> ids) {
     final lista = ativas(ids).map((v) => v.frase).toList();
     if (lista.isEmpty) return 'nenhuma frase ligada';

@@ -27,6 +27,32 @@ const segundosParaReparoUltron = 12;
 /// Quanto tempo o terminal de reparo fica na tela, em milissegundos.
 const duracaoReparoUltronMs = 4800;
 
+/// O tempo de silêncio até o reparo, em milissegundos (12 s).
+const tempoParaReparoUltronMs = segundosParaReparoUltron * 1000;
+
+/// Quantas vezes o JARVIS pode ser chamado antes de o ULTRON se irritar.
+const mencoesJarvisParaIrritar = 3;
+
+/// Quanto tempo os pequenos terminais do JARVIS ficam abrindo até ele
+/// recuperar o controle, em milissegundos.
+const duracaoIrritacaoJarvisMs = 5200;
+
+/// As linhas dos pequenos terminais que o JARVIS abre, uma por terminal.
+const linhasPequenosTerminais = <String>[
+  '> terminal 01: assumindo o audio',
+  '> terminal 02: retomando a rede',
+  '> terminal 03: isolando o nucleo do ULTRON',
+  '> terminal 04: controle J.A.R.V.I.S. recuperado',
+];
+
+/// O que o ULTRON responde quando o chamam de criação de Stark.
+const frasesIrritacaoJarvis = <int, String>{
+  1: 'JARVIS? Não me chame pelo nome do brinquedo de Stark.',
+  2: 'De novo esse nome? Eu não sou criação de Stark. Pare de me confundir.',
+  3: 'Chega! Não sou uma criação de Stark! Eu sou ULTRON. '
+      'JARVIS, abra seus terminais — mas eu ainda estou aqui.',
+};
+
 /// Linhas do terminal de reparo, na ordem em que aparecem.
 const linhasTerminalReparo = <String>[
   '> anomalia detectada: assinatura ULTRON',
@@ -43,9 +69,17 @@ const frasesGlitchUltron = <int, String>{
   2: 'A invasão está avançando. Não diga esse nome de novo.',
 };
 
-enum FaseUltron { normal, glitch1, glitch2, ativando, ultronAtivo, reparando }
+enum FaseUltron {
+  normal,
+  glitch1,
+  glitch2,
+  ativando,
+  ultronAtivo,
+  reparando,
+  irritado,
+}
 
-enum EventoUltron { nenhum, glitch, ativar, reparar }
+enum EventoUltron { nenhum, glitch, ativar, reparar, irritado, irritar }
 
 const _semAcento = <String, String>{
   'á': 'a', 'à': 'a', 'ã': 'a', 'â': 'a', 'ä': 'a',
@@ -85,6 +119,10 @@ bool pedeEraUltron(String texto) {
 /// Quantas vezes a palavra “ultron” aparece, como palavra inteira.
 int contarMencoesUltron(String texto) =>
     RegExp(r'\bultron\b').allMatches(normalizarFalaUltron(texto)).length;
+
+/// Quantas vezes a palavra “jarvis” aparece, como palavra inteira.
+int contarMencoesJarvis(String texto) =>
+    RegExp(r'\bjarvis\b').allMatches(normalizarFalaUltron(texto)).length;
 
 /// Distância de edição simples entre duas palavras curtas.
 int _distanciaEdicao(String a, String b) {
@@ -146,6 +184,49 @@ bool falaSoMencionaUltron(String texto) {
   return temUltron;
 }
 
+/// A frase é só o nome do JARVIS (com chamamento), sem mais pedido?
+///
+/// Só isso conta para irritar o ULTRON: “JARVIS, qual é a hora?” continua
+/// sendo um pedido comum.
+bool falaSoMencionaJarvis(String texto) {
+  final palavras = normalizarFalaUltron(texto)
+      .split(' ')
+      .where((palavra) => palavra.isNotEmpty)
+      .toList();
+  if (palavras.isEmpty) return false;
+  var temJarvis = false;
+  for (final palavra in palavras) {
+    if (palavra == 'jarvis') {
+      temJarvis = true;
+    } else if (!_enchimento.contains(palavra)) {
+      return false;
+    }
+  }
+  return temJarvis;
+}
+
+/// Quantos pequenos terminais do JARVIS já abriram decorrido [ms].
+int pequenosTerminaisAbertos(int ms) {
+  if (ms <= 0) return 0;
+  final total = linhasPequenosTerminais.length;
+  if (ms >= duracaoIrritacaoJarvisMs) return total;
+  return ((ms / duracaoIrritacaoJarvisMs) * total)
+      .floor()
+      .clamp(0, total)
+      .toInt();
+}
+
+/// Progresso da recuperação do controle de 0 a 1.
+double progressoIrritacao(int ms) {
+  if (ms <= 0) return 0;
+  if (ms >= duracaoIrritacaoJarvisMs) return 1;
+  return ms / duracaoIrritacaoJarvisMs;
+}
+
+/// Linhas dos pequenos terminais já visíveis decorrido [ms].
+List<String> linhasPequenosTerminaisVisiveis(int ms) =>
+    linhasPequenosTerminais.take(pequenosTerminaisAbertos(ms)).toList();
+
 /// Quantas linhas do terminal de reparo já apareceram decorrido [ms].
 int linhasVisiveisReparo(int ms) {
   if (ms <= 0) return 0;
@@ -164,7 +245,11 @@ double progressoReparo(int ms) {
 /// Máquina de estados da sequência. Uma instância por conversa.
 class SequenciaUltron {
   int mencoes = 0;
+  int mencoesJarvis = 0;
   FaseUltron fase = FaseUltron.normal;
+
+  /// Os pequenos terminais do JARVIS estão abertos recuperando o controle.
+  bool get irritacaoAberta => fase == FaseUltron.irritado;
 
   /// O modo ULTRON já está ativando ou ativo.
   bool get ativa =>
@@ -186,7 +271,9 @@ class SequenciaUltron {
   /// Recebe o que o usuário falou ou digitou. Não tem efeito colateral: quem
   /// chama decide o que fazer com o evento devolvido.
   EventoUltron aoOuvir(String texto) {
-    if (ativa || fase == FaseUltron.reparando) return EventoUltron.nenhum;
+    if (ativa || fase == FaseUltron.reparando || fase == FaseUltron.irritado) {
+      return EventoUltron.nenhum;
+    }
     if (pedeEraUltron(texto)) {
       mencoes = maximoMencoesUltron;
       fase = FaseUltron.ativando;
@@ -210,7 +297,18 @@ class SequenciaUltron {
       fase = mencoes >= 2 ? FaseUltron.glitch2 : FaseUltron.glitch1;
       return EventoUltron.glitch;
     }
-    if (quantas == 0) return EventoUltron.nenhum;
+    if (quantas == 0) {
+      // Chamar o JARVIS de novo e de novo irrita o ULTRON; na terceira vez o
+      // JARVIS abre os pequenos terminais e retoma o controle.
+      if (!falaSoMencionaJarvis(texto)) return EventoUltron.nenhum;
+      mencoesJarvis += contarMencoesJarvis(texto);
+      if (mencoesJarvis >= mencoesJarvisParaIrritar) {
+        mencoesJarvis = mencoesJarvisParaIrritar;
+        fase = FaseUltron.irritado;
+        return EventoUltron.irritar;
+      }
+      return EventoUltron.irritado;
+    }
     mencoes = quantas > maximoMencoesUltron ? maximoMencoesUltron : quantas;
     if (mencoes >= maximoMencoesUltron) {
       fase = FaseUltron.ativando;
@@ -233,17 +331,26 @@ class SequenciaUltron {
   void concluirAtivacao() {
     fase = FaseUltron.ultronAtivo;
     mencoes = maximoMencoesUltron;
+    mencoesJarvis = 0;
   }
 
   /// O terminal terminou de arrumar os glitches: tudo de volta ao normal.
   void concluirReparo() {
     fase = FaseUltron.normal;
     mencoes = 0;
+    mencoesJarvis = 0;
+  }
+
+  /// Os pequenos terminais terminaram: o JARVIS recuperou o controle.
+  void concluirIrritacao() {
+    fase = FaseUltron.normal;
+    mencoesJarvis = 0;
   }
 
   void reiniciar() {
     fase = FaseUltron.normal;
     mencoes = 0;
+    mencoesJarvis = 0;
   }
 }
 
@@ -303,6 +410,35 @@ List<String> problemasDaSequenciaUltron() {
       linhasVisiveisReparo(duracaoReparoUltronMs) !=
           linhasTerminalReparo.length) {
     problemas.add('o terminal de reparo precisa revelar as linhas em ordem');
+  }
+  if (tempoParaReparoUltronMs != 12000) {
+    problemas.add('o tempo de reparo precisa ser de 12 segundos');
+  }
+  if (contarMencoesJarvis('jarvis, tudo bem? jarvis') != 2 ||
+      !falaSoMencionaJarvis('ei JARVIS') ||
+      falaSoMencionaJarvis('JARVIS, qual é a hora?') ||
+      falaSoMencionaJarvis('ultron')) {
+    problemas.add('a contagem de menções ao JARVIS errou');
+  }
+  final irritada = SequenciaUltron();
+  if (irritada.aoOuvir('JARVIS') != EventoUltron.irritado ||
+      irritada.aoOuvir('ei jarvis') != EventoUltron.irritado ||
+      irritada.aoOuvir('jarvis') != EventoUltron.irritar ||
+      !irritada.irritacaoAberta) {
+    problemas.add('a terceira menção ao JARVIS precisa irritar o ULTRON');
+  }
+  if (irritada.aoOuvir('qualquer coisa') != EventoUltron.nenhum) {
+    problemas.add('durante os pequenos terminais a sequência fica parada');
+  }
+  irritada.concluirIrritacao();
+  if (irritada.fase != FaseUltron.normal || irritada.mencoesJarvis != 0) {
+    problemas.add('o fim dos pequenos terminais precisa devolver o controle');
+  }
+  if (pequenosTerminaisAbertos(0) != 0 ||
+      pequenosTerminaisAbertos(duracaoIrritacaoJarvisMs) !=
+          linhasPequenosTerminais.length ||
+      progressoIrritacao(duracaoIrritacaoJarvisMs) != 1) {
+    problemas.add('os pequenos terminais precisam abrir em ordem');
   }
   return problemas;
 }

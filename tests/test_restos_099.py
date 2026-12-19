@@ -52,7 +52,7 @@ def ler(caminho: Path) -> str:
 
 # 1. Versão e pacote.
 pubspec = ler(APP / "pubspec.yaml")
-exigir("version: 3.0.1+300001" in pubspec, "pubspec sem 1.88.0+18800")
+exigir("version: 3.0.2+300002" in pubspec, "pubspec sem 1.88.0+18800")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_restos_099.py" in pacote, "contrato fora do npm run test:all")
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
@@ -152,7 +152,9 @@ for termo in ("class FalaJarvis", "ultimoErro", "_externaPronta()",
               "Future<void> parar()"):
     exigir(termo in fala, f"fala_jarvis.dart sem {termo}")
 conversa = ler(LIB / "services" / "voice_conversation_page.dart")
-for termo in ("FalaJarvis", "_fala.falar(texto)", "_fala.parar()"):
+# A conversa passa a persona para a fala (voz do ULTRON no modo ULTRON);
+# o contrato confere a chamada, não o fechamento dos parênteses.
+for termo in ("FalaJarvis", "_fala.falar(texto", "_fala.parar()"):
     exigir(termo in conversa, f"conversa sem {termo}")
 exigir("unawaited(voz.parar())" not in conversa,
        "a conversa ainda para só a voz local")

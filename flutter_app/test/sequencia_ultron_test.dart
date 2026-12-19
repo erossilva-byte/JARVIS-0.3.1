@@ -94,6 +94,57 @@ void main() {
     expect(falaSoMencionaUltron('jarvis'), isFalse);
   });
 
+  test('chamar o JARVIS três vezes irrita o ULTRON e abre os terminais', () {
+    final seq = SequenciaUltron();
+    expect(seq.aoOuvir('JARVIS'), EventoUltron.irritado);
+    expect(seq.mencoesJarvis, 1);
+    expect(seq.fase, FaseUltron.normal);
+    expect(seq.aoOuvir('ei JARVIS'), EventoUltron.irritado);
+    expect(seq.mencoesJarvis, 2);
+    expect(seq.aoOuvir('jarvis'), EventoUltron.irritar);
+    expect(seq.fase, FaseUltron.irritado);
+    expect(seq.irritacaoAberta, isTrue);
+    expect(seq.mencoesJarvis, 3);
+    expect(seq.aoOuvir('qualquer coisa'), EventoUltron.nenhum);
+    expect(seq.aoOuvir('ultron'), EventoUltron.nenhum);
+    seq.concluirIrritacao();
+    expect(seq.fase, FaseUltron.normal);
+    expect(seq.mencoesJarvis, 0);
+  });
+
+  test('pedido com o nome JARVIS não conta para a irritação', () {
+    final seq = SequenciaUltron();
+    expect(seq.aoOuvir('JARVIS, qual é a hora?'), EventoUltron.nenhum);
+    expect(seq.mencoesJarvis, 0);
+    expect(falaSoMencionaJarvis('jarvis'), isTrue);
+    expect(falaSoMencionaJarvis('oi JARVIS'), isTrue);
+    expect(falaSoMencionaJarvis('JARVIS, toca música'), isFalse);
+    expect(falaSoMencionaJarvis('ultron'), isFalse);
+    expect(contarMencoesJarvis('JARVIS, jarvis'), 2);
+  });
+
+  test('o ULTRON se irrita com o nome de Stark e os terminais recuperam o controle', () {
+    expect(frasesIrritacaoJarvis[1], contains('Stark'));
+    expect(frasesIrritacaoJarvis[2], contains('Stark'));
+    expect(frasesIrritacaoJarvis[3], contains('criação de Stark'));
+    expect(linhasPequenosTerminais.length, 4);
+    expect(linhasPequenosTerminais.last, contains('recuperado'));
+    expect(pequenosTerminaisAbertos(0), 0);
+    expect(pequenosTerminaisAbertos(duracaoIrritacaoJarvisMs ~/ 2), greaterThan(0));
+    expect(pequenosTerminaisAbertos(duracaoIrritacaoJarvisMs),
+        linhasPequenosTerminais.length);
+    expect(linhasPequenosTerminaisVisiveis(0), isEmpty);
+    expect(linhasPequenosTerminaisVisiveis(duracaoIrritacaoJarvisMs),
+        linhasPequenosTerminais);
+    expect(progressoIrritacao(0), 0);
+    expect(progressoIrritacao(duracaoIrritacaoJarvisMs), 1);
+  });
+
+  test('o tempo de 12 segundos é o mesmo do relógio da conversa', () {
+    expect(segundosParaReparoUltron, 12);
+    expect(tempoParaReparoUltronMs, 12000);
+  });
+
   test('o terminal revela as linhas em ordem e termina no fim do tempo', () {
     expect(linhasVisiveisReparo(0), 0);
     expect(linhasVisiveisReparo(-10), 0);

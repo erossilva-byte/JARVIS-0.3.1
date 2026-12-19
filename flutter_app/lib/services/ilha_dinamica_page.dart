@@ -185,14 +185,15 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
             children: [
               const Eyebrow('ILHA DINÂMICA'),
               const SizedBox(height: 8),
-              const Text('A pílula do topo, com o jeito do JARVIS',
+              const Text('A pílula do JARVIS, onde você quiser',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300)),
               const SizedBox(height: 7),
               Text(
-                'Bordas azuis, relógio, música com controles e a última '
-                'notificação, por cima dos outros apps. Toque para abrir, '
-                'deslize para trocar de página e toque nos controles para '
-                'pausar ou pular a música.',
+                'Bordas azuis, relógio, música com controles, a última '
+                'notificação e ações rápidas (lanterna, Spotify e abrir o '
+                'JARVIS), por cima dos outros apps. Fique no topo, na base ou '
+                'nas laterais. Toque para abrir, deslize para trocar de página '
+                'e arraste a ilha recolhida se ela estiver móvel.',
                 style: TextStyle(color: muted, height: 1.5, fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -255,6 +256,15 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
                           style: const TextStyle(fontSize: 11)),
                     ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              _interruptor(
+                chave: 'ilha-movel',
+                titulo: 'Ilha móvel',
+                subtitulo: 'Arraste a ilha recolhida para qualquer lugar da '
+                    'tela. Desligado, ela fica presa na posição escolhida.',
+                valor: config.movel,
+                aoMudar: (v) => config.copyWith(movel: v),
               ),
               const SizedBox(height: 8),
               const Eyebrow('TAMANHO E BORDA'),
@@ -368,6 +378,37 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
                 subtitulo: 'Ondas quando o JARVIS está ouvindo, pensando ou falando.',
                 valor: config.mostrarVoz,
                 aoMudar: (v) => config.copyWith(mostrarVoz: v),
+              ),
+              const SizedBox(height: 4),
+              const Eyebrow('AÇÕES RÁPIDAS'),
+              _interruptor(
+                chave: 'ilha-acoes',
+                titulo: 'Mostrar ações rápidas',
+                subtitulo: 'Página com botões para ligar a lanterna, abrir o '
+                    'Spotify tocando e abrir o JARVIS.',
+                valor: config.mostrarAcoes,
+                aoMudar: (v) => config.copyWith(mostrarAcoes: v),
+              ),
+              _interruptor(
+                chave: 'ilha-acao-lanterna',
+                titulo: 'Lanterna',
+                subtitulo: 'Liga e desliga a lanterna do aparelho.',
+                valor: config.acaoLanterna,
+                aoMudar: (v) => config.copyWith(acaoLanterna: v),
+              ),
+              _interruptor(
+                chave: 'ilha-acao-musica',
+                titulo: 'Música (Spotify)',
+                subtitulo: 'Abre o Spotify e manda tocar a música.',
+                valor: config.acaoMusica,
+                aoMudar: (v) => config.copyWith(acaoMusica: v),
+              ),
+              _interruptor(
+                chave: 'ilha-acao-jarvis',
+                titulo: 'Abrir JARVIS',
+                subtitulo: 'Abre o app do JARVIS.',
+                valor: config.acaoJarvis,
+                aoMudar: (v) => config.copyWith(acaoJarvis: v),
               ),
               const SizedBox(height: 4),
               const Eyebrow('MOVIMENTO E COR'),

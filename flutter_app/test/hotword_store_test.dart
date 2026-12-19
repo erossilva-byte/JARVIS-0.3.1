@@ -14,18 +14,20 @@ void main() {
     expect(await store.carregar(), HotwordPortugues.idsPadrao);
   });
 
-  test('grava a escolha e as linhas tokenizadas para o serviço Android',
-      () async {
-    final store = HotwordStore();
-    final escolhidas = await store.gravar({'jarvis', 'ei-jarvis'});
-    expect(escolhidas, {'jarvis', 'ei-jarvis'});
-    expect(await store.carregar(), {'jarvis', 'ei-jarvis'});
+  test(
+    'grava a escolha e as linhas tokenizadas para o serviço Android',
+    () async {
+      final store = HotwordStore();
+      final escolhidas = await store.gravar({'jarvis', 'ei-jarvis'});
+      expect(escolhidas, {'jarvis', 'ei-jarvis'});
+      expect(await store.carregar(), {'jarvis', 'ei-jarvis'});
 
-    final prefs = await SharedPreferences.getInstance();
-    final linhas = prefs.getString(chaveHotwordLinhas);
-    expect(linhas, '▁JA R VI S\n▁E I ▁JA R VI S');
-    expect(prefs.getStringList(chaveHotwordAtivos), ['ei-jarvis', 'jarvis']);
-  });
+      final prefs = await SharedPreferences.getInstance();
+      final linhas = prefs.getString(chaveHotwordLinhas);
+      expect(linhas, '▁JA R VI S\n▁E I ▁JA R VI S');
+      expect(prefs.getStringList(chaveHotwordAtivos), ['ei-jarvis', 'jarvis']);
+    },
+  );
 
   test('identificador desconhecido nunca chega ao detector', () async {
     final store = HotwordStore();
@@ -47,16 +49,47 @@ void main() {
     expect(await store.carregar(), HotwordPortugues.idsPadrao);
   });
 
-  test('garantirGravado cria as linhas do ULTRON sem sobrescrever escolha',
-      () async {
-    final store = HotwordStoreUltron();
-    expect(await store.garantirGravado(), HotwordUltron.idsPadrao);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(chaveHotwordLinhasUltron), contains('▁ UL T R O N'));
+  test(
+    'garantirGravado cria as linhas do ULTRON sem sobrescrever escolha',
+    () async {
+      final store = HotwordStoreUltron();
+      expect(await store.garantirGravado(), HotwordUltron.idsPadrao);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(chaveHotwordLinhasUltron),
+        contains('▁ UL T R O N'),
+      );
 
-    await store.gravar({'ultron', 'ola-ultron'});
-    expect(await store.garantirGravado(), {'ultron', 'ola-ultron'});
-    expect(prefs.getString(chaveHotwordLinhasUltron),
-        '▁ UL T R O N\n▁O LA ▁ UL T R O N');
+      await store.gravar({'ultron', 'ola-ultron'});
+      expect(await store.garantirGravado(), {'ultron', 'ola-ultron'});
+      expect(
+        prefs.getString(chaveHotwordLinhasUltron),
+        '▁ UL T R O N\n▁O LA ▁ UL T R O N',
+      );
+    },
+  );
+
+  test('lista antiga do ULTRON recebe as pronúncias novas sem o L', () async {
+    const antigos = <String>[
+      'ultron',
+      'aultron',
+      'oultron',
+      'ei-aultron',
+      'ei-ultron',
+      'oi-ultron',
+      'alo-ultron',
+      'ola-ultron',
+    ];
+    SharedPreferences.setMockInitialValues({
+      chaveHotwordAtivosUltron: antigos,
+      chaveHotwordLinhasUltron: '▁ UL T R O N',
+    });
+    final store = HotwordStoreUltron();
+    final ids = await store.garantirGravado();
+    expect(ids, containsAll(novosPadraoUltronVersao2));
+    expect(ids, containsAll({'ultron', 'ola-ultron'}));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(chaveHotwordLinhasUltron), contains('▁A U T R O N'));
+    expect(prefs.getString(chaveHotwordVersaoUltron), versaoHotwordUltron);
   });
 }

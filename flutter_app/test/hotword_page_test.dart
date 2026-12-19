@@ -87,13 +87,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = KwsController(gateway: gateway);
     await controller.refresh();
-    await tester.pumpWidget(MaterialApp(
-        home: KwsSettingsPage(controller: controller, hotwordStore: store)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KwsSettingsPage(controller: controller, hotwordStore: store),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a tela mostra as frases em português e o padrão ligado',
-      (tester) async {
+  testWidgets('a tela mostra as frases em português e o padrão ligado', (
+    tester,
+  ) async {
     final gateway = FakeGateway();
     final store = FakeStore(HotwordPortugues.idsPadrao);
     await montar(tester, gateway, store);
@@ -102,19 +106,22 @@ void main() {
     expect(find.text('Ei Jarvis'), findsOneWidget);
     expect(find.text('Olá Jarvis'), findsOneWidget);
     expect(
-        tester
-            .widget<Checkbox>(find.byKey(const ValueKey('hotword-jarvis')))
-            .value,
-        isTrue);
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('hotword-jarvis')))
+          .value,
+      isTrue,
+    );
     expect(
-        tester
-            .widget<Checkbox>(find.byKey(const ValueKey('hotword-ei-jarvis')))
-            .value,
-        isFalse);
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('hotword-ei-jarvis')))
+          .value,
+      isFalse,
+    );
   });
 
-  testWidgets('ligar uma frase grava a escolha e religa o detector',
-      (tester) async {
+  testWidgets('ligar uma frase grava a escolha e religa o detector', (
+    tester,
+  ) async {
     final gateway = FakeGateway();
     final store = FakeStore(HotwordPortugues.idsPadrao);
     await montar(tester, gateway, store);
@@ -126,10 +133,11 @@ void main() {
     expect(store.ids, containsAll(['jarvis', 'ei-jarvis']));
     expect(gateway.aplicadas, 1);
     expect(
-        tester
-            .widget<Checkbox>(find.byKey(const ValueKey('hotword-ei-jarvis')))
-            .value,
-        isTrue);
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('hotword-ei-jarvis')))
+          .value,
+      isTrue,
+    );
   });
 
   testWidgets('não deixa a escuta sem nenhuma frase', (tester) async {
@@ -144,10 +152,11 @@ void main() {
     expect(gateway.aplicadas, 0);
     expect(find.textContaining('pelo menos uma frase'), findsOneWidget);
     expect(
-        tester
-            .widget<Checkbox>(find.byKey(const ValueKey('hotword-jarvis')))
-            .value,
-        isTrue);
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('hotword-jarvis')))
+          .value,
+      isTrue,
+    );
   });
 
   testWidgets('no modo ULTRON mostra as frases do ULTRON', (tester) async {
@@ -158,20 +167,26 @@ void main() {
     final gateway = FakeGateway();
     final controller = KwsController(gateway: gateway);
     await controller.refresh();
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: KwsSettingsPage(
-            controller: controller,
-            persona: Persona.ultron,
-            hotwordStore: FakeStore(HotwordUltron.idsPadrao))));
+          controller: controller,
+          persona: Persona.ultron,
+          hotwordStore: FakeStore(HotwordUltron.idsPadrao),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Palavras que acordam o ULTRON'), findsOneWidget);
     expect(find.text('Ultron'), findsOneWidget);
     expect(find.text('Ei Ultron'), findsOneWidget);
+    expect(find.text('Autron'), findsOneWidget);
     expect(
-        tester
-            .widget<Checkbox>(find.byKey(const ValueKey('hotword-ultron')))
-            .value,
-        isTrue);
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('hotword-ultron')))
+          .value,
+      isTrue,
+    );
   });
 }

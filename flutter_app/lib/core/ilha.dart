@@ -7,15 +7,49 @@
 /// com ela é `services/ilha_service.dart`.
 library;
 
-/// Onde a ilha fica na faixa de cima da tela.
-enum PosicaoIlha { topoCentro, topoEsquerda, topoDireita }
+/// Onde a ilha fica na tela: topo, base ou laterais.
+enum PosicaoIlha {
+  topoCentro,
+  topoEsquerda,
+  topoDireita,
+  baseCentro,
+  baseEsquerda,
+  baseDireita,
+  lateralEsquerda,
+  lateralDireita,
+}
 
 extension PosicaoIlhaDados on PosicaoIlha {
   String get rotulo => switch (this) {
         PosicaoIlha.topoCentro => 'Topo centro',
         PosicaoIlha.topoEsquerda => 'Topo esquerda',
         PosicaoIlha.topoDireita => 'Topo direita',
+        PosicaoIlha.baseCentro => 'Base centro',
+        PosicaoIlha.baseEsquerda => 'Base esquerda',
+        PosicaoIlha.baseDireita => 'Base direita',
+        PosicaoIlha.lateralEsquerda => 'Lateral esquerda',
+        PosicaoIlha.lateralDireita => 'Lateral direita',
       };
+}
+
+/// Ações rápidas padrão da ilha, na ordem em que aparecem.
+const acoesPadraoIlha = <String>['lanterna', 'musica', 'jarvis'];
+
+String rotuloAcaoIlha(String acao) => switch (acao) {
+      'lanterna' => 'Lanterna',
+      'musica' => 'Música (Spotify)',
+      'jarvis' => 'Abrir JARVIS',
+      _ => acao,
+    };
+
+/// Quais ações rápidas aparecem na página de ações da ilha.
+List<String> acoesDaIlha(ConfigIlha config) {
+  if (!config.mostrarAcoes) return const <String>[];
+  return [
+    if (config.acaoLanterna) 'lanterna',
+    if (config.acaoMusica) 'musica',
+    if (config.acaoJarvis) 'jarvis',
+  ];
 }
 
 PosicaoIlha posicaoIlhaDe(String? nome) {
@@ -45,6 +79,11 @@ class ConfigIlha {
     this.expandirAoTocar = true,
     this.autoRecolher = autoRecolherPadrao,
     this.seguirPersona = true,
+    this.movel = true,
+    this.mostrarAcoes = true,
+    this.acaoLanterna = true,
+    this.acaoMusica = true,
+    this.acaoJarvis = true,
   });
 
   static const double larguraPadrao = 220;
@@ -123,6 +162,22 @@ class ConfigIlha {
   /// `false`: azul fixo, mesmo com o ULTRON ativo.
   final bool seguirPersona;
 
+  /// `true`: dá para arrastar a ilha para qualquer lugar da tela.
+  /// `false`: ela fica presa na posição escolhida.
+  final bool movel;
+
+  /// Mostra a página de ações rápidas (lanterna, música e JARVIS).
+  final bool mostrarAcoes;
+
+  /// Ação rápida: liga e desliga a lanterna.
+  final bool acaoLanterna;
+
+  /// Ação rápida: abre o Spotify e manda tocar a música.
+  final bool acaoMusica;
+
+  /// Ação rápida: abre o app do JARVIS.
+  final bool acaoJarvis;
+
   ConfigIlha copyWith({
     PosicaoIlha? posicao,
     double? largura,
@@ -141,6 +196,11 @@ class ConfigIlha {
     bool? expandirAoTocar,
     double? autoRecolher,
     bool? seguirPersona,
+    bool? movel,
+    bool? mostrarAcoes,
+    bool? acaoLanterna,
+    bool? acaoMusica,
+    bool? acaoJarvis,
   }) =>
       ConfigIlha(
         posicao: posicao ?? this.posicao,
@@ -160,6 +220,11 @@ class ConfigIlha {
         expandirAoTocar: expandirAoTocar ?? this.expandirAoTocar,
         autoRecolher: autoRecolher ?? this.autoRecolher,
         seguirPersona: seguirPersona ?? this.seguirPersona,
+        movel: movel ?? this.movel,
+        mostrarAcoes: mostrarAcoes ?? this.mostrarAcoes,
+        acaoLanterna: acaoLanterna ?? this.acaoLanterna,
+        acaoMusica: acaoMusica ?? this.acaoMusica,
+        acaoJarvis: acaoJarvis ?? this.acaoJarvis,
       );
 
   /// Corta valores fora da faixa e mantém a altura aberta maior que a recolhida.
@@ -196,6 +261,11 @@ class ConfigIlha {
       expandirAoTocar: expandirAoTocar,
       autoRecolher: limitar(autoRecolher, autoRecolherMin, autoRecolherMax),
       seguirPersona: seguirPersona,
+      movel: movel,
+      mostrarAcoes: mostrarAcoes,
+      acaoLanterna: acaoLanterna,
+      acaoMusica: acaoMusica,
+      acaoJarvis: acaoJarvis,
     );
   }
 
@@ -219,6 +289,11 @@ class ConfigIlha {
       'expandirAoTocar': limpa.expandirAoTocar,
       'autoRecolher': limpa.autoRecolher,
       'seguirPersona': limpa.seguirPersona,
+      'movel': limpa.movel,
+      'mostrarAcoes': limpa.mostrarAcoes,
+      'acaoLanterna': limpa.acaoLanterna,
+      'acaoMusica': limpa.acaoMusica,
+      'acaoJarvis': limpa.acaoJarvis,
     };
   }
 
@@ -252,6 +327,11 @@ class ConfigIlha {
       expandirAoTocar: ligado('expandirAoTocar', true),
       autoRecolher: numero('autoRecolher', autoRecolherPadrao),
       seguirPersona: ligado('seguirPersona', true),
+      movel: ligado('movel', true),
+      mostrarAcoes: ligado('mostrarAcoes', true),
+      acaoLanterna: ligado('acaoLanterna', true),
+      acaoMusica: ligado('acaoMusica', true),
+      acaoJarvis: ligado('acaoJarvis', true),
     ).normalizada();
   }
 }
@@ -259,6 +339,7 @@ class ConfigIlha {
 /// Páginas que a ilha aberta pode mostrar, na ordem do gesto de deslizar.
 List<String> paginasDaIlha(ConfigIlha config) {
   final paginas = <String>[];
+  if (acoesDaIlha(config).isNotEmpty) paginas.add('acoes');
   if (config.mostrarMidia) paginas.add('midia');
   if (config.mostrarNotificacoes) paginas.add('notificacao');
   if (config.mostrarHora) paginas.add('relogio');
@@ -282,6 +363,7 @@ class EstadoDaIlha {
     this.notificacaoTexto = '',
     this.glitch = 0,
     this.reparando = false,
+    this.lanterna = false,
     this.motivo = '',
   });
 
@@ -312,6 +394,9 @@ class EstadoDaIlha {
   /// Terminal de reparo aberto na ilha.
   final bool reparando;
 
+  /// A lanterna está acesa pela ação rápida da ilha.
+  final bool lanterna;
+
   /// `sem_permissao`, `falhou`, `sem_contexto` ou vazio.
   final String motivo;
 
@@ -335,6 +420,7 @@ class EstadoDaIlha {
       notificacaoTexto: (dados['notificacaoTexto'] ?? '').toString(),
       glitch: inteiro('glitch').clamp(0, 3).toInt(),
       reparando: dados['reparando'] == true,
+      lanterna: dados['lanterna'] == true,
       motivo: (dados['motivo'] ?? '').toString(),
     );
   }
@@ -353,9 +439,36 @@ List<String> problemasDaIlha() {
     mostrarHora: false,
     mostrarMidia: false,
     mostrarNotificacoes: false,
+    mostrarAcoes: false,
   );
   if (paginasDaIlha(semConteudo).join(',') != 'relogio') {
     problemas.add('a ilha sem conteúdo precisa cair no relógio');
+  }
+  if (paginasDaIlha(padrao).first != 'acoes') {
+    problemas.add('a ilha padrão precisa abrir nas ações rápidas');
+  }
+  if (acoesDaIlha(padrao).join(',') != 'lanterna,musica,jarvis') {
+    problemas.add('as ações rápidas padrão mudaram');
+  }
+  if (acoesDaIlha(const ConfigIlha(movel: false)).isEmpty) {
+    problemas.add('a opção de ilha fixa não pode apagar as ações');
+  }
+  if (acoesDaIlha(const ConfigIlha(mostrarAcoes: false)).isNotEmpty) {
+    problemas.add('desligar as ações precisa esconder a página');
+  }
+  for (final posicao in PosicaoIlha.values) {
+    final teste = ConfigIlha.deMapa(
+        const ConfigIlha(posicao: PosicaoIlha.lateralDireita).copyWith(
+      posicao: posicao,
+    ).paraMapa());
+    if (teste.posicao != posicao) {
+      problemas.add('a posição ${posicao.name} não sobrevive à ida e volta');
+    }
+  }
+  for (final posicao in ['baseCentro', 'baseDireita', 'lateralEsquerda']) {
+    if (posicaoIlhaDe(posicao).name != posicao) {
+      problemas.add('a posição $posicao não é reconhecida');
+    }
   }
   final fora = const ConfigIlha(
     largura: 9999,
@@ -396,6 +509,11 @@ List<String> problemasDaIlha() {
     expandirAoTocar: false,
     autoRecolher: 9,
     seguirPersona: false,
+    movel: false,
+    mostrarAcoes: false,
+    acaoLanterna: false,
+    acaoMusica: false,
+    acaoJarvis: false,
   ).paraMapa());
   if (redonda.posicao != PosicaoIlha.topoDireita ||
       redonda.largura != 300 ||
@@ -411,7 +529,12 @@ List<String> problemasDaIlha() {
       redonda.pulsarComMusica ||
       redonda.expandirAoTocar ||
       redonda.autoRecolher != 9 ||
-      redonda.seguirPersona) {
+      redonda.seguirPersona ||
+      redonda.movel ||
+      redonda.mostrarAcoes ||
+      redonda.acaoLanterna ||
+      redonda.acaoMusica ||
+      redonda.acaoJarvis) {
     problemas.add('a configuração da ilha não sobrevive à ida e volta');
   }
   final estado = EstadoDaIlha.deMapa({
@@ -427,11 +550,13 @@ List<String> problemasDaIlha() {
     'notificacaoTexto': 'Chego em 10 min',
     'glitch': 2,
     'reparando': true,
+    'lanterna': true,
   });
   if (!estado.ativo ||
       estado.faixa != 'Back in Black' ||
       estado.glitch != 2 ||
       !estado.reparando ||
+      !estado.lanterna ||
       estado.notificacaoTitulo != 'Ana') {
     problemas.add('o estado da ilha não sobrevive à ida e volta');
   }

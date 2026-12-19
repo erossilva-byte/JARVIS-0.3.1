@@ -47,7 +47,12 @@ void main() {
     expect(campos, contains('mostrarNotificacoes'));
     expect(campos, contains('autoRecolher'));
     expect(campos, contains('seguirPersona'));
-    expect(campos.length, 17);
+    expect(campos, contains('movel'));
+    expect(campos, contains('mostrarAcoes'));
+    expect(campos, contains('acaoLanterna'));
+    expect(campos, contains('acaoMusica'));
+    expect(campos, contains('acaoJarvis'));
+    expect(campos.length, 22);
     for (final campo in campos) {
       expect(ilha, contains('"$campo"'), reason: '$campo falta no Kotlin');
     }
@@ -68,6 +73,11 @@ void main() {
       'expandirAoTocar',
       'autoRecolher',
       'seguirPersona',
+      'movel',
+      'mostrarAcoes',
+      'acaoLanterna',
+      'acaoMusica',
+      'acaoJarvis',
     ];
     for (final campo in prefs) {
       expect(ilha, contains('"$campo"'), reason: '$campo falta na preferência');
@@ -118,6 +128,77 @@ void main() {
   test('a tela da ilha é alcançável pelo Núcleo flutuante', () {
     expect(nucleo, contains('IlhaDinamicaPage()'));
     expect(nucleo, contains('Personalizar a ilha dinâmica'));
+  });
+
+  test('a ilha fica no topo, na base e nas laterais', () {
+    for (final posicao in [
+      'topoCentro',
+      'topoEsquerda',
+      'topoDireita',
+      'baseCentro',
+      'baseEsquerda',
+      'baseDireita',
+      'lateralEsquerda',
+      'lateralDireita',
+    ]) {
+      expect(ilha, contains('"$posicao"'), reason: '$posicao falta no Kotlin');
+      expect(_ler('lib/core/ilha.dart'), contains(posicao));
+    }
+    expect(ilha, contains('navigation_bar_height'));
+    expect(ilha, contains('posicionar('));
+  });
+
+  test('a ilha é móvel e guarda onde ficou', () {
+    expect(ilha, contains('iniciarArrasto'));
+    expect(ilha, contains('moverArrasto'));
+    expect(ilha, contains('soltarArrasto'));
+    expect(ilha, contains('offsetX'));
+    expect(ilha, contains('config.movel'));
+    expect(_ler('lib/services/ilha_dinamica_page.dart'),
+        contains("'ilha-movel'"));
+  });
+
+  test('a ilha tem ações rápidas: lanterna, Spotify e abrir o JARVIS', () {
+    expect(ilha, contains('desenharPaginaAcoes'));
+    expect(ilha, contains('executarAcaoRapida'));
+    expect(ilha, contains('CameraManager'));
+    expect(ilha, contains('setTorchMode'));
+    expect(ilha, contains('com.spotify.music'));
+    expect(ilha, contains('KEYCODE_MEDIA_PLAY'));
+    expect(ilha, contains('getLaunchIntentForPackage(base.packageName)'));
+    expect(ilha, contains('"acoes"'));
+    expect(ilha, contains('"lanterna"'));
+    expect(ilha, contains('"musica"'));
+    expect(ilha, contains('"jarvis"'));
+    final tela = _ler('lib/services/ilha_dinamica_page.dart');
+    for (final chave in [
+      'ilha-acoes',
+      'ilha-acao-lanterna',
+      'ilha-acao-musica',
+      'ilha-acao-jarvis',
+    ]) {
+      expect(tela, contains(chave));
+    }
+  });
+
+  test('a irritação do ULTRON e os pequenos terminais estão ligados', () {
+    expect(conversa, contains('EventoUltron.irritado'));
+    expect(conversa, contains('EventoUltron.irritar'));
+    expect(conversa, contains('_iniciarIrritacaoUltron'));
+    expect(conversa, contains('_reiniciarTimerReparoUltron'));
+    expect(_ler('lib/services/ultron_cena.dart'),
+        contains('pequenos-terminais-ultron'));
+    expect(_ler('lib/services/ultron_cena.dart'), contains('iniciarIrritacao'));
+    final cena = _ler('lib/services/ultron_cena.dart');
+    expect(cena, contains('terminal-pequeno-'));
+    expect(_ler('lib/core/sequencia_ultron.dart'), contains('mencoesJarvis'));
+  });
+
+  test('a ativação mostra o núcleo do ULTRON atacando com raios', () {
+    final ativacao = _ler('lib/services/ativacao_ultron_page.dart');
+    expect(ativacao, contains('_desenharUltronERaios'));
+    expect(ativacao, contains('raiosUltronAtivos'));
+    expect(ativacao, contains('Ponta grudada no núcleo do JARVIS'));
   });
 
   test('a ilha não usa shell nem código arbitrário', () {

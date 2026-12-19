@@ -265,6 +265,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   int _nivelGlitch = 0;
   bool _reparoUltronAberto = false;
   int _msReparoUltron = 0;
+  bool _irritacaoAberta = false;
+  int _msIrritacao = 0;
+  Timer? _tiqueIrritacao;
 
   Future<void> _enviar({AiProvider? provedor}) async {
     final texto = composer.text.trim();
@@ -756,6 +759,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     required String mensagemRecebida,
     required String acao,
     bool registrarPedido = true,
+    Persona? persona,
   }) {
     unawaited(_fala.parar());
     if (registrarPedido) _registrarPedido(texto);
@@ -773,7 +777,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       aviso = null;
       parcial = '';
     });
-    unawaited(_falar(mensagem));
+    unawaited(_falar(mensagem, persona: persona));
     unawaited(_persistir());
     // Fica no aparelho para conferir depois: o que foi pedido, a ação e o resultado.
     unawaited(_historico.registrar(
@@ -952,11 +956,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     await _enviar();
   }
 
-  Future<void> _falar(String texto, {bool avisar = false}) async {
+  Future<void> _falar(String texto,
+      {bool avisar = false, Persona? persona}) async {
     if (!vozAtiva || !mounted) return;
     HumorNucleoControle.iniciarFala();
     try {
-      final falou = await _fala.falar(texto);
+      final falou = await _fala.falar(texto, persona: persona);
       if (!falou && avisar && mounted) {
         final motivo = _fala.ultimoErro;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1066,23 +1071,17 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   /// Só vale no modo JARVIS: no ULTRON ativo, o nome dele é conversa normal.
   Future<bool> _tratarFalaUltron(String texto) async {
     if (PersonaAtual.atual != Persona.jarvis) return false;
-    if (_reparoUltronAberto) return false;
+    if (_reparoUltronAberto || _irritacaoAberta) return false;
     final evento = _sequenciaUltron.aoOuvir(texto);
     if (evento != EventoUltron.nenhum) _sequenciaComandos = 0;
     switch (evento) {
       case EventoUltron.nenhum:
         return false;
       case EventoUltron.glitch:
-        _timerReparoUltron?.cancel();
         _nivelGlitch = _sequenciaUltron.nivelGlitch;
         if (mounted) setState(() {});
         unawaited(_avisarIlhaGlitch(_nivelGlitch));
-        _timerReparoUltron = Timer(
-            const Duration(seconds: segundosParaReparoUltron), () {
-          if (_sequenciaUltron.aoExpirar() == EventoUltron.reparar) {
-            unawaited(_iniciarReparoUltron());
-          }
-        });
+        _reiniciarTimerReparoUltron();
         if (falaSoMencionaUltron(texto)) {
           _concluirLocal(
             texto,
@@ -1108,7 +1107,40 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       case EventoUltron.reparar:
         unawaited(_iniciarReparoUltron());
         return true;
+            case EventoUltron.irritado:
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida:
+              frasesIrritacaoJarvis[_sequenciaUltron.mencoesJarvis] ??
+                  frasesIrritacaoJarvis[2]!,
+          acao: 'ULTRON se irritou com o nome JARVIS',
+          persona: Persona.ultron,
+        );
+        return true;
+      case EventoUltron.irritar:
+        unawaited(_iniciarIrritacaoUltron());
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: frasesIrritacaoJarvis[3]!,
+          acao: 'pequenos terminais do JARVIS contra a irritação do ULTRON',
+          persona: Persona.ultron,
+        );
+        return true;
     }
+  }
+
+  /// Cada menção nova ao ULTRON cancela a contagem anterior e recomeça os 12 s
+  /// até o reparo.
+  void _reiniciarTimerReparoUltron() {
+    _timerReparoUltron?.cancel();
+    _timerReparoUltron =
+        Timer(const Duration(seconds: segundosParaReparoUltron), () {
+      if (_sequenciaUltron.aoExpirar() == EventoUltron.reparar) {
+        unawaited(_iniciarReparoUltron());
+      }
+    });
   }
 
   /// Abre a cena de ativação do ULTRON (a mesma da gaveta) e, ao terminar,
@@ -1180,6 +1212,45 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     unawaited(_avisarIlhaGlitch(0));
   }
 
+  /// O JARVIS abre pequenos terminais na tela até recuperar o controle depois
+  /// de o ULTRON se irritar com a terceira chamada pelo nome JARVIS.
+  Future<void> _iniciarIrritacaoUltron() async {
+    if (_irritacaoAberta) return;
+    if (!mounted) {
+      ultronGlitch.iniciarIrritacao();
+      return;
+    }
+    setState(() {
+      _irritacaoAberta = true;
+      _msIrritacao = 0;
+    });
+    ultronGlitch.iniciarIrritacao();
+    _tiqueIrritacao?.cancel();
+    _tiqueIrritacao = Timer.periodic(const Duration(milliseconds: 80), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => _msIrritacao += 80);
+      if (_msIrritacao >= duracaoIrritacaoJarvisMs) {
+        t.cancel();
+        _concluirIrritacaoUltron();
+      }
+    });
+  }
+
+  void _concluirIrritacaoUltron() {
+    _tiqueIrritacao?.cancel();
+    _tiqueIrritacao = null;
+    _sequenciaUltron.concluirIrritacao();
+    if (!mounted) return;
+    setState(() {
+      _irritacaoAberta = false;
+      _msIrritacao = 0;
+    });
+    ultronGlitch.concluirIrritacao();
+  }
+
   Future<void> _avisarIlhaGlitch(int nivel) async {
     // O app inteiro (fora da conversa) também recebe o nível dos glitches.
     ultronGlitch.definirNivel(nivel);
@@ -1240,6 +1311,11 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
     _timerReparoUltron?.cancel();
     _tiqueReparoUltron?.cancel();
+    _tiqueIrritacao?.cancel();
+    if (_irritacaoAberta) {
+      _sequenciaUltron.concluirIrritacao();
+      ultronGlitch.iniciarIrritacao();
+    }
     HumorNucleoControle.esquecerConversa();
     unawaited(_calarSub?.cancel() ?? Future<void>.value());
     unawaited(_assinatura?.cancel() ?? Future<void>.value());
@@ -1488,12 +1564,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           ),
         ],
       ),
-          if (_nivelGlitch > 0 || _reparoUltronAberto)
+          if (_nivelGlitch > 0 || _reparoUltronAberto || _irritacaoAberta)
             Positioned.fill(
               child: CenaUltronOverlay(
                 nivel: _nivelGlitch > 0 ? _nivelGlitch : 2,
                 reparando: _reparoUltronAberto,
                 msReparo: _msReparoUltron,
+                irritando: _irritacaoAberta,
+                msIrritacao: _msIrritacao,
               ),
             ),
         ],

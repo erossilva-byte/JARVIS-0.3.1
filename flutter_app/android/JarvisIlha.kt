@@ -16,6 +16,9 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -29,6 +32,7 @@ import android.provider.Settings
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -96,9 +100,18 @@ object JarvisIlha {
         val expandirAoTocar: Boolean = true,
         val autoRecolher: Float = 6f,
         val seguirPersona: Boolean = true,
+        val movel: Boolean = true,
+        val mostrarAcoes: Boolean = true,
+        val acaoLanterna: Boolean = true,
+        val acaoMusica: Boolean = true,
+        val acaoJarvis: Boolean = true,
     )
 
-    private val POSICOES = setOf("topoCentro", "topoEsquerda", "topoDireita")
+    private val POSICOES = setOf(
+        "topoCentro", "topoEsquerda", "topoDireita",
+        "baseCentro", "baseEsquerda", "baseDireita",
+        "lateralEsquerda", "lateralDireita",
+    )
 
     private var app: Context? = null
     private var gerenciador: WindowManager? = null
@@ -128,6 +141,17 @@ object JarvisIlha {
     private var reparoInicio = 0L
     private var reparoNivel = 0
     private var ultron = false
+    private var lanternaAcesa = false
+    private var cameraGerenciador: CameraManager? = null
+    private var idLanterna: String? = null
+    private var movelX = Int.MIN_VALUE
+    private var movelY = Int.MIN_VALUE
+    private var arrastoInicioX = 0f
+    private var arrastoInicioY = 0f
+    private var arrastoBaseX = 0
+    private var arrastoBaseY = 0
+    private var arrastoMoveu = false
+    private var arrastandoJanela = false
 
     private val principal = Handler(Looper.getMainLooper())
 
@@ -181,8 +205,12 @@ object JarvisIlha {
                 "aplicarConfig" -> {
                     val mapa = chamada.argument<Map<*, *>>("config")
                     if (mapa != null) {
+                        val anterior = config
                         config = lerConfigDoMapa(mapa)
                         salvarConfig(base, config)
+                        if (!config.movel || config.posicao != anterior.posicao) {
+                            limparPosicaoMovel(base)
+                        }
                         if (ativo) {
                             removerJanela()
                             mostrarJanela(base)
@@ -228,6 +256,7 @@ object JarvisIlha {
         "notificacaoTexto" to notifTexto,
         "glitch" to glitch,
         "reparando" to reparando,
+        "lanterna" to lanternaAcesa,
         "motivo" to "",
     )
 
@@ -240,7 +269,56 @@ object JarvisIlha {
         }
         if (ativo) return estado()
         config = lerConfigSalva(base, config)
+        lerPosicaoMovel(base, config)
         return mostrarJanela(base)
+    }
+
+    /** Lê o deslocamento salvo quando a ilha é móvel. */
+    private fun lerPosicaoMovel(base: Context, cfg: ConfigIlha) {
+        if (!cfg.movel) {
+            movelX = Int.MIN_VALUE
+            movelY = Int.MIN_VALUE
+            return
+        }
+        try {
+            val prefs = base.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val x = prefs.getInt("offsetX", Int.MIN_VALUE)
+            val y = prefs.getInt("offsetY", Int.MIN_VALUE)
+            movelX = x
+            movelY = y
+        } catch (_: Exception) {
+            movelX = Int.MIN_VALUE
+            movelY = Int.MIN_VALUE
+        }
+    }
+
+    private fun limparPosicaoMovel(base: Context) {
+        movelX = Int.MIN_VALUE
+        movelY = Int.MIN_VALUE
+        try {
+            base.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove("offsetX")
+                .remove("offsetY")
+                .apply()
+        } catch (_: Exception) {
+            // Sem armazenamento vale o ponto de âncora.
+        }
+    }
+
+    /** Guarda onde a ilha ficou depois de arrastada. */
+    private fun salvarPosicaoMovel(base: Context) {
+        if (!config.movel) return
+        val l = layout ?: return
+        movelX = l.x
+        movelY = l.y
+        try {
+            base.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("offsetX", l.x)
+                .putInt("offsetY", l.y)
+                .apply()
+        } catch (_: Exception) {
+            // Sem armazenamento a ilha fica onde está nesta sessão.
+        }
     }
 
     private fun mostrarJanela(base: Context): Map<String, Any> {
@@ -259,15 +337,15 @@ object JarvisIlha {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = posicaoX(base, larguraPx)
-            y = topoDaTela(base) + dp(6f)
-        }
+        )
+        posicionar(parametros, base, larguraPx, alturaPx)
         val desenho = IlhaView(base).apply {
             aoTocar = { x, y -> tratarToque(x, y) }
             aoArrastarPagina = { direcao -> trocarPagina(direcao) }
-            aoTocarControle = { acao -> controleMidia(acao) }
+            aoTocarControle = { acao -> tratarControle(acao) }
+            aoIniciarArrasto = { x, y -> iniciarArrasto(x, y) }
+            aoMoverArrasto = { x, y -> moverArrasto(x, y) }
+            aoSoltarArrasto = { soltarArrasto() }
         }
         return try {
             gerenciadorJanelas.addView(desenho, parametros)
@@ -420,6 +498,8 @@ object JarvisIlha {
         alvo.notifApp = notifApp
         alvo.notifTitulo = notifTitulo
         alvo.notifTexto = notifTexto
+        alvo.acoes = acoesDe(config)
+        alvo.lanternaAcesa = lanternaAcesa
         alvo.glitch = glitch
         alvo.reparando = reparando
         alvo.reparoInicio = reparoInicio
@@ -466,6 +546,103 @@ object JarvisIlha {
         val controlador: MediaController?,
     )
 
+    /** Um botão da ilha: controle de música ou ação rápida, conforme a página. */
+    private fun tratarControle(acao: String) {
+        val desenho = vista ?: return
+        if (desenho.paginaAtual() == "acoes") {
+            executarAcaoRapida(acao)
+        } else {
+            controleMidia(acao)
+        }
+    }
+
+    /** Ações rápidas: lanterna, abrir o Spotify tocando e abrir o JARVIS. */
+    private fun executarAcaoRapida(acao: String) {
+        val base = app ?: return
+        when (acao) {
+            "lanterna" -> alternarLanterna(base)
+            "musica" -> tocarNoSpotify(base)
+            "jarvis" -> abrirJarvis(base)
+        }
+    }
+
+    /** Liga e desliga a lanterna pela câmera traseira, sem permissão de câmera. */
+    private fun alternarLanterna(base: Context) {
+        try {
+            val ger = cameraGerenciador
+                ?: (base.getSystemService(Context.CAMERA_SERVICE) as? CameraManager)?.also {
+                    cameraGerenciador = it
+                }
+            if (ger == null) {
+                aviso(base, "Lanterna indisponível neste aparelho.")
+                return
+            }
+            val id = idLanterna ?: ger.cameraIdList.firstOrNull { cameraId ->
+                try {
+                    ger.getCameraCharacteristics(cameraId)
+                        .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                } catch (_: Exception) {
+                    false
+                }
+            }?.also { idLanterna = it }
+            if (id == null) {
+                aviso(base, "Este aparelho não tem lanterna.")
+                return
+            }
+            val alvo = !lanternaAcesa
+            ger.setTorchMode(id, alvo)
+            lanternaAcesa = alvo
+            aviso(base, if (alvo) "Lanterna ligada." else "Lanterna desligada.")
+            sincronizarVista()
+        } catch (_: Exception) {
+            aviso(base, "Não foi possível mexer na lanterna agora.")
+        }
+    }
+
+    /** Abre o Spotify e manda tocar a música pela tecla de mídia. */
+    private fun tocarNoSpotify(base: Context) {
+        val intent = try {
+            base.packageManager.getLaunchIntentForPackage("com.spotify.music")
+        } catch (_: Exception) {
+            null
+        }
+        if (intent == null) {
+            aviso(base, "O Spotify não está instalado neste aparelho.")
+            return
+        }
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            base.startActivity(intent)
+            val audio = base.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            principal.postDelayed({
+                try {
+                    audio?.dispatchMediaKeyEvent(
+                        KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
+                    )
+                    audio?.dispatchMediaKeyEvent(
+                        KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)
+                    )
+                } catch (_: Exception) {
+                    // O Spotify abriu, mas não aceitou a tecla de tocar.
+                }
+            }, 1100L)
+        } catch (_: Exception) {
+            aviso(base, "Não foi possível abrir o Spotify.")
+        }
+    }
+
+    /** Abre o app do JARVIS. */
+    private fun abrirJarvis(base: Context) {
+        try {
+            val intent = base.packageManager.getLaunchIntentForPackage(base.packageName) ?: return
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            base.startActivity(intent)
+            recolher()
+        } catch (_: Exception) {
+            aviso(base, "Não foi possível abrir o JARVIS.")
+        }
+    }
+
     /** Tocar, pausar, próxima e anterior pela sessão de mídia ativa. */
     fun controleMidia(acao: String) {
         val base = app ?: return
@@ -508,7 +685,7 @@ object JarvisIlha {
         if (expandida) {
             val acao = desenho.acaoDoControle(x, y)
             if (acao.isNotEmpty()) {
-                controleMidia(acao)
+                tratarControle(acao)
                 agendarRecolhimento()
                 return
             }
@@ -522,8 +699,47 @@ object JarvisIlha {
         if (config.expandirAoTocar) expandir(false)
     }
 
+    /** Arrasto da janela inteira quando a ilha é móvel e está recolhida. */
+    private fun iniciarArrasto(x: Float, y: Float) {
+        val l = layout ?: return
+        arrastoInicioX = x
+        arrastoInicioY = y
+        arrastoBaseX = l.x
+        arrastoBaseY = l.y
+        arrastoMoveu = false
+        arrastandoJanela = true
+    }
+
+    private fun moverArrasto(x: Float, y: Float) {
+        val l = layout ?: return
+        val base = app ?: return
+        val g = gerenciador ?: return
+        val desenho = vista ?: return
+        val metricas = base.resources.displayMetrics
+        val nx = (arrastoBaseX + (x - arrastoInicioX).toInt())
+            .coerceIn(0, max(0, metricas.widthPixels - l.width))
+        val ny = (arrastoBaseY + (y - arrastoInicioY).toInt())
+            .coerceIn(0, max(0, metricas.heightPixels - l.height))
+        l.gravity = Gravity.TOP or Gravity.START
+        l.x = nx
+        l.y = ny
+        movelX = nx
+        movelY = ny
+        arrastoMoveu = true
+        aplicarLayout(g, desenho, l)
+    }
+
+    private fun soltarArrasto() {
+        if (!arrastandoJanela) return
+        arrastandoJanela = false
+        if (!arrastoMoveu) return
+        app?.let { salvarPosicaoMovel(it) }
+    }
+
     private fun paginaInicial(): Int {
         val paginas = paginasDe(config)
+        val acoes = paginas.indexOf("acoes")
+        if (acoes >= 0) return acoes
         val midia = paginas.indexOf("midia")
         return if (midia >= 0) midia else 0
     }
@@ -569,6 +785,7 @@ object JarvisIlha {
         if (!config.animacoes) {
             parametros.width = alvoLargura
             parametros.height = alvoAltura
+            app?.let { posicionar(parametros, it, alvoLargura, alvoAltura) }
             aplicarLayout(gerenciadorJanelas, desenho, parametros)
             return
         }
@@ -582,6 +799,9 @@ object JarvisIlha {
                     (larguraInicial + (alvoLargura - larguraInicial) * fator).toInt()
                 parametros.height =
                     (alturaInicial + (alvoAltura - alturaInicial) * fator).toInt()
+                app?.let {
+                    posicionar(parametros, it, parametros.width, parametros.height)
+                }
                 aplicarLayout(gerenciadorJanelas, desenho, parametros)
             }
             start()
@@ -600,9 +820,20 @@ object JarvisIlha {
         }
     }
 
+    /** As ações rápidas ligadas na personalização. */
+    fun acoesDe(cfg: ConfigIlha): List<String> {
+        val lista = mutableListOf<String>()
+        if (!cfg.mostrarAcoes) return lista
+        if (cfg.acaoLanterna) lista.add("lanterna")
+        if (cfg.acaoMusica) lista.add("musica")
+        if (cfg.acaoJarvis) lista.add("jarvis")
+        return lista
+    }
+
     /** As páginas abertas, na ordem do gesto; sem conteúdo vira só o relógio. */
     fun paginasDe(cfg: ConfigIlha): List<String> {
         val lista = mutableListOf<String>()
+        if (acoesDe(cfg).isNotEmpty()) lista.add("acoes")
         if (cfg.mostrarMidia) lista.add("midia")
         if (cfg.mostrarNotificacoes) lista.add("notificacao")
         if (cfg.mostrarHora) lista.add("relogio")
@@ -643,6 +874,11 @@ object JarvisIlha {
             expandirAoTocar = ligado("expandirAoTocar", true),
             autoRecolher = numero("autoRecolher", 6f).coerceIn(2f, 20f),
             seguirPersona = ligado("seguirPersona", true),
+            movel = ligado("movel", true),
+            mostrarAcoes = ligado("mostrarAcoes", true),
+            acaoLanterna = ligado("acaoLanterna", true),
+            acaoMusica = ligado("acaoMusica", true),
+            acaoJarvis = ligado("acaoJarvis", true),
         )
     }
 
@@ -666,6 +902,11 @@ object JarvisIlha {
                 .putBoolean("expandirAoTocar", cfg.expandirAoTocar)
                 .putFloat("autoRecolher", cfg.autoRecolher)
                 .putBoolean("seguirPersona", cfg.seguirPersona)
+                .putBoolean("movel", cfg.movel)
+                .putBoolean("mostrarAcoes", cfg.mostrarAcoes)
+                .putBoolean("acaoLanterna", cfg.acaoLanterna)
+                .putBoolean("acaoMusica", cfg.acaoMusica)
+                .putBoolean("acaoJarvis", cfg.acaoJarvis)
                 .apply()
         } catch (_: Exception) {
             // Sem armazenamento a escolha vale só nesta abertura.
@@ -712,6 +953,11 @@ object JarvisIlha {
                 seguirPersona = prefs.getBoolean(
                     "seguirPersona", atual.seguirPersona
                 ),
+                movel = prefs.getBoolean("movel", atual.movel),
+                mostrarAcoes = prefs.getBoolean("mostrarAcoes", atual.mostrarAcoes),
+                acaoLanterna = prefs.getBoolean("acaoLanterna", atual.acaoLanterna),
+                acaoMusica = prefs.getBoolean("acaoMusica", atual.acaoMusica),
+                acaoJarvis = prefs.getBoolean("acaoJarvis", atual.acaoJarvis),
             )
         } catch (_: Exception) {
             atual
@@ -762,13 +1008,49 @@ object JarvisIlha {
         return if (altura > 0) altura else dp(26f)
     }
 
-    private fun posicaoX(base: Context, larguraPx: Int): Int {
+    private fun alturaDaBarraNavegacao(base: Context): Int = try {
+        val id = base.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        val altura = if (id > 0) base.resources.getDimensionPixelSize(id) else 0
+        if (altura > 0) altura else dp(12f)
+    } catch (_: Exception) {
+        dp(12f)
+    }
+
+    /** Põe a janela na âncora escolhida (topo, base ou lateral) ou onde foi arrastada. */
+    private fun posicionar(
+        parametros: WindowManager.LayoutParams,
+        base: Context,
+        larguraPx: Int,
+        alturaPx: Int,
+    ) {
         val metricas = base.resources.displayMetrics
+        parametros.gravity = Gravity.TOP or Gravity.START
+        if (config.movel && movelX != Int.MIN_VALUE && movelY != Int.MIN_VALUE) {
+            parametros.x = movelX.coerceIn(0, max(0, metricas.widthPixels - larguraPx))
+            parametros.y = movelY.coerceIn(0, max(0, metricas.heightPixels - alturaPx))
+            return
+        }
         val folga = dp(8f)
-        return when (config.posicao) {
-            "topoEsquerda" -> folga
-            "topoDireita" -> max(folga, metricas.widthPixels - larguraPx - folga)
+        val folgaLateral = dp(2f)
+        parametros.x = when (config.posicao) {
+            "topoEsquerda", "baseEsquerda" -> folga
+            "lateralEsquerda" -> folgaLateral
+            "topoDireita", "baseDireita" ->
+                max(folga, metricas.widthPixels - larguraPx - folga)
+            "lateralDireita" ->
+                max(folgaLateral, metricas.widthPixels - larguraPx - folgaLateral)
             else -> max(folga, (metricas.widthPixels - larguraPx) / 2)
+        }
+        parametros.y = when (config.posicao) {
+            "baseCentro", "baseEsquerda", "baseDireita" -> max(
+                topoDaTela(base) + folga,
+                metricas.heightPixels - alturaPx - alturaDaBarraNavegacao(base) - folga,
+            )
+            "lateralEsquerda", "lateralDireita" -> max(
+                topoDaTela(base) + folga,
+                (metricas.heightPixels - alturaPx) / 2,
+            )
+            else -> topoDaTela(base) + dp(6f)
         }
     }
 }
@@ -784,6 +1066,9 @@ private class IlhaView(contexto: Context) : View(contexto) {
     var aoTocar: ((Float, Float) -> Unit)? = null
     var aoArrastarPagina: ((Int) -> Unit)? = null
     var aoTocarControle: ((String) -> Unit)? = null
+    var aoIniciarArrasto: ((Float, Float) -> Unit)? = null
+    var aoMoverArrasto: ((Float, Float) -> Unit)? = null
+    var aoSoltarArrasto: (() -> Unit)? = null
 
     var config = JarvisIlha.ConfigIlha()
     var expandida = false
@@ -799,6 +1084,8 @@ private class IlhaView(contexto: Context) : View(contexto) {
     var notifApp = ""
     var notifTitulo = ""
     var notifTexto = ""
+    var acoes: List<String> = listOf("lanterna", "musica", "jarvis")
+    var lanternaAcesa = false
     var glitch = 0
     var reparando = false
     var reparoInicio = 0L
@@ -838,6 +1125,10 @@ private class IlhaView(contexto: Context) : View(contexto) {
     private var inicioY = 0f
     private var mexeuX = 0f
     private var mexeuY = 0f
+    private var toqueRawX = 0f
+    private var toqueRawY = 0f
+    private var podeArrastarJanela = false
+    private var arrastandoJanela = false
 
     private fun dp(valor: Float): Float = valor * densidade
 
@@ -899,21 +1190,36 @@ private class IlhaView(contexto: Context) : View(contexto) {
     private fun paginasAtivas(): List<String> =
         if (paginas.isEmpty()) listOf("relogio") else paginas
 
-    /** Qual controle de música está sob o dedo, se houver. */
+    /** Qual controle está sob o dedo: música na página de mídia ou ação rápida. */
     fun acaoDoControle(x: Float, y: Float): String {
-        if (!expandida || paginaAtual() != "midia" || !config.mostrarMidia) return ""
-        val cx = width / 2f
-        val cy = height - dp(26f)
-        val raio = dp(22f)
-        val posicoes = listOf(
-            "anterior" to (cx - dp(62f)),
-            "alternar" to cx,
-            "proxima" to (cx + dp(62f)),
-        )
-        for ((acao, centroX) in posicoes) {
-            val dx = x - centroX
-            val dy = y - cy
-            if (dx * dx + dy * dy <= raio * raio) return acao
+        if (!expandida) return ""
+        val pagina = paginaAtual()
+        if (pagina == "midia" && config.mostrarMidia) {
+            val cx = width / 2f
+            val cy = height - dp(26f)
+            val raio = dp(22f)
+            val posicoes = listOf(
+                "anterior" to (cx - dp(62f)),
+                "alternar" to cx,
+                "proxima" to (cx + dp(62f)),
+            )
+            for ((acao, centroX) in posicoes) {
+                val dx = x - centroX
+                val dy = y - cy
+                if (dx * dx + dy * dy <= raio * raio) return acao
+            }
+            return ""
+        }
+        if (pagina == "acoes" && acoes.isNotEmpty()) {
+            val total = acoes.size
+            val cy = height - dp(58f)
+            val raio = dp(26f)
+            for (i in acoes.indices) {
+                val centroX = width * (i + 1) / (total + 1).toFloat()
+                val dx = x - centroX
+                val dy = y - cy
+                if (dx * dx + dy * dy <= raio * raio) return acoes[i]
+            }
         }
         return ""
     }
@@ -1265,6 +1571,7 @@ private class IlhaView(contexto: Context) : View(contexto) {
             }
         }
         val rotulo = when (paginaAtual()) {
+            "acoes" -> "AÇÕES"
             "midia" -> "MÚSICA"
             "notificacao" -> "NOTIFICAÇÃO"
             else -> "RELÓGIO"
@@ -1310,9 +1617,78 @@ private class IlhaView(contexto: Context) : View(contexto) {
     ) {
         desenharCabecalho(canvas, w, tempo, destaque)
         when (paginaAtual()) {
+            "acoes" -> desenharPaginaAcoes(canvas, w, h, tempo, destaque)
             "midia" -> desenharPaginaMidia(canvas, w, h, tempo, destaque)
             "notificacao" -> desenharPaginaNotificacao(canvas, w, h, destaque)
             else -> desenharPaginaRelogio(canvas, w, h, destaque)
+        }
+    }
+
+    /** Página de ações rápidas: lanterna, Spotify e abrir o JARVIS. */
+    private fun desenharPaginaAcoes(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        tempo: Float,
+        destaque: Int,
+    ) {
+        if (acoes.isEmpty()) return
+        val cy = h - dp(58f)
+        val raio = dp(20f)
+        val total = acoes.size
+        for (indice in acoes.indices) {
+            val acao = acoes[indice]
+            val cx = w * (indice + 1) / (total + 1).toFloat()
+            val ativo = acao == "lanterna" && lanternaAcesa
+            forma.color = comAlfa(destaque, if (ativo) 0.34f else 0.14f)
+            canvas.drawCircle(cx, cy, raio, forma)
+            arco.strokeWidth = dp(1.3f)
+            arco.color = comAlfa(destaque, if (ativo) 1f else 0.68f)
+            canvas.drawCircle(cx, cy, raio, arco)
+            arco.strokeWidth = dp(1.8f)
+            arco.color = comAlfa(destaque, 0.92f)
+            when (acao) {
+                "lanterna" -> {
+                    caminho.reset()
+                    caminho.moveTo(cx - dp(5f), cy + dp(6f))
+                    caminho.lineTo(cx - dp(2f), cy - dp(1f))
+                    caminho.lineTo(cx + dp(2f), cy - dp(1f))
+                    caminho.lineTo(cx + dp(5f), cy + dp(6f))
+                    caminho.close()
+                    canvas.drawPath(caminho, arco)
+                    canvas.drawLine(cx - dp(2f), cy - dp(1f), cx - dp(6f), cy - dp(7f), arco)
+                    canvas.drawLine(cx + dp(2f), cy - dp(1f), cx + dp(6f), cy - dp(7f), arco)
+                    canvas.drawLine(cx, cy - dp(1f), cx, cy - dp(8f), arco)
+                }
+                "musica" -> {
+                    canvas.drawCircle(cx - dp(3.5f), cy + dp(5f), dp(3f), arco)
+                    canvas.drawCircle(cx + dp(4f), cy + dp(3f), dp(3f), arco)
+                    canvas.drawLine(cx - dp(0.7f), cy + dp(5f), cx - dp(0.7f), cy - dp(7f), arco)
+                    canvas.drawLine(cx + dp(6.8f), cy + dp(3f), cx + dp(6.8f), cy - dp(9f), arco)
+                    canvas.drawLine(cx - dp(0.7f), cy - dp(7f), cx + dp(6.8f), cy - dp(9f), arco)
+                }
+                else -> {
+                    canvas.drawCircle(cx, cy, dp(6f), arco)
+                    canvas.drawCircle(cx, cy, dp(2.8f), arco)
+                    forma.color = comAlfa(destaque, 0.95f)
+                    canvas.drawCircle(cx, cy, dp(1.1f), forma)
+                }
+            }
+            val rotulo = when (acao) {
+                "lanterna" -> if (lanternaAcesa) "LANTERNA ON" else "LANTERNA"
+                "musica" -> "SPOTIFY"
+                else -> "JARVIS"
+            }
+            mono.textSize = sp * 6.6f
+            mono.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            mono.color = comAlfa(destaque, if (ativo) 1f else 0.82f)
+            val largura = mono.measureText(rotulo)
+            canvas.drawText(rotulo, cx - largura / 2f, cy + dp(33f), mono)
+        }
+        if (config.animacoes && lanternaAcesa) {
+            val pulso = 0.5f + 0.5f * abs(sin(tempo * 4f))
+            forma.color = comAlfa(destaque, 0.08f * pulso)
+            canvas.drawRect(0f, dp(40f), w, h - dp(1f), forma)
         }
     }
 
@@ -1810,14 +2186,34 @@ private class IlhaView(contexto: Context) : View(contexto) {
                 inicioY = event.y
                 mexeuX = 0f
                 mexeuY = 0f
+                toqueRawX = event.rawX
+                toqueRawY = event.rawY
+                arrastandoJanela = false
+                podeArrastarJanela = config.movel && !expandida
+                if (podeArrastarJanela) aoIniciarArrasto?.invoke(event.rawX, event.rawY)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 mexeuX = event.x - inicioX
                 mexeuY = event.y - inicioY
+                if (podeArrastarJanela) {
+                    val dxRaw = event.rawX - toqueRawX
+                    val dyRaw = event.rawY - toqueRawY
+                    if (!arrastandoJanela &&
+                        Math.hypot(dxRaw.toDouble(), dyRaw.toDouble()) > dp(6f).toDouble()
+                    ) {
+                        arrastandoJanela = true
+                    }
+                    if (arrastandoJanela) aoMoverArrasto?.invoke(event.rawX, event.rawY)
+                }
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if (arrastandoJanela) {
+                    aoSoltarArrasto?.invoke()
+                    arrastandoJanela = false
+                    return true
+                }
                 if (expandida && abs(mexeuX) > dp(26f) && abs(mexeuX) > abs(mexeuY)) {
                     aoArrastarPagina?.invoke(if (mexeuX < 0f) 1 else -1)
                 } else if (abs(mexeuX) <= dp(14f) && abs(mexeuY) <= dp(14f)) {
@@ -1825,7 +2221,13 @@ private class IlhaView(contexto: Context) : View(contexto) {
                 }
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> return true
+            MotionEvent.ACTION_CANCEL -> {
+                if (arrastandoJanela) {
+                    aoSoltarArrasto?.invoke()
+                    arrastandoJanela = false
+                }
+                return true
+            }
         }
         return super.onTouchEvent(event)
     }

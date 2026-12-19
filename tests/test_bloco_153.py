@@ -1,4 +1,4 @@
-"""Contrato do bloco 153 — correção da palavra de ativação (3.0.1 / 300001).
+"""Contrato do bloco 153 — correção da palavra de ativação (3.0.2 / 300002).
 
 O que este contrato prende, sem aparelho:
 
@@ -16,7 +16,7 @@ O que este contrato prende, sem aparelho:
    `keywords.txt` dos assets quando a seleção chega vazia ou inválida;
 6. uma falha do detector preserva sensibilidade, limiar e contagem de frases no
    diagnóstico da tela;
-7. versão, CHANGELOG, LEIA-ME, registro de build e `test:all` estão na 3.0.1.
+7. versão, CHANGELOG, LEIA-ME, registro de build e `test:all` estão na 3.0.2.
 """
 from __future__ import annotations
 
@@ -60,43 +60,40 @@ motor = ler(RAIZ / "JarvisKwsEngine.java")
 fixture = ler(APP / "test" / "fixtures" / "kws" / "tokens.txt")
 
 # 1. Versão, documentação e registro de build.
-exigir(versao.get("version") == "3.0.1", "VERSAO.json fora da 3.0.1")
-exigir(versao.get("versao") == "3.0.1", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 300001,
-       "versionCode diferente de 300001 (300001 = 3.0.1)")
-exigir("version: 3.0.1+300001" in pubspec, "pubspec.yaml fora da 3.0.1+300001")
-exigir(pacote.get("version") == "3.0.1", "package.json fora da 3.0.1")
-exigir("const VERSAO_APP = '3.0.1'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.0.1") >= 6, "marcadores do index.html fora da 3.0.1")
-exigir("versaoApp = '3.0.1'" in backup and "versionCode = 300001" in backup,
-       "backup_service.dart fora da 3.0.1/300001")
+exigir(versao.get("version") == "3.0.2", "VERSAO.json fora da 3.0.2")
+exigir(versao.get("versao") == "3.0.2", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 300002,
+       "versionCode diferente de 300002 (300002 = 3.0.2)")
+exigir("version: 3.0.2+300002" in pubspec, "pubspec.yaml fora da 3.0.2+300002")
+exigir(pacote.get("version") == "3.0.2", "package.json fora da 3.0.2")
+exigir("const VERSAO_APP = '3.0.2'" in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v3.0.2") >= 6, "marcadores do index.html fora da 3.0.2")
+exigir("versaoApp = '3.0.2'" in backup and "versionCode = 300002" in backup,
+       "backup_service.dart fora da 3.0.2/300002")
 
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "success",
-       "build da 3.0.1 deveria estar publicado no Release android-v3.0.1")
-exigir(build.get("sha256") ==
-       "9bad88fefc23e5140d915a493248d4c7212dac97b01033d4211fa524ed659309",
-       "sha256 do build da 3.0.1 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 120912324,
-       "bytes do APK 3.0.1 diferente do tamanho publicado")
+exigir(build.get("resultado") == "pendente",
+       "build da 3.0.2 deveria estar pendente: o APK ainda não foi compilado")
+exigir("sha256" not in build and "bytes" not in build,
+       "build pendente não pode carregar sha256/bytes de um APK que não existe")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("palavra de ativação", "publicado no release android-v3.0.1",
+for termo in ("palavra de ativação", "android-v3.0.2",
               "aparelho físico"):
     exigir(termo in texto_versao, f"VERSAO.json não declara {termo!r}")
 
-exigir(changelog.lstrip().startswith("## 3.0.1"),
-       "CHANGELOG sem a seção 3.0.1 no topo")
+exigir(changelog.lstrip().startswith("## 3.0.2"),
+       "CHANGELOG sem a seção 3.0.2 no topo")
 secao_changelog = changelog.lstrip().split("\n## ")[0].lower()
 for termo in ("palavra de ativação", "ultron", "calibra", "16"):
     exigir(termo in secao_changelog,
-           f"CHANGELOG da 3.0.1 sem {termo!r}")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.1"),
-       "LEIA-ME com título fora da 3.0.1")
-exigir("## 3.0.1" in leia and "versionCode 300001" in leia,
-       "LEIA-ME sem a seção 3.0.1 com o versionCode")
+           f"CHANGELOG da 3.0.2 sem {termo!r}")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.2"),
+       "LEIA-ME com título fora da 3.0.2")
+exigir("## 3.0.2" in leia and "versionCode 300002" in leia,
+       "LEIA-ME sem a seção 3.0.2 com o versionCode")
 secao_leia = leia.split("## 2.3.1")[0].lower()
 for termo in ("palavra de ativação", "ultron", "calibra"):
-    exigir(termo in secao_leia, f"LEIA-ME da 3.0.1 sem {termo!r}")
+    exigir(termo in secao_leia, f"LEIA-ME da 3.0.2 sem {termo!r}")
 
 relatorio = RAIZ / "docs" / "relatorios" / "2026-12-18_153-palavra-de-ativacao.md"
 exigir(relatorio.is_file(), "relatório do bloco 153 ausente")
@@ -130,20 +127,32 @@ for bloco in ultron.split("VarianteHotword(")[1:]:
     tokens = re.search(r"tokens:\s*'([^']+)'", trecho)
     exigir(frase is not None and tokens is not None,
            f"variante do ULTRON sem frase/tokens: {trecho.strip()[:80]}")
-    frases_ultron.append((ident.group(1), frase.group(1), tokens.group(1)))
+    frases_ultron.append((ident.group(1), frase.group(1), tokens.group(1),
+                          "padrao: true" in trecho))
 
 exigir(len(frases_ultron) >= 4, f"tabela do ULTRON com poucas frases: {len(frases_ultron)}")
 ids_ultron = [f[0] for f in frases_ultron]
 exigir(len(ids_ultron) == len(set(ids_ultron)),
        "identificador repetido na tabela do ULTRON")
-for ident, frase, tokens in frases_ultron:
+for ident, frase, tokens, _ in frases_ultron:
     for token in tokens.split(" "):
         exigir(token in vocabulario,
                f"token {token!r} de {frase} (ULTRON) não existe no tokens.txt")
     exigir(tokens.replace("▁", "").replace(" ", "").upper() == letras_da_frase(frase),
            f"tokens de {frase} (ULTRON) não formam a palavra")
-exigir(all("▁UL" not in tokens for _, _, tokens in frases_ultron),
+exigir(all("▁UL" not in tokens for _, _, tokens, _ in frases_ultron),
        "ULTRON voltou a usar o token inexistente ▁UL")
+exigir(any("▁A U T R O N" == tokens for _, _, tokens, _ in frases_ultron),
+       "ULTRON sem a pronúncia brasileira sem o L (Autron)")
+padrao_ultron = {tokens for _, _, tokens, padrao in frases_ultron if padrao}
+bloco_padrao = servico.split("private const val LINHAS_ULTRON_PADRAO =")[1]
+bloco_padrao = bloco_padrao.split("// Sensibilidade")[0]
+texto_padrao = "".join(re.findall(r'"([^"]*)"', bloco_padrao)).replace("\\n", "\n")
+linhas_kotlin = [l.strip() for l in texto_padrao.splitlines() if l.strip()]
+exigir(set(linhas_kotlin) == padrao_ultron
+       and len(linhas_kotlin) == len(padrao_ultron),
+       "frases de fábrica do ULTRON no Kotlin diferem da tabela Dart: "
+       f"{sorted(linhas_kotlin)} x {sorted(padrao_ultron)}")
 exigir("for (final variante in variantes)" in ultron
        and "HotwordPortugues.nomeAmigavel(ouvido)" in ultron,
        "HotwordUltron.nomeAmigavel não confere a própria tabela antes do JARVIS")
@@ -159,13 +168,16 @@ exigir('CHAVE_PERSONA = "flutter.jarvis.persona.ativa"' in servico,
        "serviço não lê a persona gravada")
 exigir("fun ehUltron(context: Context): Boolean" in servico,
        "serviço sem leitura da persona")
-exigir("val principal = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS" in servico
-       and "val reserva = if (ul) CHAVE_HOTWORD_LINHAS else CHAVE_HOTWORD_LINHAS_ULTRON" in servico,
+exigir("val chave = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS" in servico,
        "escolha da chave de frases não segue a persona")
 trecho_linhas = servico.split("fun linhasHotwordDe(context: Context): String")[1][:700]
-exigir('prefs.getString(principal, "")' in trecho_linhas
-       and 'prefs.getString(reserva, "")' in trecho_linhas,
-       "linhasHotwordDe não usa a chave da persona nem a reserva")
+exigir('prefs.getString(chave, "")' in trecho_linhas
+       and "if (ul) return LINHAS_ULTRON_PADRAO" in trecho_linhas
+       and "CHAVE_HOTWORD_LINHAS_ULTRON" in trecho_linhas
+       and "CHAVE_HOTWORD_LINHAS" in trecho_linhas,
+       "linhasHotwordDe não usa a chave da persona nem as frases de fábrica do ULTRON")
+exigir("outro.ifBlank" not in trecho_linhas and "val reserva" not in trecho_linhas,
+       "ULTRON ainda cai nas frases do JARVIS quando a chave dele está vazia")
 exigir("quantasHotwordsDe(context: Context): Int" in servico
        and "linhasHotwordDe(context)" in servico,
        "contagem de frases não usa a mesma escolha da persona")
@@ -175,6 +187,8 @@ exigir("Future<Set<String>> garantirGravado()" in loja,
        "loja sem garantirGravado")
 exigir("HotwordStore(persona: persona).garantirGravado()" in persona_store,
        "troca/leitura de persona não garante as linhas de ativação")
+exigir("versaoHotwordUltron = '2'" in loja and "novosPadraoUltronVersao2" in loja,
+       "loja não acrescenta as pronúncias novas do ULTRON em quem já usava")
 exigir("PersonaAtual.atual != antes" in casa
        and casa.count("jarvisKwsController.aplicarHotword()") >= 2,
        "troca de persona não religa o detector com as frases novas")

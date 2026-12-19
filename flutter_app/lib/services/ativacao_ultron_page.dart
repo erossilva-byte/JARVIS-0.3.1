@@ -396,6 +396,123 @@ class _DestruicaoPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
       );
     }
+
+    _desenharUltronERaios(canvas, size, centro, raio, quebra);
+  }
+
+  /// O núcleo do ULTRON, no alto à direita, dispara raios que vão grudando no
+  /// núcleo azul do JARVIS. Cada raio preso continua ligado até a destruição.
+  void _desenharUltronERaios(
+    Canvas canvas,
+    Size size,
+    Offset centroJarvis,
+    double raio,
+    double quebra,
+  ) {
+    if (quebra <= 0) return;
+    final ultron = centroJarvis + Offset(raio * 1.15, -raio * 1.15);
+    final raioJarvis = raio * (1 - 0.45 * quebra);
+    final totalRaios = 6;
+    final ativos = raiosUltronAtivos(quebra, total: totalRaios);
+    final aleatorio = math.Random(23);
+
+    // Brilho do núcleo do ULTRON.
+    canvas.drawCircle(
+      ultron,
+      raio * (0.34 + 0.06 * quebra),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Color.fromRGBO(255, 120, 70, 0.9 * quebra),
+            Color.fromRGBO(255, 40, 24, 0.45 * quebra),
+            const Color(0x00000000),
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(Rect.fromCircle(
+            center: ultron, radius: raio * (0.34 + 0.06 * quebra))),
+    );
+    // Núcleo angular do ULTRON girando.
+    final giro = tempo * 1.6;
+    final nucleo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.miter
+      ..color = Color.fromRGBO(255, 150, 90, 0.95 * quebra);
+    final pontos = <Offset>[
+      for (var i = 0; i < 6; i++)
+        ultron +
+            Offset(math.cos(giro + i * math.pi / 3),
+                math.sin(giro + i * math.pi / 3)) *
+                raio * 0.2,
+    ];
+    final caminhoNucleo = Path()..moveTo(pontos[0].dx, pontos[0].dy);
+    for (var i = 1; i < pontos.length; i++) {
+      caminhoNucleo.lineTo(pontos[i].dx, pontos[i].dy);
+    }
+    caminhoNucleo.close();
+    canvas.drawPath(caminhoNucleo, nucleo);
+    canvas.drawCircle(
+      ultron,
+      raio * 0.07 * quebra,
+      Paint()..color = Color.fromRGBO(255, 235, 210, 0.95 * quebra),
+    );
+
+    // Raios: cada um gruda num ponto do núcleo azul e não solta mais.
+    for (var i = 0; i < ativos; i++) {
+      final angulo = i * math.pi * 2 / totalRaios + 0.35 * math.sin(tempo * 0.8 + i);
+      final alvo = centroJarvis +
+          Offset(math.cos(angulo), math.sin(angulo)) * raioJarvis;
+      final caminho = Path()..moveTo(ultron.dx, ultron.dy);
+      const partes = 5;
+      for (var parte = 1; parte < partes; parte++) {
+        final t = parte / partes;
+        final base = Offset.lerp(ultron, alvo, t)!;
+        final normal = Offset(-(alvo.dy - ultron.dy), alvo.dx - ultron.dx);
+        final tamanho = math.sqrt(normal.dx * normal.dx + normal.dy * normal.dy);
+        final desvio = (aleatorio.nextDouble() - 0.5) * raio * 0.16;
+        final ponto = tamanho <= 0
+            ? base
+            : base + normal / tamanho * desvio;
+        caminho.lineTo(ponto.dx, ponto.dy);
+      }
+      caminho.lineTo(alvo.dx, alvo.dy);
+      // Resplandor do raio.
+      canvas.drawPath(
+        caminho,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5.5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = Color.fromRGBO(255, 50, 30, 0.28 * quebra)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      // Raio firme.
+      canvas.drawPath(
+        caminho,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.9 + 0.5 * quebra
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = Color.fromRGBO(255, 165, 110, 0.95 * quebra),
+      );
+      // Ponta grudada no núcleo do JARVIS.
+      canvas.drawCircle(
+        alvo,
+        raio * 0.035 * (0.7 + quebra),
+        Paint()..color = Color.fromRGBO(255, 220, 190, 0.95 * quebra),
+      );
+      canvas.drawCircle(
+        alvo,
+        raio * 0.085,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Color.fromRGBO(255, 80, 50, 0.6 * quebra),
+      );
+    }
+    if (size.isEmpty) return;
   }
 
   @override

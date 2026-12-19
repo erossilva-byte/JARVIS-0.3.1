@@ -17,6 +17,8 @@ class CenaUltronOverlay extends StatefulWidget {
     required this.nivel,
     required this.reparando,
     required this.msReparo,
+    this.irritando = false,
+    this.msIrritacao = 0,
     this.animacoes = true,
   });
 
@@ -28,6 +30,13 @@ class CenaUltronOverlay extends StatefulWidget {
 
   /// Tempo decorrido do reparo, em milissegundos.
   final int msReparo;
+
+  /// Os pequenos terminais do JARVIS estão abertos depois de chamar o
+  /// ULTRON de JARVIS três vezes.
+  final bool irritando;
+
+  /// Tempo decorrido dos pequenos terminais, em milissegundos.
+  final int msIrritacao;
 
   final bool animacoes;
 
@@ -96,9 +105,111 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
                   bottom: 96,
                   child: _terminal(linhas, progresso),
                 ),
+              if (widget.irritando) _pequenosTerminais(widget.msIrritacao),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Pequenos terminais que o JARVIS abre, um a um, até recuperar o controle.
+  Widget _pequenosTerminais(int ms) {
+    final abertos = linhasPequenosTerminaisVisiveis(ms);
+    final progresso = progressoIrritacao(ms);
+    const posicoes = <(double?, double?, double?, double?)>[
+      (10, 54, null, null),
+      (null, 118, 10, null),
+      (24, null, null, 150),
+      (null, null, 24, 70),
+    ];
+    return Positioned.fill(
+      key: const ValueKey('pequenos-terminais-ultron'),
+      child: Stack(
+        children: [
+          for (var i = 0; i < abertos.length && i < posicoes.length; i++)
+            Positioned(
+              left: posicoes[i].$1,
+              top: posicoes[i].$2,
+              right: posicoes[i].$3,
+              bottom: posicoes[i].$4,
+              child: Container(
+                key: ValueKey('terminal-pequeno-$i'),
+                width: 190,
+                padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xE6070D14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: const Color(0xFF55DFFF).withValues(alpha: .7),
+                      width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                        color: const Color(0xFF55DFFF).withValues(alpha: .16),
+                        blurRadius: 12),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'JARVIS · TERMINAL 0${i + 1}',
+                      style: const TextStyle(
+                        color: Color(0xFF7CFFB2),
+                        fontSize: 9,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      abertos[i],
+                      style: const TextStyle(
+                        color: Color(0xFFB8FFD6),
+                        fontSize: 10,
+                        height: 1.25,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Positioned(
+            key: const ValueKey('recuperando-controle'),
+            left: 20,
+            right: 20,
+            bottom: 24,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'RECUPERANDO CONTROLE · ${(progresso * 100).round()}%',
+                  style: const TextStyle(
+                    color: Color(0xFF55DFFF),
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+                const SizedBox(height: 5),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: progresso.clamp(0.0, 1.0).toDouble(),
+                    minHeight: 5,
+                    backgroundColor: const Color(0xFF12303F),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                        Color(0xFF55DFFF)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -254,12 +365,17 @@ class UltronGlitch extends ChangeNotifier {
   int _nivel = 0;
   bool _reparando = false;
   int _msReparo = 0;
+  bool _irritando = false;
+  int _msIrritacao = 0;
   bool _localVisivel = false;
   Timer? _timerReparo;
+  Timer? _timerIrritacao;
 
   int get nivel => _nivel;
   bool get reparando => _reparando;
   int get msReparo => _msReparo;
+  bool get irritando => _irritando;
+  int get msIrritacao => _msIrritacao;
   bool get localVisivel => _localVisivel;
 
   /// Observa as rotas para saber quando outra tela cobre a conversa.
@@ -300,6 +416,33 @@ class UltronGlitch extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Abre os pequenos terminais do JARVIS e fecha sozinho ao recuperar o
+  /// controle.
+  void iniciarIrritacao() {
+    if (_irritando) return;
+    _irritando = true;
+    _msIrritacao = 0;
+    notifyListeners();
+    _timerIrritacao?.cancel();
+    _timerIrritacao = Timer.periodic(const Duration(milliseconds: 80), (t) {
+      _msIrritacao += 80;
+      if (_msIrritacao >= duracaoIrritacaoJarvisMs) {
+        concluirIrritacao();
+        return;
+      }
+      notifyListeners();
+    });
+  }
+
+  void concluirIrritacao() {
+    _timerIrritacao?.cancel();
+    _timerIrritacao = null;
+    if (!_irritando && _msIrritacao == 0) return;
+    _irritando = false;
+    _msIrritacao = 0;
+    notifyListeners();
+  }
+
   void definirLocalVisivel(bool valor) {
     if (valor == _localVisivel) return;
     _localVisivel = valor;
@@ -320,7 +463,9 @@ class UltronGlitchGlobal extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: ultronGlitch,
         builder: (context, _) {
-          final ativo = ultronGlitch.nivel > 0 || ultronGlitch.reparando;
+          final ativo = ultronGlitch.nivel > 0 ||
+              ultronGlitch.reparando ||
+              ultronGlitch.irritando;
           final mostrar = ativo && !ultronGlitch.localVisivel;
           return Stack(
             fit: StackFit.expand,
@@ -334,6 +479,8 @@ class UltronGlitchGlobal extends StatelessWidget {
                       nivel: ultronGlitch.nivel > 0 ? ultronGlitch.nivel : 2,
                       reparando: ultronGlitch.reparando,
                       msReparo: ultronGlitch.msReparo,
+                      irritando: ultronGlitch.irritando,
+                      msIrritacao: ultronGlitch.msIrritacao,
                     ),
                   ),
                 ),

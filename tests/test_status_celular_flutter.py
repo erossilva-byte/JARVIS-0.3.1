@@ -63,7 +63,7 @@ aparelho_kt = ler(KOTLIN / "JarvisAparelho.kt")
 comandos_kt = ler(KOTLIN / "JarvisComandos.kt")
 
 # 1. Versão, changelog e relatório do ajuste.
-exigir("version: 3.0.1+300001" in pubspec, "versão não atualizada para 1.66.0")
+exigir("version: 3.0.2+300002" in pubspec, "versão não atualizada para 1.66.0")
 exigir("1.66.0" in changelog, "CHANGELOG sem 1.66.0")
 exigir(
     (RAIZ / "docs" / "relatorios" / "2026-11-19_079-status-celular.md").is_file(),

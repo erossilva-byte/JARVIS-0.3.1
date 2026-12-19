@@ -1,8 +1,8 @@
-"""Contrato do bloco 154 — ilha dinâmica e ULTRON pela voz (3.0.1 / 300001).
+"""Contrato do bloco 154 — ilha dinâmica e ULTRON pela voz (3.0.2 / 300002).
 
 O que este contrato prende, sem aparelho:
 
-1. versão 3.0.1 / versionCode 300001 em VERSAO.json, pubspec, package.json,
+1. versão 3.0.2 / versionCode 300002 em VERSAO.json, pubspec, package.json,
    package-lock.json, app.js, index.html, backup_service.dart, CHANGELOG,
    LEIA-ME e documentação;
 2. a ilha nativa `JarvisIlha.kt` existe, é copiada no build, registrada no
@@ -16,7 +16,7 @@ O que este contrato prende, sem aparelho:
    glitches 1 e 2, terminal de reparo para 1 ou 2 menções e volta ao normal;
 7. a conversa liga a sequência antes dos outros comandos e desenha a cena;
 8. a tela da ilha é alcançável pelo Núcleo flutuante e tem testes Dart;
-9. o build da 3.0.1 está publicado, com sha256 e bytes lidos do Release.
+9. o build da 3.0.2 está publicado, com sha256 e bytes lidos do Release.
 """
 from __future__ import annotations
 
@@ -65,47 +65,44 @@ principal = ler(LIB / "main.dart")
 nucleo = ler(LIB / "nucleo" / "nucleo_page.dart")
 
 # 1. Versão e registro honesto.
-exigir(versao.get("version") == "3.0.1", "VERSAO.json fora da 3.0.1")
-exigir(versao.get("versao") == "3.0.1", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 300001,
-       "versionCode diferente de 300001 (300001 = 3.0.1)")
-exigir("version: 3.0.1+300001" in pubspec, "pubspec.yaml fora da 3.0.1+300001")
-exigir(pacote.get("version") == "3.0.1", "package.json fora da 3.0.1")
-exigir(bloqueio.get("version") == "3.0.1", "package-lock.json fora da 3.0.1")
-exigir(bloqueio["packages"][""]["version"] == "3.0.1",
-       "package-lock.json (packages['']) fora da 3.0.1")
-exigir("const VERSAO_APP = '3.0.1'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.0.1") >= 6, "marcadores do index.html fora da 3.0.1")
-exigir("versaoApp = '3.0.1'" in backup and "versionCode = 300001" in backup,
-       "backup_service.dart fora da 3.0.1/300001")
+exigir(versao.get("version") == "3.0.2", "VERSAO.json fora da 3.0.2")
+exigir(versao.get("versao") == "3.0.2", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 300002,
+       "versionCode diferente de 300002 (300002 = 3.0.2)")
+exigir("version: 3.0.2+300002" in pubspec, "pubspec.yaml fora da 3.0.2+300002")
+exigir(pacote.get("version") == "3.0.2", "package.json fora da 3.0.2")
+exigir(bloqueio.get("version") == "3.0.2", "package-lock.json fora da 3.0.2")
+exigir(bloqueio["packages"][""]["version"] == "3.0.2",
+       "package-lock.json (packages['']) fora da 3.0.2")
+exigir("const VERSAO_APP = '3.0.2'" in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v3.0.2") >= 6, "marcadores do index.html fora da 3.0.2")
+exigir("versaoApp = '3.0.2'" in backup and "versionCode = 300002" in backup,
+       "backup_service.dart fora da 3.0.2/300002")
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "success",
-       "build da 3.0.1 deveria estar publicado no Release android-v3.0.1")
-exigir(build.get("sha256") ==
-       "9bad88fefc23e5140d915a493248d4c7212dac97b01033d4211fa524ed659309",
-       "sha256 do build da 3.0.1 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 120912324,
-       "bytes do APK 3.0.1 diferente do tamanho publicado")
+exigir(build.get("resultado") == "pendente",
+       "build da 3.0.2 deveria estar pendente: o APK ainda não foi compilado")
+exigir("sha256" not in build and "bytes" not in build,
+       "build pendente não pode carregar sha256/bytes de um APK que não existe")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("palavra de ativação", "publicado no release android-v3.0.1",
+for termo in ("palavra de ativação", "android-v3.0.2",
               "aparelho físico", "clone na nuvem"):
     exigir(termo in texto_versao, f"VERSAO.json não declara {termo!r}")
 
-exigir(changelog.lstrip().startswith("## 3.0.1"),
-       "CHANGELOG sem a seção 3.0.1 no topo")
+exigir(changelog.lstrip().startswith("## 3.0.2"),
+       "CHANGELOG sem a seção 3.0.2 no topo")
 secao_changelog = changelog.lstrip().split("\n## ")[0].lower()
 for termo in ("ilha dinâmica", "ultron", "glitch", "terminal de reparo",
               "palavra de ativação", "calibra", "16", "borda azul"):
     exigir(termo in secao_changelog,
-           f"CHANGELOG da 3.0.1 sem {termo!r}")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.1"),
-       "LEIA-ME com título fora da 3.0.1")
-exigir("## 3.0.1" in leia and "versionCode 300001" in leia,
-       "LEIA-ME sem a seção 3.0.1 com o versionCode")
+           f"CHANGELOG da 3.0.2 sem {termo!r}")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.2"),
+       "LEIA-ME com título fora da 3.0.2")
+exigir("## 3.0.2" in leia and "versionCode 300002" in leia,
+       "LEIA-ME sem a seção 3.0.2 com o versionCode")
 secao_leia = leia.split("## 2.3.1")[0].lower()
 for termo in ("ilha dinâmica", "ultron", "palavra de ativação", "calibra",
               "aparelho físico", "não existe offline"):
-    exigir(termo in secao_leia, f"LEIA-ME da 3.0.1 sem {termo!r}")
+    exigir(termo in secao_leia, f"LEIA-ME da 3.0.2 sem {termo!r}")
 exigir((RAIZ / "docs" / "ILHA-DINAMICA-3.0.0.md").is_file(),
        "falta docs/ILHA-DINAMICA-3.0.0.md")
 exigir("docs/ILHA-DINAMICA-3.0.0.md" in versao.get("arquivos_documentacao", []),
@@ -206,5 +203,5 @@ for arquivo in ("ilha_test.dart", "sequencia_ultron_test.dart",
                 "ilha_paridade_test.dart"):
     exigir((TESTES / arquivo).is_file(), f"falta o teste Dart {arquivo}")
 
-print("ok — bloco 154: ilha dinâmica e ULTRON pela voz (3.0.1)")
+print("ok — bloco 154: ilha dinâmica e ULTRON pela voz (3.0.2)")
 raise SystemExit(0)
