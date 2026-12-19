@@ -397,14 +397,13 @@ class _DestruicaoPainter extends CustomPainter {
       );
     }
 
-    _desenharUltronERaios(canvas, size, centro, raio, quebra);
+    _desenharUltronERaios(canvas, centro, raio, quebra);
   }
 
   /// O núcleo do ULTRON, no alto à direita, dispara raios que vão grudando no
   /// núcleo azul do JARVIS. Cada raio preso continua ligado até a destruição.
   void _desenharUltronERaios(
     Canvas canvas,
-    Size size,
     Offset centroJarvis,
     double raio,
     double quebra,
@@ -512,7 +511,6 @@ class _DestruicaoPainter extends CustomPainter {
           ..color = Color.fromRGBO(255, 80, 50, 0.6 * quebra),
       );
     }
-    if (size.isEmpty) return;
   }
 
   @override

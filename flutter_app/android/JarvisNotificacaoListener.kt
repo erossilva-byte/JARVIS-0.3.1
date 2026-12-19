@@ -185,6 +185,13 @@ class JarvisNotificacaoListener : NotificationListenerService() {
         } catch (_: Exception) {
             // Serviço sem permissão de listar ativas: os eventos novos bastam.
         }
+        // Com o app fechado o processo pode acordar só para o listener: reabre
+        // a ilha se ela foi deixada ligada.
+        try {
+            JarvisIlha.iniciarSeSalva(this)
+        } catch (_: Exception) {
+            // Sem permissão de sobreposição a ilha fica para a próxima abertura.
+        }
     }
 
     /**

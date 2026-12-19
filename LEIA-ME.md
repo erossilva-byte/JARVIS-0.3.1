@@ -1,4 +1,17 @@
-# J.A.R.V.I.S. Nova 3.0.2
+# J.A.R.V.I.S. Nova 3.0.3
+
+## 3.0.3 — Ilha dinâmica corrigida
+
+**Versão 3.0.3**, `versionCode 300003` — correção (sobe o terceiro número);
+maior que o 300002 da 3.0.2. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Ilha dinâmica**: notificações e música voltam a aparecer; a ilha agora
+  funciona com o JARVIS fechado por um serviço em primeiro plano; mais
+  animações e visual alinhado ao app.
+- **Erros corrigidos**: irritação do ULTRON, `@override` duplicado,
+  parâmetro inútil e gerador de manifesto.
 
 ## 3.0.2 — Palavra de ativação do ULTRON corrigida
 

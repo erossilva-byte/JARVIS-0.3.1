@@ -97,11 +97,11 @@ acessibilidade = ('    <service android:name=".JarvisAcessibilidade" android:exp
 if '.JarvisAcessibilidade' not in m:
     j = m.rindex('</application>')
     m = m[:j] + acessibilidade + m[j:]
-notification_listener = ('    <service android:name=".JarvisNotificationListener" android:label="J.A.R.V.I.S. Nova" '
+notification_listener = ('    <service android:name=".JarvisNotificacaoListener" android:label="J.A.R.V.I.S. Nova" '
                         'android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">\n'
                         '        <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>\n'
                         '    </service>\n')
-if '.JarvisNotificationListener' not in m:
+if '.JarvisNotificacaoListener' not in m:
     j = m.rindex('</application>')
     m = m[:j] + notification_listener + m[j:]
 # FileProvider do atualizador: entrega o APK baixado ao instalador do Android.

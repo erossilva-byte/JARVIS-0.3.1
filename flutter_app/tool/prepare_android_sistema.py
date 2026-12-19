@@ -63,6 +63,11 @@ PERMISSOES = (
     # Criar alarme de verdade: sem esta permissão o Android responde
     # "Permission Denial: starting Intent ... SET_ALARM" e o alarme não existe.
     ("com.android.alarm.permission.SET_ALARM", ""),
+    # Ilha dinâmica com o app fechado: serviço em primeiro plano leve segura o
+    # processo e a janela sobre os outros apps.
+    ("android.permission.FOREGROUND_SERVICE", ""),
+    ("android.permission.FOREGROUND_SERVICE_DATA_SYNC", ""),
+    ("android.permission.POST_NOTIFICATIONS", ""),
 )
 
 CAMERA_FEATURE = '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
@@ -211,6 +216,30 @@ RELEASE_ANTIGO = """        release {
             signingConfig = signingConfigs.getByName("debug")
         }"""
 
+# Acesso às notificações e às sessões de mídia da ilha dinâmica. Sem esta
+# declaração o Android não lista o JARVIS Nova em “Acesso a notificações”,
+# nenhuma notificação chega à ilha e getActiveSessions lança SecurityException
+# (por isso a ilha ficava em “Sem música tocando”).
+SERVICO_NOTIFICACAO = """        <service
+            android:name=".JarvisNotificacaoListener"
+            android:label="J.A.R.V.I.S. Nova"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+"""
+
+# A ilha dinâmica continua na tela com o app fechado; o serviço em primeiro
+# plano mantém o processo vivo enquanto a ilha estiver ligada.
+SERVICO_ILHA = """        <service
+            android:name=".JarvisIlhaService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+"""
+
 # Serviço de acessibilidade de escopo estreito (ajuste 095). Fica sem efeito
 # enquanto o usuário não autoriza nas configurações do Android E liga o
 # interruptor dentro do app. A configuração @xml/jarvis_acessibilidade diz o que
@@ -309,6 +338,7 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisBuscaNaTela.kt", kotlin / "JarvisBuscaNaTela.kt")
     shutil.copy2(ANDROID / "JarvisHud.kt", kotlin / "JarvisHud.kt")
     shutil.copy2(ANDROID / "JarvisIlha.kt", kotlin / "JarvisIlha.kt")
+    shutil.copy2(ANDROID / "JarvisIlhaService.kt", kotlin / "JarvisIlhaService.kt")
     shutil.copy2(ANDROID / "JarvisContatos.kt", kotlin / "JarvisContatos.kt")
     shutil.copy2(ANDROID / "JarvisApelidos.kt", kotlin / "JarvisApelidos.kt")
     shutil.copy2(ANDROID / "JarvisMapaVoz.kt", kotlin / "JarvisMapaVoz.kt")
@@ -356,6 +386,17 @@ def ajustar_manifesto(app: Path) -> None:
         if "</application>" not in texto:
             falhar("manifesto sem </application>")
         texto = texto.replace("</application>", RECEPTOR + "    </application>", 1)
+
+    if ".JarvisNotificacaoListener" not in texto:
+        if "</application>" not in texto:
+            falhar("manifesto sem </application>")
+        texto = texto.replace(
+            "</application>", SERVICO_NOTIFICACAO + "    </application>", 1)
+
+    if ".JarvisIlhaService" not in texto:
+        if "</application>" not in texto:
+            falhar("manifesto sem </application>")
+        texto = texto.replace("</application>", SERVICO_ILHA + "    </application>", 1)
 
     if ".JarvisAcessibilidade" not in texto:
         if "</application>" not in texto:
@@ -417,7 +458,8 @@ def verificar(app: Path) -> None:
                  "JarvisNotificacaoListener.kt", "JarvisPonteIa.kt",
                  "JarvisSensores.kt", "JarvisTimbre.kt", "JarvisAtualizacao.kt",
                  "JarvisAcessibilidade.kt",                  "JarvisTelaVoz.kt", "JarvisAgenda.kt", "JarvisTema.kt",
-                 "JarvisConfirmacao.kt", "JarvisBuscaNaTela.kt", "JarvisHud.kt"):
+                 "JarvisConfirmacao.kt", "JarvisBuscaNaTela.kt", "JarvisHud.kt",
+                 "JarvisIlha.kt", "JarvisIlhaService.kt"):
         if not (kotlin / nome).is_file():
             falhar(f"{nome} não copiado")
     provedores = [n for n in manifesto.iter("provider")
@@ -429,6 +471,17 @@ def verificar(app: Path) -> None:
         falhar("FileProvider sem o caminho do APK baixado (@xml/jarvis_arquivos)")
     if not (app / "src" / "main" / "res" / "xml" / "jarvis_arquivos.xml").is_file():
         falhar("jarvis_arquivos.xml não copiado")
+    servicos_notificacao = [n for n in manifesto.iter("service")
+                            if n.get(NS + "name") == ".JarvisNotificacaoListener"]
+    if not servicos_notificacao:
+        falhar("serviço de notificações não declarado no manifesto")
+    if servicos_notificacao[0].get(NS + "permission") != \
+            "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE":
+        falhar("serviço de notificações sem a permissão de vínculo do Android")
+    servicos_ilha = [n for n in manifesto.iter("service")
+                     if n.get(NS + "name") == ".JarvisIlhaService"]
+    if not servicos_ilha:
+        falhar("serviço da ilha dinâmica não declarado no manifesto")
     servicos_acessibilidade = [n for n in manifesto.iter("service")
                               if n.get(NS + "name") == ".JarvisAcessibilidade"]
     if not servicos_acessibilidade:

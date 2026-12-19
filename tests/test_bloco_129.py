@@ -157,7 +157,7 @@ pubspec = ler(RAIZ / "flutter_app" / "pubspec.yaml")
 changelog = ler(RAIZ / "CHANGELOG.md")
 roteiro = ler(RAIZ / "docs" / "ROTEIRO-PC.md")
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-25_129-seguranca-pc.md"
-exigir("version: 3.0.2+300002" in pubspec, "pubspec.yaml não está em 3.0.2+300002")
+exigir("version: 3.0.3+300003" in pubspec, "pubspec.yaml não está em 3.0.3+300003")
 exigir("## 1.106.0" in changelog, "CHANGELOG.md sem o bloco 1.106.0")
 exigir("Estado:** entregue na 1.106.0" in roteiro,
        "o roteiro não registrou a Etapa 5 como entregue")

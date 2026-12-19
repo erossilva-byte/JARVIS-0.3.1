@@ -1107,7 +1107,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       case EventoUltron.reparar:
         unawaited(_iniciarReparoUltron());
         return true;
-            case EventoUltron.irritado:
+      case EventoUltron.irritado:
         _concluirLocal(
           texto,
           ok: true,
@@ -1216,10 +1216,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   /// de o ULTRON se irritar com a terceira chamada pelo nome JARVIS.
   Future<void> _iniciarIrritacaoUltron() async {
     if (_irritacaoAberta) return;
-    if (!mounted) {
-      ultronGlitch.iniciarIrritacao();
-      return;
-    }
+    // Sem a tela montada a irritação não pode ficar ligada para sempre.
+    if (!mounted) return;
     setState(() {
       _irritacaoAberta = true;
       _msIrritacao = 0;
@@ -1243,12 +1241,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     _tiqueIrritacao?.cancel();
     _tiqueIrritacao = null;
     _sequenciaUltron.concluirIrritacao();
-    if (!mounted) return;
-    setState(() {
-      _irritacaoAberta = false;
-      _msIrritacao = 0;
-    });
+    // O estado global precisa fechar mesmo se a tela já saiu.
     ultronGlitch.concluirIrritacao();
+    _irritacaoAberta = false;
+    _msIrritacao = 0;
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> _avisarIlhaGlitch(int nivel) async {
@@ -1279,7 +1277,6 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
   }
 
-  @override
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -1314,7 +1311,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     _tiqueIrritacao?.cancel();
     if (_irritacaoAberta) {
       _sequenciaUltron.concluirIrritacao();
-      ultronGlitch.iniciarIrritacao();
+      ultronGlitch.concluirIrritacao();
+      _irritacaoAberta = false;
+      _msIrritacao = 0;
     }
     HumorNucleoControle.esquecerConversa();
     unawaited(_calarSub?.cancel() ?? Future<void>.value());

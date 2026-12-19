@@ -1,3 +1,18 @@
+## 3.0.3 — Ilha dinâmica corrigida
+
+**Versão 3.0.3**, `versionCode 300003` — correção (sobe o terceiro número);
+maior que o 300002 da 3.0.2, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Ilha dinâmica**: notificações e música voltam a aparecer; serviço em
+  primeiro plano mantém a ilha com o app fechado; mais animações e visual
+  alinhado ao app; aviso quando o acesso a notificações não está autorizado.
+- **Erros corrigidos**: irritação do ULTRON presa, `@override` duplicado,
+  parâmetro inútil em `_desenharUltronERaios`, gerador de manifesto.
+- Preserva palavra de ativação, calibração, 16 frases, borda azul, glitch e terminal de reparo.
+
 ## 3.0.2 — Palavra de ativação do ULTRON sem cair nas frases do JARVIS
 
 **Versão 3.0.2**, `versionCode 300002` — correção (sobe o terceiro número);

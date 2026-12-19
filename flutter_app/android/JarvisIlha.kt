@@ -44,6 +44,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -118,6 +119,7 @@ object JarvisIlha {
     private var vista: IlhaView? = null
     private var layout: WindowManager.LayoutParams? = null
     private var ativo = false
+    private var paginaMudouEm = 0L
     private var canal: MethodChannel? = null
 
     private var config = ConfigIlha()
@@ -267,10 +269,62 @@ object JarvisIlha {
         if (!podeSobrepor(base)) {
             return estado() + mapOf("motivo" to "sem_permissao", "ativo" to false)
         }
-        if (ativo) return estado()
+        if (ativo) {
+            JarvisIlhaService.iniciar(base)
+            return estado()
+        }
         config = lerConfigSalva(base, config)
         lerPosicaoMovel(base, config)
-        return mostrarJanela(base)
+        val resultado = mostrarJanela(base)
+        if (resultado["ativo"] == true) {
+            salvarAtivo(base, true)
+            JarvisIlhaService.iniciar(base)
+        }
+        return resultado
+    }
+
+    /**
+     * Reabre a ilha quando o processo acorda sem o Flutter (serviço da ilha ou
+     * listener de notificações). Só faz algo se a ilha foi deixada ligada.
+     */
+    fun iniciarSeSalva(contexto: Context, iniciarServico: Boolean = true) {
+        val base = contexto.applicationContext
+        app = base
+        if (ativo) return
+        if (!lerAtivo(base) || !podeSobrepor(base)) return
+        config = lerConfigSalva(base, config)
+        lerPosicaoMovel(base, config)
+        mostrarJanela(base)
+        if (iniciarServico) JarvisIlhaService.iniciar(base)
+    }
+
+    /** Guarda se a ilha estava ligada para reabrir com o app fechado. */
+    private fun salvarAtivo(base: Context, valor: Boolean) {
+        try {
+            base.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean("ativo", valor).apply()
+        } catch (_: Exception) {
+            // Sem armazenamento a ilha vale só nesta sessão.
+        }
+    }
+
+    private fun lerAtivo(base: Context): Boolean = try {
+        base.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("ativo", false)
+    } catch (_: Exception) {
+        false
+    }
+
+    /** O JARVIS Nova está ligado em “Acesso a notificações”? */
+    fun acessoNotificacoesAtivo(contexto: Context): Boolean = try {
+        val habilitados = Settings.Secure.getString(
+            contexto.contentResolver, "enabled_notification_listeners"
+        ) ?: ""
+        val nome = JarvisNotificacaoListener::class.java.name
+        habilitados.contains("${contexto.packageName}/$nome") ||
+            habilitados.contains("${contexto.packageName}/.JarvisNotificacaoListener")
+    } catch (_: Exception) {
+        false
     }
 
     /** Lê o deslocamento salvo quando a ilha é móvel. */
@@ -353,6 +407,8 @@ object JarvisIlha {
             vista = desenho
             layout = parametros
             ativo = true
+            salvarAtivo(base, true)
+            paginaMudouEm = 0L
             expandida = reparando
             if (reparando) {
                 val decorrido = SystemClock.uptimeMillis() - reparoInicio
@@ -375,9 +431,27 @@ object JarvisIlha {
 
     /** Tira a ilha da tela e esquece a janela. */
     fun esconder(): Map<String, Any> {
+        app?.let {
+            salvarAtivo(it, false)
+            JarvisIlhaService.parar(it)
+        }
         removerJanela()
         limpar()
         return estado()
+    }
+
+    /** Abre a tela do Android para autorizar o acesso às notificações. */
+    private fun abrirAjusteNotificacoes() {
+        val base = app ?: return
+        try {
+            base.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            recolher()
+        } catch (_: Exception) {
+            aviso(base, "Não consegui abrir o acesso às notificações.")
+        }
     }
 
     private fun removerJanela() {
@@ -456,10 +530,15 @@ object JarvisIlha {
         notifTitulo = titulo.trim()
         notifTexto = texto.trim()
         notifIntent = intent
+        // Processo acordado pelo listener com o app fechado: reabre a ilha
+        // salva antes de mostrar a notificação.
+        if (!ativo) iniciarSeSalva(contexto)
         if (!ativo || !config.mostrarNotificacoes) return
         val paginas = paginasDe(config)
         val indice = paginas.indexOf("notificacao")
-        pagina = if (indice >= 0) indice else 0
+        val novaPagina = if (indice >= 0) indice else 0
+        if (novaPagina != pagina) paginaMudouEm = SystemClock.uptimeMillis()
+        pagina = novaPagina
         expandir(true)
     }
 
@@ -483,11 +562,13 @@ object JarvisIlha {
         alvo.config = config
         alvo.expandida = expandida
         alvo.paginas = paginasDe(config)
+        val paginaAntiga = alvo.pagina
         alvo.pagina = if (alvo.paginas.isEmpty()) {
             0
         } else {
             ((pagina % alvo.paginas.size) + alvo.paginas.size) % alvo.paginas.size
         }
+        if (alvo.pagina != paginaAntiga) paginaMudouEm = SystemClock.uptimeMillis()
         alvo.hora = hora
         alvo.data = data
         alvo.faixa = faixa
@@ -500,6 +581,8 @@ object JarvisIlha {
         alvo.notifTexto = notifTexto
         alvo.acoes = acoesDe(config)
         alvo.lanternaAcesa = lanternaAcesa
+        alvo.paginaMudouEm = paginaMudouEm
+        alvo.semAcessoNotificacoes = app?.let { !acessoNotificacoesAtivo(it) } ?: false
         alvo.glitch = glitch
         alvo.reparando = reparando
         alvo.reparoInicio = reparoInicio
@@ -690,7 +773,13 @@ object JarvisIlha {
                 return
             }
             if (desenho.paginaAtual() == "notificacao") {
-                abrirNotificacao()
+                if (notifIntent != null) {
+                    abrirNotificacao()
+                } else if (app?.let { !acessoNotificacoesAtivo(it) } == true) {
+                    abrirAjusteNotificacoes()
+                } else {
+                    abrirNotificacao()
+                }
                 return
             }
             recolher()
@@ -1086,6 +1175,8 @@ private class IlhaView(contexto: Context) : View(contexto) {
     var notifTexto = ""
     var acoes: List<String> = listOf("lanterna", "musica", "jarvis")
     var lanternaAcesa = false
+    var paginaMudouEm = 0L
+    var semAcessoNotificacoes = false
     var glitch = 0
     var reparando = false
     var reparoInicio = 0L
@@ -1237,6 +1328,8 @@ private class IlhaView(contexto: Context) : View(contexto) {
         } else {
             1f
         }
+        // Respiração suave: a borda e o reator nunca ficam totalmente parados.
+        val respiro = if (animado) 0.90f + 0.10f * sin(tempo * 1.7f) else 1f
         val bordaInterna = dp(1f)
 
         // Fundo e conteúdo ficam recortados pela pílula.
@@ -1280,14 +1373,17 @@ private class IlhaView(contexto: Context) : View(contexto) {
             }
         }
 
-        // Brilho que corre pela pílula enquanto há música ou voz.
-        if (animado && (tocando || voz.isNotEmpty()) && !reparando) {
-            val x = ((tempo * 0.30f) % 1f) * (w + dp(60f)) - dp(30f)
+        // Brilho que corre pela pílula: mais forte com música ou voz, sempre
+        // presente quando as animações estão ligadas.
+        if (animado && !reparando) {
+            val ativo = tocando || voz.isNotEmpty()
+            val x = ((tempo * if (ativo) 0.30f else 0.12f) % 1f) * (w + dp(60f)) - dp(30f)
             realce.shader = LinearGradient(
-                x - dp(28f), 0f, x + dp(28f), 0f,
+                x - dp(if (ativo) 28f else 20f), 0f,
+                x + dp(if (ativo) 28f else 20f), 0f,
                 intArrayOf(
                     comAlfa(destaque, 0f),
-                    comAlfa(destaque, 0.26f),
+                    comAlfa(destaque, if (ativo) 0.26f else 0.12f),
                     comAlfa(destaque, 0f),
                 ),
                 floatArrayOf(0f, 0.5f, 1f),
@@ -1295,6 +1391,34 @@ private class IlhaView(contexto: Context) : View(contexto) {
             )
             canvas.drawRect(0f, 0f, w, h, realce)
             realce.shader = null
+        }
+
+        // Linha de varredura vertical e pontinhos de dados na borda (só aberta).
+        if (expandida && animado && !reparando) {
+            val yScan = dp(40f) + (h - dp(42f)) * ((sin(tempo * 1.25f) + 1f) / 2f)
+            realce.shader = LinearGradient(
+                0f, yScan - dp(14f), 0f, yScan + dp(14f),
+                intArrayOf(
+                    comAlfa(destaque, 0f),
+                    comAlfa(destaque, 0.14f),
+                    comAlfa(destaque, 0f),
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, yScan - dp(14f), w, yScan + dp(14f), realce)
+            realce.shader = null
+        }
+        if (animado && !reparando) {
+            for (indice in 0 until 4) {
+                val px = ((tempo * (0.07f + indice * 0.012f) + indice * 0.27f) % 1f) * w
+                val py = if (indice % 2 == 0) dp(3.2f) else h - dp(3.2f)
+                forma.color = comAlfa(
+                    destaque,
+                    0.25f + 0.40f * abs(sin(tempo * 1.9f + indice * 1.3f)),
+                )
+                canvas.drawCircle(px, py, dp(1.0f), forma)
+            }
         }
 
         if (reparando) {
@@ -1312,7 +1436,7 @@ private class IlhaView(contexto: Context) : View(contexto) {
 
         // Borda com brilho azul forte: resplandor difuso, halo próximo e a linha firme.
         val espessura = max(dp(config.bordaEspessura), dp(0.6f))
-        val brilho = config.brilhoBorda.coerceIn(0f, 1f) * pulso
+        val brilho = config.brilhoBorda.coerceIn(0f, 1f) * pulso * respiro
         val meio = bordaInterna + espessura / 2f
         val raioBorda = max(0f, raio - espessura / 2f)
         if (brilho > 0.01f) {
@@ -1350,10 +1474,9 @@ private class IlhaView(contexto: Context) : View(contexto) {
 
         if (glitch > 0) desenharGlitch(canvas, w, h, raio, tempo, destaque)
 
-        val animando = config.animacoes && (
-            tocando || voz.isNotEmpty() || glitch > 0 || reparando
-            )
-        if (animando) postInvalidateOnAnimation()
+        // As animações próprias (respiro, varredura, brilho e reator) rodam
+        // sempre que a opção está ligada; reparo e glitch já têm o seu ritmo.
+        if (animado) postInvalidateOnAnimation()
     }
 
     /** Cantos de HUD do JARVIS: dois traços finos em cada quina de dentro. */
@@ -1405,14 +1528,33 @@ private class IlhaView(contexto: Context) : View(contexto) {
         } else {
             0.5f
         }
+        val respiro = if (config.animacoes) 0.84f + 0.16f * sin(tempo * 1.8f) else 1f
         halo.shader = RadialGradient(
-            cx, cy, raio * 2.9f,
-            intArrayOf(comAlfa(destaque, 0.78f), comAlfa(destaque, 0.26f), comAlfa(destaque, 0f)),
+            cx, cy, raio * (2.6f + 0.4f * respiro),
+            intArrayOf(
+                comAlfa(destaque, 0.78f * respiro),
+                comAlfa(destaque, 0.26f * respiro),
+                comAlfa(destaque, 0f),
+            ),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP,
         )
-        canvas.drawCircle(cx, cy, raio * 2.9f, halo)
+        canvas.drawCircle(cx, cy, raio * (2.6f + 0.4f * respiro), halo)
         halo.shader = null
+
+        // Órbita de três pontos ao redor do reator: dá vida mesmo em repouso.
+        if (config.animacoes) {
+            for (indice in 0..2) {
+                val angulo = giro * 1.15f + indice * (2f * Math.PI.toFloat() / 3f)
+                val ox = cx + cos(angulo) * raio * 1.55f
+                val oy = cy + sin(angulo) * raio * 1.55f
+                forma.color = comAlfa(
+                    destaque,
+                    0.45f + 0.45f * abs(sin(angulo * 1.7f + indice)),
+                )
+                canvas.drawCircle(ox, oy, max(dp(0.9f), raio * 0.11f), forma)
+            }
+        }
 
         val caixa = RectF(cx - raio, cy - raio, cx + raio, cy + raio)
         arco.color = comAlfa(destaque, 0.42f)
@@ -1598,13 +1740,34 @@ private class IlhaView(contexto: Context) : View(contexto) {
             }
         }
 
-        // Fio de HUD com um trecho aceso à esquerda.
+        // Fio de HUD com um trecho aceso à esquerda e um pulso que percorre
+        // a linha até a direita.
         val yLinha = dp(37f)
         forma.color = comAlfa(destaque, 0.22f)
         canvas.drawRect(margem, yLinha, w - margem, yLinha + dp(1f), forma)
         forma.color = destaque
         canvas.drawRect(margem, yLinha - dp(0.4f), margem + dp(26f), yLinha + dp(1.4f), forma)
-        forma.color = comAlfa(destaque, 0.6f)
+        if (config.animacoes) {
+            val larguraFio = (w - margem * 2f - dp(34f)).coerceAtLeast(1f)
+            val xPulso = margem + dp(34f) + larguraFio * ((tempo * 0.22f) % 1f)
+            realce.shader = LinearGradient(
+                xPulso - dp(18f), 0f, xPulso + dp(18f), 0f,
+                intArrayOf(
+                    comAlfa(destaque, 0f),
+                    comAlfa(destaque, 0.85f),
+                    comAlfa(destaque, 0f),
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            realce.setBounds(
+                (xPulso - dp(18f)).toInt(), (yLinha - dp(1f)).toInt(),
+                (xPulso + dp(18f)).toInt(), (yLinha + dp(2f)).toInt(),
+            )
+            canvas.drawRect(xPulso - dp(18f), yLinha - dp(0.5f), xPulso + dp(18f), yLinha + dp(1.5f), realce)
+            realce.shader = null
+        }
+        forma.color = comAlfa(destaque, 0.6f + 0.4f * abs(sin(tempo * 2.4f)))
         canvas.drawCircle(margem + dp(30f), yLinha + dp(0.5f), dp(1.3f), forma)
     }
 
@@ -1615,13 +1778,22 @@ private class IlhaView(contexto: Context) : View(contexto) {
         tempo: Float,
         destaque: Int,
     ) {
+        // Transição de página: o conteúdo entra deslizando e some no fim do
+        // curso, como uma troca de HUD.
+        val decorrido = (SystemClock.uptimeMillis() - paginaMudouEm).coerceIn(0L, 180L)
+        val troca = if (config.animacoes) decorrido / 180f else 1f
+        if (troca < 1f) {
+            canvas.save()
+            canvas.translate((1f - troca) * (1f - troca) * dp(16f), 0f)
+        }
         desenharCabecalho(canvas, w, tempo, destaque)
         when (paginaAtual()) {
             "acoes" -> desenharPaginaAcoes(canvas, w, h, tempo, destaque)
             "midia" -> desenharPaginaMidia(canvas, w, h, tempo, destaque)
-            "notificacao" -> desenharPaginaNotificacao(canvas, w, h, destaque)
+            "notificacao" -> desenharPaginaNotificacao(canvas, w, h, tempo, destaque)
             else -> desenharPaginaRelogio(canvas, w, h, destaque)
         }
+        if (troca < 1f) canvas.restore()
     }
 
     /** Página de ações rápidas: lanterna, Spotify e abrir o JARVIS. */
@@ -1640,6 +1812,15 @@ private class IlhaView(contexto: Context) : View(contexto) {
             val acao = acoes[indice]
             val cx = w * (indice + 1) / (total + 1).toFloat()
             val ativo = acao == "lanterna" && lanternaAcesa
+            if (animado) {
+                // Anel de pulso defasado em cada ação.
+                arco.strokeWidth = dp(1f)
+                arco.color = comAlfa(
+                    destaque,
+                    if (ativo) 0.55f else 0.20f + 0.20f * abs(sin(tempo * 2f + indice * 1.1f)),
+                )
+                canvas.drawCircle(cx, cy, raio + dp(3.5f) + dp(1.4f) * abs(sin(tempo * 2f + indice * 1.1f)), arco)
+            }
             forma.color = comAlfa(destaque, if (ativo) 0.34f else 0.14f)
             canvas.drawCircle(cx, cy, raio, forma)
             arco.strokeWidth = dp(1.3f)
@@ -1739,9 +1920,9 @@ private class IlhaView(contexto: Context) : View(contexto) {
         // Controles: anterior, tocar/pausar, próxima.
         val cx = w / 2f
         val cy = h - dp(26f)
-        desenharBotao(canvas, cx - dp(62f), cy, "anterior", destaque, true)
-        desenharBotao(canvas, cx, cy, if (tocando) "pausar" else "tocar", destaque, true)
-        desenharBotao(canvas, cx + dp(62f), cy, "proxima", destaque, true)
+        desenharBotao(canvas, cx - dp(62f), cy, "anterior", destaque, true, tempo)
+        desenharBotao(canvas, cx, cy, if (tocando) "pausar" else "tocar", destaque, true, tempo)
+        desenharBotao(canvas, cx + dp(62f), cy, "proxima", destaque, true, tempo)
     }
 
     private fun desenharBotao(
@@ -1751,8 +1932,22 @@ private class IlhaView(contexto: Context) : View(contexto) {
         tipo: String,
         destaque: Int,
         habilitado: Boolean,
+        tempo: Float = 0f,
     ) {
         val cor = if (habilitado) destaque else Color.rgb(90, 105, 120)
+        if (config.animacoes && habilitado && (tipo == "tocar" || tipo == "pausar")) {
+            // Halo pulsante atrás do botão central; acelera com a música.
+            val ritmo = if (tocando) 4.2f else 2.0f
+            val pulso = 0.68f + 0.32f * abs(sin(tempo * ritmo))
+            halo.shader = RadialGradient(
+                cx, cy, dp(31f),
+                intArrayOf(comAlfa(cor, 0.34f * pulso), comAlfa(cor, 0f)),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cx, cy, dp(31f), halo)
+            halo.shader = null
+        }
         forma.color = comAlfa(cor, 0.14f)
         canvas.drawCircle(cx, cy, dp(18f), forma)
         arco.strokeWidth = dp(1.2f)
@@ -1814,18 +2009,39 @@ private class IlhaView(contexto: Context) : View(contexto) {
         canvas: Canvas,
         w: Float,
         h: Float,
+        tempo: Float,
         destaque: Int,
     ) {
         val margem = dp(16f)
         if (notifTitulo.isEmpty() && notifTexto.isEmpty()) {
+            val semAcesso = semAcessoNotificacoes
+            val pulso = 0.45f + 0.55f * abs(sin(tempo * 2.2f))
+            forma.color = comAlfa(if (semAcesso) Color.rgb(255, 190, 92) else destaque, pulso)
+            canvas.drawCircle(margem + dp(2.5f), dp(49f), dp(2.2f), forma)
             mono.textSize = sp * 7.6f
-            mono.color = comAlfa(destaque, 0.75f)
+            mono.color = comAlfa(if (semAcesso) Color.rgb(255, 190, 92) else destaque, 0.85f)
             mono.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            desenharEspacado(canvas, "AGUARDANDO SINAL", margem, dp(52f), mono, dp(1f))
+            desenharEspacado(
+                canvas,
+                if (semAcesso) "SEM ACESSO A NOTIFICAÇÕES" else "AGUARDANDO SINAL",
+                margem + dp(8f), dp(52f), mono, dp(if (semAcesso) 0.55f else 1f),
+            )
             texto.textSize = sp * 12f
             texto.color = Color.rgb(150, 196, 218)
             texto.typeface = Typeface.DEFAULT
-            canvas.drawText("Nenhuma notificação recente", margem, dp(72f), texto)
+            canvas.drawText(
+                if (semAcesso) "Toque para autorizar o JARVIS Nova" else "Nenhuma notificação recente",
+                margem, dp(72f), texto,
+            )
+            if (semAcesso) {
+                val yLinha = h - dp(25f)
+                forma.color = comAlfa(destaque, 0.2f)
+                canvas.drawRect(margem, yLinha, w - margem, yLinha + dp(1f), forma)
+                mono.textSize = sp * 7.4f
+                mono.color = comAlfa(destaque, 0.85f)
+                mono.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                desenharEspacado(canvas, "TOQUE PARA AUTORIZAR  ›", margem, h - dp(11f), mono, dp(0.8f))
+            }
             return
         }
         val topoApp = dp(56f)
