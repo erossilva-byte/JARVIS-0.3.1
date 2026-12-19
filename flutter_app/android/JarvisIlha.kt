@@ -1760,10 +1760,6 @@ private class IlhaView(contexto: Context) : View(contexto) {
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP,
             )
-            realce.setBounds(
-                (xPulso - dp(18f)).toInt(), (yLinha - dp(1f)).toInt(),
-                (xPulso + dp(18f)).toInt(), (yLinha + dp(2f)).toInt(),
-            )
             canvas.drawRect(xPulso - dp(18f), yLinha - dp(0.5f), xPulso + dp(18f), yLinha + dp(1.5f), realce)
             realce.shader = null
         }
@@ -1812,7 +1808,7 @@ private class IlhaView(contexto: Context) : View(contexto) {
             val acao = acoes[indice]
             val cx = w * (indice + 1) / (total + 1).toFloat()
             val ativo = acao == "lanterna" && lanternaAcesa
-            if (animado) {
+            if (config.animacoes) {
                 // Anel de pulso defasado em cada ação.
                 arco.strokeWidth = dp(1f)
                 arco.color = comAlfa(
