@@ -21,9 +21,10 @@ maior que o 300003 da 3.0.3. Mesmo pacote (`com.jarvis.nova`).
 
 ### Limites
 
-- **Compilação Android real**: o APK 3.0.4 será compilado e publicado no
-  Release `android-v3.0.4` pela esteira da tag `v3.0.4`. Nada foi testado em
-  aparelho físico; a taxa de acerto da palavra de ativação só pode ser
+- **Compilação Android real**: o APK 3.0.4 foi compilado e publicado no
+  Release `android-v3.0.4` pela esteira da tag `v3.0.4` (SHA-256
+  `76e511e51c1088145be62760f3cbf67e9ebd5b8e250c500ad87e26a0c928a180`, 120912484 bytes). Nada foi testado em aparelho
+  físico; a taxa de acerto da palavra de ativação só pode ser
   conferida num aparelho. A voz do ID é um clone na nuvem: não existe offline.
 
 ## 3.0.3 — Ilha dinâmica corrigida
