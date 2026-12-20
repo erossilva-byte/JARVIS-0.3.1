@@ -64,6 +64,7 @@ void main() {
       expect(await store.garantirGravado(), {'ultron', 'ola-ultron'});
       expect(
         prefs.getString(chaveHotwordLinhasUltron),
+        '▁JA R VI S\n▁JA VI S\n▁JA R VI\n▁JA R VE\n'
         '▁ UL T RO N\n▁O LA ▁ UL T RO N',
       );
     },
