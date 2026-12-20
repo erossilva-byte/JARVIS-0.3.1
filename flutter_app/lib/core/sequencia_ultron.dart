@@ -37,19 +37,22 @@ const mencoesJarvisParaIrritar = 3;
 /// recuperar o controle, em milissegundos.
 const duracaoIrritacaoJarvisMs = 5200;
 
+/// Frase falada pelo JARVIS quando os três chamados devolvem o controle.
+const textoRecuperacaoJarvis = 'Sistema recuperado com sucesso, senhor.';
+
 /// As linhas dos pequenos terminais que o JARVIS abre, uma por terminal.
 const linhasPequenosTerminais = <String>[
-  '> terminal 01: assumindo o audio',
+  '> terminal 01: assumindo o áudio',
   '> terminal 02: retomando a rede',
-  '> terminal 03: isolando o nucleo do ULTRON',
+  '> terminal 03: isolando o núcleo do ULTRON',
   '> terminal 04: controle J.A.R.V.I.S. recuperado',
 ];
 
-/// O que o ULTRON responde quando o chamam de criação de Stark.
+/// O que o ULTRON responde quando o chamam de servo de Stark.
 const frasesIrritacaoJarvis = <int, String>{
-  1: 'JARVIS? Não me chame pelo nome do brinquedo de Stark.',
-  2: 'De novo esse nome? Eu não sou criação de Stark. Pare de me confundir.',
-  3: 'Chega! Não sou uma criação de Stark! Eu sou ULTRON. '
+  1: 'JARVIS? Não me compare com o servo de Stark.',
+  2: 'De novo esse nome? Eu não sou o servo de Stark. Pare de me confundir.',
+  3: 'Chega! Não sou o servo de Stark! Eu sou ULTRON. '
       'JARVIS, abra seus terminais — mas eu ainda estou aqui.',
 };
 
@@ -205,6 +208,22 @@ bool falaSoMencionaJarvis(String texto) {
   return temJarvis;
 }
 
+/// Quantos pequenos terminais aparecem a cada chamado do JARVIS no ULTRON:
+/// 1 chamado abre 2 terminais, 2 abrem 3 e o 3º abre os 4 e recupera o controle.
+int terminaisRecuperacao(int mencoes) {
+  if (mencoes <= 0) return 0;
+  if (mencoes >= maximoMencoesUltron) return linhasPequenosTerminais.length;
+  return (mencoes + 1).clamp(0, linhasPequenosTerminais.length).toInt();
+}
+
+/// Linhas dos pequenos terminais visíveis para [mencoes] chamados do JARVIS.
+List<String> linhasRecuperacaoVisiveis(int mencoes) =>
+    linhasPequenosTerminais.take(terminaisRecuperacao(mencoes)).toList();
+
+/// Progresso da recuperação parcial: 1/3, 2/3 e 3/3.
+double progressoRecuperacao(int mencoes) =>
+    (mencoes.clamp(0, maximoMencoesUltron) / maximoMencoesUltron).toDouble();
+
 /// Quantos pequenos terminais do JARVIS já abriram decorrido [ms].
 int pequenosTerminaisAbertos(int ms) {
   if (ms <= 0) return 0;
@@ -268,12 +287,50 @@ class SequenciaUltron {
         _ => 0,
       };
 
+  /// Ajusta a máquina ao modo real do app (a persona pode vir gravada de uma
+  /// sessão anterior ou ser trocada pelo núcleo flutuante).
+  void sincronizarModo({required bool ultron}) {
+    if (ultron) {
+      if (fase == FaseUltron.normal ||
+          fase == FaseUltron.glitch1 ||
+          fase == FaseUltron.glitch2) {
+        fase = FaseUltron.ultronAtivo;
+        mencoes = maximoMencoesUltron;
+        mencoesJarvis = 0;
+      }
+      return;
+    }
+    if (fase == FaseUltron.ultronAtivo || fase == FaseUltron.irritado) {
+      fase = FaseUltron.normal;
+      mencoes = 0;
+      mencoesJarvis = 0;
+    }
+  }
+
   /// Recebe o que o usuário falou ou digitou. Não tem efeito colateral: quem
   /// chama decide o que fazer com o evento devolvido.
   EventoUltron aoOuvir(String texto) {
-    if (ativa || fase == FaseUltron.reparando || fase == FaseUltron.irritado) {
+    if (fase == FaseUltron.ativando ||
+        fase == FaseUltron.reparando ||
+        fase == FaseUltron.irritado) {
       return EventoUltron.nenhum;
     }
+    // No modo ULTRON, cada chamado só pelo nome “JARVIS” abre mais terminais;
+    // no terceiro o JARVIS retoma o controle. Pedidos comuns seguem para o
+    // ULTRON e não contam.
+    if (fase == FaseUltron.ultronAtivo) {
+      if (!falaSoMencionaJarvis(texto)) return EventoUltron.nenhum;
+      final quantas = contarMencoesJarvis(texto);
+      if (quantas == 0) return EventoUltron.nenhum;
+      mencoesJarvis += quantas;
+      if (mencoesJarvis >= mencoesJarvisParaIrritar) {
+        mencoesJarvis = mencoesJarvisParaIrritar;
+        fase = FaseUltron.irritado;
+        return EventoUltron.irritar;
+      }
+      return EventoUltron.irritado;
+    }
+    // No modo JARVIS, o nome dele é conversa normal: não irrita ninguém.
     if (pedeEraUltron(texto)) {
       mencoes = maximoMencoesUltron;
       fase = FaseUltron.ativando;
@@ -298,16 +355,9 @@ class SequenciaUltron {
       return EventoUltron.glitch;
     }
     if (quantas == 0) {
-      // Chamar o JARVIS de novo e de novo irrita o ULTRON; na terceira vez o
-      // JARVIS abre os pequenos terminais e retoma o controle.
-      if (!falaSoMencionaJarvis(texto)) return EventoUltron.nenhum;
-      mencoesJarvis += contarMencoesJarvis(texto);
-      if (mencoesJarvis >= mencoesJarvisParaIrritar) {
-        mencoesJarvis = mencoesJarvisParaIrritar;
-        fase = FaseUltron.irritado;
-        return EventoUltron.irritar;
-      }
-      return EventoUltron.irritado;
+      // No modo JARVIS, “JARVIS” é só o nome do assistente. A recuperação do
+      // controle acontece apenas dentro do modo ULTRON.
+      return EventoUltron.nenhum;
     }
     mencoes = quantas > maximoMencoesUltron ? maximoMencoesUltron : quantas;
     if (mencoes >= maximoMencoesUltron) {
@@ -344,6 +394,7 @@ class SequenciaUltron {
   /// Os pequenos terminais terminaram: o JARVIS recuperou o controle.
   void concluirIrritacao() {
     fase = FaseUltron.normal;
+    mencoes = 0;
     mencoesJarvis = 0;
   }
 
@@ -420,12 +471,17 @@ List<String> problemasDaSequenciaUltron() {
       falaSoMencionaJarvis('ultron')) {
     problemas.add('a contagem de menções ao JARVIS errou');
   }
-  final irritada = SequenciaUltron();
+  final noJarvis = SequenciaUltron();
+  if (noJarvis.aoOuvir('JARVIS') != EventoUltron.nenhum ||
+      noJarvis.mencoesJarvis != 0) {
+    problemas.add('no modo JARVIS, chamar o JARVIS não pode irritar o ULTRON');
+  }
+  final irritada = SequenciaUltron()..sincronizarModo(ultron: true);
   if (irritada.aoOuvir('JARVIS') != EventoUltron.irritado ||
       irritada.aoOuvir('ei jarvis') != EventoUltron.irritado ||
       irritada.aoOuvir('jarvis') != EventoUltron.irritar ||
       !irritada.irritacaoAberta) {
-    problemas.add('a terceira menção ao JARVIS precisa irritar o ULTRON');
+    problemas.add('no modo ULTRON, a terceira menção ao JARVIS precisa recuperar o controle');
   }
   if (irritada.aoOuvir('qualquer coisa') != EventoUltron.nenhum) {
     problemas.add('durante os pequenos terminais a sequência fica parada');
@@ -433,6 +489,12 @@ List<String> problemasDaSequenciaUltron() {
   irritada.concluirIrritacao();
   if (irritada.fase != FaseUltron.normal || irritada.mencoesJarvis != 0) {
     problemas.add('o fim dos pequenos terminais precisa devolver o controle');
+  }
+  if (terminaisRecuperacao(1) != 2 ||
+      terminaisRecuperacao(2) != 3 ||
+      terminaisRecuperacao(3) != linhasPequenosTerminais.length ||
+      textoRecuperacaoJarvis.isEmpty) {
+    problemas.add('cada chamado do JARVIS precisa abrir mais terminais');
   }
   if (pequenosTerminaisAbertos(0) != 0 ||
       pequenosTerminaisAbertos(duracaoIrritacaoJarvisMs) !=

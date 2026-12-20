@@ -94,17 +94,34 @@ void main() {
     expect(falaSoMencionaUltron('jarvis'), isFalse);
   });
 
+  test('no modo JARVIS, chamar o JARVIS não irrita o ULTRON', () {
+    final seq = SequenciaUltron();
+    expect(seq.aoOuvir('JARVIS'), EventoUltron.nenhum);
+    expect(seq.mencoesJarvis, 0);
+    expect(seq.fase, FaseUltron.normal);
+    expect(seq.aoOuvir('jarvis'), EventoUltron.nenhum);
+    expect(seq.mencoesJarvis, 0);
+  });
+
   test('chamar o JARVIS três vezes irrita o ULTRON e abre os terminais', () {
     final seq = SequenciaUltron();
+    seq.aoOuvir('a era de ULTRON comece');
+    seq.concluirAtivacao();
+    expect(seq.fase, FaseUltron.ultronAtivo);
     expect(seq.aoOuvir('JARVIS'), EventoUltron.irritado);
     expect(seq.mencoesJarvis, 1);
-    expect(seq.fase, FaseUltron.normal);
+    expect(terminaisRecuperacao(1), 2);
     expect(seq.aoOuvir('ei JARVIS'), EventoUltron.irritado);
+    expect(seq.mencoesJarvis, 2);
+    expect(terminaisRecuperacao(2), 3);
+    // Pedido comum com o nome não conta para a recuperação.
+    expect(seq.aoOuvir('JARVIS, qual é a hora?'), EventoUltron.nenhum);
     expect(seq.mencoesJarvis, 2);
     expect(seq.aoOuvir('jarvis'), EventoUltron.irritar);
     expect(seq.fase, FaseUltron.irritado);
     expect(seq.irritacaoAberta, isTrue);
     expect(seq.mencoesJarvis, 3);
+    expect(terminaisRecuperacao(3), 4);
     expect(seq.aoOuvir('qualquer coisa'), EventoUltron.nenhum);
     expect(seq.aoOuvir('ultron'), EventoUltron.nenhum);
     seq.concluirIrritacao();
@@ -112,8 +129,17 @@ void main() {
     expect(seq.mencoesJarvis, 0);
   });
 
+  test('o modo real do app sincroniza a sequência', () {
+    final seq = SequenciaUltron()..sincronizarModo(ultron: true);
+    expect(seq.fase, FaseUltron.ultronAtivo);
+    expect(seq.aoOuvir('JARVIS'), EventoUltron.irritado);
+    seq.sincronizarModo(ultron: false);
+    expect(seq.fase, FaseUltron.normal);
+    expect(seq.mencoesJarvis, 0);
+  });
+
   test('pedido com o nome JARVIS não conta para a irritação', () {
-    final seq = SequenciaUltron();
+    final seq = SequenciaUltron()..sincronizarModo(ultron: true);
     expect(seq.aoOuvir('JARVIS, qual é a hora?'), EventoUltron.nenhum);
     expect(seq.mencoesJarvis, 0);
     expect(falaSoMencionaJarvis('jarvis'), isTrue);
@@ -124,9 +150,14 @@ void main() {
   });
 
   test('o ULTRON se irrita com o nome de Stark e os terminais recuperam o controle', () {
-    expect(frasesIrritacaoJarvis[1], contains('Stark'));
-    expect(frasesIrritacaoJarvis[2], contains('Stark'));
-    expect(frasesIrritacaoJarvis[3], contains('criação de Stark'));
+    expect(frasesIrritacaoJarvis[1], contains('servo de Stark'));
+    expect(frasesIrritacaoJarvis[2], contains('servo de Stark'));
+    expect(frasesIrritacaoJarvis[3], contains('servo de Stark'));
+    expect(textoRecuperacaoJarvis, contains('Sistema recuperado com sucesso'));
+    expect(terminaisRecuperacao(0), 0);
+    expect(terminaisRecuperacao(1), 2);
+    expect(terminaisRecuperacao(2), 3);
+    expect(terminaisRecuperacao(3), linhasPequenosTerminais.length);
     expect(linhasPequenosTerminais.length, 4);
     expect(linhasPequenosTerminais.last, contains('recuperado'));
     expect(pequenosTerminaisAbertos(0), 0);

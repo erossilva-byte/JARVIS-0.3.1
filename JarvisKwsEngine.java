@@ -248,7 +248,9 @@ final class JarvisKwsEngine {
             config.setKeywordsFile(base + "keywords.txt");
             config.setKeywordsScore(pontuacaoPalavra(sensibilidade));
             config.setKeywordsThreshold(keywordThreshold);
-            config.setMaxActivePaths(8);
+            // O teto é 16 frases (ULTRON + recuperação do JARVIS, por exemplo).
+            // Com 8 caminhos ativos algumas frases podiam ficar de fora.
+            config.setMaxActivePaths(LIMITE_FRASES);
             config.setNumTrailingBlanks(2);
             if (!running.get()) return;
             // Os caminhos do modelo são arquivos absolutos em filesDir; null seleciona newFromFile(),

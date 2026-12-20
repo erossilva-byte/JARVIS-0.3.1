@@ -19,6 +19,7 @@ class CenaUltronOverlay extends StatefulWidget {
     required this.msReparo,
     this.irritando = false,
     this.msIrritacao = 0,
+    this.mencoesJarvis = 0,
     this.animacoes = true,
   });
 
@@ -37,6 +38,10 @@ class CenaUltronOverlay extends StatefulWidget {
 
   /// Tempo decorrido dos pequenos terminais, em milissegundos.
   final int msIrritacao;
+
+  /// Quantos chamados pelo nome JARVIS já aconteceram no modo ULTRON (1 a 3).
+  /// Cada chamado abre mais um terminal na tela.
+  final int mencoesJarvis;
 
   final bool animacoes;
 
@@ -105,7 +110,8 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
                   bottom: 96,
                   child: _terminal(linhas, progresso),
                 ),
-              if (widget.irritando) _pequenosTerminais(widget.msIrritacao),
+              if (widget.irritando)
+                _pequenosTerminais(widget.msIrritacao, widget.mencoesJarvis),
             ],
           );
         },
@@ -114,14 +120,32 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
   }
 
   /// Pequenos terminais que o JARVIS abre, um a um, até recuperar o controle.
-  Widget _pequenosTerminais(int ms) {
-    final abertos = linhasPequenosTerminaisVisiveis(ms);
-    final progresso = progressoIrritacao(ms);
-    const posicoes = <(double?, double?, double?, double?)>[
-      (10, 54, null, null),
-      (null, 118, 10, null),
-      (24, null, null, 150),
-      (null, null, 24, 70),
+  ///
+  /// Com [mencoes] > 0 o número de terminais acompanha cada chamado pelo nome
+  /// JARVIS (2 no primeiro, 3 no segundo, 4 no terceiro). O progresso só corre
+  /// até o fim quando o terceiro chamado dispara a recuperação completa.
+  Widget _pequenosTerminais(int ms, int mencoes) {
+    final porMencoes = mencoes > 0;
+    final abertos = porMencoes
+        ? linhasRecuperacaoVisiveis(mencoes)
+        : linhasPequenosTerminaisVisiveis(ms);
+    final progresso = porMencoes
+        ? (mencoes >= maximoMencoesUltron
+            ? progressoIrritacao(ms)
+            : progressoRecuperacao(mencoes))
+        : progressoIrritacao(ms);
+    // Respeita o topo (barra de status/ilha) e a base (barra de navegação) e
+    // divide a largura em dois lados para os painéis não se sobreporem.
+    final media = MediaQuery.maybeOf(context);
+    final larguraTela = media?.size.width ?? 360;
+    final topo = (media?.padding.top ?? 0) + 12;
+    final base = (media?.padding.bottom ?? 0) + 54;
+    final largura = (larguraTela * 0.46).clamp(160.0, 220.0).toDouble();
+    final posicoes = <(double?, double?, double?, double?)>[
+      (12, topo + 24, null, null),
+      (null, topo + 102, 12, null),
+      (16, null, null, base + 124),
+      (null, null, 16, base + 42),
     ];
     return Positioned.fill(
       key: const ValueKey('pequenos-terminais-ultron'),
@@ -135,7 +159,7 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
               bottom: posicoes[i].$4,
               child: Container(
                 key: ValueKey('terminal-pequeno-$i'),
-                width: 190,
+                width: largura,
                 padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
                 decoration: BoxDecoration(
                   color: const Color(0xE6070D14),
@@ -168,7 +192,7 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
                       abertos[i],
                       style: const TextStyle(
                         color: Color(0xFFB8FFD6),
-                        fontSize: 10,
+                        fontSize: 10.5,
                         height: 1.25,
                         fontFamily: 'monospace',
                       ),
@@ -181,12 +205,14 @@ class _CenaUltronOverlayState extends State<CenaUltronOverlay>
             key: const ValueKey('recuperando-controle'),
             left: 20,
             right: 20,
-            bottom: 24,
+            bottom: (media?.padding.bottom ?? 0) + 18,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'RECUPERANDO CONTROLE · ${(progresso * 100).round()}%',
+                  porMencoes && mencoes < maximoMencoesUltron
+                      ? 'RECUPERANDO CONTROLE · $mencoes/$maximoMencoesUltron'
+                      : 'RECUPERANDO CONTROLE · ${(progresso * 100).round()}%',
                   style: const TextStyle(
                     color: Color(0xFF55DFFF),
                     fontSize: 10,
@@ -367,6 +393,7 @@ class UltronGlitch extends ChangeNotifier {
   int _msReparo = 0;
   bool _irritando = false;
   int _msIrritacao = 0;
+  int _mencoesRecuperacao = 0;
   bool _localVisivel = false;
   Timer? _timerReparo;
   Timer? _timerIrritacao;
@@ -376,6 +403,7 @@ class UltronGlitch extends ChangeNotifier {
   int get msReparo => _msReparo;
   bool get irritando => _irritando;
   int get msIrritacao => _msIrritacao;
+  int get mencoesRecuperacao => _mencoesRecuperacao;
   bool get localVisivel => _localVisivel;
 
   /// Observa as rotas para saber quando outra tela cobre a conversa.
@@ -416,11 +444,27 @@ class UltronGlitch extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Abre os pequenos terminais do JARVIS e fecha sozinho ao recuperar o
+  /// Abre alguns terminais a cada chamado pelo nome JARVIS no modo ULTRON.
+  /// O primeiro e o segundo chamado não fecham sozinhos: esperam o próximo.
+  void mostrarRecuperacao(int mencoes) {
+    final valor = mencoes.clamp(1, maximoMencoesUltron).toInt();
+    _timerIrritacao?.cancel();
+    _timerIrritacao = null;
+    _irritando = true;
+    _mencoesRecuperacao = valor;
+    _msIrritacao = 0;
+    notifyListeners();
+  }
+
+  /// Terceiro chamado: completa os terminais e fecha sozinho ao recuperar o
   /// controle.
   void iniciarIrritacao() {
-    if (_irritando) return;
+    if (_irritando && _timerIrritacao != null &&
+        _mencoesRecuperacao >= maximoMencoesUltron) {
+      return;
+    }
     _irritando = true;
+    _mencoesRecuperacao = maximoMencoesUltron;
     _msIrritacao = 0;
     notifyListeners();
     _timerIrritacao?.cancel();
@@ -437,9 +481,10 @@ class UltronGlitch extends ChangeNotifier {
   void concluirIrritacao() {
     _timerIrritacao?.cancel();
     _timerIrritacao = null;
-    if (!_irritando && _msIrritacao == 0) return;
+    if (!_irritando && _msIrritacao == 0 && _mencoesRecuperacao == 0) return;
     _irritando = false;
     _msIrritacao = 0;
+    _mencoesRecuperacao = 0;
     notifyListeners();
   }
 
@@ -481,6 +526,7 @@ class UltronGlitchGlobal extends StatelessWidget {
                       msReparo: ultronGlitch.msReparo,
                       irritando: ultronGlitch.irritando,
                       msIrritacao: ultronGlitch.msIrritacao,
+                      mencoesJarvis: ultronGlitch.mencoesRecuperacao,
                     ),
                   ),
                 ),

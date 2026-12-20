@@ -36,6 +36,8 @@ class KwsController extends ChangeNotifier {
   String? _error;
   bool _busy = false;
   bool _disposed = false;
+  /// Pedido de hotword que chegou durante outra operação: aplica ao terminar.
+  bool _hotwordPendente = false;
 
   KwsPhase get phase => _phase;
   KwsStatus get status => _status;
@@ -91,10 +93,22 @@ class KwsController extends ChangeNotifier {
   }
 
   /// Relê as frases escolhidas e religa o detector com elas.
-  Future<KwsStatus> aplicarHotword() => _run(
-        transitional: KwsPhase.starting,
-        action: _gateway.aplicarHotword,
-      );
+  ///
+  /// Se outra operação estiver em curso (por exemplo, o comando que acabou de
+  /// trocar a persona), guarda o pedido e reaplica logo que ela terminar. Sem
+  /// isso, a troca para o ULTRON podia ser descartada e o detector continuava
+  /// ouvindo só as frases do JARVIS.
+  Future<KwsStatus> aplicarHotword() async {
+    if (_disposed) return _status;
+    if (_busy) {
+      _hotwordPendente = true;
+      return _status;
+    }
+    return _run(
+      transitional: KwsPhase.starting,
+      action: _gateway.aplicarHotword,
+    );
+  }
 
   Future<KwsStatus> _run(
       {required KwsPhase transitional,
@@ -115,6 +129,10 @@ class KwsController extends ChangeNotifier {
     } finally {
       _busy = false;
       _notify();
+      if (_hotwordPendente && !_disposed) {
+        _hotwordPendente = false;
+        unawaited(aplicarHotword());
+      }
     }
   }
 

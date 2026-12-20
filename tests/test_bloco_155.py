@@ -10,7 +10,7 @@ O que este contrato prende, sem aparelho:
 4. o tempo de 12 segundos do reparo é cancelado e recomeçado quando o ULTRON
    é chamado de novo;
 5. chamar o JARVIS três vezes irrita o ULTRON (ele fala para não ser
-   confundido com uma criação de Stark) e o JARVIS abre pequenos terminais
+   confundido com uma servo de Stark) e o JARVIS abre pequenos terminais
    até recuperar o controle;
 6. a cena de ativação mostra o núcleo do ULTRON atacando o JARVIS com raios
    que vão grudando até a destruição;
@@ -127,8 +127,8 @@ exigir("Duration(seconds: segundosParaReparoUltron)" in conversa,
 # 5. ULTRON irritado com o nome JARVIS.
 exigir("const mencoesJarvisParaIrritar = 3" in sequencia,
        "limite de 3 chamadas ao JARVIS ausente")
-exigir("Stark" in sequencia and "criação de Stark" in sequencia,
-       "ULTRON não fala que não é criação de Stark")
+exigir("Stark" in sequencia and "servo de Stark" in sequencia,
+       "ULTRON não fala que não é servo de Stark")
 exigir("frasesIrritacaoJarvis" in sequencia and "linhasPequenosTerminais" in sequencia,
        "frases ou terminais da irritação ausentes")
 for termo in ("contarMencoesJarvis", "falaSoMencionaJarvis",
@@ -152,6 +152,12 @@ exigir("iniciarIrritacao" in cena and "concluirIrritacao" in cena,
 exigir("case EventoUltron.irritado:" in conversa and
        "case EventoUltron.irritar:" in conversa,
        "conversa não trata a irritação do ULTRON")
+exigir("PersonaAtual.atual == Persona.ultron" in conversa
+       and "sincronizarModo(ultron: ehUltron)" in conversa,
+       "recuperação do JARVIS não fica restrita ao modo ULTRON")
+exigir("textoRecuperacaoJarvis" in sequencia
+       and "terminaisRecuperacao" in sequencia,
+       "faltam a frase de recuperação ou os terminais por chamado")
 exigir("_iniciarIrritacaoUltron" in conversa and
        "_concluirIrritacaoUltron" in conversa,
        "conversa não abre e fecha os pequenos terminais")
@@ -184,7 +190,7 @@ exigir("as oito posições" in teste_ilha and
        "ilha_test sem os testes das posições e ações")
 teste_seq = ler(TESTES / "sequencia_ultron_test.dart")
 exigir("chamar o JARVIS três vezes irrita o ULTRON" in teste_seq and
-       "criação de Stark" in teste_seq and
+       "servo de Stark" in teste_seq and
        "tempoParaReparoUltronMs, 12000" in teste_seq,
        "sequencia_ultron_test sem os testes da irritação e do relógio")
 teste_ativ = ler(TESTES / "ativacao_ultron_test.dart")

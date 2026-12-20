@@ -26,7 +26,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ultron',
       frase: 'Ultron',
-      tokens: '▁ UL T R O N',
+      tokens: '▁ UL T RO N',
       dica: '“UL-tron”, com o U puxado',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -37,7 +37,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'aultron',
       frase: 'Aultron',
-      tokens: '▁A U L T R O N',
+      tokens: '▁A UL T RO N',
       dica: '“AU-tron”, com o L quase mudo',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -45,7 +45,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'oultron',
       frase: 'Oultron',
-      tokens: '▁O U L T R O N',
+      tokens: '▁O UL T RO N',
       dica: '“OU-tron”, com som de “ou” no começo',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -56,7 +56,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'autron',
       frase: 'Autron',
-      tokens: '▁A U T R O N',
+      tokens: '▁A U T RO N',
       dica: '“AU-tron”, sem o L — o jeito mais comum no Brasil',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -64,7 +64,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'outron',
       frase: 'Outron',
-      tokens: '▁O U T R O N',
+      tokens: '▁OUT RO N',
       dica: '“OU-tron”, sem o L',
       grupo: HotwordPortugues.grupoNome,
       padrao: true,
@@ -79,21 +79,21 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ultro',
       frase: 'Ultro',
-      tokens: '▁ UL T R O',
+      tokens: '▁ UL T RO',
       dica: '“UL-tro”, sem o N final',
       grupo: HotwordPortugues.grupoNome,
     ),
     VarianteHotword(
       id: 'ultrom',
       frase: 'Ultrom',
-      tokens: '▁ UL T R O M',
+      tokens: '▁ UL T RO M',
       dica: '“UL-trom”, com M no fim',
       grupo: HotwordPortugues.grupoNome,
     ),
     VarianteHotword(
       id: 'ei-aultron',
       frase: 'Ei Aultron',
-      tokens: '▁E I ▁A U L T R O N',
+      tokens: '▁E I ▁A UL T RO N',
       dica: '“ei AU-tron”, as duas palavras seguidas',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -101,7 +101,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ei-ultron',
       frase: 'Ei Ultron',
-      tokens: '▁E I ▁ UL T R O N',
+      tokens: '▁E I ▁ UL T RO N',
       dica: '“ei UL-tron”, as duas palavras seguidas',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -109,7 +109,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'oi-ultron',
       frase: 'Oi Ultron',
-      tokens: '▁O I ▁ UL T R O N',
+      tokens: '▁O I ▁ UL T RO N',
       dica: '“oi UL-tron”',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -117,7 +117,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'alo-ultron',
       frase: 'Alô Ultron',
-      tokens: '▁A LO ▁ UL T R O N',
+      tokens: '▁A LO ▁ UL T RO N',
       dica: '“a-lô UL-tron”',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -125,7 +125,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ola-ultron',
       frase: 'Olá Ultron',
-      tokens: '▁O LA ▁ UL T R O N',
+      tokens: '▁O LA ▁ UL T RO N',
       dica: '“o-lá UL-tron”',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -133,7 +133,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ei-autron',
       frase: 'Ei Autron',
-      tokens: '▁E I ▁A U T R O N',
+      tokens: '▁E I ▁A U T RO N',
       dica: '“ei AU-tron”, sem o L',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -141,7 +141,7 @@ class HotwordUltron {
     VarianteHotword(
       id: 'ola-autron',
       frase: 'Olá Autron',
-      tokens: '▁O LA ▁A U T R O N',
+      tokens: '▁O LA ▁A U T RO N',
       dica: '“o-lá AU-tron”, sem o L',
       grupo: HotwordPortugues.grupoTratamento,
       padrao: true,
@@ -149,6 +149,16 @@ class HotwordUltron {
   ];
 
   static const int limite = HotwordPortugues.limite;
+
+  /// Linhas curtas do JARVIS que continuam valendo no modo ULTRON: é por elas
+  /// que o dono chama “JARVIS” três vezes para o JARVIS retomar o controle.
+  /// Vão na frente na hora de montar a lista do detector, dentro do limite.
+  static const List<String> linhasRecuperacaoJarvis = <String>[
+    '▁JA R VI S',
+    '▁JA VI S',
+    '▁JA R VI',
+    '▁JA R VE',
+  ];
 
   static VarianteHotword? porId(String id) {
     for (final variante in variantes) {
@@ -179,7 +189,14 @@ class HotwordUltron {
   static List<String> linhas(Set<String> ids) {
     final vistas = <String>{};
     final saida = <String>[];
+    // A recuperação pelo nome JARVIS precisa existir mesmo com a pessoa
+    // tendo escolhido só frases do ULTRON; as do ULTRON entram em seguida.
+    for (final tokens in linhasRecuperacaoJarvis) {
+      if (saida.length >= limite) break;
+      if (vistas.add(tokens)) saida.add(tokens);
+    }
     for (final variante in ativas(ids)) {
+      if (saida.length >= limite) break;
       if (vistas.add(variante.tokens)) saida.add(variante.tokens);
     }
     return saida;
@@ -190,7 +207,7 @@ class HotwordUltron {
 
   /// Nome legível do que o detector devolveu.
   ///
-  /// Antes isto delegava só para a tabela do JARVIS, então “▁ UL T R O N”
+  /// Antes isto delegava só para a tabela do JARVIS, então “▁ UL T RO N”
   /// aparecia como “UL T R O N” em vez de “Ultron”. Agora a tabela do ULTRON
   /// é conferida primeiro; frase do JARVIS continua sendo reconhecida.
   static String nomeAmigavel(String ouvido) {

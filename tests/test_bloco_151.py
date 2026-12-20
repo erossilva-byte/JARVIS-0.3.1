@@ -49,53 +49,50 @@ changelog = ler(RAIZ / "CHANGELOG.md")
 leia = ler(RAIZ / "LEIA-ME.md")
 
 # 1. Versão e versionCode nas quatro fontes + marcador da interface.
-exigir(versao.get("version") == "3.0.3", "VERSAO.json não está na 3.0.3")
-exigir(versao.get("versao") == "3.0.3", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 300003,
-       f"versionCode {versao.get('versionCode')} diferente de 300003")
+exigir(versao.get("version") == "3.0.4", "VERSAO.json não está na 3.0.4")
+exigir(versao.get("versao") == "3.0.4", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 300004,
+       f"versionCode {versao.get('versionCode')} diferente de 300004")
 exigir(versao["versionCode"] > 220000,
        "versionCode menor que o da 2.2.0: o Android recusaria a instalação")
 exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
-exigir(re.search(r"^version: *3\.0\.3\+300003", pubspec, re.M),
-       "pubspec.yaml fora da 3.0.3+300003")
-exigir(pacote.get("version") == "3.0.3", "package.json fora da 3.0.3")
-exigir(bloqueio.get("version") == "3.0.3", "package-lock.json fora da 3.0.3")
-exigir(bloqueio["packages"][""]["version"] == "3.0.3",
-       "package-lock.json (packages['']) fora da 3.0.3")
-exigir("const VERSAO_APP = '3.0.3'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.0.3") >= 6 and "v2.2.0" not in indice,
-       "os marcadores de versão do index.html não estão na 3.0.3")
-exigir("versaoApp = '3.0.3'" in ler(LIB / "services" / "backup_service.dart"),
+exigir(re.search(r"^version: *3\.0\.4\+300004", pubspec, re.M),
+       "pubspec.yaml fora da 3.0.4+300004")
+exigir(pacote.get("version") == "3.0.4", "package.json fora da 3.0.4")
+exigir(bloqueio.get("version") == "3.0.4", "package-lock.json fora da 3.0.4")
+exigir(bloqueio["packages"][""]["version"] == "3.0.4",
+       "package-lock.json (packages['']) fora da 3.0.4")
+exigir("const VERSAO_APP = '3.0.4'" in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v3.0.4") >= 6 and "v2.2.0" not in indice,
+       "os marcadores de versão do index.html não estão na 3.0.4")
+exigir("versaoApp = '3.0.4'" in ler(LIB / "services" / "backup_service.dart"),
        "o arquivo de backup continua gravando a versão antiga")
 
 # 2. Honestidade do registro de build.
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "success",
-       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.3")
-exigir(build.get("sha256") ==
-       "7a4c27a4e9cef559b0499c76a3d59aad7a49986d83d32b4df72e270edbb26a74",
-       "sha256 do build da 3.0.3 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 120912484,
-       "bytes do APK 3.0.3 diferente do tamanho publicado")
+exigir(build.get("resultado") == "pendente",
+       "build da 3.0.4 deveria estar pendente: o APK ainda não foi compilado")
+exigir("sha256" not in build and "bytes" not in build,
+       "build pendente não pode carregar sha256/bytes de um APK que não existe")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("android-v3.0.3", "aparelho físico"):
+for termo in ("android-v3.0.4", "aparelho físico"):
     exigir(termo in texto_versao,
            f"VERSAO.json não declara {termo!r}")
 exigir("clone na nuvem" in texto_versao,
        "VERSAO.json não explica que a voz do ID não existe offline")
 
 # 3. CHANGELOG: a 2.3.0 abre a lista, com limites.
-exigir(changelog.lstrip().startswith("## 3.0.3"),
-       "CHANGELOG sem a seção 3.0.3 no topo")
+exigir(changelog.lstrip().startswith("## 3.0.4"),
+       "CHANGELOG sem a seção 3.0.4 no topo")
 exigir("\n## 2.3.2 " in changelog, "CHANGELOG perdeu a seção 2.3.2")
 for termo in ("não existe offline", "aparelho físico", "ficção", "sha-256"):
     exigir(termo in changelog.lower(), f"CHANGELOG sem {termo!r} na 2.3.0")
 
 # 4. LEIA-ME na versão certa, com o que foi e não foi compilado.
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.3"),
-       "LEIA-ME com título fora da 3.0.3")
-exigir(re.search(r"versionCode 300003", leia), "LEIA-ME não explica o versionCode")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.4"),
+       "LEIA-ME com título fora da 3.0.4")
+exigir(re.search(r"versionCode 300004", leia), "LEIA-ME não explica o versionCode")
 exigir("Compilação Android real" in leia,
        "LEIA-ME não explica o que foi compilado")
 exigir("aparelho físico" in leia, "LEIA-ME não declara o teste físico pendente")

@@ -1,3 +1,36 @@
+## 3.0.4 — Palavra de ativação do ULTRON corrigida e terminais ajustados
+
+**Versão 3.0.4**, `versionCode 300004` — correção (sobe o terceiro número);
+maior que o 300003 da 3.0.3, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Palavra de ativação do ULTRON**: os tokens das frases do ULTRON estavam
+  separados de um jeito que o tokenizador BPE do modelo não gera (`T R O N` em
+  vez de `T RO N`, por exemplo). Agora as frases de fábrica saem exatamente do
+  tokenizador do modelo, e o detector aceita 16 caminhos ativos em vez de 8.
+  O controlador também guarda o pedido de reaplicar a hotword quando outra
+  operação está em curso, para a troca de persona não ser descartada.
+- **Terminais da recuperação**: o primeiro chamado por “JARVIS” no modo ULTRON
+  abre 2 terminais, o segundo abre 3 e o terceiro abre os 4 e recupera o
+  controle. Os painéis respeitam a barra de status e a barra de navegação,
+  dividem a largura da tela e não se sobrepõem; o terminal da ativação fica no
+  painel inferior para os raios entre os dois núcleos continuarem visíveis.
+- **JARVIS só recupera no modo ULTRON**: no modo JARVIS, o nome dele continua
+  sendo o do assistente e não abre terminais.
+- **Preservado**: ilha dinâmica em qualquer borda com borda azul e ações
+  rápidas, glitches do ULTRON, terminal de reparo, calibração, teto de 16
+  frases, raios na ativação, troca de persona pelo núcleo flutuante, volume da
+  voz e backup/restauração.
+
+### Limites
+
+- **Compilação Android real**: o APK 3.0.4 será compilado e publicado no
+  Release `android-v3.0.4` pela esteira da tag `v3.0.4`. Nada foi testado em
+  aparelho físico; a taxa de acerto da palavra de ativação só pode ser
+  conferida num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+
 ## 3.0.3 — Ilha dinâmica corrigida
 
 **Versão 3.0.3**, `versionCode 300003` — correção (sobe o terceiro número);

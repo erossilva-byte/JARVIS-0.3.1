@@ -202,28 +202,78 @@ class _AtivacaoUltronPageState extends State<AtivacaoUltronPage>
                 ),
               ),
             ),
-          // 1) terminal com as linhas aparecendo
-          Positioned.fill(
+          // 1) terminal com as linhas aparecendo, em painel na base para o
+          // ataque entre os dois núcleos continuar visível por cima.
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 32,
             child: AnimatedOpacity(
               opacity: _sequencia.mostrarTerminal ? 1 : 0,
-              duration: reduzir ? Duration.zero : const Duration(seconds: 1),
+              duration: reduzir
+                  ? Duration.zero
+                  : const Duration(milliseconds: 500),
               child: Container(
-                color: const Color(0xFF000000),
-                padding: const EdgeInsets.fromLTRB(18, 90, 18, 40),
+                key: const ValueKey('ativacao-terminal'),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xE605080C),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: const Color(0x99FF3B30), width: 1.2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x55FF2A1A), blurRadius: 22),
+                  ],
+                ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFF3B30),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'J.A.R.V.I.S. · INVASÃO ULTRON',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              letterSpacing: 1.2,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFFF7A6E),
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'SETOR 07',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: Color(0xFFB08A8A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     for (final linha in linhasTerminalAtivacao
                         .take(_sequencia.linhasVisiveis(_ms)))
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.only(bottom: 5),
                         child: Text(
                           linha,
                           key: ValueKey('ativacao-terminal-${linha.hashCode}'),
                           style: TextStyle(
                             fontFamily: 'monospace',
-                            fontSize: 12.5,
-                            height: 1.35,
+                            fontSize: 11.5,
+                            height: 1.3,
                             color: linha.startsWith('> olá')
                                 ? const Color(0xFFFF5A4E)
                                 : const Color(0xFF7DFFB2),
@@ -302,8 +352,9 @@ class _AtivacaoUltronPageState extends State<AtivacaoUltronPage>
   }
 }
 
-/// O núcleo azul do JARVIS racha e se parte enquanto a casca vermelha do
-/// ULTRON avança por cima. É a cena de ida: o terminal escreve por cima.
+/// O núcleo azul do JARVIS e a casca vermelha do ULTRON ficam lado a lado.
+/// O ULTRON dispara raios que vão grudando no JARVIS e apagando a esfera azul
+/// aos poucos, como no filme. É a cena de ida: o terminal escreve na base.
 class _DestruicaoPainter extends CustomPainter {
   _DestruicaoPainter({required this.progresso, required this.tempo});
 
@@ -312,137 +363,138 @@ class _DestruicaoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centro = Offset(size.width / 2, size.height * 0.46);
-    final raio = size.shortestSide * 0.26;
-    final quebra = progresso.clamp(0.0, 1.0);
+    if (size.isEmpty) return;
+    final quebra = progresso.clamp(0.0, 1.0).toDouble();
+    final centro = Offset(size.width / 2, size.height * 0.27);
+    final raio = math.min(size.width * 0.17, size.height * 0.14);
+    final jarvis = centro - Offset(raio * 1.12, 0);
+    final ultron = centro + Offset(raio * 1.12, 0);
 
-    // Esfera azul do JARVIS, ainda inteira no começo.
-    final azul = (1 - quebra).clamp(0.0, 1.0);
-    if (azul > 0) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = Color.fromRGBO(0, 212, 255, 0.85 * azul);
-      canvas.drawCircle(centro, raio, paint);
-      for (var i = 1; i < 4; i++) {
-        final fator = math.cos(i * math.pi / 8).abs();
-        canvas.drawOval(
-          Rect.fromCenter(
-              center: centro, width: raio * 2 * fator, height: raio * 2),
-          paint,
-        );
-        canvas.drawOval(
-          Rect.fromCenter(
-              center: centro, width: raio * 2, height: raio * 2 * fator),
-          paint..color = Color.fromRGBO(0, 212, 255, 0.55 * azul),
-        );
-      }
-      // Rachaduras que aumentam com a destruição.
+    _desenharNucleoJarvis(canvas, jarvis, raio, quebra);
+    _desenharUltronERaios(canvas, jarvis, ultron, raio, quebra);
+  }
+
+  /// O núcleo azul do JARVIS: esfera geodésica que racha e apaga conforme os
+  /// raios do ULTRON se prendem nela.
+  void _desenharNucleoJarvis(
+    Canvas canvas,
+    Offset centro,
+    double raio,
+    double quebra,
+  ) {
+    final azul = (1 - quebra * 0.55).clamp(0.0, 1.0).toDouble();
+    final raioAtual = raio * (1 - 0.26 * quebra);
+    final halo = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Color.fromRGBO(0, 212, 255, 0.24 * azul),
+          const Color(0x00000000),
+        ],
+      ).createShader(
+          Rect.fromCircle(center: centro, radius: raioAtual * 1.45));
+    canvas.drawCircle(centro, raioAtual * 1.45, halo);
+
+    // Esfera geodésica do JARVIS.
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = Color.fromRGBO(0, 212, 255, 0.9 * azul);
+    canvas.drawCircle(centro, raioAtual, paint);
+    for (var i = 1; i < 4; i++) {
+      final fator = math.cos(i * math.pi / 8).abs();
+      paint.color = Color.fromRGBO(0, 212, 255, 0.68 * azul);
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: centro, width: raioAtual * 2 * fator, height: raioAtual * 2),
+        paint,
+      );
+      paint.color = Color.fromRGBO(0, 212, 255, 0.48 * azul);
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: centro, width: raioAtual * 2, height: raioAtual * 2 * fator),
+        paint,
+      );
+    }
+    // Núcleo claro no centro da esfera azul.
+    canvas.drawCircle(
+      centro,
+      raioAtual * 0.22,
+      Paint()
+        ..color = Color.fromRGBO(130, 235, 255, 0.85 * azul)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    // Rachaduras que aumentam com os raios grudados.
+    if (quebra > 0.04) {
       final rachadura = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8
-        ..color = Color.fromRGBO(255, 255, 255, 0.75 * quebra);
-      for (var i = 0; i < 5; i++) {
-        final angulo = i * math.pi * 2 / 5 + tempo * 0.2;
+        ..strokeCap = StrokeCap.round
+        ..color = Color.fromRGBO(255, 245, 235, 0.8 * quebra);
+      for (var i = 0; i < 6; i++) {
+        final angulo = i * math.pi * 2 / 6 + 0.25 * math.sin(tempo * 0.9 + i);
         final meio = centro +
-            Offset(math.cos(angulo), math.sin(angulo)) * raio * 0.5 * quebra;
+            Offset(math.cos(angulo), math.sin(angulo)) *
+                raioAtual *
+                0.48 *
+                quebra;
         final ponta = centro +
-            Offset(math.cos(angulo + 0.35), math.sin(angulo + 0.35)) * raio;
+            Offset(math.cos(angulo + 0.42), math.sin(angulo + 0.42)) *
+                raioAtual;
         canvas.drawLine(centro, meio, rachadura);
         canvas.drawLine(meio, ponta, rachadura);
       }
     }
-
-    // Estilhaços azuis que se afastam do centro.
-    final aleatorio = math.Random(11);
-    for (var i = 0; i < 18; i++) {
-      final angulo = aleatorio.nextDouble() * math.pi * 2;
-      final distancia = raio * (0.4 + quebra * 1.4 * aleatorio.nextDouble());
-      final p = centro + Offset(math.cos(angulo), math.sin(angulo)) * distancia;
-      canvas.drawRect(
-        Rect.fromCenter(center: p, width: 3.2, height: 3.2),
-        Paint()
-          ..color = Color.fromRGBO(0, 212, 255, 0.6 * (1 - quebra)),
-      );
-    }
-
-    // Casca vermelha angular do ULTRON tomando o centro.
-    if (quebra > 0) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = Color.fromRGBO(255, 59, 48, 0.9 * quebra);
-      final giro = tempo * 0.9;
-      final pontos = <Offset>[
-        for (var i = 0; i < 8; i++)
-          centro +
-              Offset(
-                    math.cos(giro + i * math.pi / 4),
-                    math.sin(giro + i * math.pi / 4),
-                  ) *
-                  raio *
-                  (0.55 + 0.45 * quebra),
-      ];
-      for (var i = 0; i < 8; i++) {
-        for (var j = i + 1; j < 8; j++) {
-          if ((i + j) % 2 == 0) canvas.drawLine(pontos[i], pontos[j], paint);
-        }
-      }
-      canvas.drawCircle(
-        centro,
-        raio * 0.18 * quebra,
-        Paint()
-          ..color = Color.fromRGBO(255, 59, 48, 0.85 * quebra)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-      );
-    }
-
-    _desenharUltronERaios(canvas, centro, raio, quebra);
   }
 
-  /// O núcleo do ULTRON, no alto à direita, dispara raios que vão grudando no
-  /// núcleo azul do JARVIS. Cada raio preso continua ligado até a destruição.
+  /// O núcleo do ULTRON, ao lado do núcleo azul do JARVIS, dispara raios que
+  /// vão grudando nele. Cada raio preso continua ligado até a destruição:
+  /// não solta mais, e a esfera azul perde força a cada impacto.
   void _desenharUltronERaios(
     Canvas canvas,
     Offset centroJarvis,
+    Offset centroUltron,
     double raio,
     double quebra,
   ) {
     if (quebra <= 0) return;
-    final ultron = centroJarvis + Offset(raio * 1.15, -raio * 1.15);
-    final raioJarvis = raio * (1 - 0.45 * quebra);
+    final raioJarvis = raio * (1 - 0.26 * quebra);
+    final raioUltron = raio * (0.9 + 0.08 * quebra);
     final totalRaios = 6;
     final ativos = raiosUltronAtivos(quebra, total: totalRaios);
     final aleatorio = math.Random(23);
+    final brilho = (0.55 + 0.45 * quebra).clamp(0.0, 1.0).toDouble();
 
-    // Brilho do núcleo do ULTRON.
+    // Brilho vermelho ao redor do núcleo do ULTRON.
     canvas.drawCircle(
-      ultron,
-      raio * (0.34 + 0.06 * quebra),
+      centroUltron,
+      raioUltron * 1.5,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            Color.fromRGBO(255, 120, 70, 0.9 * quebra),
-            Color.fromRGBO(255, 40, 24, 0.45 * quebra),
+            Color.fromRGBO(255, 120, 70, 0.36 * brilho),
+            Color.fromRGBO(255, 40, 24, 0.18 * brilho),
             const Color(0x00000000),
           ],
           stops: const [0, 0.55, 1],
         ).createShader(Rect.fromCircle(
-            center: ultron, radius: raio * (0.34 + 0.06 * quebra))),
+            center: centroUltron, radius: raioUltron * 1.5)),
     );
-    // Núcleo angular do ULTRON girando.
+
+    // Núcleo angular do ULTRON girando, do lado direito do JARVIS.
     final giro = tempo * 1.6;
     final nucleo = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
+      ..strokeWidth = 1.9
       ..strokeJoin = StrokeJoin.miter
-      ..color = Color.fromRGBO(255, 150, 90, 0.95 * quebra);
+      ..color = Color.fromRGBO(255, 150, 90, 0.96 * brilho);
     final pontos = <Offset>[
       for (var i = 0; i < 6; i++)
-        ultron +
+        centroUltron +
             Offset(math.cos(giro + i * math.pi / 3),
-                math.sin(giro + i * math.pi / 3)) *
-                raio * 0.2,
+                    math.sin(giro + i * math.pi / 3)) *
+                raioUltron *
+                0.82,
     ];
     final caminhoNucleo = Path()..moveTo(pontos[0].dx, pontos[0].dy);
     for (var i = 1; i < pontos.length; i++) {
@@ -450,65 +502,130 @@ class _DestruicaoPainter extends CustomPainter {
     }
     caminhoNucleo.close();
     canvas.drawPath(caminhoNucleo, nucleo);
+    // Hexágono interno, mais fechado.
+    final interno = <Offset>[
+      for (var i = 0; i < 6; i++)
+        centroUltron +
+            Offset(math.cos(-giro + i * math.pi / 3),
+                    math.sin(-giro + i * math.pi / 3)) *
+                raioUltron *
+                0.42,
+    ];
+    final caminhoInterno = Path()..moveTo(interno[0].dx, interno[0].dy);
+    for (var i = 1; i < interno.length; i++) {
+      caminhoInterno.lineTo(interno[i].dx, interno[i].dy);
+    }
+    caminhoInterno.close();
+    canvas.drawPath(caminhoInterno, nucleo);
     canvas.drawCircle(
-      ultron,
-      raio * 0.07 * quebra,
-      Paint()..color = Color.fromRGBO(255, 235, 210, 0.95 * quebra),
+      centroUltron,
+      raioUltron * 0.12 * brilho,
+      Paint()..color = Color.fromRGBO(255, 235, 210, 0.95 * brilho),
+    );
+    canvas.drawCircle(
+      centroUltron,
+      raioUltron * 0.2 * brilho,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Color.fromRGBO(255, 90, 55, 0.7 * brilho),
     );
 
-    // Raios: cada um gruda num ponto do núcleo azul e não solta mais.
+    // Raios: cada um sai do núcleo do ULTRON, gruda num ponto do núcleo azul
+    // do JARVIS e não solta mais. Quanto maior a quebra, mais raios presos.
     for (var i = 0; i < ativos; i++) {
-      final angulo = i * math.pi * 2 / totalRaios + 0.35 * math.sin(tempo * 0.8 + i);
+      final angulo =
+          i * math.pi * 2 / totalRaios + 0.35 * math.sin(tempo * 0.8 + i);
       final alvo = centroJarvis +
-          Offset(math.cos(angulo), math.sin(angulo)) * raioJarvis;
-      final caminho = Path()..moveTo(ultron.dx, ultron.dy);
-      const partes = 5;
+          Offset(math.cos(angulo), math.sin(angulo)) * raioJarvis * 0.95;
+      final origem = centroUltron -
+          Offset(math.cos(angulo), math.sin(angulo)) * raioUltron * 0.72;
+      final caminho = Path()..moveTo(origem.dx, origem.dy);
+      const partes = 6;
       for (var parte = 1; parte < partes; parte++) {
         final t = parte / partes;
-        final base = Offset.lerp(ultron, alvo, t)!;
-        final normal = Offset(-(alvo.dy - ultron.dy), alvo.dx - ultron.dx);
+        final base = Offset.lerp(origem, alvo, t)!;
+        final normal = Offset(-(alvo.dy - origem.dy), alvo.dx - origem.dx);
         final tamanho = math.sqrt(normal.dx * normal.dx + normal.dy * normal.dy);
-        final desvio = (aleatorio.nextDouble() - 0.5) * raio * 0.16;
+        final desvio = (aleatorio.nextDouble() - 0.5) *
+            raio *
+            0.20 *
+            (0.6 + 0.4 * math.sin(tempo * 6 + i + parte));
         final ponto = tamanho <= 0
             ? base
             : base + normal / tamanho * desvio;
         caminho.lineTo(ponto.dx, ponto.dy);
       }
       caminho.lineTo(alvo.dx, alvo.dy);
+
       // Resplandor do raio.
       canvas.drawPath(
         caminho,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 5.5
+          ..strokeWidth = 6
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = Color.fromRGBO(255, 50, 30, 0.28 * quebra)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+          ..color = Color.fromRGBO(255, 50, 30, 0.30 * brilho)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
       );
-      // Raio firme.
+      // Raio firme, com núcleo quase branco.
       canvas.drawPath(
         caminho,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.9 + 0.5 * quebra
+          ..strokeWidth = 2.4 + 0.6 * quebra
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = Color.fromRGBO(255, 165, 110, 0.95 * quebra),
+          ..color = Color.fromRGBO(255, 120, 70, 0.96 * brilho),
       );
+      canvas.drawPath(
+        caminho,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = Color.fromRGBO(255, 235, 210, 0.85 * brilho),
+      );
+
       // Ponta grudada no núcleo do JARVIS.
       canvas.drawCircle(
         alvo,
-        raio * 0.035 * (0.7 + quebra),
-        Paint()..color = Color.fromRGBO(255, 220, 190, 0.95 * quebra),
+        raio * 0.04 * (0.7 + quebra),
+        Paint()..color = Color.fromRGBO(255, 235, 210, 0.96 * brilho),
       );
       canvas.drawCircle(
         alvo,
-        raio * 0.085,
+        raio * 0.10,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = Color.fromRGBO(255, 80, 50, 0.6 * quebra),
+          ..strokeWidth = 1.2
+          ..color = Color.fromRGBO(255, 80, 50, 0.7 * brilho),
+      );
+      // Faíscas curtas no ponto de impacto.
+      final faisca = Paint()
+        ..color = Color.fromRGBO(255, 200, 150, 0.75 * brilho)
+        ..strokeWidth = 1;
+      for (var j = 0; j < 3; j++) {
+        final a = angulo + j * 2.1 + tempo * 2;
+        canvas.drawLine(
+          alvo,
+          alvo + Offset(math.cos(a), math.sin(a)) * raio * 0.18,
+          faisca,
+        );
+      }
+    }
+
+    // Clarão vermelho sobre o que resta do JARVIS no fim da destruição.
+    if (quebra > 0.75) {
+      final forca = (quebra - 0.75) / 0.25;
+      canvas.drawCircle(
+        centroJarvis,
+        raioJarvis * 1.2,
+        Paint()
+          ..color = Color.fromRGBO(255, 45, 28, 0.32 * forca)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
       );
     }
   }

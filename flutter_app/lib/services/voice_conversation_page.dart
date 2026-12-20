@@ -1068,12 +1068,30 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   /// Trata a fala do usuário na sequência do ULTRON.
   ///
   /// Devolve `true` quando a frase foi consumida (não segue para IA nem apps).
-  /// Só vale no modo JARVIS: no ULTRON ativo, o nome dele é conversa normal.
+  /// No modo JARVIS, o nome dele é conversa normal. No modo ULTRON, cada
+  /// chamado só por “JARVIS” abre mais terminais até recuperar o controle.
   Future<bool> _tratarFalaUltron(String texto) async {
-    if (PersonaAtual.atual != Persona.jarvis) return false;
-    if (_reparoUltronAberto || _irritacaoAberta) return false;
+    if (_reparoUltronAberto) return false;
+    final ehUltron = PersonaAtual.atual == Persona.ultron;
+    _sequenciaUltron.sincronizarModo(ultron: ehUltron);
+    // Durante os primeiros chamados os terminais continuam abertos e a próxima
+    // menção ainda precisa contar; só o terceiro fecha a sequência.
+    if (_sequenciaUltron.fase == FaseUltron.irritado) return false;
     final evento = _sequenciaUltron.aoOuvir(texto);
-    if (evento != EventoUltron.nenhum) _sequenciaComandos = 0;
+    if (evento == EventoUltron.nenhum) return false;
+    // A recuperação pelo nome JARVIS só vale no modo ULTRON. No modo JARVIS,
+    // o nome dele continua sendo o do próprio assistente.
+    if (ehUltron &&
+        evento != EventoUltron.irritado &&
+        evento != EventoUltron.irritar) {
+      return false;
+    }
+    if (!ehUltron &&
+        (evento == EventoUltron.irritado ||
+            evento == EventoUltron.irritar)) {
+      return false;
+    }
+    _sequenciaComandos = 0;
     switch (evento) {
       case EventoUltron.nenhum:
         return false;
@@ -1108,12 +1126,13 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         unawaited(_iniciarReparoUltron());
         return true;
       case EventoUltron.irritado:
+        final mencoes = _sequenciaUltron.mencoesJarvis;
+        _mostrarRecuperacaoUltron(mencoes);
         _concluirLocal(
           texto,
           ok: true,
-          mensagemRecebida:
-              frasesIrritacaoJarvis[_sequenciaUltron.mencoesJarvis] ??
-                  frasesIrritacaoJarvis[2]!,
+          mensagemRecebida: frasesIrritacaoJarvis[mencoes] ??
+              frasesIrritacaoJarvis[2]!,
           acao: 'ULTRON se irritou com o nome JARVIS',
           persona: Persona.ultron,
         );
@@ -1212,10 +1231,20 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     unawaited(_avisarIlhaGlitch(0));
   }
 
-  /// O JARVIS abre pequenos terminais na tela até recuperar o controle depois
-  /// de o ULTRON se irritar com a terceira chamada pelo nome JARVIS.
+  /// Primeiro e segundo chamados pelo nome JARVIS no modo ULTRON: abrem mais
+  /// terminais e ficam na tela até o chamado seguinte.
+  void _mostrarRecuperacaoUltron(int mencoes) {
+    if (!mounted) return;
+    setState(() {
+      _irritacaoAberta = true;
+      _msIrritacao = 0;
+    });
+    ultronGlitch.mostrarRecuperacao(mencoes);
+  }
+
+  /// Terceiro chamado: completa os terminais, roda a recuperação e devolve o
+  /// controle ao JARVIS quando a animação termina.
   Future<void> _iniciarIrritacaoUltron() async {
-    if (_irritacaoAberta) return;
     // Sem a tela montada a irritação não pode ficar ligada para sempre.
     if (!mounted) return;
     setState(() {
@@ -1232,21 +1261,47 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       setState(() => _msIrritacao += 80);
       if (_msIrritacao >= duracaoIrritacaoJarvisMs) {
         t.cancel();
-        _concluirIrritacaoUltron();
+        unawaited(_concluirIrritacaoUltron());
       }
     });
   }
 
-  void _concluirIrritacaoUltron() {
+  Future<void> _aplicarVoltaJarvis() async {
+    try {
+      await PersonaAtual.definir(Persona.jarvis);
+    } catch (_) {
+      // A persona da sessão já mudou; a gravação pode falhar sem travar a volta.
+    }
+    try {
+      await jarvisKwsController.aplicarHotword();
+    } catch (_) {
+      // Sem serviço de ativação, o tema e a voz já voltaram.
+    }
+  }
+
+  Future<void> _concluirIrritacaoUltron() async {
     _tiqueIrritacao?.cancel();
     _tiqueIrritacao = null;
+    final recuperou = _sequenciaUltron.mencoesJarvis >= mencoesJarvisParaIrritar ||
+        _sequenciaUltron.fase == FaseUltron.irritado;
     _sequenciaUltron.concluirIrritacao();
     // O estado global precisa fechar mesmo se a tela já saiu.
     ultronGlitch.concluirIrritacao();
     _irritacaoAberta = false;
     _msIrritacao = 0;
+    if (mounted) setState(() {});
+    unawaited(_avisarIlhaGlitch(0));
+    if (!recuperou) return;
+    await _aplicarVoltaJarvis();
     if (!mounted) return;
-    setState(() {});
+    _concluirLocal(
+      'JARVIS',
+      ok: true,
+      mensagemRecebida: textoRecuperacaoJarvis,
+      acao: 'JARVIS recuperou o controle',
+      persona: Persona.jarvis,
+      registrarPedido: false,
+    );
   }
 
   Future<void> _avisarIlhaGlitch(int nivel) async {
@@ -1309,6 +1364,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     _timerReparoUltron?.cancel();
     _tiqueReparoUltron?.cancel();
     _tiqueIrritacao?.cancel();
+    final recuperarSemTela = _irritacaoAberta &&
+        _sequenciaUltron.mencoesJarvis >= mencoesJarvisParaIrritar;
+    if (recuperarSemTela) unawaited(_aplicarVoltaJarvis());
     if (_irritacaoAberta) {
       _sequenciaUltron.concluirIrritacao();
       ultronGlitch.concluirIrritacao();
@@ -1571,6 +1629,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                 msReparo: _msReparoUltron,
                 irritando: _irritacaoAberta,
                 msIrritacao: _msIrritacao,
+                mencoesJarvis: _sequenciaUltron.mencoesJarvis,
               ),
             ),
         ],

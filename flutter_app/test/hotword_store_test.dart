@@ -57,14 +57,14 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(
         prefs.getString(chaveHotwordLinhasUltron),
-        contains('▁ UL T R O N'),
+        contains('▁ UL T RO N'),
       );
 
       await store.gravar({'ultron', 'ola-ultron'});
       expect(await store.garantirGravado(), {'ultron', 'ola-ultron'});
       expect(
         prefs.getString(chaveHotwordLinhasUltron),
-        '▁ UL T R O N\n▁O LA ▁ UL T R O N',
+        '▁ UL T RO N\n▁O LA ▁ UL T RO N',
       );
     },
   );
@@ -82,14 +82,14 @@ void main() {
     ];
     SharedPreferences.setMockInitialValues({
       chaveHotwordAtivosUltron: antigos,
-      chaveHotwordLinhasUltron: '▁ UL T R O N',
+      chaveHotwordLinhasUltron: '▁ UL T RO N',
     });
     final store = HotwordStoreUltron();
     final ids = await store.garantirGravado();
     expect(ids, containsAll(novosPadraoUltronVersao2));
     expect(ids, containsAll({'ultron', 'ola-ultron'}));
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(chaveHotwordLinhasUltron), contains('▁A U T R O N'));
+    expect(prefs.getString(chaveHotwordLinhasUltron), contains('▁A U T RO N'));
     expect(prefs.getString(chaveHotwordVersaoUltron), versaoHotwordUltron);
   });
 }

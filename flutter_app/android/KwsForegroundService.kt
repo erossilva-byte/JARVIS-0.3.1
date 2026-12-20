@@ -63,11 +63,11 @@ class KwsForegroundService : Service() {
          * “Ultron” não acordava nada.
          */
         private const val LINHAS_ULTRON_PADRAO =
-            "▁ UL T R O N\n▁A U L T R O N\n▁O U L T R O N\n" +
-                "▁A U T R O N\n▁O U T R O N\n" +
-                "▁E I ▁A U L T R O N\n▁E I ▁ UL T R O N\n" +
-                "▁O I ▁ UL T R O N\n▁A LO ▁ UL T R O N\n" +
-                "▁O LA ▁ UL T R O N\n▁E I ▁A U T R O N\n▁O LA ▁A U T R O N"
+            "▁ UL T RO N\n▁A UL T RO N\n▁O UL T RO N\n" +
+                "▁A U T RO N\n▁OUT RO N\n" +
+                "▁E I ▁A UL T RO N\n▁E I ▁ UL T RO N\n" +
+                "▁O I ▁ UL T RO N\n▁A LO ▁ UL T RO N\n" +
+                "▁O LA ▁ UL T RO N\n▁E I ▁A U T RO N\n▁O LA ▁A U T RO N"
 
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
@@ -75,6 +75,14 @@ class KwsForegroundService : Service() {
         const val SENSIBILIDADE_PADRAO = 75
         const val SENSIBILIDADE_MINIMA = 0
         const val SENSIBILIDADE_MAXIMA = 100
+
+        /**
+         * Linhas do JARVIS que continuam no detector durante o modo ULTRON.
+         * É por elas que o dono chama “JARVIS” três vezes para recuperar o
+         * controle. Ficam na frente e dentro do limite de 16 frases.
+         */
+        private const val LINHAS_RECUPERACAO_JARVIS =
+            "▁JA R VI S\n▁JA VI S\n▁JA R VI\n▁JA R VE"
         /** Folga depois de soltar o microfone, antes de abrir o reconhecedor. */
         private const val ESPERA_MICROFONE_MS = 180L
         /** Quando o AudioRecord não fechou no prazo, espera mais antes de tentar. */
@@ -134,9 +142,20 @@ class KwsForegroundService : Service() {
             val ul = ehUltron(context)
             val chave = if (ul) CHAVE_HOTWORD_LINHAS_ULTRON else CHAVE_HOTWORD_LINHAS
             val texto = prefs.getString(chave, "") ?: ""
-            if (texto.isNotBlank()) return texto
+            if (texto.isNotBlank()) {
+                return if (ul) comRecuperacaoJarvis(texto) else texto
+            }
             if (ul) return LINHAS_ULTRON_PADRAO
             return ""
+        }
+
+        /** Põe as linhas de recuperação do JARVIS na frente, sem passar de 16. */
+        private fun comRecuperacaoJarvis(texto: String): String {
+            val jarvis = LINHAS_RECUPERACAO_JARVIS.split("\n")
+            val ultron = texto.split("\n")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it !in jarvis }
+            return (jarvis + ultron).take(JarvisKwsEngine.LIMITE_FRASES).joinToString("\n")
         }
 
         /** Quantas frases o detector aceita agora (para o diagnóstico). */
