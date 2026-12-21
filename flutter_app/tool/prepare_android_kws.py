@@ -25,7 +25,7 @@ if not APP.is_dir() or not MANIFEST.is_file() or not GRADLE.is_file():
 PACKAGE_DIR.mkdir(parents=True, exist_ok=True)
 JAVA_DIR.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ROOT / "JarvisKwsEngine.java", JAVA_DIR / "JarvisKwsEngine.java")
-shutil.copy2(ROOT / "flutter_app/nativo/JarvisVozNeural.java", JAVA_DIR / "JarvisVozNeural.java")
+shutil.copy2(ROOT / "JarvisVozNeural.java", JAVA_DIR / "JarvisVozNeural.java")
 shutil.copy2(ROOT / "flutter_app/android/KwsForegroundService.kt", PACKAGE_DIR / "KwsForegroundService.kt")
 shutil.copy2(ROOT / "flutter_app/android/JarvisTema.kt", PACKAGE_DIR / "JarvisTema.kt")
 shutil.copy2(ROOT / "flutter_app/android/MainActivity.kt", PACKAGE_DIR / "MainActivity.kt")

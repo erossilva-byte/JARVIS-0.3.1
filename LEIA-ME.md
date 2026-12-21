@@ -19,8 +19,9 @@ maior que o 300004 da 3.0.4. Mesmo pacote (`com.jarvis.nova`).
 
 ### Limites
 
-- **Compilação Android real**: o APK 3.0.5 ainda não foi compilado nem publicado;
-  o Release `android-v3.0.5` está pendente. Nada foi testado em aparelho físico;
+- **Compilação Android real**: o APK 3.0.5 foi compilado e publicado no Release `android-v3.0.5` pela esteira da tag `v3.0.5`
+  (execução 50704813149, commit 4d44fac; SHA-256
+  `ce7aa8012fb5926e959b499f335f0376f350297638f3453f264ea79f1ba871f3`, 121134634 bytes). Nada foi testado em aparelho físico;
   download, síntese neural e ativação só podem ser conferidos num aparelho. A voz do
   ID é um clone na nuvem: não existe offline; sem rede falam as frases previstas e a
   voz neural baixada.

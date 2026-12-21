@@ -102,11 +102,16 @@ def verificar_classes_no_workflow(classes: dict[str, Path]) -> None:
 
 
 def verificar_referencias(classes: dict[str, Path]) -> None:
+    conhecidas = set(classes)
+    for kt in sorted((RAIZ / "flutter_app" / "android").glob("*.kt")):
+        texto_kt = texto_sem_comentarios(kt)
+        conhecidas |= set(re.findall(
+            r"\b(?:class|object|interface)\s+([A-Za-z_][A-Za-z0-9_]*)", texto_kt))
     for p in raiz_java():
         texto = p.read_text(encoding="utf-8")
         limpo = texto_sem_comentarios(p)
         for nome in sorted(set(re.findall(r"\bJarvis[A-Z][A-Za-z0-9_]*\b", limpo))):
-            if nome not in classes and f"class {nome}" not in texto:
+            if nome not in conhecidas and f"class {nome}" not in texto:
                 falha(f"{p.name}: referencia {nome}, que não existe como classe no projeto")
 
 

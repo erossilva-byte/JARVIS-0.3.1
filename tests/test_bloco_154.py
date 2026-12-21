@@ -16,7 +16,7 @@ O que este contrato prende, sem aparelho:
    glitches 1 e 2, terminal de reparo para 1 ou 2 menções e volta ao normal;
 7. a conversa liga a sequência antes dos outros comandos e desenha a cena;
 8. a tela da ilha é alcançável pelo Núcleo flutuante e tem testes Dart;
-9. o build da 3.0.5 está pendente, sem sha256/bytes inventados.
+9. o build da 3.0.5 está publicado, com sha256 e bytes lidos do Release.
 """
 from __future__ import annotations
 
@@ -79,10 +79,13 @@ exigir(indice.count("v3.0.5") >= 6, "marcadores do index.html fora da 3.0.5")
 exigir("versaoApp = '3.0.5'" in backup and "versionCode = 300005" in backup,
        "backup_service.dart fora da 3.0.5/300005")
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "VERSAO.json deveria registrar o build da 3.0.5 como pendente")
-exigir(not build.get("sha256") and not build.get("bytes"),
-       "build pendente não pode inventar sha256/bytes")
+exigir(build.get("resultado") == "success",
+       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.5")
+exigir(build.get("sha256") ==
+       "ce7aa8012fb5926e959b499f335f0376f350297638f3453f264ea79f1ba871f3",
+       "sha256 do build da 3.0.5 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 121134634,
+       "bytes do APK 3.0.5 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("palavra de ativação", "android-v3.0.5",
               "aparelho físico", "clone na nuvem"):

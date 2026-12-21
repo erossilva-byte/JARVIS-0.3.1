@@ -5,7 +5,7 @@ O que este contrato prende, sem aparelho:
 1. a versão 2.3.0 / versionCode 230002 diz a mesma coisa em VERSAO.json,
    pubspec.yaml, package.json, package-lock.json, app.js e no marcador do
    index.html — e o versionCode subiu, então a instalação por cima é aceita;
-2. o VERSAO.json é honesto: o build está `pendente`, sem sha256/bytes, e o
+2. o VERSAO.json é honesto: o build está `success`, com sha256/bytes reais, e o
    texto diz que nada foi compilado, publicado ou testado em aparelho físico;
 3. o CHANGELOG abre com a seção 2.3.0 e declara os limites (a voz do ID não
    existe offline, o ULTRON é ficção, nada foi medido em aparelho físico);
@@ -71,10 +71,13 @@ exigir("versaoApp = '3.0.5'" in ler(LIB / "services" / "backup_service.dart"),
 
 # 2. Honestidade do registro de build.
 build = versao.get("build") or {}
-exigir(build.get("resultado") == "pendente",
-       "VERSAO.json deveria registrar o build da 3.0.5 como pendente")
-exigir(not build.get("sha256") and not build.get("bytes"),
-       "build pendente não pode inventar sha256/bytes")
+exigir(build.get("resultado") == "success",
+       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.5")
+exigir(build.get("sha256") ==
+       "ce7aa8012fb5926e959b499f335f0376f350297638f3453f264ea79f1ba871f3",
+       "sha256 do build da 3.0.5 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 121134634,
+       "bytes do APK 3.0.5 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("android-v3.0.5", "aparelho físico"):
     exigir(termo in texto_versao,
