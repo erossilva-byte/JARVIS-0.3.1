@@ -263,7 +263,9 @@ class VozNeural {
     ultimoErro = null;
     final limpo = texto.trim();
     if (limpo.isEmpty) return false;
-    if (VozNeuralConfig.carregada && !VozNeuralConfig.disponivel) return false;
+    // A configuração é carregada na abertura e atualizada pela tela de voz.
+    // Sem ela, não há voz instalada conhecida: evita um canal a cada frase.
+    if (!VozNeuralConfig.disponivel) return false;
     try {
       final id = await modeloDaPersona(persona);
       final ehUltron = persona == Persona.ultron;

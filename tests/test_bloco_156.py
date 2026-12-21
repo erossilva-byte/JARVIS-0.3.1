@@ -55,12 +55,12 @@ exigir(re.search(r"static bool _sempre = true;", servico_ext) is not None,
 fala = ler("flutter_app/lib/services/fala_jarvis.dart")
 for metodo in ("falar(", "falarEmFila("):
     exigir(metodo in fala, f"FalaJarvis sem {metodo}")
-pos_neural = fala.find("await _neural.falar")
+pos_neural = fala.find("VozNeuralConfig.disponivel &&\n        await _neural.falar")
 pos_local = fala.find("await _local.falar(limpo")
 exigir(pos_neural > 0 and pos_local > pos_neural,
        "a neural precisa ser tentada antes da voz do celular")
 exigir("await _local.falarEmFila(limpo" in fala and
-       fala.find("await _neural.falar", pos_neural + 1) <
+       fala.find("VozNeuralConfig.disponivel &&\n        await _neural.falar", pos_neural + 1) <
        fala.find("await _local.falarEmFila(limpo"),
        "no fluxo a neural também precisa vir antes da voz do celular")
 exigir("VozDaFala.neural" in fala, "FalaJarvis não registra VozDaFala.neural")

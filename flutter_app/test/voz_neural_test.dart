@@ -128,6 +128,7 @@ void main() {
   });
 
   test('falha da externa cai na neural antes da voz do celular', () async {
+    VozNeuralConfig.definir(disponivel: true);
     final local = _LocalFalso();
     final neural = _NeuralFalso();
     final fala = FalaJarvis(
@@ -146,6 +147,7 @@ void main() {
   });
 
   test('externa boa nem chama a neural nem a voz do celular', () async {
+    VozNeuralConfig.definir(disponivel: true);
     final local = _LocalFalso();
     final neural = _NeuralFalso();
     final fala = FalaJarvis(
@@ -163,6 +165,7 @@ void main() {
   });
 
   test('sem neural instalada, a voz do celular é o último recurso', () async {
+    VozNeuralConfig.definir(disponivel: true);
     final local = _LocalFalso();
     final neural = _NeuralFalso(toca: false);
     final fala = FalaJarvis(

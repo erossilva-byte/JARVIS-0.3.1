@@ -153,7 +153,8 @@ class FalaJarvis {
       return true;
     }
     final motivoExterna = ultimoErro;
-    if (await _neural.falar(limpo, persona: ativa)) {
+    if (VozNeuralConfig.disponivel &&
+        await _neural.falar(limpo, persona: ativa)) {
       ultimaVoz = VozDaFala.neural;
       ultimoErro = motivoExterna;
       DiarioDaVoz.registrarFala(VozDaFala.neural,
@@ -203,7 +204,8 @@ class FalaJarvis {
       return true;
     }
     final motivoExterna = ultimoErro;
-    if (await _neural.falar(limpo, persona: ativa)) {
+    if (VozNeuralConfig.disponivel &&
+        await _neural.falar(limpo, persona: ativa)) {
       ultimaVoz = VozDaFala.neural;
       ultimoErro = motivoExterna;
       DiarioDaVoz.registrarFala(VozDaFala.neural,
