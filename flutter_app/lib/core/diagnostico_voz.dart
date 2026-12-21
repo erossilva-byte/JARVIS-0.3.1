@@ -139,6 +139,7 @@ String resumoDoDiagnostico(
   }
   final voz = switch (d.vozDaUltimaResposta) {
     VozDaFala.externa => 'voz externa',
+    VozDaFala.neural => 'voz neural offline',
     VozDaFala.aparelho => 'voz do aparelho',
     VozDaFala.nenhuma => 'nenhuma (nada falou)',
   };

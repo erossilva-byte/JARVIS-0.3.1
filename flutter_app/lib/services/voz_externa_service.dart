@@ -109,9 +109,11 @@ class PreferencesVozExterna implements VozExternaStore {
   Future<bool> ativa() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(chaveVozExternaAtiva) ?? false;
+      // Liga por padrão: a voz externa é a principal e a do celular só entra
+      // quando ela falha. Quem desligar de propósito continua com o "false".
+      return prefs.getBool(chaveVozExternaAtiva) ?? true;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 
@@ -125,9 +127,11 @@ class PreferencesVozExterna implements VozExternaStore {
   Future<bool> sempre() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(chaveVozExternaSempre) ?? false;
+      // "Sempre externa" por padrão: rede móvel e bateria baixa não trocam a
+      // voz da nuvem pela do celular enquanto ela estiver funcionando.
+      return prefs.getBool(chaveVozExternaSempre) ?? true;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 
@@ -167,7 +171,7 @@ class VozExternaConfig {
   static bool _carregada = false;
   static bool _ativa = false;
   static bool _temChave = false;
-  static bool _sempre = false;
+  static bool _sempre = true;
   static Duration _prazo = prazoVozExternaPadrao;
 
   /// Só tenta a rede quando a voz está ligada e existe chave guardada.
@@ -190,9 +194,9 @@ class VozExternaConfig {
       _sempre = await alvo.sempre();
       _prazo = prazoDeSegundos(await alvo.prazoSegundos());
     } catch (_) {
-      _ativa = false;
+      _ativa = true;
       _temChave = false;
-      _sempre = false;
+      _sempre = true;
       _prazo = prazoVozExternaPadrao;
     }
     _carregada = true;
@@ -217,7 +221,7 @@ class VozExternaConfig {
     _carregada = false;
     _ativa = false;
     _temChave = false;
-    _sempre = false;
+    _sempre = true;
     _prazo = prazoVozExternaPadrao;
   }
 }

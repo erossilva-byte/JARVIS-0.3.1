@@ -1,4 +1,29 @@
-# J.A.R.V.I.S. Nova 3.0.4
+# J.A.R.V.I.S. Nova 3.0.5
+
+## 3.0.5 — Voz externa primeiro e vozes neurais offline
+
+**Versão 3.0.5**, `versionCode 300005` — correção (sobe o terceiro número);
+maior que o 300004 da 3.0.4. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Voz externa primeiro**: a voz externa nasce ligada e com “Sempre externa”
+  ligado por padrão; a voz do celular só entra quando ela falha.
+- **Voz neural offline por download**: baixe uma vez Cadu ou Faber (~64 MB,
+  VITS/Piper em português do Brasil, CC0) em Voz externa. Fica no aparelho e fala
+  qualquer texto sem internet, sem chave e sem cota, para o JARVIS e para o ULTRON,
+  antes da voz do Android.
+- **Preservado**: ilha dinâmica com borda azul, glitches, terminal de reparo,
+  palavra de ativação do ULTRON, calibração, teto de 16 frases, raios na ativação e
+  backup/restauração.
+
+### Limites
+
+- **Compilação Android real**: o APK 3.0.5 ainda não foi compilado nem publicado;
+  o Release `android-v3.0.5` está pendente. Nada foi testado em aparelho físico;
+  download, síntese neural e ativação só podem ser conferidos num aparelho. A voz do
+  ID é um clone na nuvem: não existe offline; sem rede falam as frases previstas e a
+  voz neural baixada.
 
 ## 3.0.4 — Palavra de ativação do ULTRON corrigida e terminais ajustados
 

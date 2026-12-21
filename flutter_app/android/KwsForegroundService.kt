@@ -247,6 +247,7 @@ class KwsForegroundService : Service() {
     private var testStop: Runnable? = null
     private var rearmeForcado: Runnable? = null
     private var voz: JarvisVoz? = null
+    private var vozNeural: JarvisVozNeural? = null
     private var escuta: JarvisEscutaFundo? = null
     private var comandoEmAndamento = false
     private var tentativasFundo = 0
@@ -262,6 +263,7 @@ class KwsForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
         voz = JarvisVoz(applicationContext)
+        vozNeural = JarvisVozNeural(applicationContext)
         // A mesma voz toca o MP3 do Fish Audio quando o motor sem tela responde.
         JarvisPonteIa.usarVoz(voz)
         val notification = buildNotification("Preparando detector acústico local…")
@@ -318,6 +320,7 @@ class KwsForegroundService : Service() {
             escuta?.cancelar()
             escuta = null
             voz?.parar()
+            vozNeural?.parar()
             updateNotification("Calado pelo gesto do aparelho")
             scheduleRearme(700L)
             return START_STICKY
@@ -973,6 +976,32 @@ class KwsForegroundService : Service() {
      * JARVIS fala fazia ele se ativar com a própria voz.
      */
     private fun falarLocal(mensagem: String) {
+        // Voz neural offline antes do TTS do Android: se o Fish Audio falhou ou
+        // não há rede, o JARVIS/ULTRON mantém o timbre no aparelho.
+        val neural = vozNeural
+        if (neural != null) {
+            val persona = JarvisTimbre.personaAtiva(applicationContext)
+            Thread {
+                val falou = try {
+                    neural.falar(mensagem, "", persona)
+                } catch (_: Throwable) {
+                    false
+                }
+                handler.post {
+                    if (falou) {
+                        if (!comandoEmAndamento) scheduleRearme(700L)
+                    } else {
+                        falarSoAndroid(mensagem)
+                    }
+                }
+            }.start()
+            return
+        }
+        falarSoAndroid(mensagem)
+    }
+
+    /** Último recurso: a voz do próprio Android, com o microfone devolvido no fim. */
+    private fun falarSoAndroid(mensagem: String) {
         val falou = voz?.falar(mensagem) {
             if (!comandoEmAndamento) scheduleRearme(700L)
         } ?: false
@@ -1099,6 +1128,12 @@ class KwsForegroundService : Service() {
         comandoAtivo = false
         voz?.shutdown()
         voz = null
+        try {
+            vozNeural?.shutdown()
+        } catch (_: Exception) {
+            // O serviço está encerrando: o TTS do Android continua valendo.
+        }
+        vozNeural = null
         JarvisPonteIa.usarVoz(null)
         engine = null
         // O motor sem tela da ponte de IA não deve sobreviver ao serviço.

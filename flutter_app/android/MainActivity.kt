@@ -87,6 +87,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     private var pendingTestSeconds: Int? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var voz: JarvisVoz? = null
+    private var vozNeural: JarvisVozNeural? = null
+    private val vozNeuralWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var recognitionInProgress = false
     private var wakeIntentPending = false
     // Uma nova tentativa automática depois de "não entendi": o usuário não precisa
@@ -161,6 +163,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         JarvisIlha.registrar(this, flutterEngine)
         atualizacao = JarvisAtualizacao(this).also { it.registrar(flutterEngine) }
         voz = JarvisVoz(this)
+        vozNeural = JarvisVozNeural(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_VOZ)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -203,6 +206,89 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                     // Voz offline do Android: conferir e abrir a tela do sistema.
                     "vozPtBr" -> result.success(voz?.ptBrDisponivel() == true)
                     "abrirAjustesVoz" -> result.success(voz?.abrirAjustesVoz() == true)
+                    // Voz neural offline: baixar uma vez, escolher por persona e
+                    // falar sem internet antes de cair no TTS do aparelho.
+                    "vozNeuralStatus" -> result.success(
+                        vozNeural?.status() ?: mapOf(
+                            "suportado" to false,
+                            "aviso" to "O motor neural não iniciou.",
+                            "modelos" to emptyList<Any>(),
+                        )
+                    )
+                    "vozNeuralBaixar" -> {
+                        val id = call.argument<String>("id").orEmpty()
+                        vozNeuralWorker.execute {
+                            try {
+                                val resposta = vozNeural?.baixar(id)
+                                mainHandler.post { result.success(resposta) }
+                            } catch (erro: Exception) {
+                                mainHandler.post {
+                                    result.error(
+                                        "falha_download",
+                                        erro.message ?: erro.javaClass.simpleName,
+                                        null,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "vozNeuralCancelar" -> result.success(
+                        vozNeural?.cancelar(call.argument<String>("id").orEmpty())
+                    )
+                    "vozNeuralRemover" -> {
+                        val id = call.argument<String>("id").orEmpty()
+                        vozNeuralWorker.execute {
+                            try {
+                                val resposta = vozNeural?.remover(id)
+                                mainHandler.post { result.success(resposta) }
+                            } catch (erro: Exception) {
+                                mainHandler.post {
+                                    result.error(
+                                        "falha_remover",
+                                        erro.message ?: erro.javaClass.simpleName,
+                                        null,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "vozNeuralAquecer" -> {
+                        val id = call.argument<String>("id").orEmpty()
+                        vozNeuralWorker.execute {
+                            try {
+                                val pronto = vozNeural?.aquecer(id) == true
+                                mainHandler.post { result.success(pronto) }
+                            } catch (erro: Exception) {
+                                mainHandler.post { result.success(false) }
+                            }
+                        }
+                    }
+                    "vozNeuralFalar" -> {
+                        val texto = call.argument<String>("texto").orEmpty().trim()
+                        val id = call.argument<String>("id").orEmpty()
+                        val persona = call.argument<String>("persona").orEmpty()
+                        val falante = call.argument<Number>("falante")?.toInt() ?: 0
+                        val velocidade = call.argument<Number>("velocidade")?.toFloat() ?: 1.0f
+                        val tom = call.argument<Number>("tom")?.toFloat() ?: 0.9f
+                        if (texto.isEmpty()) {
+                            result.success(false)
+                        } else {
+                            vozNeuralWorker.execute {
+                                try {
+                                    val falou = vozNeural?.falar(
+                                        texto, id, persona, falante, velocidade, tom,
+                                    ) == true
+                                    mainHandler.post { result.success(falou) }
+                                } catch (erro: Exception) {
+                                    mainHandler.post { result.success(false) }
+                                }
+                            }
+                        }
+                    }
+                    "vozNeuralParar" -> {
+                        vozNeural?.parar()
+                        result.success(true)
+                    }
                     // Perfis de timbre: grave, natural e ágil.
                     "timbre" -> result.success(JarvisTimbre.estado(this))
                     "definirTimbre" -> {
@@ -830,6 +916,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     /** Para a fala do JARVIS (tela e serviço) quando o celular é virado. */
     private fun calarTudo() {
         voz?.parar()
+        vozNeural?.parar()
         val pedido = Intent(this, KwsForegroundService::class.java).apply {
             action = KwsForegroundService.ACTION_CALAR
         }
@@ -1326,6 +1413,13 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         destroySpeechRecognizer()
         voz?.shutdown()
         voz = null
+        try {
+            vozNeural?.shutdown()
+            vozNeuralWorker.shutdownNow()
+        } catch (_: Exception) {
+            // O processo pode encerrar sem esperar o motor: o TTS continua valendo.
+        }
+        vozNeural = null
         atualizacao?.encerrar()
         atualizacao = null
         retomarKws()

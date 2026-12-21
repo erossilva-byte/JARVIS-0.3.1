@@ -7,6 +7,7 @@ import '../core/plano_fala.dart';
 import 'persona_store.dart';
 import 'voz_externa_service.dart';
 import 'voz_jarvis.dart';
+import 'voz_neural_service.dart';
 
 /// Fala de resposta: tenta o Fish Audio quando ele está ligado e, se faltar
 /// chave, rede, cota, tempo ou o aparelho não tocar o MP3, usa a voz do Android.
@@ -27,6 +28,7 @@ class FalaJarvis {
   FalaJarvis({
     VozJarvis? local,
     VozExternaService? externa,
+    VozNeural? neural,
     bool Function()? externaPronta,
     EstadoDaVoz Function()? estado,
     bool Function()? microfoneAberto,
@@ -34,6 +36,7 @@ class FalaJarvis {
     this.prazoExterna,
   }) : _local = local ?? const VozJarvis(),
         _externa = externa ?? VozExternaService(),
+        _neural = neural ?? VozNeural(),
         _externaPronta = externaPronta ?? (() => VozExternaConfig.pronta),
         _persona = persona ?? (() => PersonaAtual.atual),
         _estado = estado ?? (() => EstadoVoz.atual),
@@ -41,6 +44,10 @@ class FalaJarvis {
 
   final VozJarvis _local;
   final VozExternaService _externa;
+
+  /// Voz neural baixada no aparelho: entra quando a externa falha ou não há
+  /// rede, antes do TTS do Android. Sem modelo baixado, devolve `false`.
+  final VozNeural _neural;
 
   /// Configuração já carregada; testes podem trocar por um valor fixo.
   final bool Function() _externaPronta;
@@ -145,13 +152,26 @@ class FalaJarvis {
       DiarioDaVoz.registrarFala(VozDaFala.externa);
       return true;
     }
+    final motivoExterna = ultimoErro;
+    if (await _neural.falar(limpo, persona: ativa)) {
+      ultimaVoz = VozDaFala.neural;
+      ultimoErro = motivoExterna;
+      DiarioDaVoz.registrarFala(VozDaFala.neural,
+          motivo: motivoExterna ?? '');
+      return true;
+    }
     ultimaVoz = VozDaFala.aparelho;
     if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
     final falou = await _local.falar(limpo, persona: ativa);
     if (!falou) {
-      ultimoErro = 'A voz do aparelho não iniciou. A resposta ficou na tela: '
-          'em Voz › Testar voz do JARVIS dá para ver se falta motor de síntese '
-          'ou voz em português.';
+      final motivoNeural = _neural.ultimoErro;
+      ultimoErro = [
+        if ((motivoExterna ?? '').trim().isNotEmpty) motivoExterna,
+        if ((motivoNeural ?? '').trim().isNotEmpty) motivoNeural,
+        'A voz do aparelho não iniciou. A resposta ficou na tela: '
+            'em Voz › Testar voz do JARVIS dá para ver se falta motor de '
+            'síntese ou voz em português.',
+      ].join(' ');
     }
     DiarioDaVoz.registrarFala(VozDaFala.aparelho, motivo: ultimoErro ?? '');
     return falou;
@@ -182,9 +202,25 @@ class FalaJarvis {
       DiarioDaVoz.registrarFala(VozDaFala.externa);
       return true;
     }
+    final motivoExterna = ultimoErro;
+    if (await _neural.falar(limpo, persona: ativa)) {
+      ultimaVoz = VozDaFala.neural;
+      ultimoErro = motivoExterna;
+      DiarioDaVoz.registrarFala(VozDaFala.neural,
+          motivo: motivoExterna ?? '');
+      return true;
+    }
     ultimaVoz = VozDaFala.aparelho;
     if (plano.aviso.isNotEmpty) ultimoErro = plano.aviso;
     final falou = await _local.falarEmFila(limpo, persona: ativa);
+    if (!falou) {
+      final motivoNeural = _neural.ultimoErro;
+      ultimoErro = [
+        if ((motivoExterna ?? '').trim().isNotEmpty) motivoExterna,
+        if ((motivoNeural ?? '').trim().isNotEmpty) motivoNeural,
+        'A voz do aparelho não iniciou.',
+      ].join(' ');
+    }
     DiarioDaVoz.registrarFala(VozDaFala.aparelho, motivo: ultimoErro ?? '');
     return falou;
   }
@@ -240,6 +276,11 @@ class FalaJarvis {
       await _externa.parar();
     } catch (_) {
       // Canal ausente ou já parado: a voz local ainda precisa ser interrompida.
+    }
+    try {
+      await _neural.parar();
+    } catch (_) {
+      // Sem canal neural: o TTS do aparelho ainda precisa ser interrompido.
     }
     await _local.parar();
   }

@@ -110,8 +110,8 @@ pubspec = ler(APP / "pubspec.yaml")
 changelog = ler(RAIZ / "CHANGELOG.md")
 pacote = ler(RAIZ / "package.json")
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-25_126-asserts-e-triagem.md"
-exigir("version: 3.0.4+300004" in pubspec,
-       "pubspec.yaml não está em 3.0.4+300004")
+exigir("version: 3.0.5+300005" in pubspec,
+       "pubspec.yaml não está em 3.0.5+300005")
 exigir("## 1.103.0" in changelog, "CHANGELOG.md não tem o bloco 1.103.0")
 exigir(relatorio.is_file(), "falta o relatório da triagem")
 try:

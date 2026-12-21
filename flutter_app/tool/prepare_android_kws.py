@@ -25,6 +25,7 @@ if not APP.is_dir() or not MANIFEST.is_file() or not GRADLE.is_file():
 PACKAGE_DIR.mkdir(parents=True, exist_ok=True)
 JAVA_DIR.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ROOT / "JarvisKwsEngine.java", JAVA_DIR / "JarvisKwsEngine.java")
+shutil.copy2(ROOT / "flutter_app/nativo/JarvisVozNeural.java", JAVA_DIR / "JarvisVozNeural.java")
 shutil.copy2(ROOT / "flutter_app/android/KwsForegroundService.kt", PACKAGE_DIR / "KwsForegroundService.kt")
 shutil.copy2(ROOT / "flutter_app/android/JarvisTema.kt", PACKAGE_DIR / "JarvisTema.kt")
 shutil.copy2(ROOT / "flutter_app/android/MainActivity.kt", PACKAGE_DIR / "MainActivity.kt")
@@ -36,6 +37,7 @@ gradle = GRADLE.read_text(encoding="utf-8")
 # Inserimos as dependências de forma idempotente, sem presumir um trecho-base.
 dependencias = [
     '    implementation(files("libs/sherpa-onnx-1.13.8.aar"))',
+    '    implementation("org.apache.commons:commons-compress:1.26.2")',
     '    implementation("androidx.core:core:1.15.0")',
 ]
 faltantes = [linha for linha in dependencias if linha not in gradle]

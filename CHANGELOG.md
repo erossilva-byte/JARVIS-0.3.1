@@ -1,3 +1,34 @@
+## 3.0.5 — Voz externa primeiro e vozes neurais offline para JARVIS e ULTRON
+
+**Versão 3.0.5**, `versionCode 300005` — correção (sobe o terceiro número);
+maior que o 300004 da 3.0.4, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Voz externa primeiro**: a voz do Fish Audio nasce ligada e com “Sempre externa”
+  ligado por padrão. Rede móvel e bateria baixa não trocam mais a voz da nuvem
+  pela do celular; a voz do Android só entra quando a externa falha de verdade.
+- **Voz neural offline por download**: nova seção em Voz externa baixa uma vez os
+  modelos Cadu e Faber (VITS/Piper, português do Brasil, CC0, ~64 MB cada, dos
+  pacotes oficiais do sherpa-onnx). O modelo fica no aparelho e fala qualquer texto
+  sem internet, sem chave e sem cota. O JARVIS e o ULTRON podem usar a mesma voz ou
+  cada um a sua; o ULTRON fala mais grave e mais devagar. Ordem da fala: externa,
+  neural offline, voz do Android.
+- **Segundo plano**: com o app fechado, a voz neural também é tentada antes da voz
+  do Android depois que a voz externa falha.
+- **Preservado**: ilha dinâmica com borda azul, glitches do ULTRON, terminal de
+  reparo (terminal de reparo), palavra de ativação do ULTRON, calibração, teto de
+  16 frases, raios na ativação, volume da voz e backup/restauração.
+
+### Limites
+
+- **Compilação Android real**: o APK 3.0.5 ainda não foi compilado nem publicado;
+  o Release `android-v3.0.5` está pendente. Nada foi testado em aparelho físico:
+  download, síntese neural e taxa de acerto da palavra de ativação só podem ser
+  conferidos num aparelho. A voz do ID é um clone na nuvem: não existe offline;
+  sem rede falam as frases previstas e a voz neural baixada.
+
 ## 3.0.4 — Palavra de ativação do ULTRON corrigida e terminais ajustados
 
 **Versão 3.0.4**, `versionCode 300004` — correção (sobe o terceiro número);

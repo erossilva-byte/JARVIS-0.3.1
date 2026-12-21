@@ -169,8 +169,8 @@ const limitesVozExterna = <String>[
       'contrário da voz local, que nunca sai daqui.',
   'Precisa de internet e da chave do serviço; o ID sozinho não fala nada.',
   'Cada resposta consome cota do serviço — a fatura é sua, não do app.',
-  'O áudio é tocado pelo MediaPlayer do Android; se a rede falhar, o app volta '
-      'para a voz do aparelho em vez de ficar mudo.',
+  'A voz externa é tentada primeiro. Se a rede falhar, uma voz neural baixada '
+      'assume no aparelho; sem ela, o app volta para a voz do celular.',
   'O ID não é segredo, mas a chave é: ela fica no cofre do aparelho e nunca '
       'volta para a tela.',
 ];

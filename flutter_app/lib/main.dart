@@ -12,6 +12,7 @@ import 'services/persona_store.dart';
 import 'services/rotinas_ao_abrir.dart';
 import 'services/ultron_cena.dart';
 import 'services/voz_externa_service.dart';
+import 'services/voz_neural_service.dart';
 import 'tema.dart';
 
 export 'catalog.dart';
@@ -25,6 +26,8 @@ Future<void> main() async {
   // Decide uma vez se as respostas usam o Fish Audio; a conversa não consulta
   // o cofre a cada frase.
   await VozExternaConfig.carregar();
+  // Voz neural baixada no aparelho: reserva offline antes do TTS do Android.
+  await VozNeuralConfig.carregar();
   // Persona ativa (JARVIS ou ULTRON): escolhe o prompt, o ID de voz e o timbre
   // local. Lida uma vez; a troca na tela atualiza o mesmo ponto.
   await PersonaAtual.carregar();
@@ -70,6 +73,7 @@ Future<void> mainFundo() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A mesma decisão da tela: só tenta a rede com a voz ligada e a chave no cofre.
   await VozExternaConfig.carregar();
+  await VozNeuralConfig.carregar();
   // O segundo plano respeita a persona ativa, inclusive na voz.
   await PersonaAtual.carregar();
   // A ilha dinâmica também sobe no motor sem tela, para aparecer com o app fechado.

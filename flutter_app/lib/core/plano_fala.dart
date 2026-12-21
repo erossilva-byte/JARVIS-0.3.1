@@ -18,6 +18,9 @@ enum VozDaFala {
   /// Voz neural do serviço externo (Fish Audio), quando está configurada.
   externa,
 
+  /// Voz neural baixada no aparelho: offline, sem chave e sem cota.
+  neural,
+
   /// Síntese do próprio aparelho: grátis, offline e sempre disponível.
   aparelho,
 

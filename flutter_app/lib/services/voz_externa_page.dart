@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/diagnostico_voz.dart';
 import '../core/frases_offline.dart';
@@ -7,7 +11,9 @@ import '../core/plano_fala.dart';
 import '../core/voz_externa.dart';
 import '../ui_common.dart';
 import 'frases_offline_service.dart';
+import 'persona_store.dart';
 import 'voz_externa_service.dart';
+import 'voz_neural_service.dart';
 
 /// Voz externa: o ID, a chave e o botão de teste.
 ///
@@ -15,12 +21,16 @@ import 'voz_externa_service.dart';
 /// desligada, e voz ligada. A chave é escrita no cofre do aparelho e nunca é
 /// relida para a tela.
 class VozExternaPage extends StatefulWidget {
-  const VozExternaPage({super.key, this.servico, this.frasesOffline});
+  const VozExternaPage(
+      {super.key, this.servico, this.frasesOffline, this.neural});
 
   final VozExternaService? servico;
 
   /// Pacote de frases offline; testes e telas podem injetar outra pasta.
   final FrasesOfflineService? frasesOffline;
+
+  /// Voz neural offline; testes podem injetar uma implementação falsa.
+  final VozNeural? neural;
 
   @override
   State<VozExternaPage> createState() => _VozExternaPageState();
@@ -30,6 +40,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
   late final VozExternaService _servico = widget.servico ?? VozExternaService();
   late final FrasesOfflineService _offline =
       widget.frasesOffline ?? FrasesOfflineService(voz: _servico);
+  late final VozNeural _neural = widget.neural ?? VozNeural();
   final campoId = TextEditingController();
   final campoIdUltron = TextEditingController();
   final campoChave = TextEditingController();
@@ -47,6 +58,13 @@ class _VozExternaPageState extends State<VozExternaPage> {
   EstadoPacoteOffline? _pacote;
   bool _gerando = false;
   String _statusPacote = '';
+  VozNeuralStatus? _neuralStatus;
+  String _neuralJarvis = '';
+  String _neuralUltron = '';
+  String _neuralMsg = '';
+  String _neuralBaixando = '';
+  bool _neuralTestando = false;
+  Timer? _neuralTimer;
 
   @override
   void initState() {
@@ -54,6 +72,7 @@ class _VozExternaPageState extends State<VozExternaPage> {
     _carregar();
     // Só LÊ o que já está no aparelho: nada é gerado nem baixado sozinho.
     _carregarPacote();
+    _carregarNeural();
   }
 
   Future<void> _carregar() async {
@@ -93,10 +112,148 @@ class _VozExternaPageState extends State<VozExternaPage> {
 
   @override
   void dispose() {
+    _neuralTimer?.cancel();
     campoId.dispose();
     campoIdUltron.dispose();
     campoChave.dispose();
     super.dispose();
+  }
+
+  /// Lê o motor neural e as escolhas de voz por persona. Nada é baixado aqui.
+  Future<void> _carregarNeural() async {
+    final status = await _neural.status();
+    var jarvis = '';
+    var ultron = '';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      jarvis = (prefs.getString(VozNeuralConfig.chaveJarvis) ?? '').trim();
+      ultron = (prefs.getString(VozNeuralConfig.chaveUltron) ?? '').trim();
+    } catch (_) {
+      // Preferência indisponível: fica a escolha automática da primeira voz.
+    }
+    if (!mounted) return;
+    setState(() {
+      _neuralStatus = status;
+      _neuralJarvis = jarvis;
+      _neuralUltron = ultron;
+    });
+    VozNeuralConfig.definir(
+      disponivel: status.suportado && status.temInstalada,
+      modeloJarvis: jarvis,
+      modeloUltron: ultron,
+    );
+  }
+
+  Future<void> _atualizarStatusNeural() async {
+    final status = await _neural.status();
+    if (!mounted) return;
+    setState(() => _neuralStatus = status);
+  }
+
+  Future<void> _baixarNeural(String id) async {
+    if (_neuralBaixando.isNotEmpty) return;
+    setState(() {
+      _neuralBaixando = id;
+      _neuralMsg = 'Baixando a voz. Mantenha o app aberto; ela fica no aparelho.';
+    });
+    _neuralTimer?.cancel();
+    _neuralTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      unawaited(_atualizarStatusNeural());
+    });
+    try {
+      await _neural.baixar(id);
+      await _carregarNeural();
+      if (_neuralJarvis.isEmpty) {
+        await VozNeuralConfig.definirModelo(Persona.jarvis, id);
+      }
+      if (_neuralUltron.isEmpty) {
+        await VozNeuralConfig.definirModelo(Persona.ultron, id);
+      }
+      unawaited(_neural.aquecer(id));
+      await _carregarNeural();
+      if (!mounted) return;
+      setState(() {
+        _neuralMsg = 'Voz baixada: funciona sem internet e sem chave. '
+            'Ela assume quando a voz externa falhar, antes da voz do celular.';
+      });
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      final motivo = e.message ?? 'falha desconhecida';
+      setState(() {
+        _neuralMsg = motivo.toLowerCase().contains('cancelad')
+            ? 'Download cancelado.'
+            : 'Não consegui baixar a voz: $motivo';
+      });
+      await _atualizarStatusNeural();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _neuralMsg = 'Não consegui baixar a voz: $e');
+      await _atualizarStatusNeural();
+    } finally {
+      _neuralTimer?.cancel();
+      _neuralTimer = null;
+      if (mounted) setState(() => _neuralBaixando = '');
+    }
+  }
+
+  Future<void> _cancelarNeural(String id) async {
+    final ok = await _neural.cancelar(id);
+    if (!mounted) return;
+    setState(() => _neuralMsg = ok
+        ? 'Cancelando o download…'
+        : 'Não consegui cancelar o download.');
+  }
+
+  Future<void> _escolherNeural(Persona persona, String id) async {
+    await VozNeuralConfig.definirModelo(persona, id);
+    if (!mounted) return;
+    setState(() {
+      if (persona == Persona.ultron) {
+        _neuralUltron = id;
+      } else {
+        _neuralJarvis = id;
+      }
+      _neuralMsg = '${persona == Persona.ultron ? 'ULTRON' : 'JARVIS'} '
+          'vai usar esta voz quando precisar falar offline.';
+    });
+    unawaited(_neural.aquecer(id));
+  }
+
+  Future<void> _removerNeural(String id) async {
+    final removeu = await _neural.remover(id);
+    if (removeu) {
+      if (_neuralJarvis == id) {
+        await VozNeuralConfig.definirModelo(Persona.jarvis, '');
+      }
+      if (_neuralUltron == id) {
+        await VozNeuralConfig.definirModelo(Persona.ultron, '');
+      }
+    }
+    await _carregarNeural();
+    if (!mounted) return;
+    setState(() => _neuralMsg = removeu
+        ? 'Voz apagada do aparelho. A voz externa e a do celular continuam valendo.'
+        : 'Não consegui apagar a voz do aparelho.');
+  }
+
+  Future<void> _testarNeural() async {
+    setState(() {
+      _neuralTestando = true;
+      _neuralMsg = 'Sintetizando no aparelho…';
+    });
+    try {
+      final falou = await _neural.falar(
+        'Bom dia, senhor. Todos os sistemas estão operacionais.',
+        persona: PersonaAtual.atual,
+      );
+      if (!mounted) return;
+      setState(() => _neuralMsg = falou
+          ? 'Teste concluído com a voz neural offline.'
+          : (_neural.ultimoErro ?? 'A voz neural não falou.') +
+              ' A voz do Android continua valendo.');
+    } finally {
+      if (mounted) setState(() => _neuralTestando = false);
+    }
   }
 
   Future<void> _salvarId() async {
@@ -369,9 +526,9 @@ class _VozExternaPageState extends State<VozExternaPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Usar esta voz nas respostas',
               style: TextStyle(fontSize: 12.5)),
-          subtitle: Text(
-              'Desligada, o JARVIS fala com a voz do aparelho.',
-              style: TextStyle(color: muted, fontSize: 10.5)),
+          subtitle: const Text(
+              'Ligada por padrão. A voz do celular só entra quando a externa falhar.',
+              style: TextStyle(fontSize: 10.5)),
         ),
         SwitchListTile(
           key: const ValueKey('voz-externa-sempre'),
@@ -380,10 +537,10 @@ class _VozExternaPageState extends State<VozExternaPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Sempre externa',
               style: TextStyle(fontSize: 12.5)),
-          subtitle: Text(
-              'Em rede móvel ou bateria baixa, continua na voz da nuvem em '
-              'vez de trocar pela do aparelho.',
-              style: TextStyle(color: muted, fontSize: 10.5)),
+          subtitle: const Text(
+              'Ligada por padrão: rede móvel e bateria baixa não trocam a voz '
+              'da nuvem pela do celular. Só uma falha real troca.',
+              style: TextStyle(fontSize: 10.5)),
         ),
         const SizedBox(height: 4),
         Wrap(
@@ -469,6 +626,141 @@ class _VozExternaPageState extends State<VozExternaPage> {
             label: const Text('Apagar'),
           ),
         ]),
+        const SizedBox(height: 18),
+        const Eyebrow('VOZ NEURAL OFFLINE (DOWNLOAD)'),
+        const SizedBox(height: 6),
+        Text(
+          'Baixe uma voz uma vez (uns 64 MB). Ela fica no aparelho e fala '
+          'qualquer texto sem internet, sem chave e mesmo se a voz do celular '
+          'falhar. A voz externa continua sendo tentada primeiro; a neural entra '
+          'quando ela falha ou não há rede. O JARVIS e o ULTRON podem usar a '
+          'mesma voz, com tons diferentes, ou cada um a sua.',
+          key: const ValueKey('voz-neural-explicacao'),
+          style: TextStyle(color: muted, fontSize: 10.5, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        if (_neuralStatus == null)
+          Text('Consultando o motor de voz do aparelho…',
+              key: const ValueKey('voz-neural-status'),
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4))
+        else if (!_neuralStatus!.suportado)
+          Text(
+              _neuralStatus!.aviso.isEmpty
+                  ? 'O motor neural não está disponível nesta instalação.'
+                  : _neuralStatus!.aviso,
+              key: const ValueKey('voz-neural-status'),
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4))
+        else
+          for (final modelo in _neuralStatus!.modelos) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(modelo.nome,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w400)),
+                  ),
+                  Text(
+                      modelo.instalado
+                          ? 'baixada · ${formatarBytes(modelo.disco)}'
+                          : '${modelo.downloadMB} MB',
+                      style: TextStyle(color: cyan, fontSize: 10.5)),
+                ]),
+                const SizedBox(height: 3),
+                Text(modelo.descricao,
+                    style: TextStyle(color: muted, fontSize: 10.5, height: 1.4)),
+                const SizedBox(height: 5),
+                if (modelo.instalado) ...[
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    OutlinedButton(
+                      key: ValueKey('voz-neural-jarvis-${modelo.id}'),
+                      onPressed: () =>
+                          _escolherNeural(Persona.jarvis, modelo.id),
+                      child: Text(_neuralJarvis == modelo.id ||
+                              (_neuralJarvis.isEmpty &&
+                                  _neuralStatus!.modelos.firstWhere(
+                                          (m) => m.instalado)
+                                      .id == modelo.id)
+                          ? 'JARVIS: em uso'
+                          : 'Usar no JARVIS'),
+                    ),
+                    OutlinedButton(
+                      key: ValueKey('voz-neural-ultron-${modelo.id}'),
+                      onPressed: () =>
+                          _escolherNeural(Persona.ultron, modelo.id),
+                      child: Text(_neuralUltron == modelo.id ||
+                              (_neuralUltron.isEmpty &&
+                                  _neuralStatus!.modelos.firstWhere(
+                                          (m) => m.instalado)
+                                      .id == modelo.id)
+                          ? 'ULTRON: em uso'
+                          : 'Usar no ULTRON'),
+                    ),
+                    TextButton.icon(
+                      key: ValueKey('voz-neural-remover-${modelo.id}'),
+                      onPressed: _neuralBaixando.isEmpty
+                          ? () => _removerNeural(modelo.id)
+                          : null,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                      label: const Text('Apagar'),
+                    ),
+                  ]),
+                ] else if (modelo.temProgresso) ...[
+                  LinearProgressIndicator(
+                    key: ValueKey('voz-neural-progresso-${modelo.id}'),
+                    value: modelo.porcentagem / 100,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Baixando ${formatarBytes(modelo.recebido)} de '
+                    '${formatarBytes(modelo.total)} (${modelo.porcentagem}%)…',
+                    style: TextStyle(color: cyan, fontSize: 10.5),
+                  ),
+                  TextButton(
+                    key: ValueKey('voz-neural-cancelar-${modelo.id}'),
+                    onPressed: () => _cancelarNeural(modelo.id),
+                    child: const Text('Cancelar download'),
+                  ),
+                ] else
+                  FilledButton.icon(
+                    key: ValueKey('voz-neural-baixar-${modelo.id}'),
+                    onPressed: _neuralBaixando.isEmpty
+                        ? () => _baixarNeural(modelo.id)
+                        : null,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(_neuralBaixando == modelo.id
+                        ? 'Baixando…'
+                        : 'Baixar ${modelo.downloadMB} MB'),
+                  ),
+              ]),
+            ),
+          ],
+        if (_neuralStatus?.suportado == true &&
+            _neuralStatus!.temInstalada) ...[
+          const SizedBox(height: 2),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            FilledButton.icon(
+              key: const ValueKey('voz-neural-testar'),
+              onPressed: _neuralTestando ? null : _testarNeural,
+              icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+              label: Text(_neuralTestando ? 'Testando…' : 'Testar voz neural'),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('voz-neural-parar'),
+              onPressed: () => _neural.parar(),
+              icon: const Icon(Icons.stop_circle_outlined, size: 18),
+              label: const Text('Parar'),
+            ),
+          ]),
+        ],
+        if (_neuralMsg.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_neuralMsg,
+                key: const ValueKey('voz-neural-mensagem'),
+                style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+          ),
         const SizedBox(height: 12),
         const Text('Voz do Android (pt-BR)',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400)),
