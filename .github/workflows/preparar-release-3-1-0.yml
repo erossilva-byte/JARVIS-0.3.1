@@ -15,19 +15,17 @@ jobs:
           ref: feat/ilha-dinamica-ultron
           fetch-depth: 0
 
-      - name: Baixar patch da versao 3.1.0
+      - name: Baixar patch de registros da versao 3.1.0
         run: |
           set -euo pipefail
-          curl -sS --retry 5 --retry-delay 3 -X POST https://temp.sh/mnZKi/release0.patch -o /tmp/release.patch
-          echo 'f51fe0762444ca2435f51c05d37f01f7eac7de64c60375f9da65ae5fc1039561  /tmp/release.patch' | sha256sum -c -
+          curl -sS --retry 5 --retry-delay 3 -X POST https://temp.sh/EkMKp/docs.patch -o /tmp/docs.patch
+          echo '7fb3eb9d72fe690827e9b0ddac774c56635c7ad537b734d01089df6c296f899c  /tmp/docs.patch' | sha256sum -c -
 
-      - name: Aplicar patch, atualizar branch e criar tag v3.1.0
+      - name: Aplicar patch e atualizar a branch
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git apply --unidiff-zero --index /tmp/release.patch
-          git commit -m 'feat: versao 3.1.0 com pesquisa, reserva de provedores e mudo persistente'
+          git apply --unidiff-zero --index /tmp/docs.patch
+          git commit -m 'docs: registra o APK 3.1.0 publicado no Release android-v3.1.0'
           git push origin HEAD:feat/ilha-dinamica-ultron
-          git tag v3.1.0
-          git push origin v3.1.0
