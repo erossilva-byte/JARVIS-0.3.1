@@ -99,8 +99,8 @@ for termo in (
     exigir(termo in java, f"JarvisVozNeural.java sem {termo!r}")
 exigir("openConnection" in java and "https" in java,
        "download neural precisa usar HTTPS")
-exigir(re.search(r"catch\s*\(\s*_\s*\)", java) is None,
-       "Java não aceita catch (_); use um nome como _ignorado")
+exigir(re.search(r"catch\s*\(\s*_?\w*\s*\)", java) is None,
+       "todo catch do Java precisa de tipo e nome, como catch (Exception ignorada)")
 
 # 5. Canal nativo, preparação da build e segundo plano.
 main_kt = ler("flutter_app/android/MainActivity.kt")

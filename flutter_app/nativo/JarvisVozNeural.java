@@ -417,7 +417,7 @@ public class JarvisVozNeural {
             String salvo = prefs.getString(PREFIXO_MODELO + persona, "");
             Voz escolhida = achar(salvo);
             if (escolhida != null && instalado(escolhida)) return escolhida;
-        } catch (_ignored) {
+        } catch (Exception ignorada) {
             // Preferência ilegível: escolhe a primeira instalada.
         }
         for (Voz v : CATALOGO) {
@@ -613,7 +613,7 @@ public class JarvisVozNeural {
             ? JarvisSensores.VOLUME_NOTURNO : 1f;
         try {
             trilha.setVolume(volume);
-        } catch (_ignored) {
+        } catch (Exception ignorada) {
             // Volume padrão já é 1.0.
         }
         faixa = trilha;
