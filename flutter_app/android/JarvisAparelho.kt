@@ -174,6 +174,12 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
                 call.argument<String>("texto").orEmpty(),
                 result
             )
+            "comporEmail" -> comporEmail(
+                call.argument<String>("destinatario").orEmpty(),
+                call.argument<String>("assunto").orEmpty(),
+                call.argument<String>("corpo").orEmpty(),
+                result
+            )
             "buscarContatos" -> result.success(
                 mapOf("itens" to buscarContatos(call.argument<String>("nome").orEmpty()))
             )
@@ -1376,4 +1382,41 @@ class JarvisAparelho(private val activity: Activity) : MethodChannel.MethodCallH
 
     private fun ok(mensagem: String) = mapOf("ok" to true, "mensagem" to mensagem)
     private fun erro(mensagem: String) = mapOf("ok" to false, "mensagem" to mensagem)
+
+    /// Abre o app de e-mail com os campos prontos. O JARVIS não envia sozinho:
+    /// a pessoa confere e toca em Enviar no app de e-mail.
+    private fun comporEmail(
+        destinatario: String,
+        assunto: String,
+        corpo: String,
+        result: MethodChannel.Result
+    ) {
+        val endereco = destinatario.trim()
+        if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(endereco)) {
+            result.success(erro("Informe um endereço de e-mail válido."))
+            return
+        }
+        if (corpo.trim().isEmpty()) {
+            result.success(erro("Escreva o texto do e-mail antes de abrir."))
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(endereco))
+                putExtra(Intent.EXTRA_SUBJECT, assunto.trim())
+                putExtra(Intent.EXTRA_TEXT, corpo.trim())
+            }
+            activity.startActivity(intent)
+            result.success(
+                mapOf(
+                    "ok" to true,
+                    "mensagem" to "E-mail preparado no app de e-mail. Confira e toque em Enviar — o JARVIS não envia sozinho."
+                )
+            )
+        } catch (e: Exception) {
+            result.success(
+                erro("Não há app de e-mail disponível para abrir o rascunho. Instale o Gmail ou outro app de e-mail e tente de novo.")
+            )
+        }
+    }
 }

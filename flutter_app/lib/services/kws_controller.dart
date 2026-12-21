@@ -48,6 +48,7 @@ class KwsController extends ChangeNotifier {
   bool get busy => _busy;
   int get sensibilidade => _status.sensibilidade;
   int get hotword => _status.hotword;
+  bool get mudo => _status.mudo;
 
   Future<KwsStatus> initialize() async {
     if (_disposed) return _status;
@@ -70,13 +71,25 @@ class KwsController extends ChangeNotifier {
     return _status;
   }
 
-  Future<KwsStatus> start() =>
-      _run(transitional: KwsPhase.starting, action: _gateway.start);
+  Future<KwsStatus> start() async {
+    if (_status.mudo) return refresh();
+    return _run(transitional: KwsPhase.starting, action: _gateway.start);
+  }
   Future<KwsStatus> stop() =>
       _run(transitional: KwsPhase.stopping, action: _gateway.stop);
-  Future<KwsStatus> startTest({int seconds = 20}) => _run(
-        transitional: KwsPhase.starting,
-        action: () => _gateway.startTest(seconds: seconds),
+  Future<KwsStatus> startTest({int seconds = 20}) async {
+    if (_status.mudo) return refresh();
+    return _run(
+      transitional: KwsPhase.starting,
+      action: () => _gateway.startTest(seconds: seconds),
+    );
+  }
+
+  /// Muda o mudo do microfone e devolve o estado confirmado pelo Android.
+  /// Enquanto o mudo estiver ligado, iniciar a escuta não faz nada.
+  Future<KwsStatus> definirMudo(bool mudo) => _run(
+        transitional: mudo ? KwsPhase.stopping : KwsPhase.starting,
+        action: () => _gateway.definirMudo(mudo),
       );
 
   /// Ajusta a sensibilidade da palavra de ativação (0–100). O serviço Android
@@ -138,7 +151,7 @@ class KwsController extends ChangeNotifier {
 
   Future<void> _listenForEvents() async {
     _wakeSubscription ??= _gateway.wakeEvents.listen((keyword) {
-      if (_disposed) return;
+      if (_disposed || _status.mudo) return;
       _lastWake = keyword;
       // A tela também fica sabendo da ativação para mostrar que o Jarvis
       // acordou e que o microfone está aberto.
@@ -152,7 +165,7 @@ class KwsController extends ChangeNotifier {
     });
 
     _commandSubscription ??= _gateway.commandEvents.listen((event) {
-      if (_disposed) return;
+      if (_disposed || _status.mudo) return;
       if (event.type == 'command_result' && event.text.trim().isNotEmpty) {
         _lastCommand = event.text.trim();
         _commandMessage = null;
@@ -175,6 +188,12 @@ class KwsController extends ChangeNotifier {
 
   void _apply(KwsStatus value) {
     _status = value;
+    if (value.mudo) {
+      _error = null;
+      _phase = value.available ? KwsPhase.idle : KwsPhase.unavailable;
+      _notify();
+      return;
+    }
     if (!value.available) {
       _error = value.detail.isEmpty ? null : value.detail;
       _phase = KwsPhase.unavailable;
@@ -211,6 +230,7 @@ class KwsController extends ChangeNotifier {
       sensibilidade: _status.sensibilidade,
       limiar: _status.limiar,
       hotword: _status.hotword,
+      mudo: _status.mudo,
     );
     _notify();
   }

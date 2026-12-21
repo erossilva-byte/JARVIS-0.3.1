@@ -51,8 +51,9 @@ void main() {
     expect(campos, contains('mostrarAcoes'));
     expect(campos, contains('acaoLanterna'));
     expect(campos, contains('acaoMusica'));
+    expect(campos, contains('acaoMicrofone'));
     expect(campos, contains('acaoJarvis'));
-    expect(campos.length, 22);
+    expect(campos.length, 23);
     for (final campo in campos) {
       expect(ilha, contains('"$campo"'), reason: '$campo falta no Kotlin');
     }
@@ -77,6 +78,7 @@ void main() {
       'mostrarAcoes',
       'acaoLanterna',
       'acaoMusica',
+      'acaoMicrofone',
       'acaoJarvis',
     ];
     for (final campo in prefs) {
@@ -158,7 +160,7 @@ void main() {
         contains("'ilha-movel'"));
   });
 
-  test('a ilha tem ações rápidas: lanterna, Spotify e abrir o JARVIS', () {
+  test('a ilha tem ações rápidas: lanterna, Spotify, microfone e abrir o JARVIS', () {
     expect(ilha, contains('desenharPaginaAcoes'));
     expect(ilha, contains('executarAcaoRapida'));
     expect(ilha, contains('CameraManager'));
@@ -169,12 +171,16 @@ void main() {
     expect(ilha, contains('"acoes"'));
     expect(ilha, contains('"lanterna"'));
     expect(ilha, contains('"musica"'));
+    expect(ilha, contains('"microfone"'));
     expect(ilha, contains('"jarvis"'));
+    expect(ilha, contains('alternarMicrofone'));
+    expect(ilha, contains('KwsForegroundService.definirMudo'));
     final tela = _ler('lib/services/ilha_dinamica_page.dart');
     for (final chave in [
       'ilha-acoes',
       'ilha-acao-lanterna',
       'ilha-acao-musica',
+      'ilha-acao-microfone',
       'ilha-acao-jarvis',
     ]) {
       expect(tela, contains(chave));

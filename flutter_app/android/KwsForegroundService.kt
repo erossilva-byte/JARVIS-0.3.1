@@ -1,5 +1,6 @@
 package com.jarvis.nova
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
@@ -72,6 +74,7 @@ class KwsForegroundService : Service() {
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
         private const val CHAVE_SENSIBILIDADE = "sensibilidade"
+        private const val CHAVE_MUDO = "mudo"
         const val SENSIBILIDADE_PADRAO = 75
         const val SENSIBILIDADE_MINIMA = 0
         const val SENSIBILIDADE_MAXIMA = 100
@@ -114,6 +117,51 @@ class KwsForegroundService : Service() {
             listening = false
             error = ""
             comandoAtivo = false
+        }
+
+        /** Microfone mudo: fica gravado e só sai quando a pessoa desmutar. */
+        @JvmStatic fun mudoDe(context: Context): Boolean = try {
+            context.getSharedPreferences(PREFS_ATIVACAO, Context.MODE_PRIVATE)
+                .getBoolean(CHAVE_MUDO, false)
+        } catch (_: Exception) {
+            false
+        }
+
+        /**
+         * Liga ou desliga o mudo persistente. Com o mudo ligado o serviço é
+         * encerrado e nada religa o detector sozinho. Ao desmutar, se
+         * [retomar] for verdadeiro, tenta devolver a escuta quando já havia
+         * permissão de microfone (usado pela ação da ilha).
+         */
+        @JvmStatic fun definirMudo(context: Context, mudo: Boolean, retomar: Boolean = false) {
+            try {
+                context.getSharedPreferences(PREFS_ATIVACAO, Context.MODE_PRIVATE)
+                    .edit().putBoolean(CHAVE_MUDO, mudo).apply()
+            } catch (_: Exception) {
+                // Sem armazenamento o mudo ainda vale nesta sessão do serviço.
+            }
+            if (mudo) {
+                try {
+                    context.stopService(Intent(context, KwsForegroundService::class.java))
+                } catch (_: Exception) {
+                    // Serviço já parado.
+                }
+                clearState()
+                return
+            }
+            if (!retomar) return
+            try {
+                val permitido = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!permitido) return
+                val intent = Intent(context, KwsForegroundService::class.java).apply {
+                    action = ACTION_START
+                }
+                ContextCompat.startForegroundService(context, intent)
+            } catch (_: Exception) {
+                // Sem permissão de segundo plano agora; a tela libera ao abrir.
+            }
         }
 
         /** Sensibilidade da palavra de ativação guardada no aparelho (0–100). */
@@ -281,6 +329,16 @@ class KwsForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Mudo ligado: nenhuma ação religa o detector ou abre o microfone.
+        if (mudoDe(applicationContext)) {
+            cancelarRearme()
+            testStop?.let(handler::removeCallbacks)
+            testStop = null
+            listening = false
+            engine = null
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         // Sensibilidade nova na tela: solta o motor atual e religa com o limiar novo.
         if (intent?.action == ACTION_REINICIAR) {
             cancelarRearme()
@@ -347,6 +405,12 @@ class KwsForegroundService : Service() {
     }
 
     private fun iniciarMotor(testSeconds: Int) {
+        // Mudo ligado: o microfone não abre até a pessoa desmutar.
+        if (mudoDe(applicationContext)) {
+            listening = false
+            cancelarRearme()
+            return
+        }
         // O comando tem prioridade: religar o detector agora roubaria o microfone.
         if (comandoAtivo || comandoEmAndamento) {
             scheduleRearme(1_200)
@@ -363,6 +427,10 @@ class KwsForegroundService : Service() {
             object : JarvisKwsEngine.Listener {
                 override fun onDetected(keyword: String) {
                     handler.post {
+                        if (mudoDe(applicationContext)) {
+                            listening = false
+                            return@post
+                        }
                         listening = false
                         ultimaDeteccao = SystemClock.uptimeMillis()
                         // Solta o AudioRecord fora da thread principal e só abre o
@@ -1067,6 +1135,10 @@ class KwsForegroundService : Service() {
         val tarefa = object : Runnable {
             override fun run() {
                 if (!running) return
+                if (mudoDe(applicationContext)) {
+                    handler.postDelayed(this, VIGIA_MS)
+                    return
+                }
                 val ocupado = comandoAtivo || comandoEmAndamento
                 val ativacaoRecente =
                     SystemClock.uptimeMillis() - ultimaDeteccao < JANELA_POS_DETECCAO_MS
@@ -1092,7 +1164,7 @@ class KwsForegroundService : Service() {
         cancelarRearme()
         val rearme = Runnable {
             rearmeForcado = null
-            if (engine?.isRunning != true) iniciarMotor(0)
+            if (!mudoDe(applicationContext) && engine?.isRunning != true) iniciarMotor(0)
         }
         rearmeForcado = rearme
         handler.postDelayed(rearme, delayMs)

@@ -162,6 +162,21 @@ class AparelhoService {
     return ResultadoAparelho.deMapa(dados);
   }
 
+  /// Abre o app de e-mail com destinatário, assunto e corpo preenchidos.
+  /// O envio continua sendo confirmado pela pessoa no app de e-mail.
+  Future<ResultadoAparelho> comporEmail({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+  }) async {
+    final dados = await _chamar('comporEmail', {
+      'destinatario': destinatario.trim(),
+      'assunto': assunto.trim(),
+      'corpo': corpo.trim(),
+    });
+    return ResultadoAparelho.deMapa(dados);
+  }
+
   /// Exporta todos os contatos em vCard para a pasta do app e devolve o
   /// caminho do arquivo. Quem decide para onde enviar é o usuário, no
   /// compartilhamento do Android.

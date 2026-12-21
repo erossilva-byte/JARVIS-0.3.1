@@ -105,6 +105,7 @@ object JarvisIlha {
         val mostrarAcoes: Boolean = true,
         val acaoLanterna: Boolean = true,
         val acaoMusica: Boolean = true,
+        val acaoMicrofone: Boolean = true,
         val acaoJarvis: Boolean = true,
     )
 
@@ -259,6 +260,7 @@ object JarvisIlha {
         "glitch" to glitch,
         "reparando" to reparando,
         "lanterna" to lanternaAcesa,
+        "mudo" to (app?.let { KwsForegroundService.mudoDe(it) } ?: false),
         "motivo" to "",
     )
 
@@ -581,6 +583,7 @@ object JarvisIlha {
         alvo.notifTexto = notifTexto
         alvo.acoes = acoesDe(config)
         alvo.lanternaAcesa = lanternaAcesa
+        alvo.mudo = app?.let { KwsForegroundService.mudoDe(it) } ?: false
         alvo.paginaMudouEm = paginaMudouEm
         alvo.semAcessoNotificacoes = app?.let { !acessoNotificacoesAtivo(it) } ?: false
         alvo.glitch = glitch
@@ -639,14 +642,31 @@ object JarvisIlha {
         }
     }
 
-    /** Ações rápidas: lanterna, abrir o Spotify tocando e abrir o JARVIS. */
+    /** Ações rápidas: lanterna, Spotify, mudo do microfone e abrir o JARVIS. */
     private fun executarAcaoRapida(acao: String) {
         val base = app ?: return
         when (acao) {
             "lanterna" -> alternarLanterna(base)
             "musica" -> tocarNoSpotify(base)
+            "microfone" -> alternarMicrofone(base)
             "jarvis" -> abrirJarvis(base)
         }
+    }
+
+    /**
+     * Mudo do microfone pela ilha. O mudo fica gravado no aparelho e o serviço
+     * de escuta é encerrado; o JARVIS só volta a ouvir quando a pessoa tocar
+     * de novo aqui (ou desmutar na tela principal).
+     */
+    private fun alternarMicrofone(base: Context) {
+        val alvo = !KwsForegroundService.mudoDe(base)
+        KwsForegroundService.definirMudo(base, alvo, retomar = true)
+        aviso(
+            base,
+            if (alvo) "Microfone mudo. O JARVIS não escuta até você desmutar."
+            else "Microfone liberado. O JARVIS voltou a escutar."
+        )
+        sincronizarVista()
     }
 
     /** Liga e desliga a lanterna pela câmera traseira, sem permissão de câmera. */
@@ -915,6 +935,7 @@ object JarvisIlha {
         if (!cfg.mostrarAcoes) return lista
         if (cfg.acaoLanterna) lista.add("lanterna")
         if (cfg.acaoMusica) lista.add("musica")
+        if (cfg.acaoMicrofone) lista.add("microfone")
         if (cfg.acaoJarvis) lista.add("jarvis")
         return lista
     }
@@ -967,6 +988,7 @@ object JarvisIlha {
             mostrarAcoes = ligado("mostrarAcoes", true),
             acaoLanterna = ligado("acaoLanterna", true),
             acaoMusica = ligado("acaoMusica", true),
+            acaoMicrofone = ligado("acaoMicrofone", true),
             acaoJarvis = ligado("acaoJarvis", true),
         )
     }
@@ -995,6 +1017,7 @@ object JarvisIlha {
                 .putBoolean("mostrarAcoes", cfg.mostrarAcoes)
                 .putBoolean("acaoLanterna", cfg.acaoLanterna)
                 .putBoolean("acaoMusica", cfg.acaoMusica)
+                .putBoolean("acaoMicrofone", cfg.acaoMicrofone)
                 .putBoolean("acaoJarvis", cfg.acaoJarvis)
                 .apply()
         } catch (_: Exception) {
@@ -1046,6 +1069,7 @@ object JarvisIlha {
                 mostrarAcoes = prefs.getBoolean("mostrarAcoes", atual.mostrarAcoes),
                 acaoLanterna = prefs.getBoolean("acaoLanterna", atual.acaoLanterna),
                 acaoMusica = prefs.getBoolean("acaoMusica", atual.acaoMusica),
+                acaoMicrofone = prefs.getBoolean("acaoMicrofone", atual.acaoMicrofone),
                 acaoJarvis = prefs.getBoolean("acaoJarvis", atual.acaoJarvis),
             )
         } catch (_: Exception) {
@@ -1173,8 +1197,9 @@ private class IlhaView(contexto: Context) : View(contexto) {
     var notifApp = ""
     var notifTitulo = ""
     var notifTexto = ""
-    var acoes: List<String> = listOf("lanterna", "musica", "jarvis")
+    var acoes: List<String> = listOf("lanterna", "musica", "microfone", "jarvis")
     var lanternaAcesa = false
+    var mudo = false
     var paginaMudouEm = 0L
     var semAcessoNotificacoes = false
     var glitch = 0
@@ -1807,7 +1832,8 @@ private class IlhaView(contexto: Context) : View(contexto) {
         for (indice in acoes.indices) {
             val acao = acoes[indice]
             val cx = w * (indice + 1) / (total + 1).toFloat()
-            val ativo = acao == "lanterna" && lanternaAcesa
+            val ativo = (acao == "lanterna" && lanternaAcesa) ||
+                (acao == "microfone" && mudo)
             if (config.animacoes) {
                 // Anel de pulso defasado em cada ação.
                 arco.strokeWidth = dp(1f)
@@ -1844,6 +1870,23 @@ private class IlhaView(contexto: Context) : View(contexto) {
                     canvas.drawLine(cx + dp(6.8f), cy + dp(3f), cx + dp(6.8f), cy - dp(9f), arco)
                     canvas.drawLine(cx - dp(0.7f), cy - dp(7f), cx + dp(6.8f), cy - dp(9f), arco)
                 }
+                "microfone" -> {
+                    // Microfone: cápsula, arco e haste; com mudo, um traço por cima.
+                    canvas.drawRoundRect(
+                        cx - dp(3f), cy - dp(9f), cx + dp(3f), cy + dp(1f),
+                        dp(3f), dp(3f), arco
+                    )
+                    canvas.drawArc(
+                        cx - dp(6f), cy - dp(5f), cx + dp(6f), cy + dp(5f),
+                        0f, 180f, false, arco
+                    )
+                    canvas.drawLine(cx, cy + dp(4f), cx, cy + dp(8f), arco)
+                    canvas.drawLine(cx - dp(4f), cy + dp(8f), cx + dp(4f), cy + dp(8f), arco)
+                    if (mudo) {
+                        arco.strokeWidth = dp(2.2f)
+                        canvas.drawLine(cx - dp(8f), cy - dp(9f), cx + dp(8f), cy + dp(9f), arco)
+                    }
+                }
                 else -> {
                     canvas.drawCircle(cx, cy, dp(6f), arco)
                     canvas.drawCircle(cx, cy, dp(2.8f), arco)
@@ -1854,6 +1897,7 @@ private class IlhaView(contexto: Context) : View(contexto) {
             val rotulo = when (acao) {
                 "lanterna" -> if (lanternaAcesa) "LANTERNA ON" else "LANTERNA"
                 "musica" -> "SPOTIFY"
+                "microfone" -> if (mudo) "DESMUTAR" else "MUDO"
                 else -> "JARVIS"
             }
             mono.textSize = sp * 6.6f

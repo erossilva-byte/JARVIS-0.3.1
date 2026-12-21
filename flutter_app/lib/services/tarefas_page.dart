@@ -4,6 +4,7 @@ import '../core/aparelho.dart';
 import '../core/tarefas.dart';
 import '../ui_common.dart';
 import 'agenda_service.dart';
+import 'agente_trabalho_page.dart';
 import 'aparelho_service.dart';
 import 'tarefas_store.dart';
 
@@ -856,6 +857,14 @@ class _TarefasPageState extends State<TarefasPage> {
         onPressed: _novaTarefa,
         icon: const Icon(Icons.add_task_rounded, size: 18),
         label: const Text('Nova tarefa'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('tarefa-abrir-agente'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AgenteTrabalhoPage())),
+        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+        label: const Text('Agente de trabalho'),
       ),
       const SizedBox(height: 14),
       if (_tarefas.isEmpty)

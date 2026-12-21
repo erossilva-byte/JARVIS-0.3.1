@@ -46,6 +46,9 @@ class FakeKwsGateway implements KwsGateway {
   }
 
   @override
+  Future<KwsStatus> definirMudo(bool mudo) async => current;
+
+  @override
   Future<KwsStatus> definirSensibilidade(int valor) async {
     final seguro = AtivacaoSensibilidade.segura(valor);
     gravados.add(seguro);

@@ -190,8 +190,8 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
               const SizedBox(height: 7),
               Text(
                 'Bordas azuis, relógio, música com controles, a última '
-                'notificação e ações rápidas (lanterna, Spotify e abrir o '
-                'JARVIS), por cima dos outros apps. Fique no topo, na base ou '
+                'notificação e ações rápidas (lanterna, Spotify, mudo do '
+                'microfone e abrir o JARVIS), por cima dos outros apps. Fique no topo, na base ou '
                 'nas laterais. Toque para abrir, deslize para trocar de página '
                 'e arraste a ilha recolhida se ela estiver móvel.',
                 style: TextStyle(color: muted, height: 1.5, fontSize: 12),
@@ -385,7 +385,7 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
                 chave: 'ilha-acoes',
                 titulo: 'Mostrar ações rápidas',
                 subtitulo: 'Página com botões para ligar a lanterna, abrir o '
-                    'Spotify tocando e abrir o JARVIS.',
+                    'Spotify tocando, mudar o microfone e abrir o JARVIS.',
                 valor: config.mostrarAcoes,
                 aoMudar: (v) => config.copyWith(mostrarAcoes: v),
               ),
@@ -402,6 +402,15 @@ class _IlhaDinamicaPageState extends State<IlhaDinamicaPage> {
                 subtitulo: 'Abre o Spotify e manda tocar a música.',
                 valor: config.acaoMusica,
                 aoMudar: (v) => config.copyWith(acaoMusica: v),
+              ),
+              _interruptor(
+                chave: 'ilha-acao-microfone',
+                titulo: 'Microfone (mudo / desmute)',
+                subtitulo: 'Toque para mudar o microfone. Enquanto estiver '
+                    'mudo, o JARVIS não escuta nem fala; ele só volta a ouvir '
+                    'quando você desmutar.',
+                valor: config.acaoMicrofone,
+                aoMudar: (v) => config.copyWith(acaoMicrofone: v),
               ),
               _interruptor(
                 chave: 'ilha-acao-jarvis',

@@ -22,6 +22,7 @@ import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
+import '../core/pesquisa_web.dart';
 import '../core/persona.dart';
 import '../core/personalidade.dart';
 import '../core/pessoas.dart';
@@ -56,6 +57,7 @@ import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
 import 'palco_page.dart';
 import 'personalidade_store.dart';
+import 'pesquisa_web_service.dart';
 import 'pessoas_store.dart';
 import 'provider_service.dart';
 import 'sistema_android.dart';
@@ -75,7 +77,8 @@ class VoiceConversationPage extends StatefulWidget {
       this.historico,
       this.habilidadesServico,
       this.tela,
-      this.tarefas});
+      this.tarefas,
+      this.pesquisa});
 
   final String initialCommand;
 
@@ -105,6 +108,10 @@ class VoiceConversationPage extends StatefulWidget {
   /// nulo usa a ponte Android real. Injetável para teste.
   final TarefasDaVoz? tarefas;
 
+  /// Pesquisa na internet; nulo usa a busca real (Bing RSS + leitura das
+  /// páginas + provedor configurado). Injetável para teste.
+  final PesquisaWebService? pesquisa;
+
   @override
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
@@ -117,6 +124,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   late final AcessibilidadeService _tela =
       widget.tela ?? AcessibilidadeService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
+  late final PesquisaWebService _pesquisa =
+      widget.pesquisa ?? PesquisaWebService();
 
   /// Memória das conversas: o que fica guardado no aparelho e volta como
   /// contexto quando o assunto se repete (bloco 140).
@@ -299,6 +308,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         mensagemRecebida: mapa,
         acao: 'mapa da voz',
       );
+      return;
+    }
+    // Pesquisa na internet: “pesquise sobre…”, “procure na internet…” e
+    // “pesquise… na internet” buscam resultados, leem as páginas e respondem
+    // com as fontes. Vem antes do palco para pedidos explícitos de pesquisa
+    // (inclusive de notícias) não virarem só cartões de manchete.
+    if (pedidoDePesquisa(texto) != null) {
+      await _responderPesquisa(texto);
       return;
     }
     // Modo palco: “mostra fotos de…”, “me mostra um vídeo sobre…” ou “traz as
@@ -647,6 +664,70 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           'clima, fuso horário e referências locais; não invente outra cidade.';
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Pesquisa na internet, lê as páginas e responde com as fontes.
+  ///
+  /// O texto cita as fontes por número; os links completos ficam em
+  /// `fontesWeb` e aparecem clicáveis no balão. A fala não lê endereços.
+  Future<void> _responderPesquisa(String texto) async {
+    unawaited(_fala.parar());
+    _registrarPedido(texto);
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+    });
+    try {
+      final resultado = await _pesquisa.responder(texto);
+      if (!mounted) return;
+      _sequenciaComandos = 0;
+      setState(() {
+        conversa.adicionar(MensagemConversa(
+          autor: 'assistant',
+          texto: resultado.texto,
+          fontesWeb: resultado.fontes,
+        ));
+        enviando = false;
+        erro = null;
+        aviso = resultado.aviso.isEmpty ? null : resultado.aviso;
+        parcial = '';
+      });
+      final falado = resultado.texto
+          .replaceAll(RegExp(r'\[\d+\]'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      unawaited(_falar(falado));
+      unawaited(_persistir());
+      unawaited(_guardarNaMemoria(texto, resultado.texto));
+      unawaited(_historico.registrar(
+        pedido: texto,
+        acao: 'pesquisa na web',
+        ok: true,
+        mensagem: resultado.texto,
+        origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
+      ));
+    } on PesquisaWebException catch (falha) {
+      if (!mounted) return;
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: falha.message,
+        acao: 'pesquisa na web',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida:
+            'A pesquisa falhou agora. Confira a conexão e tente de novo.',
+        acao: 'pesquisa na web',
+      );
     }
   }
 
@@ -1023,6 +1104,20 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
   }
 
+  String _textoCompletoDaMensagem(MensagemConversa mensagem) =>
+      mensagem.fontesWeb.isEmpty
+          ? mensagem.texto
+          : textoComFontes(mensagem.texto, mensagem.fontesWeb);
+
+  Future<void> _abrirFonteWeb(FonteWeb fonte) async {
+    final abriu = await SistemaAndroid.abrirUrl(fonte.url);
+    if (!mounted) return;
+    if (!abriu) {
+      setState(() =>
+          aviso = 'Não foi possível abrir o link: ${fonte.url}');
+    }
+  }
+
   Future<void> _copiar(String texto) async {
     await Clipboard.setData(ClipboardData(text: texto));
     if (!mounted) return;
@@ -1032,7 +1127,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
 
   Future<void> _compartilhar() async {
     final texto = conversa.mensagens
-        .map((m) => '${m.doUsuario ? 'Você' : nomeDoAssistente()}: ${m.texto}')
+        .map((m) =>
+            '${m.doUsuario ? 'Você' : nomeDoAssistente()}: ${_textoCompletoDaMensagem(m)}')
         .join('\n\n');
     if (texto.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1802,6 +1898,33 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   style:
                       const TextStyle(color: Color(0xFF55DFFF), fontSize: 10)),
             ],
+            if (mensagem.fontesWeb.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text('Fontes usadas:',
+                  style: TextStyle(
+                      color: Color(0xFF55DFFF),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              for (var i = 0; i < mensagem.fontesWeb.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: InkWell(
+                    key: ValueKey('fonte-web-${mensagem.fontesWeb[i].url}'),
+                    onTap: () => _abrirFonteWeb(mensagem.fontesWeb[i]),
+                    child: Text(
+                      '[${i + 1}] ${mensagem.fontesWeb[i].titulo}\n'
+                      '${mensagem.fontesWeb[i].url}',
+                      style: const TextStyle(
+                        color: Color(0xFF55DFFF),
+                        fontSize: 10,
+                        height: 1.3,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
             if (mensagem.habilidades.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text('Habilidades usadas: ${mensagem.habilidades.join(', ')}',
@@ -1824,7 +1947,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                     IconButton(
                       tooltip: 'Copiar resposta',
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => _copiar(texto),
+                      onPressed: () =>
+                          _copiar(_textoCompletoDaMensagem(mensagem)),
                       icon: const Icon(Icons.copy_rounded, size: 16),
                     ),
                   ],

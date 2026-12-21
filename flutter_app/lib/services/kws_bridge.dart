@@ -20,6 +20,10 @@ abstract interface class KwsGateway {
   /// tokenizadas direto de `FlutterSharedPreferences` também quando o app
   /// está fechado, então aqui só é preciso aplicar agora.
   Future<KwsStatus> aplicarHotword();
+
+  /// Liga ou desliga o mudo do microfone no aparelho. O mudo fica gravado e
+  /// só sai quando a pessoa desmutar; reiniciar o app não volta a escutar.
+  Future<KwsStatus> definirMudo(bool mudo);
 }
 
 class KwsCommandEvent {
@@ -51,6 +55,7 @@ class KwsStatus {
     this.sensibilidade = AtivacaoSensibilidade.padrao,
     this.limiar = 0.22,
     this.hotword = 0,
+    this.mudo = false,
   });
   final bool available;
   final bool listening;
@@ -75,6 +80,9 @@ class KwsStatus {
   /// Quantas frases de ativação o detector aceita agora.
   final int hotword;
 
+  /// O microfone está mudo. Enquanto for `true`, nada escuta nem fala.
+  final bool mudo;
+
   factory KwsStatus.fromMap(Map<Object?, Object?> map) {
     final detail = map['detail']?.toString() ?? '';
     final error = map['error']?.toString() ?? '';
@@ -95,6 +103,7 @@ class KwsStatus {
           ? (map['limiar'] as num).toDouble()
           : 0.25,
       hotword: map['hotword'] is num ? (map['hotword'] as num).toInt() : 0,
+      mudo: map['mudo'] == true,
     );
   }
 }
@@ -198,6 +207,27 @@ class JarvisKwsBridge implements KwsGateway {
     try {
       final result =
           await _methods.invokeMapMethod<Object?, Object?>('aplicarHotword');
+      if (result == null) {
+        throw PlatformException(
+            code: 'empty_result',
+            message: 'O plugin KWS não retornou diagnóstico.');
+      }
+      return KwsStatus.fromMap(result);
+    } on MissingPluginException {
+      return const KwsStatus(
+          available: false,
+          listening: false,
+          engine: '',
+          detail: 'KWS ainda não conectado ao runner Flutter desta plataforma.',
+          ok: false);
+    }
+  }
+
+  @override
+  Future<KwsStatus> definirMudo(bool mudo) async {
+    try {
+      final result = await _methods.invokeMapMethod<Object?, Object?>(
+          'definirMudo', {'mudo': mudo});
       if (result == null) {
         throw PlatformException(
             code: 'empty_result',

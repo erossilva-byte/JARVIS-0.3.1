@@ -13,10 +13,13 @@ import 'projetista_page.dart';
 /// pessoa configurou. Sem provedor, a tela mostra o plano e diz que falta a
 /// chave — nunca finge uma resposta.
 class HermesPage extends StatefulWidget {
-  const HermesPage({super.key, this.responder});
+  const HermesPage({super.key, this.responder, this.textoInicial = ''});
 
   /// Injetável no teste: recebe as mensagens e devolve o texto do passo.
   final Future<String> Function(List<Map<String, String>> mensagens)? responder;
+
+  /// Pedido que já chega preenchido, vindo da central do agente de trabalho.
+  final String textoInicial;
 
   @override
   State<HermesPage> createState() => _HermesPageState();
@@ -25,6 +28,15 @@ class HermesPage extends StatefulWidget {
 class _HermesPageState extends State<HermesPage> {
   final campo = TextEditingController();
   PlanoHermes? plano;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.textoInicial.trim().isNotEmpty) {
+      campo.text = widget.textoInicial.trim();
+      plano = planejarPedido(campo.text);
+    }
+  }
   final respostas = <int, String>{};
   String erro = '';
   bool executando = false;
@@ -47,13 +59,12 @@ class _HermesPageState extends State<HermesPage> {
     final injetado = widget.responder;
     if (injetado != null) return injetado(mensagens);
     final provedor = ProviderService(secrets: PlatformSecretStore());
-    final escolhido = await provedor.firstConfiguredProvider();
-    if (escolhido == null) {
-      throw const ProviderException(
-          'Nenhum provedor de IA está configurado. Cadastre uma chave em '
-          'Provedores de IA — o plano continua valendo sem ela.');
+    try {
+      return (await provedor.completeWithFallback(mensagens)).texto;
+    } on ProviderException catch (erro) {
+      throw ProviderException(
+          '${erro.message} O plano continua valendo sem provedor.');
     }
-    return provedor.complete(escolhido.id, mensagens);
   }
 
   Future<void> _executar() async {

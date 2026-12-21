@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../core/agente_trabalho.dart';
 import '../core/aparelho.dart';
 import '../core/entrega_mensagem.dart';
 import '../core/intencao.dart';
@@ -8,6 +9,7 @@ import '../core/midia_voz.dart';
 import '../core/pedido_nucleo.dart';
 import '../nucleo/nucleo_controle.dart';
 import 'acessibilidade_service.dart';
+import 'agente_trabalho_service.dart';
 import 'aparelho_service.dart';
 import 'memoria_conversa_store.dart';
 import 'rotinas_service.dart';
@@ -43,7 +45,11 @@ class TarefasDaVoz {
     Future<NucleoEstado> Function()? pararNucleo,
     RotinasService? rotinas,
     Future<MemoriaConversaStore> Function()? memoria,
-  })  : _aparelho = aparelho ??
+    AgenteTrabalhoService? agente,
+    Future<AgenteTrabalhoService> Function()? abrirAgente,
+  })  : _agente = agente,
+        _abrirAgente = abrirAgente ?? (() => AgenteTrabalhoService.abrir()),
+        _aparelho = aparelho ??
             // A ligação é conferida lendo a tela do telefone: o aparelho
             // recebe a mesma ponte de acessibilidade que a conversa usa.
             AparelhoService(acessibilidade: AcessibilidadeService()),
@@ -57,6 +63,8 @@ class TarefasDaVoz {
   final Future<NucleoEstado> Function() _pararNucleo;
   RotinasService? _rotinas;
   final Future<MemoriaConversaStore> Function() _abrirMemoria;
+  AgenteTrabalhoService? _agente;
+  final Future<AgenteTrabalhoService> Function() _abrirAgente;
 
   /// Criado só quando uma rotina é pedida, e já sabendo destas tarefas: sem
   /// isso o `RotinasService` criaria outro `TarefasDaVoz`, que criaria outro
@@ -92,6 +100,27 @@ class TarefasDaVoz {
     if (daMemoria != null) return daMemoria;
     final daRotina = await _rotina(texto);
     if (daRotina != null) return daRotina;
+
+    // Agente de trabalho: marcar tarefa, verificar o que é importante e
+    // preparar e-mail só são assumidos quando o pedido é explícito.
+    if (ehPedidoDeAgenteDeTrabalho(texto)) {
+      try {
+        final agente = _agente ?? await _abrirAgente();
+        _agente = agente;
+        final resultado = await agente.executarPedido(texto);
+        return ResultadoTarefa(
+          ok: resultado.ok,
+          mensagem: resultado.mensagem,
+          acao: 'agente de trabalho: ${resultado.tipo.name}',
+        );
+      } catch (_) {
+        return const ResultadoTarefa(
+          ok: false,
+          mensagem: 'Não foi possível usar o agente de trabalho agora.',
+          acao: 'agente de trabalho',
+        );
+      }
+    }
 
     // Daqui para baixo, quem decide o que a frase pede é o interpretador único
     // (`core/intencao.dart`): a ordem das áreas mora lá, com teste próprio, e

@@ -33,11 +33,12 @@ extension PosicaoIlhaDados on PosicaoIlha {
 }
 
 /// Ações rápidas padrão da ilha, na ordem em que aparecem.
-const acoesPadraoIlha = <String>['lanterna', 'musica', 'jarvis'];
+const acoesPadraoIlha = <String>['lanterna', 'musica', 'microfone', 'jarvis'];
 
 String rotuloAcaoIlha(String acao) => switch (acao) {
       'lanterna' => 'Lanterna',
       'musica' => 'Música (Spotify)',
+      'microfone' => 'Microfone (mudo / desmute)',
       'jarvis' => 'Abrir JARVIS',
       _ => acao,
     };
@@ -48,6 +49,7 @@ List<String> acoesDaIlha(ConfigIlha config) {
   return [
     if (config.acaoLanterna) 'lanterna',
     if (config.acaoMusica) 'musica',
+    if (config.acaoMicrofone) 'microfone',
     if (config.acaoJarvis) 'jarvis',
   ];
 }
@@ -83,6 +85,7 @@ class ConfigIlha {
     this.mostrarAcoes = true,
     this.acaoLanterna = true,
     this.acaoMusica = true,
+    this.acaoMicrofone = true,
     this.acaoJarvis = true,
   });
 
@@ -175,6 +178,10 @@ class ConfigIlha {
   /// Ação rápida: abre o Spotify e manda tocar a música.
   final bool acaoMusica;
 
+  /// Ação rápida: liga e desliga o mudo do microfone. Com o mudo ligado o
+  /// JARVIS só volta a ouvir quando a pessoa desmutar.
+  final bool acaoMicrofone;
+
   /// Ação rápida: abre o app do JARVIS.
   final bool acaoJarvis;
 
@@ -200,6 +207,7 @@ class ConfigIlha {
     bool? mostrarAcoes,
     bool? acaoLanterna,
     bool? acaoMusica,
+    bool? acaoMicrofone,
     bool? acaoJarvis,
   }) =>
       ConfigIlha(
@@ -224,6 +232,7 @@ class ConfigIlha {
         mostrarAcoes: mostrarAcoes ?? this.mostrarAcoes,
         acaoLanterna: acaoLanterna ?? this.acaoLanterna,
         acaoMusica: acaoMusica ?? this.acaoMusica,
+        acaoMicrofone: acaoMicrofone ?? this.acaoMicrofone,
         acaoJarvis: acaoJarvis ?? this.acaoJarvis,
       );
 
@@ -265,6 +274,7 @@ class ConfigIlha {
       mostrarAcoes: mostrarAcoes,
       acaoLanterna: acaoLanterna,
       acaoMusica: acaoMusica,
+      acaoMicrofone: acaoMicrofone,
       acaoJarvis: acaoJarvis,
     );
   }
@@ -293,6 +303,7 @@ class ConfigIlha {
       'mostrarAcoes': limpa.mostrarAcoes,
       'acaoLanterna': limpa.acaoLanterna,
       'acaoMusica': limpa.acaoMusica,
+      'acaoMicrofone': limpa.acaoMicrofone,
       'acaoJarvis': limpa.acaoJarvis,
     };
   }
@@ -331,6 +342,7 @@ class ConfigIlha {
       mostrarAcoes: ligado('mostrarAcoes', true),
       acaoLanterna: ligado('acaoLanterna', true),
       acaoMusica: ligado('acaoMusica', true),
+      acaoMicrofone: ligado('acaoMicrofone', true),
       acaoJarvis: ligado('acaoJarvis', true),
     ).normalizada();
   }
@@ -364,6 +376,7 @@ class EstadoDaIlha {
     this.glitch = 0,
     this.reparando = false,
     this.lanterna = false,
+    this.mudo = false,
     this.motivo = '',
   });
 
@@ -397,6 +410,9 @@ class EstadoDaIlha {
   /// A lanterna está acesa pela ação rápida da ilha.
   final bool lanterna;
 
+  /// O microfone está mudo; o JARVIS não escuta até a pessoa desmutar.
+  final bool mudo;
+
   /// `sem_permissao`, `falhou`, `sem_contexto` ou vazio.
   final String motivo;
 
@@ -421,6 +437,7 @@ class EstadoDaIlha {
       glitch: inteiro('glitch').clamp(0, 3).toInt(),
       reparando: dados['reparando'] == true,
       lanterna: dados['lanterna'] == true,
+      mudo: dados['mudo'] == true,
       motivo: (dados['motivo'] ?? '').toString(),
     );
   }
@@ -447,7 +464,7 @@ List<String> problemasDaIlha() {
   if (paginasDaIlha(padrao).first != 'acoes') {
     problemas.add('a ilha padrão precisa abrir nas ações rápidas');
   }
-  if (acoesDaIlha(padrao).join(',') != 'lanterna,musica,jarvis') {
+  if (acoesDaIlha(padrao).join(',') != 'lanterna,musica,microfone,jarvis') {
     problemas.add('as ações rápidas padrão mudaram');
   }
   if (acoesDaIlha(const ConfigIlha(movel: false)).isEmpty) {
@@ -513,6 +530,7 @@ List<String> problemasDaIlha() {
     mostrarAcoes: false,
     acaoLanterna: false,
     acaoMusica: false,
+    acaoMicrofone: false,
     acaoJarvis: false,
   ).paraMapa());
   if (redonda.posicao != PosicaoIlha.topoDireita ||
@@ -534,6 +552,7 @@ List<String> problemasDaIlha() {
       redonda.mostrarAcoes ||
       redonda.acaoLanterna ||
       redonda.acaoMusica ||
+      redonda.acaoMicrofone ||
       redonda.acaoJarvis) {
     problemas.add('a configuração da ilha não sobrevive à ida e volta');
   }
@@ -551,12 +570,14 @@ List<String> problemasDaIlha() {
     'glitch': 2,
     'reparando': true,
     'lanterna': true,
+    'mudo': true,
   });
   if (!estado.ativo ||
       estado.faixa != 'Back in Black' ||
       estado.glitch != 2 ||
       !estado.reparando ||
       !estado.lanterna ||
+      !estado.mudo ||
       estado.notificacaoTitulo != 'Ana') {
     problemas.add('o estado da ilha não sobrevive à ida e volta');
   }

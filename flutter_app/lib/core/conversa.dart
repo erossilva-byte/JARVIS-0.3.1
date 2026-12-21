@@ -4,6 +4,8 @@
 /// testados sem emulador. A conversa é serializada como JSON e guardada pelo `ConversaStore`.
 library;
 
+import 'pesquisa_web.dart';
+
 class MensagemConversa {
   const MensagemConversa({
     required this.autor,
@@ -12,6 +14,7 @@ class MensagemConversa {
     this.fichas = const [],
     this.contextoPessoas = '',
     this.habilidades = const [],
+    this.fontesWeb = const [],
   });
 
   /// `user` ou `assistant`.
@@ -30,6 +33,9 @@ class MensagemConversa {
   /// Nomes das habilidades em Markdown usadas nesta resposta.
   final List<String> habilidades;
 
+  /// Links das fontes lidas na internet que sustentam a resposta.
+  final List<FonteWeb> fontesWeb;
+
   bool get doUsuario => autor == 'user';
 
   Map<String, Object?> paraJson() => {
@@ -39,6 +45,8 @@ class MensagemConversa {
         if (fichas.isNotEmpty) 'fichas': fichas,
         if (contextoPessoas.isNotEmpty) 'contextoPessoas': contextoPessoas,
         if (habilidades.isNotEmpty) 'habilidades': habilidades,
+        if (fontesWeb.isNotEmpty)
+          'fontesWeb': fontesWeb.map((f) => f.paraJson()).toList(),
       };
 
   static MensagemConversa? deJson(Object? bruto) {
@@ -66,6 +74,12 @@ class MensagemConversa {
           : '',
       habilidades: bruto['habilidades'] is List
           ? (bruto['habilidades'] as List).whereType<String>().toList()
+          : const [],
+      fontesWeb: bruto['fontesWeb'] is List
+          ? (bruto['fontesWeb'] as List)
+              .map(FonteWeb.deJson)
+              .whereType<FonteWeb>()
+              .toList()
           : const [],
     );
   }

@@ -1272,7 +1272,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "status" -> result.success(statusMap())
             // Enquanto o comando está sendo ouvido o microfone é dele: iniciar o
             // detector agora roubaria a captura e o reconhecimento voltaria vazio.
-            "start" -> if (KwsForegroundService.isCommandActive()) {
+            "start" -> if (KwsForegroundService.isCommandActive() || KwsForegroundService.mudoDe(this)) {
                 result.success(statusMap())
             } else {
                 ensurePermissionAndStart(result, null)
@@ -1284,6 +1284,12 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "stop" -> {
                 stopService(Intent(this, KwsForegroundService::class.java))
                 KwsForegroundService.clearState()
+                result.success(statusMap())
+            }
+            // Mudo persistente do microfone: só sai quando a pessoa desmutar.
+            "definirMudo" -> {
+                val alvo = call.argument<Boolean>("mudo") ?: !KwsForegroundService.mudoDe(this)
+                KwsForegroundService.definirMudo(this, alvo, retomar = false)
                 result.success(statusMap())
             }
             // Sensibilidade da palavra de ativação (0–100), guardada no aparelho.
@@ -1304,6 +1310,10 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     }
 
     private fun ensurePermissionAndStart(result: MethodChannel.Result, testSeconds: Int?) {
+        if (KwsForegroundService.mudoDe(this)) {
+            result.success(statusMap())
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED) {
             startAndAwaitEngine(result, testSeconds)
@@ -1337,6 +1347,10 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     }
 
     private fun startAndAwaitEngine(result: MethodChannel.Result, testSeconds: Int?) {
+        if (KwsForegroundService.mudoDe(this)) {
+            result.success(statusMap())
+            return
+        }
         KwsForegroundService.clearError()
         val intent = Intent(this, KwsForegroundService::class.java).apply {
             action = KwsForegroundService.ACTION_START
@@ -1367,9 +1381,11 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         val erro = KwsForegroundService.lastError()
         val comandoAtivo = KwsForegroundService.isCommandActive()
         val sensibilidade = KwsForegroundService.sensibilidadeDe(this)
+        val mudo = KwsForegroundService.mudoDe(this)
         return mapOf(
             "available" to true,
-            "listening" to KwsForegroundService.isListening(),
+            "listening" to (KwsForegroundService.isListening() && !mudo),
+            "mudo" to mudo,
             "sensibilidade" to sensibilidade,
             "limiar" to JarvisKwsEngine.limiarPara(sensibilidade).toDouble(),
             "hotword" to KwsForegroundService.quantasHotwordsDe(this),
@@ -1378,7 +1394,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "error" to erro,
             "comandoAtivo" to comandoAtivo,
             "detail" to erro.ifEmpty {
-                if (comandoAtivo) "O microfone está com o seu comando; a palavra de ativação volta em seguida."
+                if (mudo) "Microfone mudo; o JARVIS não escuta até você desmutar."
+                else if (comandoAtivo) "O microfone está com o seu comando; a palavra de ativação volta em seguida."
                 else if (KwsForegroundService.isListening()) "Detector sherpa-onnx ativo; áudio processado localmente."
                 else if (KwsForegroundService.isServiceRunning()) "Serviço ativo; aguardando confirmação de captura e inferência."
                 else "Plugin Android carregado; serviço KWS parado."
