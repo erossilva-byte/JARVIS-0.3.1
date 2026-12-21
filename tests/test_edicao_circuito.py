@@ -44,7 +44,7 @@ def ler(caminho: Path) -> str:
 
 
 # 1. Versão e registro na suíte.
-exigir("version: 3.0.5+300005" in ler(APP / "pubspec.yaml"),
+exigir("version: 3.1.0+301000" in ler(APP / "pubspec.yaml"),
        "pubspec sem 1.87.0+18700")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_edicao_circuito.py" in pacote,

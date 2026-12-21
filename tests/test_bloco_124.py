@@ -88,8 +88,8 @@ for campo in ["cpu:", "ramLivre:", "ramTotal:", "discoLivre:", "discoTotal:",
 exigir("os.cpus()" in desktop, "status_pc deixou de medir a CPU de verdade")
 
 # 5. Versão, docs e registros.
-exigir("version: 3.0.5+300005" in pubspec,
-       "pubspec.yaml não está em 3.0.5+300005")
+exigir("version: 3.1.0+301000" in pubspec,
+       "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.101.0" in changelog, "CHANGELOG.md não tem o bloco 1.101.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 124")
 exigir("test_bloco_124.py" in pacote, "package.json não roda o contrato 124")

@@ -1,4 +1,31 @@
-# J.A.R.V.I.S. Nova 3.0.5
+# J.A.R.V.I.S. Nova 3.1.0
+
+## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
+
+**Versão 3.1.0**, `versionCode 301000` — recurso (sobe o segundo número);
+maior que o 300005 da 3.0.5. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Pesquisa na internet**: o JARVIS pesquisa na web e responde com fontes clicáveis.
+- **Reserva de provedores**: se o provedor preferido falhar, os outros provedores
+  gratuitos configurados assumem, em pesquisa, agente, Hermes, programação, resumo
+  tático e voz em segundo plano.
+- **Mudo persistente do microfone**: depois de mutar, o JARVIS só volta a ouvir
+  quando você desmutar, mesmo depois de fechar e abrir o app.
+- **Ilha dinâmica**: ação **Microfone** com **MUDO/DESMUTAR** e interruptor nas
+  configurações da ilha.
+- **Preservado**: palavra de ativação do ULTRON, ilha dinâmica com borda azul,
+  glitches, terminal de reparo, calibração, teto de 16 frases, raios na ativação,
+  backup/restauração, voz externa e voz neural offline.
+
+### Limites
+
+- **Compilação Android real**: o APK 3.1.0 foi compilado e publicado no Release
+  `android-v3.1.0` pela esteira da tag `v3.1.0` (execução 50723754280, commit e83f083;
+  SHA-256 `ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78`, 121265910 bytes). Nada foi testado em aparelho
+  físico: pesquisa, reserva entre provedores e mudo pela ilha só podem ser
+  conferidos num aparelho. A voz do ID é um clone na nuvem: não existe offline.
 
 ## 3.0.5 — Voz externa primeiro e vozes neurais offline
 

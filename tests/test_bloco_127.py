@@ -187,8 +187,8 @@ pacote = ler(RAIZ / "package.json")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_127-pareamento-pc-celular.md")
 roteiro = ler(RAIZ / "docs" / "ROTEIRO-PC.md")
-exigir("version: 3.0.5+300005" in pubspec,
-       "pubspec.yaml não está em 3.0.5+300005")
+exigir("version: 3.1.0+301000" in pubspec,
+       "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.104.0" in changelog and "1.104.0" in roteiro,
        "CHANGELOG.md ou roteiro sem o bloco 1.104.0")
 exigir(relatorio.is_file(), "falta o relatório do pareamento")

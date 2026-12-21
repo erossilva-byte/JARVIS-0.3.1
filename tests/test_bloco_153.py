@@ -1,4 +1,4 @@
-"""Contrato do bloco 153 — correção da palavra de ativação (3.0.5 / 300005).
+"""Contrato do bloco 153 — correção da palavra de ativação (3.1.0 / 301000).
 
 O que este contrato prende, sem aparelho:
 
@@ -16,7 +16,7 @@ O que este contrato prende, sem aparelho:
    `keywords.txt` dos assets quando a seleção chega vazia ou inválida;
 6. uma falha do detector preserva sensibilidade, limiar e contagem de frases no
    diagnóstico da tela;
-7. versão, CHANGELOG, LEIA-ME, registro de build e `test:all` estão na 3.0.5.
+7. versão, CHANGELOG, LEIA-ME, registro de build e `test:all` estão na 3.1.0.
 """
 from __future__ import annotations
 
@@ -60,43 +60,43 @@ motor = ler(RAIZ / "JarvisKwsEngine.java")
 fixture = ler(APP / "test" / "fixtures" / "kws" / "tokens.txt")
 
 # 1. Versão, documentação e registro de build.
-exigir(versao.get("version") == "3.0.5", "VERSAO.json fora da 3.0.5")
-exigir(versao.get("versao") == "3.0.5", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 300005,
-       "versionCode diferente de 300005 (300005 = 3.0.5)")
-exigir("version: 3.0.5+300005" in pubspec, "pubspec.yaml fora da 3.0.5+300005")
-exigir(pacote.get("version") == "3.0.5", "package.json fora da 3.0.5")
-exigir("const VERSAO_APP = '3.0.5'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.0.5") >= 6, "marcadores do index.html fora da 3.0.5")
-exigir("versaoApp = '3.0.5'" in backup and "versionCode = 300005" in backup,
-       "backup_service.dart fora da 3.0.5/300005")
+exigir(versao.get("version") == "3.1.0", "VERSAO.json fora da 3.1.0")
+exigir(versao.get("versao") == "3.1.0", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 301000,
+       "versionCode diferente de 301000 (301000 = 3.1.0)")
+exigir("version: 3.1.0+301000" in pubspec, "pubspec.yaml fora da 3.1.0+301000")
+exigir(pacote.get("version") == "3.1.0", "package.json fora da 3.1.0")
+exigir("const VERSAO_APP = '3.1.0'" in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v3.1.0") >= 6, "marcadores do index.html fora da 3.1.0")
+exigir("versaoApp = '3.1.0'" in backup and "versionCode = 301000" in backup,
+       "backup_service.dart fora da 3.1.0/301000")
 
 build = versao.get("build") or {}
 exigir(build.get("resultado") == "success",
-       "VERSAO.json deveria registrar o build publicado no Release android-v3.0.5")
+       "VERSAO.json deveria registrar o build publicado no Release android-v3.1.0")
 exigir(build.get("sha256") ==
-       "ce7aa8012fb5926e959b499f335f0376f350297638f3453f264ea79f1ba871f3",
-       "sha256 do build da 3.0.5 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 121134634,
-       "bytes do APK 3.0.5 diferente do tamanho publicado")
+       "ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78",
+       "sha256 do build da 3.1.0 diferente do .sha256 publicado")
+exigir(build.get("bytes") == 121265910,
+       "bytes do APK 3.1.0 diferente do tamanho publicado")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
-for termo in ("palavra de ativação", "android-v3.0.5",
+for termo in ("palavra de ativação", "android-v3.1.0",
               "aparelho físico"):
     exigir(termo in texto_versao, f"VERSAO.json não declara {termo!r}")
 
-exigir(changelog.lstrip().startswith("## 3.0.5"),
-       "CHANGELOG sem a seção 3.0.5 no topo")
+exigir(changelog.lstrip().startswith("## 3.1.0"),
+       "CHANGELOG sem a seção 3.1.0 no topo")
 secao_changelog = changelog.lstrip().split("\n## ")[0].lower()
 for termo in ("palavra de ativação", "ultron", "calibra", "16"):
     exigir(termo in secao_changelog,
-           f"CHANGELOG da 3.0.5 sem {termo!r}")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.5"),
-       "LEIA-ME com título fora da 3.0.5")
-exigir("## 3.0.5" in leia and "versionCode 300005" in leia,
-       "LEIA-ME sem a seção 3.0.5 com o versionCode")
+           f"CHANGELOG da 3.1.0 sem {termo!r}")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.1.0"),
+       "LEIA-ME com título fora da 3.1.0")
+exigir("## 3.1.0" in leia and "versionCode 301000" in leia,
+       "LEIA-ME sem a seção 3.1.0 com o versionCode")
 secao_leia = leia.split("## 2.3.1")[0].lower()
 for termo in ("palavra de ativação", "ultron", "calibra"):
-    exigir(termo in secao_leia, f"LEIA-ME da 3.0.5 sem {termo!r}")
+    exigir(termo in secao_leia, f"LEIA-ME da 3.1.0 sem {termo!r}")
 
 relatorio = RAIZ / "docs" / "relatorios" / "2026-12-18_153-palavra-de-ativacao.md"
 exigir(relatorio.is_file(), "relatório do bloco 153 ausente")

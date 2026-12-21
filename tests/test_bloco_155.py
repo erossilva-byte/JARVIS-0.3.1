@@ -80,15 +80,15 @@ exigir("limparPosicaoMovel" in ilha_kt,
        "trocar de posição não limpa a posição arrastada")
 
 # 3. Ações rápidas.
-exigir("acoesPadraoIlha = <String>['lanterna', 'musica', 'jarvis']" in ilha_dart,
+exigir("acoesPadraoIlha = <String>['lanterna', 'musica', 'microfone', 'jarvis']" in ilha_dart,
        "ações rápidas padrão ausentes no Dart")
 exigir("List<String> acoesDaIlha(ConfigIlha config)" in ilha_dart,
        "Dart sem a lista de ações ligadas")
-for campo in ("mostrarAcoes", "acaoLanterna", "acaoMusica", "acaoJarvis"):
+for campo in ("mostrarAcoes", "acaoLanterna", "acaoMusica", "acaoMicrofone", "acaoJarvis"):
     exigir(campo in ilha_dart, f"Dart sem a opção {campo}")
     exigir(f'"{campo}"' in ilha_kt, f"Kotlin sem a opção {campo}")
 for chave in ("ilha-acoes", "ilha-acao-lanterna", "ilha-acao-musica",
-              "ilha-acao-jarvis"):
+              "ilha-acao-microfone", "ilha-acao-jarvis"):
     exigir(chave in tela, f"tela da ilha sem o controle {chave}")
 exigir("AÇÕES RÁPIDAS" in tela, "tela da ilha sem a seção de ações rápidas")
 exigir("fun acoesDe(cfg: ConfigIlha)" in ilha_kt and '"acoes"' in ilha_kt,

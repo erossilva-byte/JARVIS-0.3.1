@@ -1,3 +1,35 @@
+## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
+
+**Versão 3.1.0**, `versionCode 301000` — recurso (sobe o segundo número);
+maior que o 300005 da 3.0.5, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Pesquisa na internet**: o JARVIS pesquisa de verdade na web, lê os resultados
+  e responde com fontes clicáveis na conversa, pela voz e pelo agente de trabalho.
+- **Reserva de provedores**: se o provedor preferido falhar, faltar cota ou recusar
+  a chave, o JARVIS tenta os outros provedores gratuitos configurados na ordem de
+  prioridade, em pesquisa, agente de trabalho, Hermes, programação, resumo tático e
+  voz em segundo plano. Sem nenhum provedor funcionando, a mensagem explica o motivo.
+- **Mudo persistente do microfone**: depois de mutar, o JARVIS só volta a ouvir
+  quando você desmutar. O mudo fica gravado no aparelho, bloqueia o serviço de
+  escuta, os eventos de voz e o vigia, e sobrevive a fechar e abrir o app.
+- **Ilha dinâmica**: nova ação rápida **Microfone**, com rótulo **MUDO** ou
+  **DESMUTAR** e ícone riscado quando mudo; a página da ilha tem o interruptor
+  **Microfone (mudo / desmute)**.
+- **Preservado**: palavra de ativação do ULTRON, ilha dinâmica com borda azul,
+  glitches do ULTRON, terminal de reparo, calibração, teto de 16 frases, raios na
+  ativação, volume da voz, backup/restauração, voz externa e voz neural offline (modelos Cadu e Faber por download).
+
+### Limites
+
+- **Compilação Android real**: o APK 3.1.0 foi compilado e publicado no Release
+  `android-v3.1.0` pela esteira da tag `v3.1.0` (execução 50723754280, commit e83f083;
+  SHA-256 `ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78`, 121265910 bytes). Nada foi testado em aparelho
+  físico: pesquisa, reserva entre provedores e mudo pela ilha só podem ser
+  conferidos num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+
 ## 3.0.5 — Voz externa primeiro e vozes neurais offline para JARVIS e ULTRON
 
 **Versão 3.0.5**, `versionCode 300005` — correção (sobe o terceiro número);

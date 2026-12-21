@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bloco 156 — voz externa primeiro e voz neural offline (3.0.5).
+"""Bloco 156 — voz externa primeiro e voz neural offline (3.1.0).
 
 Confere o contrato do pedido:
 1. A voz externa nasce ligada e "sempre externa" nasce ligado; a do celular só
@@ -7,7 +7,7 @@ Confere o contrato do pedido:
 2. O FalaJarvis tenta externa > neural > Android, sem pular a neural.
 3. O motor neural nativo, o serviço Dart, a tela de download e o segundo plano
    existem e estão ligados na build Android.
-4. A versão 3.0.5 registra a mudança com honestidade (build publicado).
+4. A versão 3.1.0 registra a mudança com honestidade (build publicado).
 """
 from pathlib import Path
 import json
@@ -27,25 +27,25 @@ def exigir(condicao, mensagem):
 
 # 1. Versão e registro.
 versao = json.loads(ler("VERSAO.json"))
-exigir(versao.get("version") == "3.0.5" and versao.get("versionCode") == 300005,
-       "VERSAO.json fora da 3.0.5/300005")
-exigir("version: 3.0.5+300005" in ler("flutter_app/pubspec.yaml"),
-       "pubspec.yaml fora da 3.0.5+300005")
+exigir(versao.get("version") == "3.1.0" and versao.get("versionCode") == 301000,
+       "VERSAO.json fora da 3.1.0/301000")
+exigir("version: 3.1.0+301000" in ler("flutter_app/pubspec.yaml"),
+       "pubspec.yaml fora da 3.1.0+301000")
 build = versao.get("build") or {}
 exigir(build.get("resultado") == "success",
-       "build da 3.0.5 deveria estar publicado no Release android-v3.0.5")
-exigir(build.get("sha256") == "ce7aa8012fb5926e959b499f335f0376f350297638f3453f264ea79f1ba871f3",
-       "sha256 do APK 3.0.5 diferente do arquivo .sha256 publicado")
-exigir(build.get("bytes") == 121134634,
-       "bytes do APK 3.0.5 diferente do tamanho publicado")
+       "build da 3.1.0 deveria estar publicado no Release android-v3.1.0")
+exigir(build.get("sha256") == "ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78",
+       "sha256 do APK 3.1.0 diferente do arquivo .sha256 publicado")
+exigir(build.get("bytes") == 121265910,
+       "bytes do APK 3.1.0 diferente do tamanho publicado")
 changelog = ler("CHANGELOG.md").lstrip()
-exigir(changelog.startswith("## 3.0.5"), "CHANGELOG sem a seção 3.0.5 no topo")
+exigir(changelog.startswith("## 3.1.0"), "CHANGELOG sem a seção 3.1.0 no topo")
 secao = changelog.split("\n## ")[0].lower()
 for termo in ("voz externa", "neural", "offline", "cadu", "faber",
               "jarvis", "ultron", "download", "publicado"):
-    exigir(termo in secao, f"CHANGELOG da 3.0.5 sem {termo!r}")
+    exigir(termo in secao, f"CHANGELOG da 3.1.0 sem {termo!r}")
 exigir((RAIZ / "docs/VOZ-NEURAL-3.0.5.md").exists(),
-       "documento da voz neural 3.0.5 ausente")
+       "documento da voz neural 3.1.0 ausente")
 
 # 2. Voz externa ligada por padrão; "sempre externa" também.
 servico_ext = ler("flutter_app/lib/services/voz_externa_service.dart")
@@ -160,4 +160,4 @@ pkg = json.loads(ler("package.json"))
 exigir("tests/test_bloco_156.py" in pkg["scripts"]["test:all"],
        "test:all não roda o contrato 156")
 
-print("ok — bloco 156: voz externa primeiro e voz neural offline para JARVIS e ULTRON (3.0.5)")
+print("ok — bloco 156: voz externa primeiro e voz neural offline para JARVIS e ULTRON (3.1.0)")

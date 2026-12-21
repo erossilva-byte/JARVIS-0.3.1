@@ -38,26 +38,26 @@ def exigir(condicao: bool, mensagem: str) -> None:
 
 # 1. Versão 2.0.0 no esquema MAIOR.MÉDIO.CORREÇÃO.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.0.5", "VERSAO.json sem a versão 2.3.0")
-exigir(versao.get("versao") == "3.0.5", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 300005,
-       "versionCode diferente de 300005 (300005 = 3.0.5)")
+exigir(versao.get("version") == "3.1.0", "VERSAO.json sem a versão 2.3.0")
+exigir(versao.get("versao") == "3.1.0", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 301000,
+       "versionCode diferente de 301000 (301000 = 3.1.0)")
 exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
 exigir(versao["versionCode"] > 111100,
        "versionCode menor que o anterior: o Android recusaria a instalação")
 
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir("version: 3.0.5+300005" in pubspec, "pubspec.yaml fora da 3.0.5+300005")
+exigir("version: 3.1.0+301000" in pubspec, "pubspec.yaml fora da 3.1.0+301000")
 
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.0.5", "package.json fora da 2.3.0")
+exigir(pacote.get("version") == "3.1.0", "package.json fora da 2.3.0")
 
 app = ler(RAIZ / "app.js")
-exigir("const VERSAO_APP = '3.0.5'" in app, "app.js com VERSAO_APP antigo")
+exigir("const VERSAO_APP = '3.1.0'" in app, "app.js com VERSAO_APP antigo")
 
 bloqueio = json.loads(ler(RAIZ / "package-lock.json"))
-exigir(bloqueio.get("version") == "3.0.5", "package-lock.json fora da 2.3.0")
+exigir(bloqueio.get("version") == "3.1.0", "package-lock.json fora da 2.3.0")
 
 # Nenhum resquício da versão estourada nos campos de versão. As notas do
 # VERSAO.json podem citar a 1.111.0 como histórico; o campo não pode.
@@ -129,9 +129,9 @@ changelog = ler(RAIZ / "CHANGELOG.md")
 exigir("## 2.0.0" in changelog,
        "CHANGELOG sem a seção 2.0.0")
 leia = ler(RAIZ / "LEIA-ME.md")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.0.5"),
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.1.0"),
        "LEIA-ME com título fora da 2.1.0")
-exigir(re.search(r"versionCode 300005", leia), "LEIA-ME não explica o versionCode")
+exigir(re.search(r"versionCode 301000", leia), "LEIA-ME não explica o versionCode")
 
-print("ok — bloco 136: versão 2.3.0 (300005) e permissão de Contatos com "
+print("ok — bloco 136: versão 2.3.0 (301000) e permissão de Contatos com "
       "explicação antes do popup")
