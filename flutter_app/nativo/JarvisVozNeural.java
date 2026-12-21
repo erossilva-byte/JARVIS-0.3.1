@@ -472,7 +472,7 @@ public class JarvisVozNeural {
     public boolean aquecer(String id) throws Exception {
         Voz v = achar(id);
         if (v == null || !instalado(v)) {
-            v = vozDaPersona(JarvisTimbre.personaAtiva(appContext), id);
+            v = vozDaPersona(JarvisTimbre.INSTANCE.personaAtiva(appContext), id);
         }
         if (v == null) return false;
         motorPara(v);
@@ -499,7 +499,7 @@ public class JarvisVozNeural {
         String limpo = texto == null ? "" : texto.trim();
         if (limpo.isEmpty()) return false;
         String alvo = persona == null ? "" : persona.trim().toLowerCase(Locale.ROOT);
-        if (alvo.isEmpty()) alvo = JarvisTimbre.personaAtiva(appContext);
+        if (alvo.isEmpty()) alvo = JarvisTimbre.INSTANCE.personaAtiva(appContext);
         Voz v = vozDaPersona(alvo, modeloId);
         if (v == null) return false;
         if (!instalado(v)) return false;
@@ -609,7 +609,7 @@ public class JarvisVozNeural {
             trilha.release();
             throw new IOException("AudioTrack não inicializou");
         }
-        float volume = JarvisSensores.modoNoturno(appContext)
+        float volume = JarvisSensores.INSTANCE.modoNoturno(appContext)
             ? JarvisSensores.VOLUME_NOTURNO : 1f;
         try {
             trilha.setVolume(volume);

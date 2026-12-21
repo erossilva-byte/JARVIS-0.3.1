@@ -94,6 +94,8 @@ for termo in (
     "PREFIXO_MODELO",
     ".pronto",
     "SharedPreferences",
+    "JarvisTimbre.INSTANCE.personaAtiva",
+    "JarvisSensores.INSTANCE.modoNoturno",
     "HttpURLConnection",
 ):
     exigir(termo in java, f"JarvisVozNeural.java sem {termo!r}")
