@@ -249,8 +249,8 @@ class _VozExternaPageState extends State<VozExternaPage> {
       if (!mounted) return;
       setState(() => _neuralMsg = falou
           ? 'Teste concluído com a voz neural offline.'
-          : (_neural.ultimoErro ?? 'A voz neural não falou.') +
-              ' A voz do Android continua valendo.');
+          : '${_neural.ultimoErro ?? 'A voz neural não falou.'} '
+              'A voz do Android continua valendo.');
     } finally {
       if (mounted) setState(() => _neuralTestando = false);
     }
