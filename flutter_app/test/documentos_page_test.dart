@@ -7,6 +7,32 @@ import 'package:jarvis_nova/services/documentos_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _ArquivosFalso implements ArquivoDocumentoStore {
+  final Map<String, List<int>> arquivos = {};
+  @override
+  Future<bool> guardar(String id, List<int> bytes) async {
+    arquivos[id] = List<int>.of(bytes);
+    return true;
+  }
+
+  @override
+  Future<List<int>?> ler(String id) async => arquivos[id];
+  @override
+  Future<void> apagar(String id) async {
+    arquivos.remove(id);
+  }
+
+  @override
+  Future<void> apagarTudo() async {
+    arquivos.clear();
+  }
+}
+
+Future<DocumentosStore> _abrirStore() async => DocumentosStore(
+      await SharedPreferences.getInstance(),
+      arquivos: _ArquivosFalso(),
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -14,7 +40,7 @@ void main() {
 
   testWidgets('tela vazia explica o que importa e o limite local',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await tester.pumpWidget(MaterialApp(home: DocumentosPage(store: store)));
     await tester.pumpAndSettle();
 
@@ -27,7 +53,7 @@ void main() {
 
   testWidgets('importa pelo seletor, abre o detalhe e apaga o documento',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await tester.pumpWidget(MaterialApp(
       home: DocumentosPage(
         store: store,
@@ -63,7 +89,7 @@ void main() {
 
   testWidgets('formato recusado mostra o motivo em vez de sumir',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await tester.pumpWidget(MaterialApp(
       home: DocumentosPage(
         store: store,
@@ -84,7 +110,7 @@ void main() {
   });
 
   testWidgets('apaga todos os documentos com confirmação', (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await store.importar(
         nome: 'a.txt', bytes: utf8.encode('Documento A com texto.'));
     await store.importar(
@@ -103,7 +129,7 @@ void main() {
   });
 
   testWidgets('planilha mostra resumo por coluna no detalhe', (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await store.importar(
       nome: 'gastos.csv',
       bytes: utf8.encode('Item;Valor\nCafé;10\nPão;5\n'),

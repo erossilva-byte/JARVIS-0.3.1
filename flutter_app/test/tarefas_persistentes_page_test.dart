@@ -26,15 +26,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Organizar estudo'), findsOneWidget);
-    expect(find.text('Pendente'), findsOneWidget);
+    // O rótulo aparece no plano e no passo; basta que um deles mostre o estado.
+    expect(find.text('Pendente'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('plano-iniciar-p1')));
     await tester.pumpAndSettle();
-    expect(find.text('Em andamento'), findsOneWidget);
+    expect(find.text('Em andamento'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('plano-concluir-p1')));
     await tester.pumpAndSettle();
-    expect(find.text('Concluída'), findsOneWidget);
+    expect(find.text('Concluída'), findsWidgets);
   });
 
   testWidgets('parar tudo guarda o ponto e retomar devolve o plano',

@@ -836,7 +836,11 @@ class _AdministracaoPageState extends State<AdministracaoPage> {
     final semRede = decidirMotorResposta(
         politica: _politica, precisaRaciocinio: true, temRede: false);
     return [
-      _cartao(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // Material próprio para o SwitchListTile (ListTile) não ficar escondido
+      // pelo DecoratedBox do cartão; o fundo do cartão continua visível.
+      _cartao(Material(
+          type: MaterialType.transparency,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SwitchListTile(
           key: const ValueKey('admin-modelo-preferir'),
           contentPadding: EdgeInsets.zero,
@@ -908,7 +912,7 @@ class _AdministracaoPageState extends State<AdministracaoPage> {
           key: const ValueKey('admin-modelo-decisao'),
           style: TextStyle(fontSize: 10.5, color: muted, height: 1.5),
         ),
-      ])),
+      ]))),
     ];
   }
 }

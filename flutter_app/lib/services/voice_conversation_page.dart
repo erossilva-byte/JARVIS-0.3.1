@@ -500,6 +500,19 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirComando(texto, comando);
       return;
     }
+    // Circuito por prompt: monta e simula no aparelho, antes de gastar provedor
+    // e antes dos fluxos que consultam o cofre seguro do Google.
+    final circuito = responderPedidoDeCircuito(texto);
+    if (circuito != null) {
+      _concluirCircuito(texto, circuito);
+      return;
+    }
+    // Edição do que já está no simulador: muda, refaz a conta e mostra no chat.
+    final edicao = responderEdicaoDeCircuito(texto, CircuitoEmUso.atual);
+    if (edicao != null) {
+      _concluirEdicao(texto, edicao);
+      return;
+    }
     // Conexão opcional com o Google: resumo de e-mails importantes e
     // desconectar a conta (sempre com “sim”). Sem conta, tudo segue local.
     if (await _tratarGoogle(texto)) return;
@@ -527,18 +540,6 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     // trechos extraídos e citados (página, aba ou bloco). Vem antes do provedor
     // geral para o pedido não virar conversa sem fonte.
     if (await _tratarPedidoDeDocumento(texto)) return;
-    // Circuito por prompt: monta e simula no aparelho, antes de gastar provedor.
-    final circuito = responderPedidoDeCircuito(texto);
-    if (circuito != null) {
-      _concluirCircuito(texto, circuito);
-      return;
-    }
-    // Edição do que já está no simulador: muda, refaz a conta e mostra no chat.
-    final edicao = responderEdicaoDeCircuito(texto, CircuitoEmUso.atual);
-    if (edicao != null) {
-      _concluirEdicao(texto, edicao);
-      return;
-    }
     // Pedido de tela: ler e rolar executam direto. O toque depende do nível do
     // Autopilot: no “Perguntar” espera o “sim”; no “Executar e contar” e no
     // “Silencioso” sai na hora e o resultado é dito pelo _concluirLocal.

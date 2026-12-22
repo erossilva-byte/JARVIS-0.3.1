@@ -8,6 +8,7 @@ import 'package:jarvis_nova/services/voice_conversation_page.dart';
 import 'package:jarvis_nova/services/voz_jarvis.dart';
 import 'package:jarvis_nova/services/conversa_store.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ConsentimentoFalso implements ConsentimentoAcessibilidade {
   ConsentimentoFalso(this.valor);
@@ -116,7 +117,10 @@ Future<(CanalFalso, VozFalsa)> abrir(
 }
 
 void main() {
-  setUp(ConversaStore.reiniciarSessaoParaTeste);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ConversaStore.reiniciarSessaoParaTeste();
+  });
   testWidgets('tocar pede confirmação e não chama o Android antes do sim',
       (tester) async {
     final (canal, voz) = await abrir(tester, 'tocar em Enviar');

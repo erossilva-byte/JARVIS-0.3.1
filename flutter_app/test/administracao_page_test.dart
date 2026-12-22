@@ -10,8 +10,16 @@ void main() {
 
   Future<AdministracaoStore> abrir() => AdministracaoStore.abrir();
 
+  void telaAlta(WidgetTester tester) {
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   testWidgets('pasta autorizada só entra com permissão escolhida',
       (tester) async {
+    telaAlta(tester);
     final store = await abrir();
     await tester.pumpWidget(
         MaterialApp(home: AdministracaoPage(store: store)));
@@ -35,6 +43,7 @@ void main() {
   });
 
   testWidgets('lote só fica pronto depois de revisar cada item', (tester) async {
+    telaAlta(tester);
     final store = await abrir();
     await tester.pumpWidget(
         MaterialApp(home: AdministracaoPage(store: store)));
@@ -62,6 +71,7 @@ void main() {
   });
 
   testWidgets('cena só roda depois do confirmar', (tester) async {
+    telaAlta(tester);
     final store = await abrir();
     await tester.pumpWidget(
         MaterialApp(home: AdministracaoPage(store: store)));
@@ -91,6 +101,7 @@ void main() {
 
   testWidgets('plugin registrado com escopo permitido e política salva',
       (tester) async {
+    telaAlta(tester);
     final store = await abrir();
     await tester.pumpWidget(
         MaterialApp(home: AdministracaoPage(store: store)));

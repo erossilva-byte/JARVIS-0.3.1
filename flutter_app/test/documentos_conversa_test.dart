@@ -24,6 +24,32 @@ class _VozFalsa extends VozJarvis {
   Future<void> parar() async {}
 }
 
+class _ArquivosFalso implements ArquivoDocumentoStore {
+  final Map<String, List<int>> arquivos = {};
+  @override
+  Future<bool> guardar(String id, List<int> bytes) async {
+    arquivos[id] = List<int>.of(bytes);
+    return true;
+  }
+
+  @override
+  Future<List<int>?> ler(String id) async => arquivos[id];
+  @override
+  Future<void> apagar(String id) async {
+    arquivos.remove(id);
+  }
+
+  @override
+  Future<void> apagarTudo() async {
+    arquivos.clear();
+  }
+}
+
+Future<DocumentosStore> _abrirStore() async => DocumentosStore(
+      await SharedPreferences.getInstance(),
+      arquivos: _ArquivosFalso(),
+    );
+
 class _CofreVazio implements SecretStore {
   @override
   Future<String?> read(String key) async => null;
@@ -104,7 +130,7 @@ void main() {
 
   testWidgets('pergunta na conversa usa o documento local e mostra citação',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await store.importar(
       nome: 'contrato.txt',
       bytes: utf8.encode('Contrato de serviço\nPrazo de entrega: 10 dias.\n'
@@ -121,7 +147,7 @@ void main() {
   });
 
   testWidgets('citação é clicável e abre o documento no trecho', (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await store.importar(
       nome: 'proposta.txt',
       bytes: utf8.encode('Proposta comercial\nPrazo: 15 dias.'),
@@ -141,7 +167,7 @@ void main() {
 
   testWidgets('sem documento guardado o pedido explica onde importar',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await _abrirConversa(tester, store, 'resuma o documento');
 
     expect(find.textContaining('Nenhum documento local ainda'), findsOneWidget);
@@ -150,7 +176,7 @@ void main() {
 
   testWidgets('com provedor, a resposta usa os trechos e a citação abre o doc',
       (tester) async {
-    final store = await DocumentosStore.abrir();
+    final store = await _abrirStore();
     await store.importar(
       nome: 'contrato.txt',
       bytes: utf8.encode('Contrato\nPrazo: 10 dias.'),
