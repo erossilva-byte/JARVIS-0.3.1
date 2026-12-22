@@ -115,6 +115,15 @@ EXCLUIDOS = {
         "transição de persona com o texto de desativação; abrir por voz pularia a leitura",
     "tutorial": "tela de leitura: link de chave e pedido de permissão exigem ver o "
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
+    "agente_trabalho": "central aberta pela tela de Tarefas; os pedidos explícitos de "
+        "tarefa, resumo importante e e-mail são atendidos pela voz no TarefasDaVoz "
+        "sem abrir a tela, e o trabalho difícil continua abrindo o Hermes por voz",
+    "documentos": "leitura local aberta pela tela de Arquivos e pelo compartilhamento "
+        "de arquivo; importar exige o seletor do aparelho e a conversa já atende aos "
+        "pedidos sobre os documentos guardados sem precisar abrir a tela",
+    "agenda": "agenda e aprovação abertas pela tela de Tarefas; consultar, criar, "
+        "remarcar e cancelar pela conversa acontece com resumo e confirmação no "
+        "próprio chat, sem precisar abrir a tela",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")
@@ -188,8 +197,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 3.0.5+300005" in pubspec,
-       "pubspec.yaml não está em 3.0.5+300005")
+exigir("version: 3.6.0+306000" in pubspec,
+       "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

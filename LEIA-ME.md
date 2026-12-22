@@ -1,4 +1,65 @@
-# J.A.R.V.I.S. Nova 3.0.5
+# J.A.R.V.I.S. Nova 3.6.0
+
+Versão 3.6.0, versionCode 306000.
+
+## 3.6.0 — Fase 6: administração ampliada e ecossistema
+
+**Versão 3.6.0**, `versionCode 306000` — recurso (sobe o segundo número);
+maior que o 305000 da 3.5.0. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Arquivos e notas**: o núcleo `core/administracao.dart` valida caminhos
+dentro de pastas autorizadas (com busca só no que foi liberado), resume notas
+e sugere organização sem mover nada sozinho.
+- **Agenda e e-mail em lote**: respostas em lote com revisão item a item;
+pendência não revisada segura o lote e nada é enviado sem o “sim”.
+- **PC conectado**: transferência de tarefa assinada (HMAC-SHA256) e com prazo,
+confirmada no PC com o segredo do pareamento.
+- **Casa e rotinas**: cenas com ações declaradas só rodam depois da confirmação.
+- **Plugins e habilidades**: registro declarativo com escopos permitidos, ativação
+e limite de itens, sem código embutido no app.
+- **Modelo local opcional**: escolha honesta entre modelo local (quando disponível)
+e nuvem gratuita; sem nenhum dos dois, diz que não há motor.
+- **Regra de ouro**: comprar, pagar, transferir dinheiro, assinar contrato e
+gravar áudio contínuo para a nuvem ficam bloqueados; enviar, apagar, cancelar e
+remarcar exigem confirmação explícita.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Núcleo puro, sem tela nova**: esta entrega é o núcleo Dart testável e os
+contratos; as telas e os conectores externos ficam para o próximo bloco.
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+neste bloco.
+
+## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
+
+**Versão 3.1.0**, `versionCode 301000` — recurso (sobe o segundo número);
+maior que o 300005 da 3.0.5. Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Pesquisa na internet**: o JARVIS pesquisa na web e responde com fontes clicáveis.
+- **Reserva de provedores**: se o provedor preferido falhar, os outros provedores
+  gratuitos configurados assumem, em pesquisa, agente, Hermes, programação, resumo
+  tático e voz em segundo plano.
+- **Mudo persistente do microfone**: depois de mutar, o JARVIS só volta a ouvir
+  quando você desmutar, mesmo depois de fechar e abrir o app.
+- **Ilha dinâmica**: ação **Microfone** com **MUDO/DESMUTAR** e interruptor nas
+  configurações da ilha.
+- **Preservado**: palavra de ativação do ULTRON, ilha dinâmica com borda azul,
+  glitches, terminal de reparo, calibração, teto de 16 frases, raios na ativação,
+  backup/restauração, voz externa e voz neural offline.
+
+### Limites
+
+- **Compilação Android real**: o APK 3.1.0 foi compilado e publicado no Release
+  `android-v3.1.0` pela esteira da tag `v3.1.0` (execução 50723754280, commit e83f083;
+  SHA-256 `ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78`, 121265910 bytes). Nada foi testado em aparelho
+  físico: pesquisa, reserva entre provedores e mudo pela ilha só podem ser
+  conferidos num aparelho. A voz do ID é um clone na nuvem: não existe offline.
 
 ## 3.0.5 — Voz externa primeiro e vozes neurais offline
 

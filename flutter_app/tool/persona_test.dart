@@ -18,7 +18,7 @@ void main() {
       'pensamento do ULTRON trocado');
   assert(Persona.jarvis.pensamento == pensamentoDoJarvis,
       'pensamento do JARVIS trocado');
-  assert(pensamentoDoUltron.contains('paz'),
+  assert(pensamentoDoUltron.contains('Terra'),
       'o pensamento do ULTRON perdeu o centro');
   assert(pensamentoDoJarvis.contains('proteção'),
       'o pensamento do JARVIS perdeu o centro');

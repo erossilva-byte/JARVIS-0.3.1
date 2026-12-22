@@ -109,8 +109,8 @@ exigir("sem_permissao" in fundo_kt,
        "segundo plano não explica a falta de “Exibir sobre outros apps”")
 
 # 4. Mudo na tela principal.
-for termo in ("bool mudo", "_alternarMudo", "jarvisKwsController.stop()",
-              "jarvis-mudo", "if (mudo) return;"):
+for termo in ("bool mudo", "_alternarMudo", "jarvisKwsController.definirMudo(novo)",
+              "jarvis-mudo", "if (status.mudo) return;"):
     exigir(termo in home, f"home_screen.dart sem {termo}")
 exigir("mudo: mudo" in home and "onMute: _alternarMudo" in home,
        "a Central de Comando não recebe o mudo")
@@ -129,8 +129,8 @@ exigir("respostaVisita(" in visita and "ajustesVisita" in visita,
        "modo de visita deixou de usar as regras puras")
 
 # 6. Versão, documentação e suíte.
-exigir("version: 3.0.5+300005" in pubspec,
-       "pubspec sem a versão 3.0.5+300005")
+exigir("version: 3.6.0+306000" in pubspec,
+       "pubspec sem a versão 3.1.0+301000")
 exigir("## 1.90.0" in changelog, "CHANGELOG sem o bloco 1.90.0")
 for termo in ("voz mais veloz", "núcleo", "mudo", "modo de visita"):
     exigir(termo.lower() in changelog.lower(),

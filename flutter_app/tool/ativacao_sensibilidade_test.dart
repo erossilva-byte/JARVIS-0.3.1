@@ -20,10 +20,10 @@ void main() {
   // 4. Mais sensibilidade = limiar menor (acorda mais fácil). Estes números
   // precisam bater com JarvisKwsEngine.limiarPara no Android.
   assert(AtivacaoSensibilidade.limiar(0) == 0.50, 'limiar mínimo errado');
-  assert(AtivacaoSensibilidade.limiar(20) == 0.42, 'limiar baixo errado');
-  assert(AtivacaoSensibilidade.limiar(45) == 0.33, 'limiar médio errado');
-  assert(AtivacaoSensibilidade.limiar(75) == 0.25, 'limiar alto errado');
-  assert(AtivacaoSensibilidade.limiar(90) == 0.20, 'limiar máximo errado');
+  assert(AtivacaoSensibilidade.limiar(20) == 0.40, 'limiar baixo errado');
+  assert(AtivacaoSensibilidade.limiar(45) == 0.30, 'limiar médio errado');
+  assert(AtivacaoSensibilidade.limiar(75) == 0.22, 'limiar alto errado');
+  assert(AtivacaoSensibilidade.limiar(90) == 0.18, 'limiar máximo errado');
   var anterior = 1.0;
   for (var v = 0; v <= 100; v += 5) {
     final atual = AtivacaoSensibilidade.limiar(v);
@@ -33,8 +33,8 @@ void main() {
 
   // 5. Pontuação das palavras-chave acompanha o limiar.
   assert(AtivacaoSensibilidade.pontuacaoPalavra(10) == 1.5, 'pontuação base');
-  assert(AtivacaoSensibilidade.pontuacaoPalavra(75) == 1.8, 'pontuação alta');
-  assert(AtivacaoSensibilidade.pontuacaoPalavra(95) == 2.0, 'pontuação máxima');
+  assert(AtivacaoSensibilidade.pontuacaoPalavra(75) == 2.0, 'pontuação alta');
+  assert(AtivacaoSensibilidade.pontuacaoPalavra(95) == 2.2, 'pontuação máxima');
 
   // 6. Rótulos curtos e descrição sempre presente, sem prometer acerto.
   assert(AtivacaoSensibilidade.rotulo(0) == 'Mínima', 'rótulo mínimo');
@@ -50,7 +50,7 @@ void main() {
   }
 
   // 7. Resumo mostra rótulo e limiar juntos.
-  assert(AtivacaoSensibilidade.resumo(75).startsWith('Alta · limiar 0.25'),
+  assert(AtivacaoSensibilidade.resumo(75).startsWith('Alta · limiar 0.22'),
       'resumo errado: ${AtivacaoSensibilidade.resumo(75)}');
 
   stdout.writeln(

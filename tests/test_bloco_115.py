@@ -158,8 +158,8 @@ exigir("envioSemToque()" in servico_acess and
        "o serviço de acessibilidade do app não lê/grava o interruptor")
 
 # 6. Versão, docs e registros.
-exigir("version: 3.0.5+300005" in pubspec,
-       "pubspec.yaml não está em 3.0.5+300005")
+exigir("version: 3.6.0+306000" in pubspec,
+       "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.92.0" in changelog, "CHANGELOG.md não tem o bloco 1.92.0")
 exigir(relatorio.is_file(),
        "falta docs/relatorios/2026-11-25_115-mensagem-sem-toque-e-app-com-acao.md")

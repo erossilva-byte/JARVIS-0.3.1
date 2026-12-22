@@ -7,9 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/backup.dart';
 import '../core/identidade_do_assistente.dart';
 import '../core/backup_cifra.dart';
+import '../core/agenda.dart';
+import '../core/documentos.dart';
+import '../core/memoria.dart';
 import '../core/pessoas.dart';
 import '../core/rotinas.dart';
 import '../core/tarefas.dart';
+import 'agenda_store.dart';
+import 'documentos_store.dart';
+import 'memoria_store.dart';
 import 'pessoas_store.dart';
 import 'provider_service.dart';
 import 'rotinas_store.dart';
@@ -102,7 +108,7 @@ class ResultadoRestauracao {
 
 /// Exporta e restaura o backup completo do app.
 ///
-/// As quatro seções e de onde cada uma sai:
+/// As sete seções e de onde cada uma sai:
 ///
 /// - **preferências**: chaves do `SharedPreferences` que começam com os
 ///   prefixos de `prefixosDePreferencia` (humor e personalidade, palavra de
@@ -111,6 +117,12 @@ class ResultadoRestauracao {
 /// - **pessoas**: as fichas do armazenamento seguro;
 /// - **tarefas**: tarefas, automações e rotinas — a fila em andamento e o
 ///   histórico de eventos ficam de fora porque são estado passageiro;
+/// - **memória**: a memória viva local (`jarvis.memoria.v1`), com tipo,
+///   título, texto, tags, importância e datas;
+/// - **documentos**: os documentos locais lidos (`jarvis.documentos.v1`), com
+///   nome, formato, trechos citáveis e datas;
+/// - **agenda**: os compromissos locais e o registro de ações
+///   (`jarvis.agenda.v1` e `jarvis.agenda.acoes.v1`);
 /// - **cofre**: as chaves de IA, por provedor.
 ///
 /// O arquivo inteiro vai cifrado (AES-256-GCM com senha). Nada é restaurado
@@ -125,8 +137,8 @@ class BackupService {
     required Directory pasta,
     CofreDeBackup? cifra,
     DateTime Function()? agora,
-    this.versaoApp = '3.0.5',
-    this.versionCode = 300005,
+    this.versaoApp = '3.6.0',
+    this.versionCode = 306000,
   })  : _prefs = prefs,
         _pessoas = pessoas,
         _cofre = cofre,
@@ -149,8 +161,8 @@ class BackupService {
 
   /// Abre o serviço com os armazenamentos reais do aparelho.
   static Future<BackupService> abrir({
-    String versaoApp = '3.0.5',
-    int versionCode = 300005,
+    String versaoApp = '3.6.0',
+    int versionCode = 306000,
     CofreDeBackup? cifra,
   }) async {
     final documentos = await getApplicationDocumentsDirectory();
@@ -206,6 +218,22 @@ class BackupService {
             jsonDecode(jsonDeRotinas(rotinasDeJson(_prefs.getString(RotinasStore.chave)))),
       };
 
+  /// Memória viva local como lista JSON — mesma forma do arquivo.
+  Object? lerMemoria() => jsonDecode(jsonDeNotas(
+      notasDeJson(_prefs.getString(MemoriaStore.chave))));
+
+  /// Documentos locais como lista JSON — mesma forma do arquivo.
+  Object? lerDocumentos() => jsonDecode(jsonDeDocumentos(
+      documentosDeJson(_prefs.getString(DocumentosStore.chave))));
+
+  /// Agenda local: compromissos e registro de ações, como estão no aparelho.
+  Object? lerAgenda() => <String, Object?>{
+        'compromissos': jsonDecode(jsonDeCompromissos(
+            compromissosDeJson(_prefs.getString(AgendaStore.chave)))),
+        'acoes': jsonDecode(jsonDeRegistros(
+            registrosDeJson(_prefs.getString(AgendaStore.chaveAcoes)))),
+      };
+
   /// Chaves de IA presentes no cofre, por provedor.
   Future<Object?> lerCofre() async {
     final chaves = <String, Object?>{};
@@ -217,11 +245,14 @@ class BackupService {
     return <String, Object?>{'chaves': chaves};
   }
 
-  /// As quatro seções do aparelho agora.
+  /// As seis seções do aparelho agora.
   Future<Map<String, Object?>> coletar() async => <String, Object?>{
         secaoPreferencias: await lerPreferencias(),
         secaoPessoas: await lerPessoas(),
         secaoTarefas: lerTarefas(),
+        secaoMemoria: lerMemoria(),
+        secaoDocumentos: lerDocumentos(),
+        secaoAgenda: lerAgenda(),
         secaoCofre: await lerCofre(),
       };
 
@@ -233,6 +264,12 @@ class BackupService {
         return lerPessoas();
       case secaoTarefas:
         return lerTarefas();
+      case secaoMemoria:
+        return lerMemoria();
+      case secaoDocumentos:
+        return lerDocumentos();
+      case secaoAgenda:
+        return lerAgenda();
       case secaoCofre:
         return lerCofre();
     }
@@ -507,6 +544,10 @@ class BackupService {
           await _restaurarPreferencias(conferencia.secoes[secao]),
         secaoPessoas => await _restaurarPessoas(conferencia.secoes[secao]),
         secaoTarefas => await _restaurarTarefas(conferencia.secoes[secao]),
+        secaoMemoria => await _restaurarMemoria(conferencia.secoes[secao]),
+        secaoDocumentos =>
+          await _restaurarDocumentos(conferencia.secoes[secao]),
+        secaoAgenda => await _restaurarAgenda(conferencia.secoes[secao]),
         secaoCofre => await _restaurarCofre(conferencia),
         _ => -1,
       };
@@ -596,6 +637,42 @@ class BackupService {
     return tarefas.length + rotinas.length + automacoes.length;
   }
 
+  Future<int> _restaurarMemoria(Object? valor) async {
+    final notas = notasDeJson(jsonEncode(valor ?? const <Object?>[]));
+    final gravou =
+        await _prefs.setString(MemoriaStore.chave, jsonDeNotas(notas));
+    if (!gravou) {
+      throw StateError('o aparelho recusou gravar a memória viva');
+    }
+    return notas.length;
+  }
+
+  Future<int> _restaurarDocumentos(Object? valor) async {
+    final documentos =
+        documentosDeJson(jsonEncode(valor ?? const <Object?>[]));
+    final gravou = await _prefs.setString(
+        DocumentosStore.chave, jsonDeDocumentos(documentos));
+    if (!gravou) {
+      throw StateError('o aparelho recusou gravar os documentos locais');
+    }
+    return documentos.length;
+  }
+
+  Future<int> _restaurarAgenda(Object? valor) async {
+    final mapa = valor is Map ? valor : const <String, Object?>{};
+    final compromissos =
+        compromissosDeJson(jsonEncode(mapa['compromissos'] ?? const []));
+    final acoes = registrosDeJson(jsonEncode(mapa['acoes'] ?? const []));
+    final gravou = await Future.wait(<Future<bool>>[
+      _prefs.setString(AgendaStore.chave, jsonDeCompromissos(compromissos)),
+      _prefs.setString(AgendaStore.chaveAcoes, jsonDeRegistros(acoes)),
+    ]);
+    if (gravou.contains(false)) {
+      throw StateError('o aparelho recusou gravar a agenda local');
+    }
+    return compromissos.length;
+  }
+
   Future<int> _restaurarCofre(ConferenciaBackup conferencia) async {
     var gravadas = 0;
     for (final entrada in conferencia.cofre.entries) {
@@ -618,6 +695,12 @@ class BackupService {
         return '$itens ficha(s) de pessoa restaurada(s).';
       case secaoTarefas:
         return '$itens item(ns) de tarefas e rotinas restaurado(s).';
+      case secaoMemoria:
+        return '$itens memória(s) restaurada(s).';
+      case secaoDocumentos:
+        return '$itens documento(s) restaurado(s).';
+      case secaoAgenda:
+        return '$itens compromisso(s) restaurado(s).';
       case secaoCofre:
         return '$itens chave(s) do cofre restaurada(s). Chaves que já estavam '
             'no aparelho e não estão no backup continuam lá.';

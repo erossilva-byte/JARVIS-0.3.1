@@ -1,3 +1,75 @@
+## 3.6.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
+
+**Versão 3.6.0**, `versionCode 306000` — recurso (sobe o segundo número);
+maior que o 305000 da 3.5.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Arquivos e notas**: `core/administracao.dart` aceita só pastas autorizadas,
+  recusa caminho que escapa com `..`, pesquisa notas pelo que foi liberado,
+  resume sem inventar e sugere organização sem mover nada sozinho.
+- **Agenda e e-mail em lote**: respostas em lote com revisão item a item;
+  pendência não revisada segura o lote e nada é enviado sem o “sim”.
+- **PC conectado**: transferência de tarefa assinada com HMAC-SHA256 e prazo
+  curto, conferida no PC com o segredo do pareamento; assinatura adulterada ou
+  expirada é recusada.
+- **Casa e rotinas**: cenas com ações declaradas só executam com `confirmado: true`.
+- **Plugins e habilidades**: registro declarativo, escopos permitidos, ativação
+  e limite de itens; nenhum código entra no app.
+- **Modelo local opcional**: escolha honesta entre modelo local disponível e
+  nuvem gratuita; sem nenhum dos dois, avisa que não há motor.
+- **Regra de ouro**: comprar, pagar, transferir dinheiro, assinar contrato e
+  gravar áudio contínuo para a nuvem ficam bloqueados; enviar, apagar, cancelar e
+  remarcar exigem confirmação explícita.
+- **Testes**: teste Dart puro `tool/administracao_test.dart` e contrato
+  `tests/test_bloco_168.py` no `test:all`.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Núcleo puro, sem tela nova**: esta entrega é o núcleo Dart testável e os
+  contratos; as telas e os conectores externos ficam para o próximo bloco.
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco.
+
+## 3.5.0 — Fase 5: proatividade e voz natural (briefing, triagem, respostas curtas, estilo)
+
+**Versão 3.5.0**, `versionCode 305000`.
+
+## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
+
+**Versão 3.1.0**, `versionCode 301000` — recurso (sobe o segundo número);
+maior que o 300005 da 3.0.5, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Pesquisa na internet**: o JARVIS pesquisa de verdade na web, lê os resultados
+  e responde com fontes clicáveis na conversa, pela voz e pelo agente de trabalho.
+- **Reserva de provedores**: se o provedor preferido falhar, faltar cota ou recusar
+  a chave, o JARVIS tenta os outros provedores gratuitos configurados na ordem de
+  prioridade, em pesquisa, agente de trabalho, Hermes, programação, resumo tático e
+  voz em segundo plano. Sem nenhum provedor funcionando, a mensagem explica o motivo.
+- **Mudo persistente do microfone**: depois de mutar, o JARVIS só volta a ouvir
+  quando você desmutar. O mudo fica gravado no aparelho, bloqueia o serviço de
+  escuta, os eventos de voz e o vigia, e sobrevive a fechar e abrir o app.
+- **Ilha dinâmica**: nova ação rápida **Microfone**, com rótulo **MUDO** ou
+  **DESMUTAR** e ícone riscado quando mudo; a página da ilha tem o interruptor
+  **Microfone (mudo / desmute)**.
+- **Preservado**: palavra de ativação do ULTRON, ilha dinâmica com borda azul,
+  glitches do ULTRON, terminal de reparo, calibração, teto de 16 frases, raios na
+  ativação, volume da voz, backup/restauração, voz externa e voz neural offline (modelos Cadu e Faber por download).
+
+### Limites
+
+- **Compilação Android real**: o APK 3.1.0 foi compilado e publicado no Release
+  `android-v3.1.0` pela esteira da tag `v3.1.0` (execução 50723754280, commit e83f083;
+  SHA-256 `ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78`, 121265910 bytes). Nada foi testado em aparelho
+  físico: pesquisa, reserva entre provedores e mudo pela ilha só podem ser
+  conferidos num aparelho. A voz do ID é um clone na nuvem: não existe offline.
+
 ## 3.0.5 — Voz externa primeiro e vozes neurais offline para JARVIS e ULTRON
 
 **Versão 3.0.5**, `versionCode 300005` — correção (sobe o terceiro número);

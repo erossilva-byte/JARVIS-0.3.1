@@ -1,7 +1,7 @@
 {
   "nome": "J.A.R.V.I.S. Nova",
-  "version": "3.5.0",
-  "versionCode": 305000,
+  "version": "3.6.0",
+  "versionCode": 306000,
   "androidAppId": "com.jarvis.nova",
   "base": "núcleo web compartilhado na raiz; camadas por plataforma em platforms/",
   "gerado": "2026-12-21",
@@ -51,5 +51,5 @@
       "suite": "suíte completa em Node e Python executada localmente; CI não executado nesta versão"
     }
   },
-  "versao": "3.1.0"
+  "versao": "3.6.0"
 }
