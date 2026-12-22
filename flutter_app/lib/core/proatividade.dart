@@ -1,4 +1,4 @@
-/// Proatividade e voz natural — Fase 5 (3.6.0).
+/// Proatividade e voz natural — Fase 5 (3.7.0).
 ///
 /// Dart puro: sem Flutter, sem Android, sem rede. Monta o briefing diário a
 /// partir do que já existe (agenda, e-mails que pedem ação, lembretes e tempo),

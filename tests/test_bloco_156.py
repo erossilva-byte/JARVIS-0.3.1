@@ -27,12 +27,12 @@ def exigir(condicao, mensagem):
 
 # 1. Versão e registro.
 versao = json.loads(ler("VERSAO.json"))
-exigir(versao.get("version") == "3.6.0" and versao.get("versionCode") == 306000,
-       "VERSAO.json fora da 3.6.0/306000")
-exigir("version: 3.6.0+306000" in ler("flutter_app/pubspec.yaml"),
+exigir(versao.get("version") == "3.7.0" and versao.get("versionCode") == 307000,
+       "VERSAO.json fora da 3.7.0/307000")
+exigir("version: 3.7.0+307000" in ler("flutter_app/pubspec.yaml"),
        "pubspec.yaml fora da 3.1.0+301000")
 changelog = ler("CHANGELOG.md").lstrip()
-exigir(changelog.startswith("## 3.6.0"), "CHANGELOG sem a seção 3.6.0 no topo")
+exigir(changelog.startswith("## 3.7.0"), "CHANGELOG sem a seção 3.7.0 no topo")
 
 exigir((RAIZ / "docs/VOZ-NEURAL-3.0.5.md").exists(),
        "documento da voz neural 3.1.0 ausente")

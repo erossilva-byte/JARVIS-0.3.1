@@ -1,38 +1,44 @@
-# J.A.R.V.I.S. Nova 3.6.0
+# J.A.R.V.I.S. Nova 3.7.0
 
-Versão 3.6.0, versionCode 306000.
+Versão 3.7.0, versionCode 307000.
 
-## 3.6.0 — Fase 6: administração ampliada e ecossistema
+## 3.7.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
 
-**Versão 3.6.0**, `versionCode 306000` — recurso (sobe o segundo número);
-maior que o 305000 da 3.5.0. Mesmo pacote (`com.jarvis.nova`).
+**Versão 3.7.0**, `versionCode 307000` — recurso (sobe o segundo número);
+maior que o 306000 da 3.6.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
 
 ### O que entrou
 
-- **Arquivos e notas**: o núcleo `core/administracao.dart` valida caminhos
-dentro de pastas autorizadas (com busca só no que foi liberado), resume notas
-e sugere organização sem mover nada sozinho.
+- **Arquivos e notas**: `core/administracao.dart` aceita só pastas autorizadas,
+  recusa caminho que escapa com `..`, pesquisa notas pelo que foi liberado,
+  resume sem inventar e sugere organização sem mover nada sozinho.
 - **Agenda e e-mail em lote**: respostas em lote com revisão item a item;
-pendência não revisada segura o lote e nada é enviado sem o “sim”.
-- **PC conectado**: transferência de tarefa assinada (HMAC-SHA256) e com prazo,
-confirmada no PC com o segredo do pareamento.
-- **Casa e rotinas**: cenas com ações declaradas só rodam depois da confirmação.
-- **Plugins e habilidades**: registro declarativo com escopos permitidos, ativação
-e limite de itens, sem código embutido no app.
-- **Modelo local opcional**: escolha honesta entre modelo local (quando disponível)
-e nuvem gratuita; sem nenhum dos dois, diz que não há motor.
+  pendência não revisada segura o lote e nada é enviado sem o “sim”.
+- **PC conectado**: transferência de tarefa assinada com HMAC-SHA256 e prazo
+  curto, conferida no PC com o segredo do pareamento; assinatura adulterada ou
+  expirada é recusada.
+- **Casa e rotinas**: cenas com ações declaradas só executam com `confirmado: true`.
+- **Plugins e habilidades**: registro declarativo, escopos permitidos, ativação
+  e limite de itens; nenhum código entra no app.
+- **Modelo local opcional**: escolha honesta entre modelo local disponível e
+  nuvem gratuita; sem nenhum dos dois, avisa que não há motor.
+- **Ligação ao app**: tela de administração ampliada (pastas autorizadas, lote
+  com revisão, cenas, plugins e política de modelo local) e tela de planos com
+  retomar, acessadas pela tela Tarefas; contratos 168 e 169.
 - **Regra de ouro**: comprar, pagar, transferir dinheiro, assinar contrato e
-gravar áudio contínuo para a nuvem ficam bloqueados; enviar, apagar, cancelar e
-remarcar exigem confirmação explícita.
+  gravar áudio contínuo para a nuvem ficam bloqueados; enviar, apagar, cancelar e
+  remarcar exigem confirmação explícita.
+- **Testes**: teste Dart puro `tool/administracao_test.dart` e contratos
+  `tests/test_bloco_168.py` e `tests/test_bloco_169.py` no `test:all`.
 - **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
-ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
 
 ### Limites
 
-- **Núcleo puro, sem tela nova**: esta entrega é o núcleo Dart testável e os
-contratos; as telas e os conectores externos ficam para o próximo bloco.
 - **Compilação Android real**: nada foi compilado nem testado em aparelho físico
-neste bloco.
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
 
 ## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
 

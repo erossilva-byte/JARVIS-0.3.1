@@ -13,7 +13,7 @@ O que este teste prende:
    contrato e gravar áudio contínuo para a nuvem ficam bloqueados;
 3. nada no núcleo envia e-mail, mensagem ou comando: o lote só prepara, a cena
    só executa com `confirmado: true` e a pasta fora da lista é recusada;
-4. há teste Dart puro, aliases e o contrato roda no `test:all`, na versão 3.6.0.
+4. há teste Dart puro, aliases e o contrato roda no `test:all`, na versão 3.7.0.
 """
 
 from __future__ import annotations
@@ -138,23 +138,23 @@ for termo in (
 ):
     exigir(termo in puro, f"tool/administracao_test.dart sem {termo!r}")
 
-# 4. Versão 3.6.0 e esteira. --------------------------------------------------
+# 4. Versão 3.7.0 e esteira. --------------------------------------------------
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.6.0", "VERSAO.json fora da 3.6.0")
-exigir(versao.get("versao") == "3.6.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 306000, "versionCode fora da 3.6.0")
+exigir(versao.get("version") == "3.7.0", "VERSAO.json fora da 3.7.0")
+exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 307000, "versionCode fora da 3.7.0")
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir(re.search(r"^version: *3\.6\.0\+306000", pubspec, re.M),
-       "pubspec.yaml fora da 3.6.0+306000")
+exigir(re.search(r"^version: *3\.7\.0\+307000", pubspec, re.M),
+       "pubspec.yaml fora da 3.7.0+307000")
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.6.0", "package.json fora da 3.6.0")
-exigir("const VERSAO_APP = '3.6.0'" in ler(RAIZ / "app.js"),
+exigir(pacote.get("version") == "3.7.0", "package.json fora da 3.7.0")
+exigir("const VERSAO_APP = '3.7.0'" in ler(RAIZ / "app.js"),
        "app.js com VERSAO_APP antigo")
 changelog = ler(RAIZ / "CHANGELOG.md")
-exigir(changelog.lstrip().startswith("## 3.6.0"),
-       "CHANGELOG sem a seção 3.6.0 no topo")
-exigir(ler(RAIZ / "LEIA-ME.md").startswith("# J.A.R.V.I.S. Nova 3.6.0"),
-       "LEIA-ME com título fora da 3.6.0")
+exigir(changelog.lstrip().startswith("## 3.7.0"),
+       "CHANGELOG sem a seção 3.7.0 no topo")
+exigir(ler(RAIZ / "LEIA-ME.md").startswith("# J.A.R.V.I.S. Nova 3.7.0"),
+       "LEIA-ME com título fora da 3.7.0")
 
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
 exigir("tool/administracao_test.dart" in dart_core,

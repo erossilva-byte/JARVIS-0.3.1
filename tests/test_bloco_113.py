@@ -129,7 +129,7 @@ exigir("respostaVisita(" in visita and "ajustesVisita" in visita,
        "modo de visita deixou de usar as regras puras")
 
 # 6. Versão, documentação e suíte.
-exigir("version: 3.6.0+306000" in pubspec,
+exigir("version: 3.7.0+307000" in pubspec,
        "pubspec sem a versão 3.1.0+301000")
 exigir("## 1.90.0" in changelog, "CHANGELOG sem o bloco 1.90.0")
 for termo in ("voz mais veloz", "núcleo", "mudo", "modo de visita"):

@@ -1,7 +1,7 @@
-## 3.6.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
+## 3.7.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
 
-**Versão 3.6.0**, `versionCode 306000` — recurso (sobe o segundo número);
-maior que o 305000 da 3.5.0, então a instalação por cima continua aceita.
+**Versão 3.7.0**, `versionCode 307000` — recurso (sobe o segundo número);
+maior que o 306000 da 3.6.0, então a instalação por cima continua aceita.
 Mesmo pacote (`com.jarvis.nova`).
 
 ### O que entrou
@@ -19,24 +19,169 @@ Mesmo pacote (`com.jarvis.nova`).
   e limite de itens; nenhum código entra no app.
 - **Modelo local opcional**: escolha honesta entre modelo local disponível e
   nuvem gratuita; sem nenhum dos dois, avisa que não há motor.
+- **Ligação ao app**: tela de administração ampliada (pastas autorizadas, lote
+  com revisão, cenas, plugins e política de modelo local) e tela de planos com
+  retomar, acessadas pela tela Tarefas; contratos 168 e 169.
 - **Regra de ouro**: comprar, pagar, transferir dinheiro, assinar contrato e
   gravar áudio contínuo para a nuvem ficam bloqueados; enviar, apagar, cancelar e
   remarcar exigem confirmação explícita.
-- **Testes**: teste Dart puro `tool/administracao_test.dart` e contrato
-  `tests/test_bloco_168.py` no `test:all`.
+- **Testes**: teste Dart puro `tool/administracao_test.dart` e contratos
+  `tests/test_bloco_168.py` e `tests/test_bloco_169.py` no `test:all`.
 - **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
   ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
 
 ### Limites
 
-- **Núcleo puro, sem tela nova**: esta entrega é o núcleo Dart testável e os
-  contratos; as telas e os conectores externos ficam para o próximo bloco.
 - **Compilação Android real**: nada foi compilado nem testado em aparelho físico
-  neste bloco.
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
 
-## 3.5.0 — Fase 5: proatividade e voz natural (briefing, triagem, respostas curtas, estilo)
+## 3.6.0 — Fase 5: proatividade e voz natural (briefing, triagem, respostas curtas, estilo)
 
-**Versão 3.5.0**, `versionCode 305000`.
+**Versão 3.6.0**, `versionCode 306000` — recurso (sobe o segundo número);
+maior que o 305000 da 3.5.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Proatividade**: `core/proatividade.dart` monta um briefing diário editável
+  com agenda, e-mails que pedem ação, lembretes e tempo; omite o que faltar e
+  nunca inventa dados.
+- **Triagem de notificações**: separa o que é importante do ruído e informa que
+  nada foi apagado; silenciar só acontece quando a pessoa pedir.
+- **Respostas por tamanho**: texto curto para a voz e detalhado para a tela.
+- **Estilo reversível**: tamanho, formalidade e tom aprendidos por correção
+  explícita, visíveis e reversíveis.
+- **Ligação ao app**: briefing e triagem entram pela conversa (voz e tela) com
+  `ProatividadeStore`; contrato 167 e testes.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
+
+## 3.5.0 — Fase 4: agente persistente e rotinas (planos que sobrevivem, retomar, parar tudo)
+
+**Versão 3.5.0**, `versionCode 305000` — recurso (sobe o segundo número);
+maior que o 304000 da 3.4.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Planos persistentes**: `core/agente_persistente.dart` guarda planos de várias
+  etapas no aparelho; fechar e abrir o app ou reiniciar o celular não perde o
+  ponto onde parou.
+- **Estados claros**: pendente, em andamento, aguardando resposta, concluída e
+  bloqueada; quando falta permissão ou dado, o plano para e explica o que precisa.
+- **Rotinas e retentativa**: repetição com acompanhamento, retentativa com limite
+  e registro, notificação só quando há resultado, bloqueio ou decisão.
+- **Ligação ao app**: tela de tarefas persistentes com novo plano, iniciar,
+  concluir passo, travar, tentar de novo, retomar e parar tudo; contrato 166 e testes.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
+
+## 3.4.0 — Fase 3: e-mail e agenda com aprovação (Gmail, Calendar, rascunhos e anexos)
+
+**Versão 3.4.0**, `versionCode 304000` — recurso (sobe o segundo número);
+maior que o 303000 da 3.3.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Conta Google opcional**: OAuth 2.0 gratuito pelo fluxo de dispositivo, sem
+  servidor e sem segredo de cliente, com escopos mínimos (ler e-mails, criar
+  rascunhos e gerenciar eventos). O JARVIS nunca chama o envio do Gmail.
+- **Cofre de tokens**: os tokens ficam no cofre seguro do aparelho, fora das
+  preferências e do backup; revogar a conexão apaga os tokens locais.
+- **Agenda local e Google Calendar**: consultar, criar, remarcar e cancelar
+  eventos, com resumo antes de salvar e registro de cada ação (lida, preparada,
+  confirmada, executada e cancelada). Nada muda sem o “sim”.
+- **Rascunhos e anexos**: “responda ao João dizendo que…” monta assunto e corpo;
+  o rascunho inclui anexo de documento local (até 3 MB, MIME `multipart/mixed`)
+  e só abre no app de e-mail depois da confirmação. O JARVIS não envia sozinho.
+- **Sugestão de resposta**: resumo de e-mails importantes do dia com sugestão
+  local simples e honesta; a IA pode ajudar em até 3 e-mails e, sem provedor,
+  a sugestão local entra no lugar.
+- **Ligação ao app**: telas de Agenda e Documentos, seção de anexo no rascunho,
+  ponte Android `comporEmail` e contratos 162 a 165 no `test:all`.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
+
+## 3.3.0 — Fase 2: documentos e pesquisa profunda (PDF, DOCX, XLSX, CSV, TXT e fontes)
+
+**Versão 3.3.0**, `versionCode 303000` — recurso (sobe o segundo número);
+maior que o 302000 da 3.2.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Leitura de documentos**: o extrator local lê PDF, DOCX, XLSX, CSV e TXT no
+  aparelho, com limite de tamanho e de caracteres, trechos citáveis (página, aba
+  ou bloco) e planilha sem inventar linhas; PDF com senha é recusado com aviso.
+- **Pesquisa profunda**: pesquisa na web com fontes clicáveis e reserva entre
+  provedores; quando o site bloqueia ou o conteúdo depende de JavaScript, o
+  JARVIS diz o motivo em vez de inventar.
+- **Cache e cópia local**: cache de documentos com botão de apagar e limite; o
+  documento importado guarda uma cópia local do original (até 3 MB para anexo).
+- **Conversa com citações**: a conversa reconhece o pedido, responde com trechos
+  citados e mostra a citação clicável que abre o documento.
+- **Android e backup**: seletor de documentos, recebimento por compartilhamento e
+  seção própria de documentos no backup e na restauração.
+- **Ligação ao app**: tela Documentos, seção de documentos no backup e contrato
+  161 no `test:all`.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
+
+## 3.2.0 — Fase 1: memória viva local (cinco tipos, captura explícita e backup)
+
+**Versão 3.2.0**, `versionCode 302000` — recurso (sobe o segundo número);
+maior que o 301000 da 3.1.0, então a instalação por cima continua aceita.
+Mesmo pacote (`com.jarvis.nova`).
+
+### O que entrou
+
+- **Memória viva**: `core/memoria.dart` guarda itens locais em cinco tipos
+  (preferência, pessoa, projeto, compromisso e fato), mantém o tema legado e
+  converte notas antigas para o formato novo.
+- **Captura explícita**: “lembre que…”, “guarde que…” e “anote que…” só gravam
+  quando o pedido é claro; conversa comum não vira memória.
+- **Tela Memória**: ver, filtrar por tipo, editar, apagar e exportar; o
+  armazenamento local preserva o tipo em JSON e Markdown.
+- **Busca local**: busca por palavras e sinônimos, sem serviço pago; o que a
+  pessoa corrige ou apaga deixa de ser usado na hora.
+- **Backup**: seção própria de memória, com contagem, resumo e restauração
+  conferida, sem entrar na lista fechada de preferências.
+- **Ligação ao app**: tela Memória, seção de memória no backup e contrato 160 no
+  `test:all`.
+- **Preservado**: pesquisa com fontes, reserva de provedores, mudo persistente,
+  ilha dinâmica, glitches do ULTRON, voz externa e neural offline, backup e restauração.
+
+### Limites
+
+- **Compilação Android real**: nada foi compilado nem testado em aparelho físico
+  neste bloco. Os testes Flutter novos não rodaram neste ambiente por falta do
+  SDK do Flutter; `dart analyze` e os contratos passaram.
 
 ## 3.1.0 — Pesquisa na internet, reserva de provedores e mudo persistente na ilha
 

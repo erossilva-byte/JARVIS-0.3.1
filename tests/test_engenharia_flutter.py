@@ -64,7 +64,7 @@ exigir('"abrirApp"' in kotlin, "canal Kotlin sem abrirApp")
 exigir("ActivityManager" in kotlin and "StatFs" in kotlin,
        "leitura de memória/armazenamento ausente")
 exigir("Central do aparelho" in pagina_dispositivo, "tela da central ausente")
-exigir("version: 3.6.0+306000" in pubspec, "versão não atualizada")
+exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada")
 
 for caminho, proibido in [
     ("lib/core/engenharia.dart", "CADeSIMU"),

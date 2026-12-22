@@ -104,7 +104,7 @@ exigir("sem conexão" in roteiro,
        "o roteiro não declara o estado sem conexão do celular")
 
 # 6. Versão, docs e registros.
-exigir("version: 3.6.0+306000" in pubspec,
+exigir("version: 3.7.0+307000" in pubspec,
        "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.102.0" in changelog, "CHANGELOG.md não tem o bloco 1.102.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 125")

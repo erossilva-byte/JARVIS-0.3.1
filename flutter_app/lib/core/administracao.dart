@@ -1,4 +1,4 @@
-/// Administração ampliada e ecossistema — Fase 6 (3.6.0+).
+/// Administração ampliada e ecossistema — Fase 6 (3.7.0+).
 ///
 /// Dart puro: sem Flutter, sem Android e sem rede. Cobre, em ordem de risco,
 /// as entregas possíveis da Fase 6:

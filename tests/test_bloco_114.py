@@ -135,7 +135,7 @@ for pagina in ("VisaoPage", "PalcoPage", "MemoriaPage", "PessoasPage",
     exigir(pagina in abrir, f"abrir_tela.dart sem {pagina}")
 
 # 6. Versão, CHANGELOG, relatório e registro do teste.
-exigir("version: 3.6.0+306000" in pubspec,
+exigir("version: 3.7.0+307000" in pubspec,
        "pubspec sem a versão 3.1.0+301000")
 exigir("## 1.91.0" in changelog, "CHANGELOG sem o bloco 1.91.0")
 for termo in ("abre o modo visão", "mensagem", "segundo plano"):

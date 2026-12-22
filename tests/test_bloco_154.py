@@ -66,15 +66,15 @@ nucleo = ler(LIB / "nucleo" / "nucleo_page.dart")
 
 # 1. Versão e registro honesto.
 exigir(versao.get("version") == "3.1.0", "VERSAO.json fora da 3.1.0")
-exigir(versao.get("versao") == "3.6.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 306000,
+exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 307000,
        "versionCode diferente de 301000 (301000 = 3.1.0)")
-exigir("version: 3.6.0+306000" in pubspec, "pubspec.yaml fora da 3.1.0+301000")
-exigir(pacote.get("version") == "3.6.0", "package.json fora da 3.1.0")
-exigir(bloqueio.get("version") == "3.6.0", "package-lock.json fora da 3.1.0")
+exigir("version: 3.7.0+307000" in pubspec, "pubspec.yaml fora da 3.1.0+301000")
+exigir(pacote.get("version") == "3.7.0", "package.json fora da 3.1.0")
+exigir(bloqueio.get("version") == "3.7.0", "package-lock.json fora da 3.1.0")
 exigir(bloqueio["packages"][""]["version"] == "3.1.0",
        "package-lock.json (packages['']) fora da 3.1.0")
-exigir("const VERSAO_APP = '3.6.0'" in app_js, "app.js com VERSAO_APP antigo")
+exigir("const VERSAO_APP = '3.7.0'" in app_js, "app.js com VERSAO_APP antigo")
 exigir(indice.count("v3.1.0") >= 6, "marcadores do index.html fora da 3.1.0")
 exigir("versaoApp = '3.1.0'" in backup and "versionCode = 301000" in backup,
        "backup_service.dart fora da 3.1.0/301000")
@@ -98,7 +98,7 @@ for termo in ("ilha dinâmica", "ultron", "glitch", "terminal de reparo",
               "palavra de ativação", "calibra", "16", "borda azul"):
     exigir(termo in secao_changelog,
            f"CHANGELOG da 3.1.0 sem {termo!r}")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.6.0"),
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.7.0"),
        "LEIA-ME com título fora da 3.1.0")
 exigir("## 3.1.0" in leia and "versionCode 301000" in leia,
        "LEIA-ME sem a seção 3.1.0 com o versionCode")

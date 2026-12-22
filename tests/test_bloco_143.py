@@ -40,9 +40,9 @@ def exigir(condicao: bool, mensagem: str) -> None:
 
 # 1. Versão vigente no esquema MAIOR.MÉDIO.CORREÇÃO.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.6.0", "VERSAO.json sem a versão 2.3.0")
-exigir(versao.get("versao") == "3.6.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 306000,
+exigir(versao.get("version") == "3.7.0", "VERSAO.json sem a versão 2.3.0")
+exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == 307000,
        "versionCode diferente de 301000 (301000 = 3.1.0)")
 exigir(versao["versionCode"] > 210000,
        "versionCode menor que o anterior: o Android recusaria a instalação")
@@ -50,19 +50,19 @@ exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
 
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir(re.search(r"^version: *3\.6\.0\+306000", pubspec, re.M),
-       "pubspec.yaml fora da 3.6.0+306000")
+exigir(re.search(r"^version: *3\.7\.0\+307000", pubspec, re.M),
+       "pubspec.yaml fora da 3.7.0+307000")
 exigir("cryptography:" in pubspec,
        "pubspec sem a dependência de cifra (cryptography)")
 
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.6.0", "package.json fora da 2.3.0")
+exigir(pacote.get("version") == "3.7.0", "package.json fora da 2.3.0")
 
 app = ler(RAIZ / "app.js")
-exigir("const VERSAO_APP = '3.6.0'" in app, "app.js com VERSAO_APP antigo")
+exigir("const VERSAO_APP = '3.7.0'" in app, "app.js com VERSAO_APP antigo")
 
 bloqueio = json.loads(ler(RAIZ / "package-lock.json"))
-exigir(bloqueio.get("version") == "3.6.0", "package-lock.json fora da 2.3.0")
+exigir(bloqueio.get("version") == "3.7.0", "package-lock.json fora da 2.3.0")
 
 # 2. Núcleo do backup.
 nucleo = ler(LIB / "core" / "backup.dart")
@@ -116,7 +116,7 @@ exigir("digestSha256(relido) != esperado" in servico,
        "restauração não relê a seção nem compara o digest depois de escrever")
 exigir("while (await destino.exists())" in servico,
        "a cópia pode sobrescrever o arquivo original")
-exigir("versaoApp = '3.6.0'" in servico and "versionCode = 306000" in servico,
+exigir("versaoApp = '3.7.0'" in servico and "versionCode = 307000" in servico,
        "serviço grava versão antiga no arquivo")
 
 # 5. Tela.
@@ -173,7 +173,7 @@ exigir("\n## 2.2.0 " in changelog,
 for termo in ("backup", "restaura", "aes-256-gcm", "pbkdf2"):
     exigir(termo in changelog.lower(), f"CHANGELOG sem {termo!r} na 2.2.0")
 leia = ler(RAIZ / "LEIA-ME.md")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.6.0"),
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.7.0"),
        "LEIA-ME com título fora da versão vigente")
 exigir(re.search(r"versionCode 301000", leia), "LEIA-ME não explica o versionCode")
 exigir("backup" in leia.lower(), "LEIA-ME não fala do backup")
