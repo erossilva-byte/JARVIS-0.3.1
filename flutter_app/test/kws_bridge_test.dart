@@ -58,6 +58,28 @@ void main() {
     expect(status.error, contains('maxActivePaths'));
   });
 
+  test('definirMudo envia o pedido e lê o estado mudo do Android', () async {
+    Object? recebido;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(methods, (call) async {
+      expect(call.method, 'definirMudo');
+      recebido = (call.arguments as Map)['mudo'];
+      return {
+        'available': true,
+        'listening': false,
+        'mudo': true,
+        'engine': 'sherpa-onnx-kws',
+        'detail': 'Microfone mudo; o JARVIS não escuta até você desmutar.',
+      };
+    });
+    final bridge = JarvisKwsBridge(methods: methods, events: events);
+    final status = await bridge.definirMudo(true);
+    expect(recebido, isTrue);
+    expect(status.mudo, isTrue);
+    expect(status.listening, isFalse);
+    expect(status.detail, contains('Microfone mudo'));
+  });
+
   test('limita janela do teste KWS entre 10 e 60 segundos', () async {
     int? receivedSeconds;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

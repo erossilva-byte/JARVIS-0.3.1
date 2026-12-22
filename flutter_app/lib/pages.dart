@@ -13,6 +13,7 @@ import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
 import 'services/controle_pc_page.dart';
 import 'services/dispositivo_page.dart';
+import 'services/documentos_page.dart';
 import 'services/gestos_page.dart';
 import 'services/habilidades_page.dart';
 import 'services/hermes_page.dart';
@@ -193,6 +194,12 @@ class ModulePage extends StatelessWidget {
         return [
           _botao(c, 'abrir-arquivos', Icons.folder_copy_rounded,
               'Abrir arquivos', () => const ArquivosPage()),
+          _botao(
+              c,
+              'abrir-documentos',
+              Icons.description_outlined,
+              'Documentos locais (PDF, DOCX, XLSX, CSV, TXT)',
+              () => const DocumentosPage()),
         ];
       case TelaModulo.cadesimu:
         return [

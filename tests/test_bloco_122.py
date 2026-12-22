@@ -108,8 +108,9 @@ SO_TELA = [
 SEM_VOZ = [
     ("anotar na memória", "a tela de memória é o único lugar que grava nota",
      ["memoria?.salvar(", "memoria!.salvar("]),
-    ("notificações", "ler e responder exigem o serviço de notificações",
-     ["notificacoes(", "responderNotificacao("]),
+    ("responder notificação", "a triagem por voz só lê e classifica; responder "
+     "pela notificação continua exclusivo da tela central do aparelho",
+     ["responderNotificacao("]),
     ("visão de imagem", "a câmera e o modelo ficam na tela de visão",
      ["VisaoService("]),
     ("tarefas e rotinas", "criação de tarefa é formulário da tela",

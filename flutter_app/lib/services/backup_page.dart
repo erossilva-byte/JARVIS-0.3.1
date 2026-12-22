@@ -8,10 +8,11 @@ import 'backup_service.dart';
 
 /// Backup e restauração: um arquivo cifrado com o que é do usuário.
 ///
-/// A tela não promete o que o arquivo não leva: conversas, memória, histórico
-/// e a configuração de bloqueio ficam de fora, e isso está escrito aqui. O que
-/// entra — preferências, fichas de pessoas, tarefas e rotinas e as chaves do
-/// cofre — sai cifrado com uma senha que só a pessoa conhece.
+/// A tela não promete o que o arquivo não leva: conversas, histórico e a
+/// configuração de bloqueio ficam de fora, e isso está escrito aqui. O que
+/// entra — preferências, fichas de pessoas, tarefas e rotinas, a memória viva,
+/// os documentos locais, a agenda local e as chaves do cofre — sai cifrado com uma senha que só
+/// a pessoa conhece.
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key, this.servico});
 
@@ -321,7 +322,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 10),
           Text(
               'Uma cópia do estado atual deste aparelho é gravada antes de '
-              'sobrescrever. Conversas, memória e bloqueio não são tocados.',
+              'sobrescrever. Conversas, histórico e bloqueio não são tocados.',
               key: ValueKey('backup-aviso-copia'),
               style: TextStyle(fontSize: 11.5, color: muted, height: 1.45)),
         ]),
@@ -435,9 +436,10 @@ class _BackupPageState extends State<BackupPage> {
           Text(
             'Entram no arquivo: preferências do app (humor, palavra de '
             'ativação, voz externa, acessibilidade, Zero-Key, modelo por '
-            'provedor), fichas de pessoas, tarefas, rotinas e automações, e as '
-            'chaves de IA do cofre. Ficam de fora as conversas, a memória, o '
-            'histórico e a configuração de bloqueio (PIN e biometria) — eles '
+            'provedor), fichas de pessoas, tarefas, rotinas e automações, a '
+            'memória viva, os documentos locais e as chaves de IA do cofre. '
+            'Ficam de fora as conversas, '
+            'o histórico e a configuração de bloqueio (PIN e biometria) — eles '
             'têm ciclo próprio e não são restaurados por aqui.',
             key: ValueKey('backup-explicacao'),
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),

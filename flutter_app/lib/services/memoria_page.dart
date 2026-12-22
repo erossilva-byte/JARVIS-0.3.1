@@ -10,7 +10,8 @@ import 'conflitos_page.dart';
 import 'memoria_store.dart';
 import 'sincronizador.dart';
 
-/// Cofre local: lista, busca lexical explicada, edição e importação de Markdown.
+/// Memória viva local: lista por tipo, busca lexical explicada, edição,
+/// exclusão e importação de Markdown.
 ///
 /// A tela diz o que é de verdade: nota local, busca por palavra, motivo do resultado e uma
 /// sincronização com a pasta do Obsidian que nunca apaga nota — no pior caso, conflito. Ela roda
@@ -28,6 +29,7 @@ class MemoriaPage extends StatefulWidget {
 class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
   List<NotaMemoria> notas = const [];
   String busca = '';
+  String? filtroTipo;
   bool carregando = true;
   PastaSaf? pasta;
   bool lendoPasta = false;
@@ -216,8 +218,16 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
     });
   }
 
-  List<ResultadoMemoria> get resultados =>
-      busca.trim().isEmpty ? const [] : widget.store.buscar(busca, limite: 30);
+  List<NotaMemoria> get notasVisiveis => filtroTipo == null
+      ? notas
+      : notas.where((nota) => nota.tipo == filtroTipo).toList();
+
+  List<ResultadoMemoria> get resultados => busca.trim().isEmpty
+      ? const []
+      : widget.store
+          .buscar(busca, limite: 30)
+          .where((r) => filtroTipo == null || r.nota.tipo == filtroTipo)
+          .toList();
 
   Future<void> _editar([NotaMemoria? nota]) async {
     final salvou = await Navigator.of(context).push<bool>(
@@ -231,7 +241,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (dialogo) => AlertDialog(
-        title: const Text('Apagar nota?'),
+        title: const Text('Apagar memória?'),
         content: Text('“${nota.titulo}” será removida deste aparelho.'),
         actions: [
           TextButton(
@@ -309,7 +319,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Memória'),
+        title: const Text('Memória viva'),
         actions: [
           if (pasta == null)
             IconButton(
@@ -335,7 +345,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editar(),
         icon: const Icon(Icons.note_add_outlined),
-        label: const Text('Nova nota'),
+        label: const Text('Nova memória'),
       ),
       body: carregando
           ? const Center(child: CircularProgressIndicator())
@@ -347,7 +357,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
                     onChanged: (valor) => setState(() => busca = valor),
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded),
-                      hintText: 'Buscar nas notas…',
+                      hintText: 'Buscar nas memórias…',
                       helperText:
                           'Busca por palavra (sem embeddings neurais); o motivo aparece em cada resultado.',
                       filled: true,
@@ -357,6 +367,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+                _filtros(colors),
                 if (pasta != null) _cartaoPasta(colors),
                 Expanded(
                   child: notas.isEmpty
@@ -379,12 +390,13 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
               Icon(Icons.account_tree_outlined,
                   size: 40, color: colors.primary),
               const SizedBox(height: 12),
-              const Text('Nenhuma nota no cofre',
+              const Text('Nenhuma memória ainda',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               const Text(
-                'As notas ficam neste aparelho. Você pode criar uma nota, colar um Markdown exportado do Obsidian '
-                'ou, no Android, conectar a pasta do cofre pela permissão do sistema (SAF) e importar as notas dela.',
+                'A memória viva fica neste aparelho. Crie uma memória, diga “lembre que…” na conversa, '
+                'cole um Markdown exportado do Obsidian ou, no Android, conecte a pasta do cofre pela '
+                'permissão do sistema (SAF) e importe as notas dela.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, height: 1.5),
               ),
@@ -484,21 +496,62 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
         ),
       );
 
-  Widget _lista(ColorScheme colors) => ListView.separated(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
-        itemCount: notas.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(height: 6),
-        itemBuilder: (_, indice) {
-          if (indice == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-              child: Text('${notas.length} nota(s) · mais recentes primeiro',
-                  style: TextStyle(color: muted, fontSize: 11)),
-            );
-          }
-          return _cartao(notas[indice - 1], colors, motivo: null);
-        },
+  Widget _filtros(ColorScheme colors) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                label: const Text('Todos'),
+                selected: filtroTipo == null,
+                onSelected: (_) => setState(() => filtroTipo = null),
+              ),
+            ),
+            for (final entrada in tiposMemoria.entries)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(entrada.value),
+                  selected: filtroTipo == entrada.key,
+                  onSelected: (_) => setState(() => filtroTipo = entrada.key),
+                ),
+              ),
+          ],
+        ),
       );
+
+  Widget _lista(ColorScheme colors) {
+    final visiveis = notasVisiveis;
+    if (visiveis.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Text(
+            'Nenhuma memória do tipo '
+            '${tiposMemoria[filtroTipo] ?? filtroTipo} ainda.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+      itemCount: visiveis.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      itemBuilder: (_, indice) {
+        if (indice == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+            child: Text('${visiveis.length} memória(s) · mais recentes primeiro',
+                style: TextStyle(color: muted, fontSize: 11)),
+          );
+        }
+        return _cartao(visiveis[indice - 1], colors, motivo: null);
+      },
+    );
+  }
 
   Widget _resultados(ColorScheme colors) {
     final achados = resultados;
@@ -506,7 +559,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(26),
-          child: Text('Nenhuma nota corresponde a “$busca”.',
+          child: Text('Nenhuma memória corresponde a “$busca”.',
               textAlign: TextAlign.center),
         ),
       );
@@ -522,6 +575,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
 
   Widget _cartao(NotaMemoria nota, ColorScheme colors,
       {required String? motivo}) {
+    final tipo = tiposMemoria[nota.tipo] ?? nota.tipo;
     final tema = temasMemoria[nota.tema] ?? nota.tema;
     return Card(
       margin: EdgeInsets.zero,
@@ -549,15 +603,15 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
             const SizedBox(height: 4),
             Text(
               motivo == null
-                  ? '$tema · ${nota.tags.isEmpty ? 'sem tags' : nota.tags.join(', ')}'
-                  : '$tema · $motivo',
+                  ? '$tipo · $tema · ${nota.tags.isEmpty ? 'sem tags' : nota.tags.join(', ')}'
+                  : '$tipo · $motivo',
               style: TextStyle(
                   fontSize: 10, color: motivo == null ? muted : colors.primary),
             ),
           ],
         ),
         trailing: PopupMenuButton<String>(
-          tooltip: 'Ações da nota',
+          tooltip: 'Ações da memória',
           onSelected: (acao) {
             if (acao == 'editar') _editar(nota);
             if (acao == 'copiar') _copiarMarkdown(nota);
@@ -574,7 +628,7 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
   }
 }
 
-/// Editor de nota: título, corpo, tema, tags e importância.
+/// Editor de memória: título, corpo, tipo, tags e importância.
 class NotaEditorPage extends StatefulWidget {
   const NotaEditorPage({super.key, required this.store, this.nota});
 
@@ -592,7 +646,7 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
       TextEditingController(text: widget.nota?.texto ?? '');
   late final TextEditingController tags =
       TextEditingController(text: widget.nota?.tags.join(', ') ?? '');
-  late String tema = widget.nota?.tema ?? 'contextos';
+  late String tipo = widget.nota?.tipo ?? 'fato';
   late int importancia = widget.nota?.importancia ?? 1;
   String? erro;
 
@@ -616,7 +670,8 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
             id: agora.microsecondsSinceEpoch.toString(),
             titulo: titulo.text.trim(),
             texto: texto.text.trim(),
-            tema: tema,
+            tema: temaDeTipo(tipo),
+            tipo: tipo,
             tags: tags.text
                 .split(',')
                 .map((t) => t.trim())
@@ -629,7 +684,8 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
         : existente.copiarCom(
             titulo: titulo.text.trim(),
             texto: texto.text.trim(),
-            tema: tema,
+            tema: temaDeTipo(tipo),
+            tipo: tipo,
             tags: tags.text
                 .split(',')
                 .map((t) => t.trim())
@@ -647,7 +703,7 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.nota == null ? 'Nova nota' : 'Editar nota'),
+        title: Text(widget.nota == null ? 'Nova memória' : 'Editar memória'),
         actions: [
           TextButton(onPressed: _salvar, child: const Text('Salvar')),
         ],
@@ -679,14 +735,14 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            initialValue: tema,
+            initialValue: tipo,
             decoration: const InputDecoration(
-                labelText: 'Tema', border: OutlineInputBorder()),
+                labelText: 'Tipo de memória', border: OutlineInputBorder()),
             items: [
-              for (final entrada in temasMemoria.entries)
+              for (final entrada in tiposMemoria.entries)
                 DropdownMenuItem(value: entrada.key, child: Text(entrada.value))
             ],
-            onChanged: (valor) => setState(() => tema = valor ?? 'contextos'),
+            onChanged: (valor) => setState(() => tipo = valor ?? 'fato'),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(

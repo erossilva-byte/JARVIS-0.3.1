@@ -22,9 +22,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MemoriaPage(store: store)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nenhuma nota no cofre'), findsOneWidget);
+    expect(find.text('Nenhuma memória ainda'), findsOneWidget);
     expect(find.textContaining('SAF'), findsOneWidget);
-    expect(find.text('Nova nota'), findsOneWidget);
+    expect(find.text('Nova memória'), findsOneWidget);
   });
 
   testWidgets('cria nota pelo editor e ela aparece na lista', (tester) async {
@@ -32,7 +32,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MemoriaPage(store: store)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Nova nota'));
+    await tester.tap(find.text('Nova memória'));
     await tester.pumpAndSettle();
 
     final campos = find.byType(TextField);
@@ -71,6 +71,62 @@ void main() {
     await tester.enterText(find.byType(TextField), 'astronomia');
     await tester.pump();
 
-    expect(find.textContaining('Nenhuma nota corresponde'), findsOneWidget);
+    expect(find.textContaining('Nenhuma memória corresponde'), findsOneWidget);
+  });
+
+  testWidgets('tipo escolhido no editor aparece no filtro e na lista',
+      (tester) async {
+    final store = await MemoriaStore.abrir();
+    await tester.pumpWidget(MaterialApp(home: MemoriaPage(store: store)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nova memória'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Café da manhã');
+    await tester.enterText(find.byType(TextField).at(1), 'Sem açúcar.');
+    await tester.tap(find.text('Fato'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preferência').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+
+    expect(store.listar().single.tipo, 'preferencia');
+    expect(store.listar().single.tema, 'preferencias');
+
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Projeto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Café da manhã'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Preferência'));
+    await tester.pumpAndSettle();
+    expect(find.text('Café da manhã'), findsOneWidget);
+  });
+
+  testWidgets('edita e apaga uma memória pela tela', (tester) async {
+    final store = await MemoriaStore.abrir();
+    await store.salvar(nota('Motor da bancada', 'ligação trifásica'));
+    await tester.pumpWidget(MaterialApp(home: MemoriaPage(store: store)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Motor da bancada'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Motor revisado');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(store.listar().single.titulo, 'Motor revisado');
+
+    await tester.tap(find.byTooltip('Ações da memória'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apagar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apagar memória?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Apagar'));
+    await tester.pumpAndSettle();
+
+    expect(store.listar(), isEmpty);
+    expect(find.text('Nenhuma memória ainda'), findsOneWidget);
   });
 }

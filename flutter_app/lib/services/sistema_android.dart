@@ -7,14 +7,17 @@ import '../core/pedido_abrir.dart';
 
 /// Pedido vindo do sistema: atalho do ícone, widget ou "compartilhar com" de outro app.
 class IntencaoSistema {
-  const IntencaoSistema(this.acao, [this.texto = '', this.tipo = '']);
+  const IntencaoSistema(this.acao, [this.texto = '', this.tipo = '', this.bytes]);
 
-  /// `voz`, `conversa`, `historico`, `compartilhar`, `palco` ou `tela`.
+  /// `voz`, `conversa`, `historico`, `compartilhar`, `documento`, `palco` ou `tela`.
   final String acao;
   final String texto;
 
   /// Tipo do palco (`imagem`, `video` ou `noticia`), quando a ação é `palco`.
   final String tipo;
+
+  /// Bytes de um documento compartilhado com o app (limite de 5 MB no Android).
+  final List<int>? bytes;
 
   bool get abrirVoz => acao == 'voz';
   bool get abrirConversa => acao == 'conversa';
@@ -39,14 +42,23 @@ class IntencaoSistema {
   bool get textoCompartilhado =>
       acao == 'compartilhar' && texto.trim().isNotEmpty;
 
+  /// Documento recebido por “compartilhar com” (PDF, DOCX, XLSX, CSV ou TXT).
+  bool get documentoCompartilhado =>
+      acao == 'documento' &&
+      texto.trim().isNotEmpty &&
+      bytes != null &&
+      bytes!.isNotEmpty;
+
   static IntencaoSistema? deMapa(Object? dados) {
     if (dados is! Map) return null;
     final acao = dados['acao'];
     if (acao is! String || acao.isEmpty) return null;
     final texto = dados['texto'];
     final tipo = dados['tipo'];
+    final brutos = dados['bytes'];
+    final bytes = brutos is List ? brutos.whereType<int>().toList() : null;
     return IntencaoSistema(
-        acao, texto is String ? texto : '', tipo is String ? tipo : '');
+        acao, texto is String ? texto : '', tipo is String ? tipo : '', bytes);
   }
 }
 

@@ -51,6 +51,7 @@ void main() {
       mostrarAcoes: false,
       acaoLanterna: false,
       acaoMusica: false,
+      acaoMicrofone: false,
       acaoJarvis: false,
     );
     final redonda = ConfigIlha.deMapa(original.paraMapa());
@@ -75,6 +76,7 @@ void main() {
     expect(redonda.mostrarAcoes, isFalse);
     expect(redonda.acaoLanterna, isFalse);
     expect(redonda.acaoMusica, isFalse);
+    expect(redonda.acaoMicrofone, isFalse);
     expect(redonda.acaoJarvis, isFalse);
   });
 
@@ -90,17 +92,22 @@ void main() {
     expect(posicaoIlhaDe('lateralDireita'), PosicaoIlha.lateralDireita);
   });
 
-  test('as ações rápidas padrão são lanterna, música e JARVIS', () {
+  test('as ações rápidas padrão são lanterna, música, microfone e JARVIS', () {
     const padrao = ConfigIlha();
-    expect(acoesDaIlha(padrao), ['lanterna', 'musica', 'jarvis']);
+    expect(acoesDaIlha(padrao), ['lanterna', 'musica', 'microfone', 'jarvis']);
     expect(rotuloAcaoIlha('lanterna'), 'Lanterna');
     expect(rotuloAcaoIlha('musica'), contains('Spotify'));
+    expect(rotuloAcaoIlha('microfone'), contains('Microfone'));
     expect(rotuloAcaoIlha('jarvis'), contains('JARVIS'));
     expect(acoesDaIlha(const ConfigIlha(mostrarAcoes: false)), isEmpty);
     expect(
-        acoesDaIlha(
-            const ConfigIlha(acaoLanterna: false, acaoMusica: false)),
+        acoesDaIlha(const ConfigIlha(
+            acaoLanterna: false,
+            acaoMusica: false,
+            acaoMicrofone: false)),
         ['jarvis']);
+    expect(acoesDaIlha(const ConfigIlha(acaoMicrofone: false)),
+        ['lanterna', 'musica', 'jarvis']);
     expect(const ConfigIlha().movel, isTrue,
         reason: 'a ilha já sai podendo ser arrastada');
     expect(const ConfigIlha(movel: false).movel, isFalse);
@@ -149,6 +156,7 @@ void main() {
       'glitch': 9,
       'reparando': true,
       'lanterna': true,
+      'mudo': true,
     });
     expect(estado.ativo, isTrue);
     expect(estado.faixa, 'Back in Black');
@@ -159,6 +167,7 @@ void main() {
     expect(estado.glitch, 3);
     expect(estado.reparando, isTrue);
     expect(estado.lanterna, isTrue);
+    expect(estado.mudo, isTrue);
     final vazio = EstadoDaIlha.deMapa(null);
     expect(vazio.motivo, 'sem_resposta');
     expect(vazio.ativo, isFalse);

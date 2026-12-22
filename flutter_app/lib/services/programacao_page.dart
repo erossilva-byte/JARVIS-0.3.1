@@ -73,14 +73,12 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
     final injetado = widget.responder;
     if (injetado != null) return injetado(mensagens);
     final provedor = ProviderService(secrets: PlatformSecretStore());
-    final escolhido = await provedor.firstConfiguredProvider();
-    if (escolhido == null) {
-      throw const ProviderException(
-          'Nenhum provedor de IA está configurado. Cadastre uma chave em '
-          'Provedores de IA — o prompt de código, esse, é montado aqui e '
-          'funciona sem chave.');
+    try {
+      return (await provedor.completeWithFallback(mensagens)).texto;
+    } on ProviderException catch (erro) {
+      throw ProviderException(
+          '${erro.message} O prompt de código é montado aqui e funciona sem chave.');
     }
-    return provedor.complete(escolhido.id, mensagens);
   }
 
   Future<void> _executar() async {

@@ -86,6 +86,9 @@ class _ServicoDeTeste extends BackupService {
       secaoPreferencias: await lerPreferencias(),
       secaoPessoas: await lerPessoas(),
       secaoTarefas: lerTarefas(),
+      secaoMemoria: lerMemoria(),
+      secaoDocumentos: lerDocumentos(),
+      secaoAgenda: lerAgenda(),
       secaoCofre: await lerCofre(),
     };
     _carga = montarCargaBackup(

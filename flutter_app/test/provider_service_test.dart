@@ -55,6 +55,25 @@ class ModelFallbackClient extends http.BaseClient {
   }
 }
 
+class CompleteSequenceClient extends http.BaseClient {
+  CompleteSequenceClient(this.statuses);
+  final List<int> statuses;
+  int index = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final status = statuses[index++];
+    final body = status == 200
+        ? '{"choices":[{"message":{"content":"OK pelo reserva"}}]}'
+        : '{"error":"indisponível"}';
+    return http.StreamedResponse(
+      Stream<List<int>>.value(Uint8List.fromList(utf8.encode(body))),
+      status,
+      request: request,
+    );
+  }
+}
+
 class SequenceClient extends http.BaseClient {
   SequenceClient(this.statuses);
   final List<int> statuses;
@@ -191,6 +210,74 @@ void main() {
     expect(result.ok, isFalse);
     expect(result.message, contains('chave foi recusada'));
     expect(result.message, isNot(contains('sk_secret_test')));
+    service.close();
+  });
+
+  test('resposta comum troca de provedor quando o primeiro falha', () async {
+    final secrets = MemorySecrets()
+      ..values['groq'] = 'gsk_secret_test'
+      ..values['gemini'] = 'gem_secret_test';
+    final client = CompleteSequenceClient([500, 200]);
+    final service = ProviderService(secrets: secrets, client: client);
+
+    final resposta = await service.completeWithFallback([
+      {'role': 'user', 'content': 'oi'},
+    ]);
+    expect(resposta.texto, 'OK pelo reserva');
+    expect(resposta.provedor.id, 'gemini');
+    expect(client.index, 2);
+    service.close();
+  });
+
+  test('reserva respeita o provedor preferido e cai no próximo se falhar',
+      () async {
+    final secrets = MemorySecrets()
+      ..values['openrouter'] = 'or_secret_test'
+      ..values['gemini'] = 'gem_secret_test';
+    final client = CompleteSequenceClient([500, 200]);
+    final service = ProviderService(secrets: secrets, client: client);
+
+    final resposta = await service.completeWithFallback(
+      [
+        {'role': 'user', 'content': 'oi'},
+      ],
+      preferidoId: 'openrouter',
+    );
+    expect(resposta.provedor.id, 'gemini');
+    expect(client.index, 2);
+    service.close();
+  });
+
+  test('sem provedor configurado a reserva explica o que falta', () async {
+    final service = ProviderService(
+        secrets: MemorySecrets(), client: CompleteSequenceClient([200]));
+    await expectLater(
+      service.completeWithFallback([
+        {'role': 'user', 'content': 'oi'},
+      ]),
+      throwsA(isA<ProviderException>().having((e) => e.message, 'mensagem',
+          contains('Nenhum provedor de IA está configurado'))),
+    );
+    service.close();
+  });
+
+  test('quando todos os provedores falham a mensagem mostra o último motivo',
+      () async {
+    final secrets = MemorySecrets()
+      ..values['groq'] = 'gsk_secret_test'
+      ..values['gemini'] = 'gem_secret_test';
+    final service = ProviderService(
+        secrets: secrets, client: CompleteSequenceClient([500, 503]));
+    await expectLater(
+      service.completeWithFallback([
+        {'role': 'user', 'content': 'oi'},
+      ]),
+      throwsA(isA<ProviderException>().having(
+          (e) => e.message,
+          'mensagem',
+          allOf(contains('Nenhum provedor configurado conseguiu responder'),
+              contains('instável')))),
+    );
     service.close();
   });
 

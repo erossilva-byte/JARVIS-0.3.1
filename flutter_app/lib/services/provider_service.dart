@@ -180,6 +180,13 @@ class ProviderException implements Exception {
   String toString() => message;
 }
 
+/// Resposta concluída e qual provedor realmente atendeu.
+class RespostaIA {
+  const RespostaIA({required this.texto, required this.provedor});
+  final String texto;
+  final AiProvider provedor;
+}
+
 const _zerokeyDesligado =
     'O provedor sem chave está desligado. Ative o Zero-Key em Provedores de IA '
     'para usar o serviço público anônimo.';
@@ -493,6 +500,54 @@ class ProviderService {
           'O provedor ${provider.name} retornou uma resposta vazia.');
     }
     return content.trim();
+  }
+
+  /// Responde tentando primeiro o provedor preferido e depois os demais
+  /// provedores configurados, na ordem de prioridade do app.
+  ///
+  /// Serve para pesquisa, agente, Hermes e resumos: se o primeiro falhar por
+  /// cota, rede ou chave recusada, o próximo configurado assume sem interromper
+  /// o pedido. Sem nenhum provedor configurado, a mensagem continua explícita.
+  Future<RespostaIA> completeWithFallback(
+    List<Map<String, String>> messages, {
+    String? preferidoId,
+  }) async {
+    final ordem = <AiProvider>[];
+    if (preferidoId != null && preferidoId.isNotEmpty) {
+      for (final provider in aiProviders) {
+        if (provider.id == preferidoId) {
+          ordem.add(provider);
+          break;
+        }
+      }
+    }
+    for (final provider in aiProviders) {
+      if (!ordem.any((p) => p.id == provider.id)) ordem.add(provider);
+    }
+
+    final erros = <String>[];
+    var configurados = 0;
+    for (final provider in ordem) {
+      if (!await isConfigured(provider.id)) continue;
+      configurados++;
+      try {
+        final texto = await complete(provider.id, messages);
+        return RespostaIA(texto: texto, provedor: provider);
+      } on ProviderException catch (erro) {
+        erros.add(erro.message);
+      } catch (_) {
+        erros.add('O provedor ${provider.name} falhou.');
+      }
+    }
+    if (configurados == 0 || erros.isEmpty) {
+      throw const ProviderException(
+          'Nenhum provedor de IA está configurado. Cadastre uma chave em '
+          'Provedores de IA ou ative o Zero-Key.');
+    }
+    if (erros.length == 1) throw ProviderException(erros.first);
+    throw ProviderException(
+        'Nenhum provedor configurado conseguiu responder agora. '
+        'Último motivo: ${erros.last}');
   }
 
   /// Cabeçalhos da chamada. No provedor sem chave não existe `Authorization`:

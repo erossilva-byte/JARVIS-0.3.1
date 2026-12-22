@@ -3,8 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/aparelho.dart';
 import '../core/tarefas.dart';
 import '../ui_common.dart';
+import 'administracao_page.dart';
+import 'agenda_page.dart';
 import 'agenda_service.dart';
+import 'agente_trabalho_page.dart';
 import 'aparelho_service.dart';
+import 'tarefas_persistentes_page.dart';
 import 'tarefas_store.dart';
 
 /// Tarefas e automações — segundo bloco da Fase 11.
@@ -856,6 +860,38 @@ class _TarefasPageState extends State<TarefasPage> {
         onPressed: _novaTarefa,
         icon: const Icon(Icons.add_task_rounded, size: 18),
         label: const Text('Nova tarefa'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('tarefa-abrir-agente'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AgenteTrabalhoPage())),
+        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+        label: const Text('Agente de trabalho'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('tarefa-abrir-agenda'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AgendaPage())),
+        icon: const Icon(Icons.event_note_rounded, size: 18),
+        label: const Text('Agenda de compromissos'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('tarefa-abrir-planos-persistentes'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const TarefasPersistentesPage())),
+        icon: const Icon(Icons.account_tree_outlined, size: 18),
+        label: const Text('Planos persistentes (retomar do ponto)'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('tarefa-abrir-administracao'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AdministracaoPage())),
+        icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+        label: const Text('Administração ampliada (pastas, lote, cenas, plugins)'),
       ),
       const SizedBox(height: 14),
       if (_tarefas.isEmpty)

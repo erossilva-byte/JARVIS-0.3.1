@@ -6,4 +6,7 @@
     <!-- Exportação de contatos em .vcf: pasta do app visível para o
          compartilhamento do Android, sem permissão ampla de armazenamento. -->
     <external-files-path name="exportacoes" path="exports/" />
+    <!-- Anexo temporário de e-mail: cópia do documento na pasta cache/anexos
+         do app, entregue só ao app de e-mail escolhido pela pessoa. -->
+    <cache-path name="anexos" path="anexos/" />
 </paths>

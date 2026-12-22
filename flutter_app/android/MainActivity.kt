@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         const val ACAO_HISTORICO = "com.jarvis.nova.ACAO_HISTORICO"
         const val CANAL_SISTEMA = "com.jarvis.nova/sistema"
         const val CANAL_MEMORIA = "com.jarvis.nova/memoria"
+        const val CANAL_DOCUMENTOS = "com.jarvis.nova/documentos"
         const val CANAL_SENSORES = "com.jarvis.nova/sensores"
         const val CANAL_VIDEO = "com.jarvis.nova/visao-video"
         const val CANAL_VOZ = "com.jarvis.nova/voz"
@@ -103,6 +104,9 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     private val requestCadCode = 47151
     private var pendingCad: MethodChannel.Result? = null
     private val limiteCadBytes = 2 * 1024 * 1024
+    private val requestDocumentCode = 47152
+    private var pendingDocumento: MethodChannel.Result? = null
+    private val limiteDocumentoBytes = 5 * 1024 * 1024
     private var aparelho: JarvisAparelho? = null
     // Atualizador OTA: consulta o release, confere o SHA-256 e abre o instalador.
     private var atualizacao: JarvisAtualizacao? = null
@@ -335,6 +339,16 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             }
         }
         sistemaCanal = sistema
+
+        // Documentos locais: seletor do Android para PDF, DOCX, XLSX, CSV e TXT.
+        // O arquivo é lido em bytes e a extração acontece no Dart, no aparelho.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CANAL_DOCUMENTOS)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "escolherDocumento" -> escolherDocumento(result)
+                    else -> result.notImplemented()
+                }
+            }
 
         // Núcleo flutuante: ligar, desligar, tamanho, ritmo do teletransporte e
         // o atalho para a autorização de “Exibir sobre outros apps”.
@@ -601,11 +615,143 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         result.success(mapOf("nome" to nome, "bytes" to bytes))
     }
 
+    /** Abre o seletor do sistema para um documento aceito na leitura local. */
+    private fun escolherDocumento(result: MethodChannel.Result) {
+        if (pendingDocumento != null) {
+            result.error("em_andamento", "Já existe uma escolha de documento em andamento.", null)
+            return
+        }
+        pendingDocumento = result
+        val seletor = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "text/csv",
+                    "text/comma-separated-values",
+                    "text/plain"
+                )
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(seletor, requestDocumentCode)
+        } catch (erro: Exception) {
+            pendingDocumento = null
+            result.error(
+                "sem_seletor",
+                "Este aparelho não abriu o seletor de arquivos: ${erro.message ?: erro.javaClass.simpleName}",
+                null
+            )
+        }
+    }
+
+    private fun nomeDoDocumento(uri: Uri): String = try {
+        contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null
+    } ?: uri.lastPathSegment.orEmpty()
+
+    private fun extensaoDeDocumento(nome: String): String =
+        nome.substringAfterLast('.', "").lowercase()
+
+    private fun extensaoAceita(extensao: String): Boolean =
+        extensao == "pdf" || extensao == "docx" || extensao == "xlsx" ||
+            extensao == "csv" || extensao == "txt"
+
+    /** Lê um anexo compartilhado com limite de 5 MB; nulo quando recusa. */
+    private fun lerBytesDocumento(uri: Uri): Pair<String, ByteArray>? {
+        val nome = nomeDoDocumento(uri)
+        if (!extensaoAceita(extensaoDeDocumento(nome))) return null
+        val bytes = try {
+            contentResolver.openInputStream(uri)?.use { entrada ->
+                val saida = ByteArrayOutputStream()
+                val bloco = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val lido = entrada.read(bloco)
+                    if (lido <= 0) break
+                    total += lido
+                    if (total > limiteDocumentoBytes) return null
+                    saida.write(bloco, 0, lido)
+                }
+                saida.toByteArray()
+            }
+        } catch (_: Exception) {
+            null
+        }
+        if (bytes == null || bytes.isEmpty()) return null
+        return nome to bytes
+    }
+
+    private fun lerDocumento(uri: Uri, result: MethodChannel.Result) {
+        val nome = nomeDoDocumento(uri)
+        if (!extensaoAceita(extensaoDeDocumento(nome))) {
+            result.error("formato", "Escolha um arquivo PDF, DOCX, XLSX, CSV ou TXT.", null)
+            return
+        }
+        val bytes = try {
+            contentResolver.openInputStream(uri)?.use { entrada ->
+                val saida = ByteArrayOutputStream()
+                val bloco = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val lido = entrada.read(bloco)
+                    if (lido <= 0) break
+                    total += lido
+                    if (total > limiteDocumentoBytes) {
+                        result.error(
+                            "grande",
+                            "O arquivo passou do limite de 5 MB para leitura local.",
+                            null
+                        )
+                        return
+                    }
+                    saida.write(bloco, 0, lido)
+                }
+                saida.toByteArray()
+            }
+        } catch (erro: Exception) {
+            result.error(
+                "leitura",
+                "Não foi possível ler o arquivo: ${erro.message ?: erro.javaClass.simpleName}",
+                null
+            )
+            return
+        }
+        if (bytes == null || bytes.isEmpty()) {
+            result.error("vazio", "O arquivo está vazio.", null)
+            return
+        }
+        result.success(mapOf("nome" to nome, "bytes" to bytes))
+    }
+
     @Deprecated("FlutterActivity usa onActivityResult para o seletor de pasta do SAF")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         // A credencial do aparelho (recuperação do PIN) volta por aqui.
         if (JarvisBiometria.tratarResultado(requestCode, resultCode)) return
+        if (requestCode == requestDocumentCode) {
+            val pendente = pendingDocumento ?: return
+            pendingDocumento = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                pendente.success(null)
+                return
+            }
+            lerDocumento(uri, pendente)
+            return
+        }
         if (requestCode == requestCadCode) {
             val pendente = pendingCad ?: return
             pendingCad = null
@@ -976,6 +1122,24 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             intent.action = Intent.ACTION_MAIN
             return mapOf("acao" to "ativo", "texto" to palavra)
         }
+        // Documento compartilhado com o app: lê o anexo até 5 MB e entrega os
+        // bytes para a tela de Documentos locais extrair no aparelho.
+        if (intent.action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            val anexo = intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+            if (anexo != null) {
+                val lido = lerBytesDocumento(anexo)
+                if (lido != null) {
+                    intent.action = Intent.ACTION_MAIN
+                    intent.removeExtra(Intent.EXTRA_STREAM)
+                    return mapOf(
+                        "acao" to "documento",
+                        "texto" to lido.first,
+                        "bytes" to lido.second
+                    )
+                }
+            }
+        }
         val texto = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         val dados = when (intent.action) {
             ACAO_VOZ -> mapOf("acao" to "voz", "texto" to "")
@@ -1272,7 +1436,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "status" -> result.success(statusMap())
             // Enquanto o comando está sendo ouvido o microfone é dele: iniciar o
             // detector agora roubaria a captura e o reconhecimento voltaria vazio.
-            "start" -> if (KwsForegroundService.isCommandActive()) {
+            "start" -> if (KwsForegroundService.isCommandActive() || KwsForegroundService.mudoDe(this)) {
                 result.success(statusMap())
             } else {
                 ensurePermissionAndStart(result, null)
@@ -1284,6 +1448,12 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "stop" -> {
                 stopService(Intent(this, KwsForegroundService::class.java))
                 KwsForegroundService.clearState()
+                result.success(statusMap())
+            }
+            // Mudo persistente do microfone: só sai quando a pessoa desmutar.
+            "definirMudo" -> {
+                val alvo = call.argument<Boolean>("mudo") ?: !KwsForegroundService.mudoDe(this)
+                KwsForegroundService.definirMudo(this, alvo, retomar = false)
                 result.success(statusMap())
             }
             // Sensibilidade da palavra de ativação (0–100), guardada no aparelho.
@@ -1304,6 +1474,10 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     }
 
     private fun ensurePermissionAndStart(result: MethodChannel.Result, testSeconds: Int?) {
+        if (KwsForegroundService.mudoDe(this)) {
+            result.success(statusMap())
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED) {
             startAndAwaitEngine(result, testSeconds)
@@ -1337,6 +1511,10 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     }
 
     private fun startAndAwaitEngine(result: MethodChannel.Result, testSeconds: Int?) {
+        if (KwsForegroundService.mudoDe(this)) {
+            result.success(statusMap())
+            return
+        }
         KwsForegroundService.clearError()
         val intent = Intent(this, KwsForegroundService::class.java).apply {
             action = KwsForegroundService.ACTION_START
@@ -1367,9 +1545,11 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         val erro = KwsForegroundService.lastError()
         val comandoAtivo = KwsForegroundService.isCommandActive()
         val sensibilidade = KwsForegroundService.sensibilidadeDe(this)
+        val mudo = KwsForegroundService.mudoDe(this)
         return mapOf(
             "available" to true,
-            "listening" to KwsForegroundService.isListening(),
+            "listening" to (KwsForegroundService.isListening() && !mudo),
+            "mudo" to mudo,
             "sensibilidade" to sensibilidade,
             "limiar" to JarvisKwsEngine.limiarPara(sensibilidade).toDouble(),
             "hotword" to KwsForegroundService.quantasHotwordsDe(this),
@@ -1378,7 +1558,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "error" to erro,
             "comandoAtivo" to comandoAtivo,
             "detail" to erro.ifEmpty {
-                if (comandoAtivo) "O microfone está com o seu comando; a palavra de ativação volta em seguida."
+                if (mudo) "Microfone mudo; o JARVIS não escuta até você desmutar."
+                else if (comandoAtivo) "O microfone está com o seu comando; a palavra de ativação volta em seguida."
                 else if (KwsForegroundService.isListening()) "Detector sherpa-onnx ativo; áudio processado localmente."
                 else if (KwsForegroundService.isServiceRunning()) "Serviço ativo; aguardando confirmação de captura e inferência."
                 else "Plugin Android carregado; serviço KWS parado."

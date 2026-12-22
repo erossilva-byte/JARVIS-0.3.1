@@ -4,6 +4,9 @@
 /// testados sem emulador. A conversa é serializada como JSON e guardada pelo `ConversaStore`.
 library;
 
+import 'documentos.dart';
+import 'pesquisa_web.dart';
+
 class MensagemConversa {
   const MensagemConversa({
     required this.autor,
@@ -12,6 +15,8 @@ class MensagemConversa {
     this.fichas = const [],
     this.contextoPessoas = '',
     this.habilidades = const [],
+    this.fontesWeb = const [],
+    this.citacoesDocumentos = const [],
   });
 
   /// `user` ou `assistant`.
@@ -30,6 +35,12 @@ class MensagemConversa {
   /// Nomes das habilidades em Markdown usadas nesta resposta.
   final List<String> habilidades;
 
+  /// Links das fontes lidas na internet que sustentam a resposta.
+  final List<FonteWeb> fontesWeb;
+
+  /// Trechos de documentos locais citados na resposta (página, aba ou bloco).
+  final List<CitacaoDocumento> citacoesDocumentos;
+
   bool get doUsuario => autor == 'user';
 
   Map<String, Object?> paraJson() => {
@@ -39,6 +50,11 @@ class MensagemConversa {
         if (fichas.isNotEmpty) 'fichas': fichas,
         if (contextoPessoas.isNotEmpty) 'contextoPessoas': contextoPessoas,
         if (habilidades.isNotEmpty) 'habilidades': habilidades,
+        if (fontesWeb.isNotEmpty)
+          'fontesWeb': fontesWeb.map((f) => f.paraJson()).toList(),
+        if (citacoesDocumentos.isNotEmpty)
+          'citacoesDocumentos':
+              citacoesDocumentos.map((c) => c.paraJson()).toList(),
       };
 
   static MensagemConversa? deJson(Object? bruto) {
@@ -66,6 +82,18 @@ class MensagemConversa {
           : '',
       habilidades: bruto['habilidades'] is List
           ? (bruto['habilidades'] as List).whereType<String>().toList()
+          : const [],
+      fontesWeb: bruto['fontesWeb'] is List
+          ? (bruto['fontesWeb'] as List)
+              .map(FonteWeb.deJson)
+              .whereType<FonteWeb>()
+              .toList()
+          : const [],
+      citacoesDocumentos: bruto['citacoesDocumentos'] is List
+          ? (bruto['citacoesDocumentos'] as List)
+              .map(CitacaoDocumento.deJson)
+              .whereType<CitacaoDocumento>()
+              .toList()
           : const [],
     );
   }

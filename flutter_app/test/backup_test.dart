@@ -52,6 +52,120 @@ void main() {
     expect(conferencia.vazio, isFalse);
   });
 
+  test('memória viva entra como seção própria e aparece no resumo', () {
+    final secoes = secoesDeExemplo()
+      ..[secaoMemoria] = <Object?>[
+        <String, Object?>{
+          'id': 'm1',
+          'titulo': 'Prefiro café sem açúcar',
+          'texto': 'Prefiro café sem açúcar.',
+          'tipo': 'preferencia',
+        },
+        <String, Object?>{
+          'id': 'm2',
+          'titulo': 'Consulta amanhã às 14h',
+          'texto': 'Consulta amanhã às 14h.',
+          'tipo': 'compromisso',
+        },
+      ];
+    final conferencia = conferirCargaBackup(montarCargaBackup(
+      gerado: DateTime.utc(2026, 11, 29, 13, 45),
+      versaoApp: '3.1.0',
+      versionCode: 301000,
+      secoes: secoes,
+    ));
+
+    expect(conferencia.ok, isTrue, reason: conferencia.problemas.join(' '));
+    expect(conferencia.secoesPresentes, contains(secaoMemoria));
+    expect(conferencia.contagens[secaoMemoria], 2);
+    expect(resumoDoBackup(conferencia), contains('2 memórias'));
+    expect(nomesDasSecoes[secaoMemoria], 'memória viva');
+  });
+
+  test('backup antigo sem memória continua válido e restaura o que tem', () {
+    final conferencia = conferirCargaBackup(cargaDeExemplo());
+
+    expect(conferencia.ok, isTrue, reason: conferencia.problemas.join(' '));
+    expect(conferencia.secoesPresentes, isNot(contains(secaoMemoria)));
+    expect(conferencia.contagens[secaoMemoria], 0);
+    expect(conferencia.secoesPresentes, isNot(contains(secaoDocumentos)));
+    expect(conferencia.contagens[secaoDocumentos], 0);
+  });
+
+  test('documentos locais entram como seção própria e aparecem no resumo', () {
+    final secoes = secoesDeExemplo()
+      ..[secaoDocumentos] = <Object?>[
+        <String, Object?>{
+          'id': 'd1',
+          'nome': 'contrato.pdf',
+          'formato': 'pdf',
+          'trechos': <Object?>[
+            <String, Object?>{
+              'numero': 1,
+              'rotulo': 'p. 1',
+              'texto': 'Prazo: 10 dias.',
+            },
+          ],
+        },
+        <String, Object?>{
+          'id': 'd2',
+          'nome': 'gastos.csv',
+          'formato': 'csv',
+          'trechos': <Object?>[
+            <String, Object?>{
+              'numero': 1,
+              'rotulo': 'linhas 1–3',
+              'texto': 'Item;Valor\nCafé;10',
+            },
+          ],
+        },
+      ];
+    final conferencia = conferirCargaBackup(montarCargaBackup(
+      gerado: DateTime.utc(2026, 12, 3, 9, 0),
+      versaoApp: '3.1.0',
+      versionCode: 301000,
+      secoes: secoes,
+    ));
+
+    expect(conferencia.ok, isTrue, reason: conferencia.problemas.join(' '));
+    expect(conferencia.secoesPresentes, contains(secaoDocumentos));
+    expect(conferencia.contagens[secaoDocumentos], 2);
+    expect(resumoDoBackup(conferencia), contains('2 documentos'));
+    expect(nomesDasSecoes[secaoDocumentos], 'documentos locais');
+  });
+
+  test('agenda local entra como seção própria e aparece no resumo', () {
+    final secoes = secoesDeExemplo()
+      ..[secaoAgenda] = <String, Object?>{
+        'compromissos': <Object?>[
+          <String, Object?>{'id': 'c1', 'titulo': 'Reunião com Maria'},
+        ],
+        'acoes': <Object?>[
+          <String, Object?>{'id': 'r1', 'situacao': 'preparada'},
+        ],
+      };
+    final conferencia = conferirCargaBackup(montarCargaBackup(
+      gerado: DateTime.utc(2026, 11, 29, 13, 45),
+      versaoApp: '3.1.0',
+      versionCode: 301000,
+      secoes: secoes,
+    ));
+
+    expect(conferencia.ok, isTrue, reason: conferencia.problemas.join(' '));
+    expect(conferencia.secoesPresentes, contains(secaoAgenda));
+    expect(conferencia.contagens[secaoAgenda], 1);
+    expect(resumoDoBackup(conferencia), contains('1 compromisso'));
+    expect(nomesDasSecoes[secaoAgenda], 'agenda local');
+  });
+
+  test('backup antigo, sem a seção de agenda, continua aceito', () {
+    final conferencia = conferirCargaBackup(cargaDeExemplo());
+
+    expect(conferencia.ok, isTrue, reason: conferencia.problemas.join(' '));
+    expect(conferencia.secoesPresentes, isNot(contains(secaoAgenda)));
+    expect(conferencia.contagens[secaoAgenda], 0);
+  });
+
   test('o digest não depende da ordem em que o mapa foi montado', () {
     final a = <String, Object?>{'b': 1, 'a': <String, Object?>{'y': 2, 'x': 1}};
     final b = <String, Object?>{'a': <String, Object?>{'x': 1, 'y': 2}, 'b': 1};
@@ -172,7 +286,7 @@ void main() {
     }
     for (final fora in <String>[
       'jarvis.conversa.historico',
-      'jarvis.memoria.notas',
+      'jarvis.memoria.v1',
       'jarvis.bloqueio.config',
       'jarvis.tarefas.v1',
       'outra.coisa',

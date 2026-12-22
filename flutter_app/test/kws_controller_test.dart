@@ -17,7 +17,9 @@ class FakeKwsGateway implements KwsGateway {
   bool throwOnStart = false;
   bool emitDuringStart = false;
   final List<int> sensibilidades = <int>[];
+  final List<bool> mudos = <bool>[];
   int hotwordsAplicadas = 0;
+  int inicios = 0;
 
   @override
   Stream<String> get wakeEvents => events.stream;
@@ -30,6 +32,7 @@ class FakeKwsGateway implements KwsGateway {
 
   @override
   Future<KwsStatus> start() async {
+    inicios++;
     if (throwOnStart) throw StateError('falha simulada');
     current = const KwsStatus(
       available: true,
@@ -42,12 +45,26 @@ class FakeKwsGateway implements KwsGateway {
   }
 
   @override
-  Future<KwsStatus> stop() async => current = const KwsStatus(
+  Future<KwsStatus> stop() async => current = KwsStatus(
         available: true,
         listening: false,
         engine: 'sherpa-onnx',
         detail: 'escuta parada',
+        mudo: current.mudo,
       );
+
+  @override
+  Future<KwsStatus> definirMudo(bool mudo) async {
+    mudos.add(mudo);
+    current = KwsStatus(
+      available: true,
+      listening: false,
+      engine: 'sherpa-onnx',
+      detail: mudo ? 'microfone mudo' : 'microfone liberado',
+      mudo: mudo,
+    );
+    return current;
+  }
 
   @override
   Future<KwsStatus> startTest({int seconds = 20}) async {
@@ -126,6 +143,39 @@ void main() {
     expect(controller.phase, KwsPhase.error);
     expect(controller.status.ok, isFalse);
     expect(controller.error, contains('maxActivePaths'));
+  });
+
+  test('mudo fica gravado no estado e bloqueia novo início de escuta', () async {
+    await controller.start();
+    expect(gateway.inicios, 1);
+
+    final mudo = await controller.definirMudo(true);
+    expect(gateway.mudos, [true]);
+    expect(mudo.mudo, isTrue);
+    expect(mudo.listening, isFalse);
+    expect(controller.mudo, isTrue);
+    expect(controller.phase, KwsPhase.idle);
+
+    // Chamar iniciar com o mudo ligado não abre o microfone.
+    final tentativa = await controller.start();
+    expect(tentativa.mudo, isTrue);
+    expect(tentativa.listening, isFalse);
+    expect(gateway.inicios, 1);
+
+    final liberado = await controller.definirMudo(false);
+    expect(gateway.mudos, [true, false]);
+    expect(liberado.mudo, isFalse);
+    expect(controller.mudo, isFalse);
+  });
+
+  test('eventos de voz são ignorados enquanto o microfone está mudo', () async {
+    await controller.definirMudo(true);
+    gateway.events.add('Jarvis');
+    gateway.commands
+        .add(const KwsCommandEvent(type: 'command_result', text: 'Oi'));
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.lastWake, isNull);
+    expect(controller.lastCommand, isNull);
   });
 
   test('propaga palavra detectada pelo fluxo nativo', () async {

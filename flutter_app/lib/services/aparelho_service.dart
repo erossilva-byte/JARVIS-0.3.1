@@ -162,6 +162,27 @@ class AparelhoService {
     return ResultadoAparelho.deMapa(dados);
   }
 
+  /// Abre o app de e-mail com destinatário, assunto e corpo preenchidos e,
+  /// quando há [anexoCaminho], o arquivo temporário da pasta `anexos` do app.
+  /// O envio continua sendo confirmado pela pessoa no app de e-mail.
+  Future<ResultadoAparelho> comporEmail({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+    String? anexoCaminho,
+    String? anexoMime,
+  }) async {
+    final caminho = anexoCaminho?.trim() ?? '';
+    final dados = await _chamar('comporEmail', {
+      'destinatario': destinatario.trim(),
+      'assunto': assunto.trim(),
+      'corpo': corpo.trim(),
+      if (caminho.isNotEmpty) 'anexoCaminho': caminho,
+      if (caminho.isNotEmpty) 'anexoMime': (anexoMime ?? '').trim(),
+    });
+    return ResultadoAparelho.deMapa(dados);
+  }
+
   /// Exporta todos os contatos em vCard para a pasta do app e devolve o
   /// caminho do arquivo. Quem decide para onde enviar é o usuário, no
   /// compartilhamento do Android.

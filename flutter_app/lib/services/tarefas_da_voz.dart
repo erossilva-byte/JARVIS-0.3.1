@@ -1,15 +1,19 @@
 import 'package:flutter/services.dart';
 
+import '../core/agente_trabalho.dart';
 import '../core/aparelho.dart';
 import '../core/entrega_mensagem.dart';
 import '../core/intencao.dart';
+import '../core/memoria.dart';
 import '../core/memoria_conversa.dart';
 import '../core/midia_voz.dart';
 import '../core/pedido_nucleo.dart';
 import '../nucleo/nucleo_controle.dart';
 import 'acessibilidade_service.dart';
+import 'agente_trabalho_service.dart';
 import 'aparelho_service.dart';
 import 'memoria_conversa_store.dart';
+import 'memoria_store.dart';
 import 'rotinas_service.dart';
 
 /// Resultado de uma tarefa pedida por texto ou voz.
@@ -43,20 +47,29 @@ class TarefasDaVoz {
     Future<NucleoEstado> Function()? pararNucleo,
     RotinasService? rotinas,
     Future<MemoriaConversaStore> Function()? memoria,
-  })  : _aparelho = aparelho ??
+    Future<MemoriaStore> Function()? memoriaNotas,
+    AgenteTrabalhoService? agente,
+    Future<AgenteTrabalhoService> Function()? abrirAgente,
+  })  : _agente = agente,
+        _abrirAgente = abrirAgente ?? (() => AgenteTrabalhoService.abrir()),
+        _aparelho = aparelho ??
             // A ligação é conferida lendo a tela do telefone: o aparelho
             // recebe a mesma ponte de acessibilidade que a conversa usa.
             AparelhoService(acessibilidade: AcessibilidadeService()),
         _iniciarNucleo = iniciarNucleo ?? NucleoControle.iniciar,
         _pararNucleo = pararNucleo ?? NucleoControle.parar,
         _rotinas = rotinas,
-        _abrirMemoria = memoria ?? MemoriaConversaStore.abrir;
+        _abrirMemoria = memoria ?? MemoriaConversaStore.abrir,
+        _abrirMemoriaNotas = memoriaNotas ?? MemoriaStore.abrir;
 
   final AparelhoService _aparelho;
   final Future<NucleoEstado> Function() _iniciarNucleo;
   final Future<NucleoEstado> Function() _pararNucleo;
   RotinasService? _rotinas;
   final Future<MemoriaConversaStore> Function() _abrirMemoria;
+  final Future<MemoriaStore> Function() _abrirMemoriaNotas;
+  AgenteTrabalhoService? _agente;
+  final Future<AgenteTrabalhoService> Function() _abrirAgente;
 
   /// Criado só quando uma rotina é pedida, e já sabendo destas tarefas: sem
   /// isso o `RotinasService` criaria outro `TarefasDaVoz`, que criaria outro
@@ -92,6 +105,27 @@ class TarefasDaVoz {
     if (daMemoria != null) return daMemoria;
     final daRotina = await _rotina(texto);
     if (daRotina != null) return daRotina;
+
+    // Agente de trabalho: marcar tarefa, verificar o que é importante e
+    // preparar e-mail só são assumidos quando o pedido é explícito.
+    if (ehPedidoDeAgenteDeTrabalho(texto)) {
+      try {
+        final agente = _agente ?? await _abrirAgente();
+        _agente = agente;
+        final resultado = await agente.executarPedido(texto);
+        return ResultadoTarefa(
+          ok: resultado.ok,
+          mensagem: resultado.mensagem,
+          acao: 'agente de trabalho: ${resultado.tipo.name}',
+        );
+      } catch (_) {
+        return const ResultadoTarefa(
+          ok: false,
+          mensagem: 'Não foi possível usar o agente de trabalho agora.',
+          acao: 'agente de trabalho',
+        );
+      }
+    }
 
     // Daqui para baixo, quem decide o que a frase pede é o interpretador único
     // (`core/intencao.dart`): a ordem das áreas mora lá, com teste próprio, e
@@ -227,8 +261,11 @@ class TarefasDaVoz {
     );
   }
 
-  /// Perguntas de memória e pedido de esquecer, respondidos sem provedor.
+  /// Perguntas de memória, pedido de esquecer e captura explícita da memória
+  /// viva, respondidos sem provedor.
   Future<ResultadoTarefa?> _memoria(String texto) async {
+    final captura = analisarPedidoDeMemoria(texto);
+    if (captura != null) return _guardarMemoriaViva(captura);
     final pede = ehPerguntaDeMemoria(texto) ||
         ehPedidoDeEsquecimento(texto);
     if (!pede) return null;
@@ -253,6 +290,47 @@ class TarefasDaVoz {
       return null;
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<ResultadoTarefa> _guardarMemoriaViva(PedidoDeMemoria pedido) async {
+    try {
+      final loja = await _abrirMemoriaNotas();
+      final existente = loja.listar().where((nota) =>
+          chaveTitulo(nota.titulo) == chaveTitulo(pedido.titulo) &&
+          nota.texto.trim() == pedido.conteudo.trim());
+      if (existente.isNotEmpty) {
+        return ResultadoTarefa(
+          ok: true,
+          acao: 'guardar memória viva',
+          mensagem: 'Isso já estava guardado na memória: “${pedido.titulo}”.',
+        );
+      }
+      final agora = DateTime.now();
+      await loja.salvar(NotaMemoria(
+        id: agora.microsecondsSinceEpoch.toString(),
+        titulo: pedido.titulo,
+        texto: pedido.conteudo,
+        tema: temaDeTipo(pedido.tipo),
+        tipo: pedido.tipo,
+        tags: <String>[tiposMemoria[pedido.tipo]!.toLowerCase()],
+        importancia: pedido.tipo == 'compromisso' ? 2 : 1,
+        criadaEm: agora,
+        atualizadaEm: agora,
+        extras: const <String, String>{'origem': 'captura'},
+      ));
+      return ResultadoTarefa(
+        ok: true,
+        acao: 'guardar memória viva',
+        mensagem: 'Lembrei (${tiposMemoria[pedido.tipo]}): '
+            '“${pedido.titulo}”. Para ver, editar ou apagar, abra a Memória.',
+      );
+    } catch (_) {
+      return const ResultadoTarefa(
+        ok: false,
+        acao: 'guardar memória viva',
+        mensagem: 'Não consegui guardar isso na memória local agora.',
+      );
     }
   }
 

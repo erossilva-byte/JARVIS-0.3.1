@@ -2,12 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_nova/core/agenda.dart';
 import 'package:jarvis_nova/core/backup.dart';
 import 'package:jarvis_nova/core/backup_cifra.dart';
+import 'package:jarvis_nova/core/documentos.dart';
+import 'package:jarvis_nova/core/memoria.dart';
 import 'package:jarvis_nova/core/pessoas.dart';
 import 'package:jarvis_nova/core/rotinas.dart';
 import 'package:jarvis_nova/core/tarefas.dart';
+import 'package:jarvis_nova/services/agenda_store.dart';
 import 'package:jarvis_nova/services/backup_service.dart';
+import 'package:jarvis_nova/services/documentos_store.dart';
+import 'package:jarvis_nova/services/memoria_store.dart';
 import 'package:jarvis_nova/services/pessoas_store.dart';
 import 'package:jarvis_nova/services/provider_service.dart';
 import 'package:jarvis_nova/services/rotinas_store.dart';
@@ -105,6 +111,50 @@ void main() {
       RotinasStore.chave: jsonDeRotinas(<Rotina>[
         Rotina(id: 1, nome: 'Escola', hora: 7, minuto: 0, passos: const []),
       ]),
+      MemoriaStore.chave: jsonDeNotas(<NotaMemoria>[
+        NotaMemoria(
+          id: 'm1',
+          titulo: 'Prefiro café sem açúcar',
+          texto: 'Prefiro café sem açúcar.',
+          tema: 'preferencias',
+          tipo: 'preferencia',
+          tags: const ['preferencia'],
+          criadaEm: DateTime(2026, 11, 20),
+          atualizadaEm: DateTime(2026, 11, 20),
+        ),
+      ]),
+      DocumentosStore.chave: jsonDeDocumentos(<DocumentoLocal>[
+        DocumentoLocal(
+          id: 'd1',
+          nome: 'contrato.txt',
+          formato: 'txt',
+          tamanhoBytes: 42,
+          criadoEm: DateTime(2026, 11, 20),
+          trechos: const [
+            TrechoDocumento(
+                numero: 1, rotulo: 'linhas 1–2', texto: 'Prazo: 10 dias.'),
+          ],
+        ),
+      ]),
+      AgendaStore.chave: jsonDeCompromissos(<Compromisso>[
+        Compromisso(
+          id: 'c1',
+          titulo: 'Reunião com Maria',
+          inicio: DateTime(2026, 11, 22, 15, 0),
+          participantes: const ['Maria'],
+          criadoEm: DateTime(2026, 11, 20),
+          atualizadoEm: DateTime(2026, 11, 20),
+        ),
+      ]),
+      AgendaStore.chaveAcoes: jsonDeRegistros(<RegistroAcao>[
+        RegistroAcao(
+          id: 'r1',
+          quando: DateTime(2026, 11, 20, 10, 0),
+          tipo: 'compromisso',
+          descricao: 'Novo compromisso preparado',
+          situacao: situacaoPreparada,
+        ),
+      ]),
     });
     servico = await novoServico(prefs: await SharedPreferences.getInstance());
   });
@@ -128,6 +178,9 @@ void main() {
     expect(conferencia.contagens['pessoas'], 1);
     expect(conferencia.contagens['tarefas'], 1);
     expect(conferencia.contagens['rotinas'], 1);
+    expect(conferencia.contagens[secaoMemoria], 1);
+    expect(conferencia.contagens[secaoDocumentos], 1);
+    expect(conferencia.contagens[secaoAgenda], 1);
     expect(conferencia.contagens[secaoCofre], 1);
 
     // O conteúdo não aparece em claro no arquivo: só a cifra e metadados.
@@ -156,6 +209,12 @@ void main() {
 
     expect(preferencias.containsKey('jarvis.hotword.linhas'), isTrue);
     expect(preferencias.containsKey('jarvis.conversa.historico'), isFalse);
+    expect(preferencias.containsKey(MemoriaStore.chave), isFalse);
+    expect(preferencias.containsKey(DocumentosStore.chave), isFalse);
+    expect(conferencia.secoes.containsKey(secaoDocumentos), isTrue);
+    expect(preferencias.containsKey(AgendaStore.chave), isFalse);
+    expect(preferencias.containsKey(AgendaStore.chaveAcoes), isFalse);
+    expect(conferencia.secoes.containsKey(secaoAgenda), isTrue);
     expect(preferencias.containsKey('jarvis.bloqueio.config'), isFalse);
     expect((preferencias['jarvis.zero_key.ativa'] as Map)['t'], 'b');
   });
@@ -194,6 +253,19 @@ void main() {
 
     expect(TarefasStore(prefsLimpo).tarefas().single.titulo, 'Comprar café');
     expect(RotinasStore(prefsLimpo).listar().single.nome, 'Escola');
+    final memorias = notasDeJson(prefsLimpo.getString(MemoriaStore.chave));
+    expect(memorias.single.titulo, 'Prefiro café sem açúcar');
+    expect(memorias.single.tipo, 'preferencia');
+    expect(memorias.single.tema, 'preferencias');
+
+    final documentos = DocumentosStore(prefsLimpo).listar();
+    expect(documentos.single.nome, 'contrato.txt');
+    expect(documentos.single.trechos.single.texto, 'Prazo: 10 dias.');
+
+    final agenda = AgendaStore(prefsLimpo).listar();
+    expect(agenda.single.titulo, 'Reunião com Maria');
+    expect(agenda.single.participantes, ['Maria']);
+    expect(AgendaStore(prefsLimpo).acoes().single.situacao, situacaoPreparada);
   });
 
   test('restaurar guarda uma cópia do estado anterior', () async {

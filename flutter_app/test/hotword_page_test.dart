@@ -50,6 +50,9 @@ class FakeGateway implements KwsGateway {
     aplicadas++;
     return current;
   }
+
+  @override
+  Future<KwsStatus> definirMudo(bool mudo) async => current;
 }
 
 class FakeStore implements PreferenciasHotword {

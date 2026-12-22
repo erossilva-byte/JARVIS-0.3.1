@@ -101,6 +101,17 @@ FILTROS = """            <intent-filter>
             </intent-filter>
 """
 
+FILTRO_DOCUMENTOS = """            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+"""
+
 RECEPTOR_AGENDA = """        <receiver
             android:name=".JarvisAgendaReceiver"
             android:exported="false">
@@ -376,6 +387,9 @@ def ajustar_manifesto(app: Path) -> None:
         texto = texto.replace("</activity>", FILTROS + "        </activity>", 1)
     if "android.app.shortcuts" not in texto:
         texto = texto.replace("</activity>", ATALHOS_META + "        </activity>", 1)
+    # Compartilhar documentos (PDF, DOCX, XLSX, CSV, TXT) com o app.
+    if 'android:mimeType="application/pdf"' not in texto:
+        texto = texto.replace("</activity>", FILTRO_DOCUMENTOS + "        </activity>", 1)
 
     if ".JarvisAgendaReceiver" not in texto:
         if "</application>" not in texto:
@@ -502,6 +516,10 @@ def verificar(app: Path) -> None:
     texto = (kotlin / "MainActivity.kt").read_text(encoding="utf-8")
     if '"com.jarvis.nova/sistema"' not in texto:
         falhar("MainActivity sem canal do sistema")
+    if '"com.jarvis.nova/documentos"' not in texto:
+        falhar("MainActivity sem canal de documentos locais")
+    if not any(d.get(NS + "mimeType") == "application/pdf" for d in atividade.iter("data")):
+        falhar("filtro de compartilhamento de documentos (PDF/DOCX/XLSX/CSV/TXT) ausente")
     if "JarvisAtualizacao(this)" not in texto:
         falhar("MainActivity sem registrar o canal de atualização")
     atualizacao = (kotlin / "JarvisAtualizacao.kt").read_text(encoding="utf-8")

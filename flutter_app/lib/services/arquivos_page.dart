@@ -4,6 +4,7 @@ import '../core/arquivos.dart';
 import '../ui_common.dart';
 import 'abrir_sandbox.dart';
 import 'arquivo_sandbox.dart';
+import 'documentos_page.dart';
 
 /// Arquivos de texto na pasta privada do app.
 ///
@@ -274,6 +275,15 @@ class _ArquivosPageState extends State<ArquivosPage> {
         appBar: AppBar(
           title: Text(editando ? (nomeAtual ?? 'Novo arquivo') : 'Arquivos'),
           actions: [
+            if (!editando)
+              IconButton(
+                key: const ValueKey('abrir-documentos-locais'),
+                tooltip: 'Documentos locais (PDF, DOCX, XLSX, CSV, TXT)',
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const DocumentosPage())),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+              ),
             if (editando) ...[
               IconButton(
                 key: const ValueKey('salvar-arquivo'),
@@ -335,11 +345,25 @@ class _ArquivosPageState extends State<ArquivosPage> {
             style: TextStyle(color: muted, fontSize: 12, height: 1.45),
           ),
           const SizedBox(height: 14),
-          FilledButton.icon(
-            key: const ValueKey('novo-arquivo'),
-            onPressed: () => _abrir(),
-            icon: const Icon(Icons.note_add_rounded, size: 18),
-            label: const Text('Novo arquivo'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('novo-arquivo'),
+                onPressed: () => _abrir(),
+                icon: const Icon(Icons.note_add_rounded, size: 18),
+                label: const Text('Novo arquivo'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('documentos-locais'),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const DocumentosPage())),
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: const Text('Documentos locais'),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           if (arquivos.isEmpty)

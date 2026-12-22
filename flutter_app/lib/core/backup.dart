@@ -6,8 +6,8 @@
 /// de escrever qualquer coisa no aparelho.
 ///
 /// Dart puro: sem Flutter, sem plugin, sem rede. A leitura dos armazenamentos
-/// (preferências, pessoas, tarefas, cofre) fica no serviço; aqui ficam só o
-/// formato e a conta da conferência.
+/// (preferências, pessoas, tarefas, memória, cofre) fica no serviço; aqui ficam
+/// só o formato e a conta da conferência.
 library;
 
 import 'dart:convert';
@@ -26,6 +26,9 @@ const versaoBackup = 1;
 const secaoPreferencias = 'preferencias';
 const secaoPessoas = 'pessoas';
 const secaoTarefas = 'tarefas';
+const secaoMemoria = 'memoria';
+const secaoDocumentos = 'documentos';
+const secaoAgenda = 'agenda';
 const secaoCofre = 'cofre';
 
 /// Seções que o restaurador conhece. Seção fora desta lista não é aplicada.
@@ -33,6 +36,9 @@ const secoesDoBackup = <String>[
   secaoPreferencias,
   secaoPessoas,
   secaoTarefas,
+  secaoMemoria,
+  secaoDocumentos,
+  secaoAgenda,
   secaoCofre,
 ];
 
@@ -41,6 +47,9 @@ const nomesDasSecoes = <String, String>{
   secaoPreferencias: 'preferências',
   secaoPessoas: 'pessoas',
   secaoTarefas: 'tarefas e rotinas',
+  secaoMemoria: 'memória viva',
+  secaoDocumentos: 'documentos locais',
+  secaoAgenda: 'agenda local',
   secaoCofre: 'cofre de chaves',
 };
 
@@ -49,7 +58,8 @@ const nomesDasSecoes = <String, String>{
 /// É uma lista fechada de propósito: entra o que é ajuste do app (humor e
 /// personalidade, palavra de ativação, voz externa, acessibilidade, Zero-Key,
 /// modelo escolhido por provedor e consentimento de visão). Conversa, memória,
-/// histórico e config de bloqueio ficam de fora — têm ciclo próprio e não são
+/// histórico e config de bloqueio ficam de fora desta lista — a memória viva
+/// tem seção própria no backup; os outros têm ciclo próprio e não são
 /// “preferência”.
 const prefixosDePreferencia = <String>[
   'jarvis.humor',
@@ -161,7 +171,7 @@ class ConferenciaBackup {
   final Map<String, String> digests;
 
   /// Quantos itens cada seção traz: preferências, pessoas, tarefas, rotinas,
-  /// automações e chaves do cofre.
+  /// automações, memórias e chaves do cofre.
   final Map<String, int> contagens;
 
   /// Seções conhecidas presentes no arquivo.
@@ -298,6 +308,10 @@ Map<String, int> contagensDaCarga(Map<String, Object?> secoes) {
 
   final tarefas = secoes[secaoTarefas];
   final mapaTarefas = tarefas is Map ? tarefas : const <String, Object?>{};
+  final agendaBruta = secoes[secaoAgenda];
+  final mapaAgenda = agendaBruta is Map
+      ? agendaBruta
+      : const <String, Object?>{};
   final cofreBruto = secoes[secaoCofre];
   final chavesCofre = cofreBruto is Map && cofreBruto['chaves'] is Map
       ? cofreBruto['chaves'] as Map
@@ -309,6 +323,9 @@ Map<String, int> contagensDaCarga(Map<String, Object?> secoes) {
     'tarefas': tamanho(mapaTarefas['tarefas']),
     'rotinas': tamanho(mapaTarefas['rotinas']),
     'automacoes': tamanho(mapaTarefas['automacoes']),
+    secaoMemoria: tamanho(secoes[secaoMemoria]),
+    secaoDocumentos: tamanho(secoes[secaoDocumentos]),
+    secaoAgenda: tamanho(mapaAgenda['compromissos']),
     secaoCofre: chavesCofre.length,
   };
 }
@@ -328,6 +345,9 @@ String resumoDoBackup(ConferenciaBackup conferencia) {
   somar(conferencia.contagens['tarefas'] ?? 0, 'tarefa', 'tarefas');
   somar(conferencia.contagens['rotinas'] ?? 0, 'rotina', 'rotinas');
   somar(conferencia.contagens['automacoes'] ?? 0, 'automação', 'automações');
+  somar(conferencia.contagens[secaoMemoria] ?? 0, 'memória', 'memórias');
+  somar(conferencia.contagens[secaoDocumentos] ?? 0, 'documento', 'documentos');
+  somar(conferencia.contagens[secaoAgenda] ?? 0, 'compromisso', 'compromissos');
   somar(conferencia.contagens[secaoCofre] ?? 0, 'chave no cofre',
       'chaves no cofre');
 

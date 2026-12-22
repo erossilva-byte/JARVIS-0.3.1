@@ -17,6 +17,8 @@ import 'core/identidade_do_assistente.dart';
 import 'core/persona.dart';
 import 'services/aparelho_service.dart';
 import 'services/arquivos_page.dart';
+import 'services/documentos_android.dart';
+import 'services/documentos_page.dart';
 import 'services/ativacao_ultron_page.dart';
 import 'services/retorno_jarvis_page.dart';
 import 'services/persona_store.dart';
@@ -118,9 +120,12 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   /// o microfone, o serviço em primeiro plano continua ouvindo em segundo plano;
   /// na primeira vez o Android mostra o pedido de permissão.
   Future<void> _ativarKwsAoAbrir() async {
-    if (mudo) return;
     final status = await jarvisKwsController.initialize();
-    if (!mounted || !status.available || status.listening || !status.ok) return;
+    if (!mounted) return;
+    // O mudo fica gravado no aparelho: reabrir o app não volta a escutar.
+    if (status.mudo != mudo) setState(() => mudo = status.mudo);
+    if (status.mudo) return;
+    if (!status.available || status.listening || !status.ok) return;
     // A tela abriu porque o JARVIS foi chamado: o microfone é do comando agora.
     // Ligar o detector aqui tomava a captura e o comando voltava como
     // "não consegui entender" mesmo com a fala clara.
@@ -165,7 +170,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   }
 
   void _marcarAtivo(String palavra) {
-    if (!mounted) return;
+    if (!mounted || mudo) return;
     setState(() => ativo = true);
     _avisarHudVoz('ouvindo');
     unawaited(() async {
@@ -207,30 +212,41 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   /// selo na tela) e a fala em andamento é interrompida. Desligar volta a
   /// escutar pelo mesmo caminho do botão de voz, com o motivo real quando falha.
   Future<void> _alternarMudo() async {
-    final novo = !mudo;
-    setState(() => mudo = novo);
+    // Lê o estado real antes de alternar: a ilha pode ter mudado o mudo
+    // enquanto o app estava aberto, e o botão não pode brigar com ela.
+    var atual = mudo;
+    try {
+      final status = await jarvisKwsController.refresh();
+      if (status.available) atual = status.mudo;
+    } catch (_) {
+      // Sem a ponte nativa vale o estado local desta sessão.
+    }
+    if (!mounted) return;
+    if (atual != mudo) setState(() => mudo = atual);
+    final novo = !atual;
     if (novo) {
       ativoTimer?.cancel();
-      setState(() => ativo = false);
-      try {
-        await jarvisKwsController.stop();
-      } catch (_) {
-        // Sem o serviço nativo o microfone já não estava escutando.
-      }
+      if (mounted) setState(() => ativo = false);
       try {
         await const VozJarvis().parar();
       } catch (_) {
         // Nada falando: nada a interromper.
       }
-      if (mounted) {
-        _mostrarAvisoVoz(
-            'Mudo ligado: o microfone está desligado e o JARVIS não escuta nem fala.');
-      }
+    }
+    KwsStatus? status;
+    try {
+      status = await jarvisKwsController.definirMudo(novo);
+    } catch (_) {
+      // Sem a ponte nativa o mudo ainda vale nesta sessão.
+    }
+    if (!mounted) return;
+    setState(() => mudo = status?.mudo ?? novo);
+    if (novo) {
+      _mostrarAvisoVoz(
+          'Mudo ligado: o microfone está desligado e o JARVIS não escuta nem fala até você desmutar.');
       return;
     }
-    if (mounted) {
-      _mostrarAvisoVoz('Mudo desligado: o JARVIS voltou a escutar.');
-    }
+    _mostrarAvisoVoz('Mudo desligado: o JARVIS voltou a escutar.');
     await _startVoice();
   }
 
@@ -247,6 +263,17 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       // ser reaberto.
       if (PersonaAtual.atual != antes) {
         unawaited(jarvisKwsController.aplicarHotword());
+      }
+    }));
+    // O mudo pode ter mudado pela ilha ou pelo aviso do sistema enquanto o
+    // app estava fora; relê o estado nativo para a tela e o detector baterem.
+    unawaited(jarvisKwsController.refresh().then((status) {
+      if (!mounted) return;
+      if (status.mudo != mudo) {
+        setState(() {
+          mudo = status.mudo;
+          if (mudo) ativo = false;
+        });
       }
     }));
   }
@@ -312,6 +339,11 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       ));
     } else if (intencao.abrirHistorico) {
       unawaited(_abrirHistorico());
+    } else if (intencao.documentoCompartilhado) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => DocumentosPage(
+              arquivoInicial: ArquivoEscolhido(
+                  nome: intencao.texto, bytes: intencao.bytes!))));
     } else if (intencao.textoCompartilhado) {
       _openConversation(intencao.texto);
     } else if (intencao.abrirConversa) {
@@ -782,9 +814,20 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   }
 
   Future<void> _startVoice() async {
+    if (mudo) {
+      _mostrarAvisoVoz(
+          'Microfone mudo. Desmute no botão Mudo ou na ilha para eu voltar a escutar.');
+      return;
+    }
     try {
       final status = await jarvisKwsController.start();
       if (!mounted) {
+        return;
+      }
+      if (status.mudo) {
+        setState(() => mudo = true);
+        _mostrarAvisoVoz(
+            'Microfone mudo. Desmute no botão Mudo ou na ilha para eu voltar a escutar.');
         return;
       }
       if (status.listening) {

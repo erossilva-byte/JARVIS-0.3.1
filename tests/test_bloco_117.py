@@ -124,6 +124,12 @@ EXCLUIDOS = {
     "agenda": "agenda e aprovação abertas pela tela de Tarefas; consultar, criar, "
         "remarcar e cancelar pela conversa acontece com resumo e confirmação no "
         "próprio chat, sem precisar abrir a tela",
+    "tarefas_persistentes": "planos da Fase 4 abertos pela tela de Tarefas; "
+        "iniciar, travar, parar tudo e retomar pedem conferir o passo na tela, "
+        "e a conversa já cobre o pedido sem precisar abrir a tela",
+    "administracao": "administração da Fase 6 aberta pela tela de Tarefas; "
+        "pastas autorizadas, lote, cenas, plugins e modelo local pedem revisão "
+        "na tela antes de qualquer confirmação, sem atalho por voz",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")

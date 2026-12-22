@@ -84,4 +84,66 @@ void main() {
     await store.salvar(nota('Motor', 'motor'));
     expect(store.contexto('').vazio, isTrue);
   });
+
+  test('nota antiga sem tipo é lida como fato e tema continua válido', () async {
+    final store = await MemoriaStore.abrir();
+    await store.salvar(NotaMemoria(
+      id: 'antiga',
+      titulo: 'Nota antiga',
+      texto: 'veio do cofre',
+      tema: 'aprendizados',
+      criadaEm: DateTime(2026, 11, 1),
+      atualizadaEm: DateTime(2026, 11, 1),
+    ));
+
+    final lida = store.listar().single;
+    expect(lida.tipo, 'fato');
+    expect(lida.tema, 'aprendizados');
+  });
+
+  test('salva os cinco tipos, filtra por tipo e preserva no JSON', () async {
+    final store = await MemoriaStore.abrir();
+    const tipos = ['preferencia', 'pessoa', 'projeto', 'compromisso', 'fato'];
+    for (final tipo in tipos) {
+      await store.salvar(NotaMemoria(
+        id: tipo,
+        titulo: 'Memória $tipo',
+        texto: 'conteúdo $tipo',
+        tema: temaDeTipo(tipo),
+        tipo: tipo,
+        criadaEm: DateTime(2026, 11, 1),
+        atualizadaEm: DateTime(2026, 11, 1),
+      ));
+    }
+
+    expect(store.listar(), hasLength(5));
+    for (final tipo in tipos) {
+      final filtradas = store.listar(tipo: tipo);
+      expect(filtradas.single.tipo, tipo);
+      expect(filtradas.single.tema, temaDeTipo(tipo));
+    }
+    final json = jsonDeNotas(store.listar());
+    expect(json, contains('"tipo":"compromisso"'));
+    expect(notasDeJson(json).map((n) => n.tipo).toSet(), tipos.toSet());
+  });
+
+  test('Markdown ida e volta preserva o tipo da memória', () async {
+    final store = await MemoriaStore.abrir();
+    await store.salvar(NotaMemoria(
+      id: 'p1',
+      titulo: 'Projeto casa',
+      texto: 'Trocar o telhado em janeiro.',
+      tema: 'projetos',
+      tipo: 'projeto',
+      criadaEm: DateTime(2026, 11, 1),
+      atualizadaEm: DateTime(2026, 11, 1),
+    ));
+    final markdown = escreverMarkdown(store.listar().single);
+    expect(markdown, contains('tipo: projeto'));
+
+    await store.apagar('p1');
+    final importado = await store.importar([(nome: 'casa.md', conteudo: markdown)]);
+    expect(importado.adicionadas.single.tipo, 'projeto');
+    expect(importado.adicionadas.single.tema, 'projetos');
+  });
 }

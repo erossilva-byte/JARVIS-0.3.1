@@ -4,11 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/agenda.dart';
+import '../core/anexo_email.dart';
+import '../core/aparelho.dart';
+import '../core/conta_google.dart';
 import '../core/circuito.dart';
 import '../core/circuito_em_uso.dart';
 import '../core/circuito_no_chat.dart';
 import '../core/clima.dart';
 import '../core/confirmacao_tela.dart';
+import '../core/documentos.dart';
+import '../core/sugestao_resposta.dart';
 import '../core/edicao_circuito.dart';
 import '../core/conversa.dart';
 import '../core/especialidades.dart';
@@ -22,9 +28,11 @@ import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
+import '../core/pesquisa_web.dart';
 import '../core/persona.dart';
 import '../core/personalidade.dart';
 import '../core/pessoas.dart';
+import '../core/proatividade.dart';
 import '../core/sequencia_ultron.dart';
 import '../core/stream_buffer.dart';
 import '../core/tela_assistida.dart';
@@ -38,14 +46,19 @@ import 'apelido.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
+import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
 import 'comandos_android_service.dart';
+import 'documentos_page.dart';
+import 'documentos_store.dart';
 import 'localizacao_service.dart';
 import 'conversa_store.dart';
 import 'persona_store.dart';
+import 'anexo_arquivo.dart';
 import 'executor_app.dart';
 import 'fala_jarvis.dart';
+import 'google_service.dart';
 import 'habilidades_service.dart';
 import 'historico_page.dart';
 import 'kws_bridge.dart';
@@ -56,7 +69,9 @@ import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
 import 'palco_page.dart';
 import 'personalidade_store.dart';
+import 'pesquisa_web_service.dart';
 import 'pessoas_store.dart';
+import 'proatividade_store.dart';
 import 'provider_service.dart';
 import 'sistema_android.dart';
 import 'ultron_cena.dart';
@@ -75,7 +90,16 @@ class VoiceConversationPage extends StatefulWidget {
       this.historico,
       this.habilidadesServico,
       this.tela,
-      this.tarefas});
+      this.tarefas,
+      this.pesquisa,
+      this.documentos,
+      this.agenda,
+      this.comporEmail,
+      this.comporEmailComAnexo,
+      this.anexos,
+      this.agora,
+      this.google,
+      this.provedor});
 
   final String initialCommand;
 
@@ -105,6 +129,48 @@ class VoiceConversationPage extends StatefulWidget {
   /// nulo usa a ponte Android real. Injetável para teste.
   final TarefasDaVoz? tarefas;
 
+  /// Pesquisa na internet; nulo usa a busca real (Bing RSS + leitura das
+  /// páginas + provedor configurado). Injetável para teste.
+  final PesquisaWebService? pesquisa;
+
+  /// Documentos locais; nulo usa o armazenamento do aparelho. Injetável para teste.
+  final DocumentosStore? documentos;
+
+  /// Agenda local (compromissos e registro de ações); nulo usa a do aparelho.
+  final AgendaStore? agenda;
+
+  /// Abre o app de e-mail com o rascunho; nulo usa a ponte Android.
+  /// Injetável para teste — nada é enviado sem o “sim”.
+  final Future<ResultadoAparelho> Function({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+  })? comporEmail;
+
+  /// Abre o app de e-mail com o documento anexado; nulo usa a ponte Android.
+  /// Injetável para teste — o anexo só sai no “sim”.
+  final Future<ResultadoAparelho> Function({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+    required String anexoCaminho,
+    required String anexoNome,
+    required String anexoMime,
+  })? comporEmailComAnexo;
+
+  /// Onde o anexo temporário é escrito antes de abrir o app de e-mail;
+  /// nulo grava na pasta temporária do aparelho. Injetável para teste.
+  final AnexoArquivo? anexos;
+
+  /// Relógio da agenda; nulo usa o relógio do aparelho. Injetável para teste.
+  final DateTime Function()? agora;
+
+  /// Conexão opcional com Gmail e Google Agenda; nulo usa a do aparelho.
+  final GoogleService? google;
+
+  /// Provedor de IA; nulo usa o do aparelho. Injetável para teste.
+  final ProviderService? provedor;
+
   @override
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
@@ -112,11 +178,13 @@ class VoiceConversationPage extends StatefulWidget {
 class _VoiceConversationPageState extends State<VoiceConversationPage>
     with RouteAware {
   late final ProviderService service =
-      ProviderService(secrets: PlatformSecretStore());
+      widget.provedor ?? ProviderService(secrets: PlatformSecretStore());
   final ExecutorComandosAndroid _comandos = ExecutorComandosAndroid();
   late final AcessibilidadeService _tela =
       widget.tela ?? AcessibilidadeService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
+  late final PesquisaWebService _pesquisa =
+      widget.pesquisa ?? PesquisaWebService();
 
   /// Memória das conversas: o que fica guardado no aparelho e volta como
   /// contexto quando o assunto se repete (bloco 140).
@@ -147,7 +215,32 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
 
   ConversaStore? store;
   MemoriaStore? memoria;
+  DocumentosStore? _documentos;
+  AgendaStore? _agendaStore;
+
+  /// Conexão opcional com Gmail e Google Agenda (tokens no cofre seguro).
+  late final GoogleService _google =
+      widget.google ?? GoogleService(agora: widget.agora);
+
+  /// Ação de agenda ou e-mail preparada, esperando “sim” ou “não”.
+  _AcaoPendenteAgenda? _pendenteAcao;
+
+  /// Rascunho de e-mail sem endereço: aguardando a pessoa dizer o e-mail.
+  String? _emailPendenteEndereco;
+  PedidoEmail? _emailPendentePedido;
+  AnexoRascunho? _emailPendenteAnexo;
+  List<int>? _emailPendenteBytes;
+  String _emailPendenteAviso = '';
+
+  /// Rascunho da pendência de e-mail atual: permite anexar depois de preparar.
+  RascunhoEmail? _rascunhoPendente;
+
+  /// Anexo temporário do caminho sem conta (app de e-mail do aparelho).
+  late final AnexoArquivo _anexos =
+      widget.anexos ?? const AnexoArquivoDispositivo();
   PessoasStore? pessoas;
+
+  DateTime _agora() => (widget.agora ?? DateTime.now)();
   Personalidade _personalidade = const Personalidade();
   final List<String> _angulosRecentes = [];
   bool enviando = false;
@@ -238,6 +331,11 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       memoria = null;
     }
     try {
+      _documentos = widget.documentos ?? await DocumentosStore.abrir();
+    } catch (_) {
+      _documentos = null;
+    }
+    try {
       pessoas = await PessoasStore.abrir();
     } catch (_) {
       pessoas = null;
@@ -287,6 +385,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Pendência de agenda ou e-mail: “sim” executa, “não” cancela e assunto
+    // novo descarta sem salvar, enviar nem abrir nada.
+    if (await _tratarRespostaPendente(texto)) return;
     // Mapa da voz: “quais telas você abre?” é respondida no aparelho, sem
     // provedor, e aponta a tela com a lista completa.
     final mapa = respostaMapaDaVoz(texto);
@@ -299,6 +400,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         mensagemRecebida: mapa,
         acao: 'mapa da voz',
       );
+      return;
+    }
+    // Pesquisa na internet: “pesquise sobre…”, “procure na internet…” e
+    // “pesquise… na internet” buscam resultados, leem as páginas e respondem
+    // com as fontes. Vem antes do palco para pedidos explícitos de pesquisa
+    // (inclusive de notícias) não virarem só cartões de manchete.
+    if (pedidoDePesquisa(texto) != null) {
+      await _responderPesquisa(texto);
       return;
     }
     // Modo palco: “mostra fotos de…”, “me mostra um vídeo sobre…” ou “traz as
@@ -391,6 +500,18 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirComando(texto, comando);
       return;
     }
+    // Conexão opcional com o Google: resumo de e-mails importantes e
+    // desconectar a conta (sempre com “sim”). Sem conta, tudo segue local.
+    if (await _tratarGoogle(texto)) return;
+    // Proatividade: briefing do dia (agenda, e-mails que pedem ação) e
+    // triagem de notificações, sem provedor e sem inventar dados.
+    if (await _tratarProatividade(texto)) return;
+    // Agenda e rascunho de e-mail: o JARVIS prepara e só cria, remarca,
+    // cancela ou abre o e-mail depois do “sim”. Vem antes do agente de trabalho
+    // para “responda ao João dizendo que…” seguir por este fluxo com aprovação.
+    if (await _tratarPedidoDeAgenda(texto)) return;
+    if (await _tratarSugestaoResposta(texto)) return;
+    if (await _tratarPedidoDeEmail(texto)) return;
     // Tarefas do aparelho que já existiam em telas: música, mensagem, ligação.
     final tarefa = await _tarefas.executar(texto);
     if (tarefa != null) {
@@ -402,6 +523,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Documentos locais: pergunta, resumo ou comparação respondidos com os
+    // trechos extraídos e citados (página, aba ou bloco). Vem antes do provedor
+    // geral para o pedido não virar conversa sem fonte.
+    if (await _tratarPedidoDeDocumento(texto)) return;
     // Circuito por prompt: monta e simula no aparelho, antes de gastar provedor.
     final circuito = responderPedidoDeCircuito(texto);
     if (circuito != null) {
@@ -647,6 +772,1667 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           'clima, fuso horário e referências locais; não invente outra cidade.';
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<AgendaStore?> _abrirAgenda() async {
+    if (_agendaStore != null) return _agendaStore;
+    try {
+      _agendaStore = widget.agenda ?? await AgendaStore.abrir();
+    } catch (_) {
+      _agendaStore = null;
+    }
+    return _agendaStore;
+  }
+
+  /// Abre o app de e-mail com o rascunho. A ponte real só existe no Android.
+  Future<ResultadoAparelho> _comporEmail({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+  }) {
+    final injetado = widget.comporEmail;
+    if (injetado != null) {
+      return injetado(
+          destinatario: destinatario, assunto: assunto, corpo: corpo);
+    }
+    return AparelhoService(acessibilidade: _tela).comporEmail(
+        destinatario: destinatario, assunto: assunto, corpo: corpo);
+  }
+
+  Future<ResultadoAparelho> _abrirEmailComAnexo({
+    required String destinatario,
+    required String assunto,
+    required String corpo,
+    required String anexoCaminho,
+    required String anexoNome,
+    required String anexoMime,
+  }) {
+    final injetado = widget.comporEmailComAnexo;
+    if (injetado != null) {
+      return injetado(
+        destinatario: destinatario,
+        assunto: assunto,
+        corpo: corpo,
+        anexoCaminho: anexoCaminho,
+        anexoNome: anexoNome,
+        anexoMime: anexoMime,
+      );
+    }
+    return AparelhoService(acessibilidade: _tela).comporEmail(
+      destinatario: destinatario,
+      assunto: assunto,
+      corpo: corpo,
+      anexoCaminho: anexoCaminho,
+      anexoMime: anexoMime,
+    );
+  }
+
+  Future<void> _registrarAcao({
+    required String tipo,
+    required String descricao,
+    required String situacao,
+    String detalhe = '',
+  }) async {
+    final loja = await _abrirAgenda();
+    if (loja == null) return;
+    await loja.registrar(
+        tipo: tipo, descricao: descricao, situacao: situacao, detalhe: detalhe);
+  }
+
+  /// Devolve o serviço quando há conta Google conectada e utilizável.
+  Future<GoogleService?> _googleSeConectado() async {
+    try {
+      final conexao = await _google.conexao();
+      return conexao == null ? null : _google;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sugestão de resposta para cada e-mail que pede retorno: usa o provedor
+  /// de IA quando existe (até [limiteSugestoesIA]) e cai na sugestão local,
+  /// simples e honesta, sem provedor ou em falha. Sempre em português do
+  /// Brasil e sem inventar datas, valores nem promessas.
+  Future<Map<String, String>> _sugestoesDeResposta(
+      List<EmailImportante> emails) async {
+    final sugestoes = <String, String>{};
+    var usouIA = 0;
+    var iaDisponivel = true;
+    for (final email in emails.where((e) => e.pedeResposta)) {
+      var texto = sugestaoRespostaLocal(email);
+      if (iaDisponivel && usouIA < limiteSugestoesIA) {
+        final comIA = await _sugestaoComIA(email);
+        if (comIA.texto != null) {
+          texto = comIA.texto!;
+          usouIA++;
+        } else if (comIA.semProvedor) {
+          iaDisponivel = false;
+        }
+      }
+      sugestoes[chaveEmailImportante(email)] = texto;
+    }
+    return sugestoes;
+  }
+
+  /// Uma sugestão pelo provedor configurado; nula quando não há provedor ou
+  /// quando ele falha — a conversa segue com a sugestão local.
+  Future<({String? texto, bool semProvedor})> _sugestaoComIA(
+      EmailImportante email) async {
+    try {
+      AiProvider? ativo;
+      try {
+        ativo = await service.firstConfiguredProvider();
+      } catch (_) {
+        ativo = null;
+      }
+      if (ativo == null) return (texto: null, semProvedor: true);
+      final retorno = await service
+          .completeWithFallback(montarMensagensSugestaoResposta(email));
+      final limpo = limparSugestaoResposta(retorno.texto);
+      return (texto: limpo, semProvedor: false);
+    } on ProviderException catch (falha) {
+      final semProvedor = falha.message
+          .startsWith('Nenhum provedor de IA está configurado');
+      return (texto: null, semProvedor: semProvedor);
+    } catch (_) {
+      return (texto: null, semProvedor: false);
+    }
+  }
+
+  /// “responda ao João com a sugestão”: acha o e-mail de hoje da pessoa no
+  /// Gmail, monta a sugestão (IA ou local) e prepara o rascunho para o “sim”.
+  /// Nunca envia: com conta, o “sim” cria o rascunho no Gmail; sem conta,
+  /// explica que a leitura precisa da conexão opcional e gratuita.
+  Future<bool> _tratarSugestaoResposta(String texto) async {
+    final pedido = pedidoDeRespostaComSugestao(texto);
+    if (pedido == null) return false;
+    final google = await _googleSeConectado();
+    if (google == null) {
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'Resposta com sugestão pedida sem conta Google conectada.',
+        situacao: situacaoLida,
+      );
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida:
+            'Para sugerir uma resposta, preciso ler o e-mail: sua conta do '
+            'Google não está conectada. A conexão é opcional e gratuita em '
+            'Tarefas → Agenda de compromissos → Conectar Google. Sem conta, '
+            'você pode ditar o texto: “responda ao João dizendo que…”. Nada '
+            'foi enviado.',
+        acao: 'sugerir resposta',
+      );
+      return true;
+    }
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+    });
+    try {
+      final emails = await google.emailsImportantes(agora: _agora());
+      final email = emailParaResponder(emails, pedido.destinatario);
+      if (email == null) {
+        final quem = emails.isEmpty
+            ? 'Nenhum e-mail importante foi encontrado hoje no Gmail.'
+            : 'Hoje os e-mails importantes são de: '
+                '${emails.map((e) => e.remetente).toSet().join(', ')}.';
+        await _registrarAcao(
+          tipo: 'e-mail',
+          descricao: 'Sugestão de resposta pedida para '
+              '${pedido.destinatario}, sem e-mail encontrado.',
+          situacao: situacaoLida,
+        );
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'Não achei um e-mail de hoje de '
+              '“${pedido.destinatario}” entre os importantes. $quem Você pode '
+              'ditar o texto: “responda ao ${pedido.destinatario} dizendo '
+              'que…” ou pedir “resuma os e-mails importantes de hoje”. Nada '
+              'foi enviado.',
+          acao: 'sugerir resposta',
+        );
+        return true;
+      }
+      final comIA = await _sugestaoComIA(email);
+      final sugestao = comIA.texto ?? sugestaoRespostaLocal(email);
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'E-mail de ${email.remetente} lido para sugerir resposta: '
+            '${email.assunto.isEmpty ? '(sem assunto)' : email.assunto}.',
+        situacao: situacaoLida,
+      );
+      AnexoRascunho? anexoPronto;
+      List<int>? anexoBytes;
+      var avisoAnexo = '';
+      final listaDocs =
+          (await _abrirDocumentos())?.listar() ?? const <DocumentoLocal>[];
+      final pedidoAnexo = pedidoDeAnexo(texto, listaDocs);
+      if (pedidoAnexo != null) {
+        final resolvido = await _resolverAnexoDoPedido(pedidoAnexo);
+        anexoPronto = resolvido.anexo;
+        anexoBytes = resolvido.bytes;
+        avisoAnexo = resolvido.aviso;
+      }
+      await _prepararPendenciaEmail(
+        texto,
+        RascunhoEmail(
+          destinatario: email.remetente,
+          email: email.emailRemetente,
+          assunto: assuntoDeResposta(email.assunto),
+          corpo: sugestao,
+          anexo: anexoPronto,
+        ),
+        anexoBytes: anexoBytes,
+        avisoAnexo: avisoAnexo,
+      );
+      return true;
+    } on GoogleErro catch (falha) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: falha.mensagem,
+        acao: 'sugerir resposta',
+      );
+      return true;
+    } catch (_) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Não consegui preparar a sugestão de resposta '
+            'agora. Nada foi salvo nem enviado.',
+        acao: 'sugerir resposta',
+      );
+      return true;
+    }
+  }
+
+  /// Briefing diário e triagem de notificações (Fase 5), resolvidos no
+  /// aparelho: resumo curto na voz e texto detalhado na tela.
+  Future<bool> _tratarProatividade(String texto) async {
+    if (ehPedidoDeBriefing(texto)) {
+      try {
+        final briefing = await _briefingDoDia();
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: widget.fromVoice
+              ? textoBriefingVoz(briefing)
+              : textoBriefingTela(briefing),
+          acao: 'briefing diário',
+        );
+      } catch (_) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'Não consegui montar o briefing de hoje agora. '
+              'Confira a agenda local e tente de novo.',
+          acao: 'briefing diário',
+        );
+      }
+      return true;
+    }
+    if (ehPedidoDeTriagem(texto)) {
+      try {
+        final lista = await AparelhoService().notificacoes();
+        if (!mounted) return true;
+        if (lista.isEmpty) {
+          _concluirLocal(
+            texto,
+            ok: true,
+            mensagemRecebida: 'Nenhuma notificação lida agora. O Android '
+                'precisa do acesso a notificações e de alguma notificação na barra.',
+            acao: 'triagem de notificações',
+          );
+          return true;
+        }
+        final triadas = triarNotificacoes([
+          for (final n in lista)
+            (titulo: n.titulo.trim().isEmpty ? n.app : n.titulo, texto: n.texto),
+        ]);
+        final importantes = triadas.where((n) => n.importante).toList();
+        final ruido = triadas.length - importantes.length;
+        final linhas = <String>[
+          'Triagem de ${lista.length} notificação(ões): '
+              '${importantes.length} importante(s), $ruido de ruído.',
+          if (importantes.isEmpty)
+            'Nada importante agora.'
+          else
+            for (final n in importantes.take(5)) '- ${n.titulo}: ${n.texto}',
+          'O resto foi silenciado só nesta leitura; nada foi apagado.',
+        ];
+        final textoFinal = linhas.join('\n');
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: widget.fromVoice
+              ? respostaParaVoz(textoFinal)
+              : respostaParaTela(textoFinal),
+          acao: 'triagem de notificações',
+        );
+      } catch (_) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'Não consegui ler as notificações agora. '
+              'Autorize o acesso a notificações em Aparelho e tente de novo.',
+          acao: 'triagem de notificações',
+        );
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Monta o briefing de hoje com o que existe: agenda local e, se houver
+  /// conta Google conectada, e-mails que pedem resposta. O que faltar fica de
+  /// fora; nada é inventado. Briefing editado hoje é respeitado.
+  Future<BriefingDiario> _briefingDoDia() async {
+    final store = await ProatividadeStore.abrir();
+    final agora = _agora();
+    final existente = store.doDia(agora);
+    if (existente != null && existente.editado) return existente;
+    final inicio = DateTime(agora.year, agora.month, agora.day);
+    final fim = inicio.add(const Duration(days: 1));
+    var compromissos = const <Compromisso>[];
+    try {
+      final agenda = _agendaStore ?? await AgendaStore.abrir();
+      compromissos = agenda.entre(inicio, fim);
+    } catch (_) {
+      compromissos = const <Compromisso>[];
+    }
+    final itensAgenda = <ItemBriefing>[
+      for (final c in compromissos)
+        ItemBriefing(
+          titulo: c.titulo,
+          detalhe: '${c.inicio.hour.toString().padLeft(2, '0')}:'
+              '${c.inicio.minute.toString().padLeft(2, '0')}'
+              '${c.local.trim().isEmpty ? '' : ' · ${c.local}'}',
+          prioridade: 2,
+        ),
+    ];
+    final emailsAcao = <ItemBriefing>[];
+    try {
+      final google = await _googleSeConectado();
+      if (google != null) {
+        final emails = await google.emailsImportantes(agora: agora);
+        for (final e in emails.where((e) => e.pedeResposta).take(5)) {
+          emailsAcao.add(ItemBriefing(
+            titulo: e.remetente,
+            detalhe: e.assunto,
+            prioridade: 2,
+          ));
+        }
+      }
+    } catch (_) {
+      // Sem Gmail ou falha de rede: o briefing segue sem inventar e-mails.
+    }
+    final briefing = montarBriefing(
+      data: agora,
+      agenda: itensAgenda,
+      emailsAcao: emailsAcao,
+    );
+    await store.salvarBriefing(briefing);
+    return briefing;
+  }
+
+  /// Resumo de e-mails importantes e desconexão do Google (opcional).
+  Future<bool> _tratarGoogle(String texto) async {
+    if (ehPedidoDeResumoDeEmails(texto)) {
+      final google = await _googleSeConectado();
+      if (google == null) {
+        await _registrarAcao(
+          tipo: 'e-mail',
+          descricao: 'Resumo de e-mails pedido sem conta Google conectada.',
+          situacao: situacaoLida,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida:
+              'Sua conta do Google não está conectada, então não leio sua '
+              'caixa de entrada. A conexão é opcional e gratuita: abra '
+              'Tarefas → Agenda de compromissos → Conectar Google. Sem conta, '
+              'você continua preparando e-mails com “responda ao João dizendo '
+              'que…”, que abre o app de e-mail pelo aparelho.',
+          acao: 'ler e-mails',
+        );
+        return true;
+      }
+      setState(() {
+        enviando = true;
+        erro = null;
+        aviso = null;
+      });
+      try {
+        final emails = await google.emailsImportantes(agora: _agora());
+        final sugestoes = await _sugestoesDeResposta(emails);
+        final resumo = resumoDeEmails(
+            emails, agora: _agora(), sugestoes: sugestoes);
+        await _registrarAcao(
+          tipo: 'e-mail',
+          descricao: 'Leitura dos e-mails importantes de hoje: '
+              '${emails.length} encontrado(s) no Gmail.',
+          situacao: situacaoLida,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: resumo,
+          acao: 'ler e-mails',
+        );
+      } on GoogleErro catch (falha) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: falha.mensagem,
+          acao: 'ler e-mails',
+        );
+      } catch (_) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida:
+              'Não consegui ler seus e-mails do Gmail agora. Confira a '
+              'conexão e tente de novo.',
+          acao: 'ler e-mails',
+        );
+      }
+      return true;
+    }
+    if (ehPedidoDeRevogarGoogle(texto)) {
+      final google = await _googleSeConectado();
+      if (google == null) {
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida:
+              'Nenhuma conta Google está conectada neste aparelho. '
+              'Nada a revogar.',
+          acao: 'desconectar Google',
+        );
+        return true;
+      }
+      final conexao = await google.conta.ler();
+      final quem = (conexao?.email ?? '').trim();
+      final resumo = 'Desconectar a conta Google'
+          '${quem.isEmpty ? '' : ' ($quem)'}:\n'
+          'Os tokens serão apagados deste aparelho e o acesso será revogado. '
+          'A agenda e os rascunhos voltam a ficar só neste aparelho.';
+      _pendenteAcao = _AcaoPendenteAgenda(
+        tipo: 'google',
+        descricao: resumo,
+        executar: () async {
+          try {
+            final avisou = await google.revogar();
+            return (
+              ok: true,
+              mensagem: avisou
+                  ? 'Google desconectado. Tokens apagados e acesso revogado.'
+                  : 'Conexão removida deste aparelho. Não consegui avisar o '
+                      'Google agora; você pode revogar o acesso também na sua '
+                      'Conta Google.'
+            );
+          } on GoogleErro catch (falha) {
+            return (ok: false, mensagem: falha.mensagem);
+          } catch (_) {
+            return (
+              ok: false,
+              mensagem: 'Não foi possível desconectar o Google agora. '
+                  'Tente de novo pela tela Agenda e aprovação.'
+            );
+          }
+        },
+      );
+      await _registrarAcao(
+        tipo: 'google',
+        descricao: 'Desconexão do Google preparada'
+            '${quem.isEmpty ? '' : ': $quem'}.',
+        situacao: situacaoPreparada,
+      );
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+            'Nada é apagado sem o seu sim.',
+        acao: 'desconectar Google',
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /// Agenda e-mail/agenda com a conta Google conectada: lê e muda o Google
+  /// Agenda de verdade, sempre depois do “sim”.
+  Future<bool> _tratarPedidoDeAgendaGoogle(
+    String texto,
+    PedidoAgenda pedido,
+    GoogleService google,
+  ) async {
+    final agora = _agora();
+    switch (pedido.tipo) {
+      case TipoPedidoAgenda.consultar:
+        final inicio = pedido.quando ??
+            DateTime(agora.year, agora.month, agora.day);
+        final fim = pedido.ate ?? inicio.add(const Duration(days: 7));
+        try {
+          final lista = await google.eventos(inicio, fim);
+          final resposta = listarCompromissos(lista,
+              periodo: pedido.rotuloPeriodo, agora: agora);
+          await _registrarAcao(
+            tipo: 'agenda',
+            descricao: 'Consulta no Google Agenda (${pedido.rotuloPeriodo}): '
+                '${lista.length} evento(s).',
+            situacao: situacaoLida,
+          );
+          _concluirLocal(
+            texto,
+            ok: true,
+            mensagemRecebida: '$resposta\n\nFonte: Google Agenda.',
+            acao: 'consultar agenda',
+          );
+        } on GoogleErro catch (falha) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida:
+                'Não consegui consultar o Google Agenda agora: ${falha.mensagem}',
+            acao: 'consultar agenda',
+          );
+        } catch (_) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida: 'Não consegui consultar o Google Agenda agora. '
+                'Confira a conexão e tente de novo.',
+            acao: 'consultar agenda',
+          );
+        }
+        return true;
+      case TipoPedidoAgenda.criar:
+        final quando = pedido.quando!;
+        final novo = Compromisso(
+          id: '',
+          titulo: pedido.titulo,
+          inicio: quando,
+          duracaoMinutos: duracaoPadraoCompromissoMinutos,
+          participantes: pedido.participantes,
+          criadoEm: agora,
+          atualizadoEm: agora,
+        );
+        final resumo = [
+          pedido.titulo,
+          'Quando: '
+              '${descreverQuando(quando, referencia: agora, temHora: pedido.temHora)}',
+          if (pedido.participantes.isNotEmpty)
+            'Com: ${pedido.participantes.join(', ')}',
+          'Onde: Google Agenda',
+        ].join('\n');
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            try {
+              final salvo = await google.criarEvento(novo);
+              return (
+                ok: true,
+                mensagem: 'Evento criado no Google Agenda: '
+                    '${descreverCompromisso(salvo, referencia: agora)}'
+              );
+            } on GoogleErro catch (falha) {
+              return (ok: false, mensagem: falha.mensagem);
+            } catch (_) {
+              return (
+                ok: false,
+                mensagem: 'Não foi possível criar o evento no Google Agenda '
+                    'agora. Nada foi salvo.'
+              );
+            }
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Novo evento preparado para o Google Agenda: '
+              '${pedido.titulo} — '
+              '${descreverQuando(quando, referencia: agora, temHora: pedido.temHora)}',
+          situacao: situacaoPreparada,
+          detalhe: 'Google Agenda',
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é salvo no Google Agenda sem o seu sim.',
+          acao: 'preparar compromisso',
+        );
+        return true;
+      case TipoPedidoAgenda.remarcar:
+        List<Compromisso> eventos;
+        try {
+          eventos = await google.eventos(
+            agora.subtract(const Duration(days: 1)),
+            agora.add(const Duration(days: 120)),
+          );
+        } on GoogleErro catch (falha) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida:
+                'Não consegui ler o Google Agenda agora: ${falha.mensagem}',
+            acao: 'remarcar compromisso',
+          );
+          return true;
+        } catch (_) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida:
+                'Não consegui ler o Google Agenda agora. Confira a conexão e tente de novo.',
+            acao: 'remarcar compromisso',
+          );
+          return true;
+        }
+        final alvo = selecionarCompromisso(texto, eventos, agora: agora);
+        if (alvo == null) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida: 'Não achei qual evento remarcar no Google '
+                'Agenda. Diga o nome ou a pessoa, por exemplo: “remarque a '
+                'reunião com Maria para sexta às 9h”.',
+            acao: 'remarcar compromisso',
+          );
+          return true;
+        }
+        final novoInicio = pedido.quando!;
+        final atualizado =
+            alvo.copiarCom(inicio: novoInicio, atualizadoEm: agora);
+        final resumo = 'Remarcar no Google Agenda “${alvo.titulo}”:\n'
+            'De: ${descreverQuando(alvo.inicio, referencia: agora)}\n'
+            'Para: ${descreverQuando(novoInicio, referencia: agora, temHora: pedido.temHora)}'
+            '${alvo.participantes.isEmpty ? '' : '\nCom: ${alvo.participantes.join(', ')}'}';
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            try {
+              await google.atualizarEvento(atualizado);
+              return (
+                ok: true,
+                mensagem: 'Evento remarcado no Google Agenda para '
+                    '${descreverQuando(novoInicio, referencia: agora)}.'
+              );
+            } on GoogleErro catch (falha) {
+              return (ok: false, mensagem: falha.mensagem);
+            } catch (_) {
+              return (
+                ok: false,
+                mensagem: 'Não foi possível remarcar o evento no Google '
+                    'Agenda agora. Nada foi alterado.'
+              );
+            }
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Remarcação preparada no Google Agenda: ${alvo.titulo} -> '
+              '${descreverQuando(novoInicio, referencia: agora, temHora: pedido.temHora)}',
+          situacao: situacaoPreparada,
+          detalhe: 'Google Agenda',
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é alterado no Google Agenda sem o seu sim.',
+          acao: 'remarcar compromisso',
+        );
+        return true;
+      case TipoPedidoAgenda.cancelar:
+        List<Compromisso> eventos;
+        try {
+          eventos = await google.eventos(
+            agora.subtract(const Duration(days: 1)),
+            agora.add(const Duration(days: 120)),
+          );
+        } on GoogleErro catch (falha) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida:
+                'Não consegui ler o Google Agenda agora: ${falha.mensagem}',
+            acao: 'cancelar compromisso',
+          );
+          return true;
+        } catch (_) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida:
+                'Não consegui ler o Google Agenda agora. Confira a conexão e tente de novo.',
+            acao: 'cancelar compromisso',
+          );
+          return true;
+        }
+        final alvo = selecionarCompromisso(texto, eventos, agora: agora);
+        if (alvo == null) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida: 'Não achei qual evento cancelar no Google '
+                'Agenda. Diga o nome ou a pessoa, por exemplo: “cancele a '
+                'reunião com Maria”.',
+            acao: 'cancelar compromisso',
+          );
+          return true;
+        }
+        final quandoAlvo = descreverQuando(alvo.inicio, referencia: agora);
+        final resumo = 'Cancelar no Google Agenda “${alvo.titulo}” ($quandoAlvo)'
+            '${alvo.participantes.isEmpty ? '' : ' com ${alvo.participantes.join(', ')}'}';
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            try {
+              await google.cancelarEvento(alvo.id);
+              return (
+                ok: true,
+                mensagem: 'Evento cancelado no Google Agenda: '
+                    '${alvo.titulo} ($quandoAlvo).'
+              );
+            } on GoogleErro catch (falha) {
+              return (ok: false, mensagem: falha.mensagem);
+            } catch (_) {
+              return (
+                ok: false,
+                mensagem: 'Não foi possível cancelar o evento no Google '
+                    'Agenda agora. Ele continua lá.'
+              );
+            }
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Cancelamento preparado no Google Agenda: '
+              '${alvo.titulo} — $quandoAlvo',
+          situacao: situacaoPreparada,
+          detalhe: 'Google Agenda',
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é apagado do Google Agenda sem o seu sim.',
+          acao: 'cancelar compromisso',
+        );
+        return true;
+    }
+  }
+
+  /// Trata “sim”, “não” ou assunto novo quando há ação preparada esperando.
+  Future<bool> _tratarRespostaPendente(String texto) async {
+    if (_emailPendenteEndereco != null && _pendenteAcao == null) {
+      final endereco = extrairEmail(texto);
+      if (endereco != null) {
+        final pedido = _emailPendentePedido!;
+        final anexo = _emailPendenteAnexo;
+        final bytesAnexo = _emailPendenteBytes;
+        final avisoAnexo = _emailPendenteAviso;
+        _limparEmailPendenteSemEndereco();
+        await _prepararPendenciaEmail(
+          texto,
+          RascunhoEmail(
+            destinatario: pedido.destinatario,
+            email: endereco,
+            assunto: pedido.assunto,
+            corpo: pedido.corpo,
+            anexo: anexo,
+          ),
+          anexoBytes: bytesAnexo,
+          avisoAnexo: avisoAnexo,
+        );
+        return true;
+      }
+      if (respostaDeConfirmacao(texto) == false) {
+        _limparEmailPendenteSemEndereco();
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida:
+              'Cancelado. Nenhum e-mail foi preparado nem enviado.',
+          acao: 'cancelar e-mail',
+        );
+        return true;
+      }
+      // Outra frase: o pedido sem endereço se perde e a conversa segue.
+      _limparEmailPendenteSemEndereco();
+      return false;
+    }
+    final pendente = _pendenteAcao;
+    if (pendente == null) return false;
+    // A confirmação de toque na tela continua com prioridade quando existe.
+    if (_telaPendente != null) return false;
+    // Com um rascunho de e-mail esperando o “sim”, “anexe o contrato.pdf”
+    // acrescenta (ou troca) o anexo e mantém a aprovação pendente.
+    if (pendente.tipo == 'e-mail' && _rascunhoPendente != null) {
+      final lista = (await _abrirDocumentos())?.listar() ??
+          const <DocumentoLocal>[];
+      final anexo = pedidoDeAnexo(texto, lista);
+      if (anexo != null) {
+        await _anexarAoRascunhoPendente(texto, anexo);
+        return true;
+      }
+    }
+    final resposta = respostaDeConfirmacao(texto);
+    if (resposta == true) {
+      await _executarPendencia(texto, registrarPedido: true);
+      return true;
+    }
+    if (resposta == false) {
+      await _cancelarPendencia(texto, registrarPedido: true);
+      return true;
+    }
+    // Mudou de assunto: a pendência morre sem salvar, enviar nem abrir nada.
+    _pendenteAcao = null;
+    _rascunhoPendente = null;
+    await _registrarAcao(
+      tipo: pendente.tipo,
+      descricao: 'Descartado por assunto novo antes da confirmação.',
+      situacao: situacaoCancelada,
+    );
+    return false;
+  }
+
+  Future<void> _executarPendencia(String texto,
+      {required bool registrarPedido}) async {
+    final pendente = _pendenteAcao;
+    if (pendente == null) return;
+    _pendenteAcao = null;
+    _rascunhoPendente = null;
+    await _registrarAcao(
+      tipo: pendente.tipo,
+      descricao: pendente.descricao,
+      situacao: situacaoConfirmada,
+    );
+    ({bool ok, String mensagem}) resultado;
+    try {
+      resultado = await pendente.executar();
+    } catch (_) {
+      resultado = (
+        ok: false,
+        mensagem: 'Não foi possível executar a ação agora. Nada foi salvo.'
+      );
+    }
+    await _registrarAcao(
+      tipo: pendente.tipo,
+      descricao: resultado.ok
+          ? pendente.descricao
+          : '${pendente.descricao} — falhou: ${resultado.mensagem}',
+      situacao: resultado.ok ? situacaoExecutada : situacaoConfirmada,
+      detalhe: resultado.mensagem,
+    );
+    _concluirLocal(
+      texto,
+      ok: resultado.ok,
+      mensagemRecebida: resultado.mensagem,
+      acao: pendente.tipo,
+      registrarPedido: registrarPedido,
+    );
+  }
+
+  Future<void> _cancelarPendencia(String texto,
+      {required bool registrarPedido}) async {
+    final pendente = _pendenteAcao;
+    if (pendente == null) return;
+    _pendenteAcao = null;
+    _rascunhoPendente = null;
+    await _registrarAcao(
+      tipo: pendente.tipo,
+      descricao: 'Cancelado: ${pendente.descricao}',
+      situacao: situacaoCancelada,
+    );
+    _concluirLocal(
+      texto,
+      ok: true,
+      mensagemRecebida: 'Cancelado. Nada foi salvo nem enviado.',
+      acao: 'cancelar ${pendente.tipo}',
+      registrarPedido: registrarPedido,
+    );
+  }
+
+  void _limparEmailPendenteSemEndereco() {
+    _emailPendenteEndereco = null;
+    _emailPendentePedido = null;
+    _emailPendenteAnexo = null;
+    _emailPendenteBytes = null;
+    _emailPendenteAviso = '';
+  }
+
+  Future<List<int>?> _lerBytesAnexo(String documentoId) async {
+    final loja = await _abrirDocumentos();
+    if (loja == null) return null;
+    try {
+      return await loja.lerBytesAnexo(documentoId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _descreverFalhaAnexo(AnexoPedido anexo) {
+    if (anexo.ambiguo) {
+      return 'Tenho mais de um documento parecido (${anexo.candidatos.join(', ')}). '
+          'Qual deles anexar? Diga o nome, por exemplo: '
+          '“anexe o ${anexo.candidatos.first}”.';
+    }
+    if (anexo.candidatos.isEmpty) {
+      if (anexo.citado.isNotEmpty) {
+        return 'Não achei “${anexo.citado}” porque nenhum documento local foi '
+            'importado ainda. Importe o arquivo em Documentos e peça de novo.';
+      }
+      return 'Nenhum documento local ainda. Importe o arquivo em Documentos e '
+          'peça de novo.';
+    }
+    return 'Não achei “${anexo.citado}” entre os documentos guardados '
+        '(tenho: ${anexo.candidatos.join(', ')}).';
+  }
+
+  /// Confere o documento escolhido e lê os bytes do arquivo original.
+  Future<({AnexoRascunho? anexo, List<int>? bytes, String aviso})>
+      _resolverAnexoDoPedido(AnexoPedido anexo) async {
+    final doc = anexo.documento;
+    if (doc == null) {
+      return (anexo: null, bytes: null, aviso: _descreverFalhaAnexo(anexo));
+    }
+    final bytes = await _lerBytesAnexo(doc.id);
+    if (bytes == null || bytes.isEmpty) {
+      return (
+        anexo: null,
+        bytes: null,
+        aviso: 'Não consegui anexar “${doc.nome}”: o arquivo original não está '
+            'guardado neste aparelho (ele foi lido antes de o anexo existir ou '
+            'o arquivo foi apagado). Importe o documento de novo em Documentos '
+            'para anexar.'
+      );
+    }
+    if (bytes.length > limiteAnexoEmailBytes) {
+      final tamanho = tamanhoLegivelDocumento(bytes.length);
+      return (
+        anexo: null,
+        bytes: null,
+        aviso: 'Não consegui anexar “${doc.nome}”: o arquivo tem $tamanho e o '
+            'limite para anexo é 3 MB.'
+      );
+    }
+    return (
+      anexo: AnexoRascunho(
+        documentoId: doc.id,
+        nome: doc.nome,
+        mime: mimeDoDocumento(doc.nome),
+        tamanhoBytes: bytes.length,
+      ),
+      bytes: bytes,
+      aviso: '',
+    );
+  }
+
+  /// “anexe o contrato.pdf” com um rascunho esperando o “sim”: acrescenta ou
+  /// troca o anexo e mantém a aprovação pendente (nada sai sem novo “sim”).
+  Future<void> _anexarAoRascunhoPendente(
+      String texto, AnexoPedido anexo) async {
+    final atual = _rascunhoPendente;
+    if (atual == null) return;
+    final resolvido = await _resolverAnexoDoPedido(anexo);
+    if (resolvido.anexo == null) {
+      final continuacao = atual.anexo == null
+          ? 'O e-mail continua preparado, sem anexo.'
+          : 'O e-mail continua preparado como estava, com o anexo '
+              '“${atual.anexo!.nome}”.';
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: '${resolvido.aviso} $continuacao',
+        acao: 'anexar documento',
+      );
+      return;
+    }
+    final doc = anexo.documento!;
+    final bytes = resolvido.bytes!;
+    final trocou = atual.anexo != null;
+    await _prepararPendenciaEmail(
+      texto,
+      atual.copiarCom(anexo: resolvido.anexo),
+      anexoBytes: bytes,
+      cabecalho: '${trocou ? 'Anexo trocado' : 'Anexo adicionado'}: '
+          '${doc.nome} (${tamanhoLegivelDocumento(bytes.length)}).',
+    );
+  }
+
+  void _definirPendenciaEmail(RascunhoEmail rascunho, String descricao,
+      {List<int>? anexoBytes}) {
+    _rascunhoPendente = rascunho;
+    _pendenteAcao = _AcaoPendenteAgenda(
+      tipo: 'e-mail',
+      descricao: descricao,
+      executar: () async {
+        final anexo = rascunho.anexo;
+        if (anexo == null) {
+          try {
+            final resultado = await _comporEmail(
+              destinatario: rascunho.email,
+              assunto: rascunho.assunto,
+              corpo: rascunho.corpo,
+            );
+            return (ok: resultado.ok, mensagem: resultado.mensagem);
+          } catch (_) {
+            return (
+              ok: false,
+              mensagem: 'Não consegui abrir o app de e-mail neste aparelho. '
+                  'Instale o Gmail ou outro app de e-mail e tente de novo; '
+                  'nada foi enviado.'
+            );
+          }
+        }
+        final bytes = anexoBytes;
+        if (bytes == null || bytes.isEmpty) {
+          return (
+            ok: false,
+            mensagem: 'O anexo “${anexo.nome}” está sem conteúdo. '
+                'Nada foi enviado.'
+          );
+        }
+        try {
+          final caminho =
+              await _anexos.preparar(nome: anexo.nome, bytes: bytes);
+          if (caminho == null || caminho.trim().isEmpty) {
+            return (
+              ok: false,
+              mensagem: 'Não consegui preparar o anexo “${anexo.nome}” neste '
+                  'aparelho. Nada foi enviado.'
+            );
+          }
+          final resultado = await _abrirEmailComAnexo(
+            destinatario: rascunho.email,
+            assunto: rascunho.assunto,
+            corpo: rascunho.corpo,
+            anexoCaminho: caminho,
+            anexoNome: anexo.nome,
+            anexoMime: anexo.mime,
+          );
+          return (ok: resultado.ok, mensagem: resultado.mensagem);
+        } catch (_) {
+          return (
+            ok: false,
+            mensagem: 'Não consegui abrir o app de e-mail com o anexo neste '
+                'aparelho. Instale o Gmail ou outro app de e-mail e tente de '
+                'novo; nada foi enviado.'
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _prepararPendenciaEmail(
+    String texto,
+    RascunhoEmail rascunho, {
+    List<int>? anexoBytes,
+    String avisoAnexo = '',
+    String cabecalho = '',
+  }) async {
+    var pronto = rascunho;
+    var bytes = anexoBytes;
+    var aviso = avisoAnexo;
+    if (pronto.anexo != null && bytes == null) {
+      final anexo = pronto.anexo!;
+      bytes = await _lerBytesAnexo(anexo.documentoId);
+      if (bytes == null || bytes.isEmpty) {
+        aviso = 'Não consegui anexar “${anexo.nome}”: o arquivo original não '
+            'está guardado neste aparelho. Importe o documento de novo em '
+            'Documentos para anexar.';
+        pronto = pronto.semAnexo();
+        bytes = null;
+      } else if (bytes.length > limiteAnexoEmailBytes) {
+        aviso = 'Não consegui anexar “${anexo.nome}”: o arquivo passa do '
+            'limite de 3 MB para anexo.';
+        pronto = pronto.semAnexo();
+        bytes = null;
+      }
+    }
+    _rascunhoPendente = pronto;
+    final anexo = pronto.anexo;
+    final sufixoAnexo = anexo == null ? '' : ' (anexo: ${anexo.nome})';
+    final descricao = descreverRascunhoEmail(pronto);
+    final prefixo = cabecalho.trim().isEmpty ? '' : '${cabecalho.trim()}\n\n';
+    final sufixoAviso = aviso.trim().isEmpty
+        ? ''
+        : '\n\nAtenção: ${aviso.trim()} O e-mail segue preparado sem anexo.';
+    // Com conta Google conectada, o “sim” cria o rascunho no Gmail (nunca
+    // envia), com o anexo quando há. Sem conta, o “sim” abre o app de e-mail
+    // do aparelho com o rascunho e o anexo, como antes.
+    final google = pronto.temEmail ? await _googleSeConectado() : null;
+    if (google != null) {
+      final bytesAnexo = bytes;
+      _pendenteAcao = _AcaoPendenteAgenda(
+        tipo: 'e-mail',
+        descricao: descricao,
+        executar: () async {
+          try {
+            await google.criarRascunho(pronto, anexoBytes: bytesAnexo);
+            final comAnexo =
+                anexo == null ? '' : ' Anexo: ${anexo.nome}.';
+            return (
+              ok: true,
+              mensagem: 'Rascunho criado no Gmail para ${pronto.destinatario} '
+                  '<${pronto.email}> (${pronto.assunto}).$comAnexo Abra o Gmail '
+                  'para revisar e enviar — o JARVIS não enviou nada.'
+            );
+          } on GoogleErro catch (falha) {
+            return (ok: false, mensagem: falha.mensagem);
+          } catch (_) {
+            return (
+              ok: false,
+              mensagem: 'Não consegui criar o rascunho no Gmail agora. '
+                  'Nada foi salvo nem enviado.'
+            );
+          }
+        },
+      );
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'Rascunho preparado para o Gmail: ${pronto.destinatario} '
+            '<${pronto.email}> — ${pronto.assunto}$sufixoAnexo',
+        situacao: situacaoPreparada,
+        detalhe: anexo == null
+            ? 'Gmail (conta conectada)'
+            : 'Gmail (conta conectada), com anexo ${anexo.nome}',
+      );
+      _concluirLocal(
+        texto,
+        ok: aviso.trim().isEmpty,
+        mensagemRecebida: '$prefixo$descricao$sufixoAviso\n\nConfirma? '
+            'Responda sim ou não. O JARVIS não envia sozinho: no sim, o '
+            'rascunho é criado no Gmail para você revisar e enviar por lá.',
+        acao: 'preparar e-mail',
+      );
+      return;
+    }
+    _definirPendenciaEmail(pronto, descricao, anexoBytes: bytes);
+    await _registrarAcao(
+      tipo: 'e-mail',
+      descricao: 'Preparado para ${pronto.destinatario} '
+          '<${pronto.email}>: ${pronto.assunto}$sufixoAnexo',
+      situacao: situacaoPreparada,
+    );
+    _concluirLocal(
+      texto,
+      ok: aviso.trim().isEmpty,
+      mensagemRecebida: '$prefixo$descricao$sufixoAviso\n\nConfirma? '
+          'Responda sim ou não. O JARVIS não envia sozinho: no sim, o app de e-mail abre com o '
+          'rascunho para você revisar e tocar em Enviar.',
+      acao: 'preparar e-mail',
+    );
+  }
+
+  /// Reconhece “responda ao João dizendo que aceito…” e prepara o rascunho.
+  Future<bool> _tratarPedidoDeEmail(String texto) async {
+    final listaDocs = (await _abrirDocumentos())?.listar() ??
+        const <DocumentoLocal>[];
+    final combinado = interpretarPedidoEmailComAnexo(texto, listaDocs);
+    final pedido = combinado.email;
+    if (pedido == null) {
+      if (combinado.anexo != null) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'Para anexar um documento, primeiro prepare o e-mail: '
+              'por exemplo, “responda ao João dizendo que segue a '
+              'proposta, anexe a proposta.pdf”. Nada foi enviado.',
+          acao: 'anexar documento',
+        );
+        return true;
+      }
+      return false;
+    }
+    AnexoRascunho? anexoPronto;
+    List<int>? anexoBytes;
+    var avisoAnexo = '';
+    final pedidoAnexo = combinado.anexo;
+    if (pedidoAnexo != null) {
+      final resolvido = await _resolverAnexoDoPedido(pedidoAnexo);
+      anexoPronto = resolvido.anexo;
+      anexoBytes = resolvido.bytes;
+      avisoAnexo = resolvido.aviso;
+    }
+    var email = pedido.email;
+    if (email.isEmpty) {
+      try {
+        // Se o cofre de fichas não responder rápido, segue sem endereço e
+        // pergunta — melhor do que travar o pedido de e-mail.
+        final lista = pessoas == null
+            ? const <Pessoa>[]
+            : await pessoas!
+                .listar()
+                .timeout(const Duration(milliseconds: 800));
+        email = emailDoDestinatario(pedido.destinatario, [
+          for (final p in lista)
+            (nome: p.nome, apelido: p.apelido, contatos: p.contatos),
+        ]) ??
+            '';
+      } catch (_) {
+        email = '';
+      }
+    }
+    if (email.isNotEmpty) {
+      await _prepararPendenciaEmail(
+        texto,
+        RascunhoEmail(
+          destinatario: pedido.destinatario,
+          email: email,
+          assunto: pedido.assunto,
+          corpo: pedido.corpo,
+          anexo: anexoPronto,
+        ),
+        anexoBytes: anexoBytes,
+        avisoAnexo: avisoAnexo,
+      );
+      return true;
+    }
+    _emailPendenteEndereco = pedido.destinatario;
+    _emailPendentePedido = pedido;
+    _emailPendenteAnexo = anexoPronto;
+    _emailPendenteBytes = anexoBytes;
+    _emailPendenteAviso = avisoAnexo;
+    await _registrarAcao(
+      tipo: 'e-mail',
+      descricao: 'Rascunho para ${pedido.destinatario} aguardando endereço '
+          'de e-mail.',
+      situacao: situacaoPreparada,
+    );
+    final sobreAnexo = anexoPronto != null
+        ? '\n\nVou anexar: ${anexoPronto.nome}.'
+        : (avisoAnexo.trim().isEmpty ? '' : '\n\nSobre o anexo: $avisoAnexo');
+    _concluirLocal(
+      texto,
+      ok: false,
+      mensagemRecebida: 'Não tenho o e-mail de “${pedido.destinatario}”. '
+          'Qual é o endereço? Responda só com o e-mail (ex.: '
+          'nome@exemplo.com) ou diga “cancelar”. Nada foi enviado.$sobreAnexo',
+      acao: 'preparar e-mail',
+    );
+    return true;
+  }
+
+  /// Reconhece consulta, criação, remarcação e cancelamento de compromisso.
+  Future<bool> _tratarPedidoDeAgenda(String texto) async {
+    final agora = _agora();
+    final pedido = pedidoDeAgenda(texto, agora: agora);
+    if (pedido == null) return false;
+    // Com conta Google conectada, a agenda de verdade é a do Google; sem
+    // conta, continua a agenda local do aparelho.
+    final google = await _googleSeConectado();
+    if (google != null) {
+      return _tratarPedidoDeAgendaGoogle(texto, pedido, google);
+    }
+    final loja = await _abrirAgenda();
+    if (loja == null) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida:
+            'O armazenamento da agenda não está disponível neste aparelho.',
+        acao: 'agenda local',
+      );
+      return true;
+    }
+    switch (pedido.tipo) {
+      case TipoPedidoAgenda.consultar:
+        final inicio = pedido.quando ??
+            DateTime(agora.year, agora.month, agora.day);
+        final fim = pedido.ate ?? inicio.add(const Duration(days: 7));
+        final lista = loja.entre(inicio, fim);
+        final resposta = listarCompromissos(lista,
+            periodo: pedido.rotuloPeriodo, agora: agora);
+        await _registrarAcao(
+          tipo: 'agenda',
+          descricao: 'Consulta (${pedido.rotuloPeriodo}): '
+              '${lista.length} compromisso(s).',
+          situacao: situacaoLida,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: resposta,
+          acao: 'consultar agenda',
+        );
+        return true;
+      case TipoPedidoAgenda.criar:
+        final quando = pedido.quando!;
+        final novo = Compromisso(
+          id: '',
+          titulo: pedido.titulo,
+          inicio: quando,
+          duracaoMinutos: duracaoPadraoCompromissoMinutos,
+          participantes: pedido.participantes,
+          criadoEm: agora,
+          atualizadoEm: agora,
+        );
+        final resumo = [
+          pedido.titulo,
+          'Quando: '
+              '${descreverQuando(quando, referencia: agora, temHora: pedido.temHora)}',
+          if (pedido.participantes.isNotEmpty)
+            'Com: ${pedido.participantes.join(', ')}',
+        ].join('\n');
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            final resultado = await loja.salvarCompromisso(novo);
+            if (!resultado.ok) {
+              return (
+                ok: false,
+                mensagem: resultado.erro ??
+                    'Não foi possível salvar o compromisso.'
+              );
+            }
+            final salvo = resultado.valor!;
+            return (
+              ok: true,
+              mensagem: 'Compromisso salvo: '
+                  '${descreverCompromisso(salvo, referencia: agora)}'
+            );
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Novo compromisso preparado: ${pedido.titulo} — '
+              '${descreverQuando(quando, referencia: agora, temHora: pedido.temHora)}',
+          situacao: situacaoPreparada,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é salvo sem o seu sim.',
+          acao: 'preparar compromisso',
+        );
+        return true;
+      case TipoPedidoAgenda.remarcar:
+        final alvo = selecionarCompromisso(texto, loja.listar(), agora: agora);
+        if (alvo == null) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida: 'Não achei qual compromisso remarcar. Diga o '
+                'nome ou a pessoa, por exemplo: “remarque a reunião com Maria '
+                'para sexta às 9h”.',
+            acao: 'remarcar compromisso',
+          );
+          return true;
+        }
+        final novoInicio = pedido.quando!;
+        final atualizado =
+            alvo.copiarCom(inicio: novoInicio, atualizadoEm: agora);
+        final resumo = 'Remarcar “${alvo.titulo}”:\n'
+            'De: ${descreverQuando(alvo.inicio, referencia: agora)}\n'
+            'Para: ${descreverQuando(novoInicio, referencia: agora, temHora: pedido.temHora)}'
+            '${alvo.participantes.isEmpty ? '' : '\nCom: ${alvo.participantes.join(', ')}'}';
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            final resultado = await loja.salvarCompromisso(atualizado);
+            if (!resultado.ok) {
+              return (
+                ok: false,
+                mensagem: resultado.erro ??
+                    'Não foi possível remarcar o compromisso.'
+              );
+            }
+            return (
+              ok: true,
+              mensagem: 'Compromisso remarcado para '
+                  '${descreverQuando(novoInicio, referencia: agora)}.'
+            );
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Remarcação preparada: ${alvo.titulo} -> '
+              '${descreverQuando(novoInicio, referencia: agora, temHora: pedido.temHora)}',
+          situacao: situacaoPreparada,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é alterado sem o seu sim.',
+          acao: 'remarcar compromisso',
+        );
+        return true;
+      case TipoPedidoAgenda.cancelar:
+        final alvo = selecionarCompromisso(texto, loja.listar(), agora: agora);
+        if (alvo == null) {
+          _concluirLocal(
+            texto,
+            ok: false,
+            mensagemRecebida: 'Não achei qual compromisso cancelar. Diga o '
+                'nome ou a pessoa, por exemplo: “cancele a reunião com Maria”.',
+            acao: 'cancelar compromisso',
+          );
+          return true;
+        }
+        final quandoAlvo = descreverQuando(alvo.inicio, referencia: agora);
+        final resumo = 'Cancelar “${alvo.titulo}” ($quandoAlvo)'
+            '${alvo.participantes.isEmpty ? '' : ' com ${alvo.participantes.join(', ')}'}.';
+        _pendenteAcao = _AcaoPendenteAgenda(
+          tipo: 'compromisso',
+          descricao: resumo,
+          executar: () async {
+            final apagou = await loja.cancelar(alvo.id);
+            if (!apagou) {
+              return (
+                ok: false,
+                mensagem: 'Não foi possível cancelar esse compromisso. '
+                    'Ele continua na agenda.'
+              );
+            }
+            return (
+              ok: true,
+              mensagem: 'Compromisso cancelado: ${alvo.titulo} ($quandoAlvo).'
+            );
+          },
+        );
+        await _registrarAcao(
+          tipo: 'compromisso',
+          descricao: 'Cancelamento preparado: ${alvo.titulo} — $quandoAlvo',
+          situacao: situacaoPreparada,
+        );
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: '$resumo\n\nConfirma? Responda sim ou não. '
+              'Nada é apagado sem o seu sim.',
+          acao: 'cancelar compromisso',
+        );
+        return true;
+    }
+  }
+
+  Future<DocumentosStore?> _abrirDocumentos() async {
+    if (_documentos != null) return _documentos;
+    try {
+      _documentos = widget.documentos ?? await DocumentosStore.abrir();
+    } catch (_) {
+      _documentos = null;
+    }
+    return _documentos;
+  }
+
+  /// Trata pedido sobre documentos locais; `false` quando não é um deles.
+  Future<bool> _tratarPedidoDeDocumento(String texto) async {
+    final docsStore = await _abrirDocumentos();
+    final lista = docsStore?.listar() ?? const <DocumentoLocal>[];
+    final pedido = pedidoDeDocumento(texto, temDocumentos: lista.isNotEmpty);
+    if (pedido == null) return false;
+    if (docsStore == null || lista.isEmpty) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida:
+            'Nenhum documento local ainda. Abra Documentos (em Arquivos) e importe '
+            'um PDF, DOCX, XLSX, CSV ou TXT. Depois pergunte “resuma o documento” '
+            'ou “quais são os prazos?”.',
+        acao: 'documentos locais',
+      );
+      return true;
+    }
+    await _responderDocumentos(texto, docsStore, lista, pedido);
+    return true;
+  }
+
+  /// Responde com os trechos dos documentos locais e registra as citações.
+  Future<void> _responderDocumentos(
+    String texto,
+    DocumentosStore docsStore,
+    List<DocumentoLocal> lista,
+    PedidoDocumento pedido,
+  ) async {
+    unawaited(_fala.parar());
+    _registrarPedido(texto);
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    final escolhidos =
+        selecionarDocumentos(pedido.textoOriginal, lista, tipo: pedido.tipo);
+    if (escolhidos.isEmpty) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Nenhum documento guardado corresponde a esse pedido.',
+        acao: 'documentos locais',
+      );
+      return;
+    }
+    if (pedido.tipo == TipoPedidoDocumento.comparar && escolhidos.length < 2) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Para comparar, preciso de dois documentos guardados e '
+            'citados na frase. Importe o segundo em Documentos e diga os nomes.',
+        acao: 'comparar documentos',
+      );
+      return;
+    }
+    final contexto = montarContextoDocumentos(
+        escolhidos, pedido.textoOriginal,
+        tipo: pedido.tipo);
+    if (contexto.vazio) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Não encontrei trechos legíveis nesses documentos.',
+        acao: 'documentos locais',
+      );
+      return;
+    }
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+    });
+    var resposta = '';
+    var usouIA = false;
+    var avisoResposta = '';
+    try {
+      final retorno = await service
+          .completeWithFallback(montarMensagensDeDocumentos(pedido, contexto));
+      resposta = retorno.texto.trim();
+      if (resposta.isEmpty) throw StateError('resposta vazia');
+      usouIA = true;
+    } on ProviderException catch (falha) {
+      final semProvedor = falha.message
+          .startsWith('Nenhum provedor de IA está configurado');
+      avisoResposta = semProvedor
+          ? 'Sem provedor de IA configurado; mostro os trechos que li dos documentos.'
+          : 'Não foi possível resumir com IA agora; mostro os trechos que li dos documentos.';
+    } catch (_) {
+      avisoResposta =
+          'Não foi possível resumir com IA agora; mostro os trechos que li dos documentos.';
+    }
+    if (!usouIA) {
+      resposta = respostaLocalDeDocumentos(pedido, contexto,
+          aviso: avisoResposta);
+    }
+    if (!mounted) return;
+    _sequenciaComandos = 0;
+    setState(() {
+      conversa.adicionar(MensagemConversa(
+        autor: 'assistant',
+        texto: resposta,
+        citacoesDocumentos: contexto.citacoes,
+      ));
+      enviando = false;
+      erro = null;
+      aviso = avisoResposta.isEmpty ? null : avisoResposta;
+      parcial = '';
+    });
+    final falado = resposta
+        .replaceAll(RegExp(r'\[[^\]]+\]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    unawaited(_falar(falado));
+    unawaited(_persistir());
+    unawaited(_guardarNaMemoria(texto, resposta));
+    unawaited(_historico.registrar(
+      pedido: texto,
+      acao: usouIA
+          ? 'documentos locais com IA'
+          : 'documentos locais (trechos)',
+      ok: true,
+      mensagem: resposta,
+      origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
+    ));
+  }
+
+  Future<void> _abrirCitacaoDocumento(CitacaoDocumento citacao) async {
+    final docsStore = await _abrirDocumentos();
+    if (!mounted) return;
+    if (docsStore == null) {
+      setState(() =>
+          aviso = 'O armazenamento local de documentos não está disponível.');
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DocumentosPage(
+          store: docsStore, inicialId: citacao.documentoId),
+    ));
+  }
+
+  /// Pesquisa na internet, lê as páginas e responde com as fontes.
+  ///
+  /// O texto cita as fontes por número; os links completos ficam em
+  /// `fontesWeb` e aparecem clicáveis no balão. A fala não lê endereços.
+  Future<void> _responderPesquisa(String texto) async {
+    unawaited(_fala.parar());
+    _registrarPedido(texto);
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+    });
+    try {
+      final resultado = await _pesquisa.responder(texto);
+      if (!mounted) return;
+      _sequenciaComandos = 0;
+      setState(() {
+        conversa.adicionar(MensagemConversa(
+          autor: 'assistant',
+          texto: resultado.texto,
+          fontesWeb: resultado.fontes,
+        ));
+        enviando = false;
+        erro = null;
+        aviso = resultado.aviso.isEmpty ? null : resultado.aviso;
+        parcial = '';
+      });
+      final falado = resultado.texto
+          .replaceAll(RegExp(r'\[\d+\]'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      unawaited(_falar(falado));
+      unawaited(_persistir());
+      unawaited(_guardarNaMemoria(texto, resultado.texto));
+      unawaited(_historico.registrar(
+        pedido: texto,
+        acao: 'pesquisa na web',
+        ok: true,
+        mensagem: resultado.texto,
+        origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
+      ));
+    } on PesquisaWebException catch (falha) {
+      if (!mounted) return;
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: falha.message,
+        acao: 'pesquisa na web',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida:
+            'A pesquisa falhou agora. Confira a conexão e tente de novo.',
+        acao: 'pesquisa na web',
+      );
     }
   }
 
@@ -1023,6 +2809,24 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
   }
 
+  String _textoCompletoDaMensagem(MensagemConversa mensagem) {
+    final comWeb = mensagem.fontesWeb.isEmpty
+        ? mensagem.texto
+        : textoComFontes(mensagem.texto, mensagem.fontesWeb);
+    return mensagem.citacoesDocumentos.isEmpty
+        ? comWeb
+        : textoComCitacoes(comWeb, mensagem.citacoesDocumentos);
+  }
+
+  Future<void> _abrirFonteWeb(FonteWeb fonte) async {
+    final abriu = await SistemaAndroid.abrirUrl(fonte.url);
+    if (!mounted) return;
+    if (!abriu) {
+      setState(() =>
+          aviso = 'Não foi possível abrir o link: ${fonte.url}');
+    }
+  }
+
   Future<void> _copiar(String texto) async {
     await Clipboard.setData(ClipboardData(text: texto));
     if (!mounted) return;
@@ -1032,7 +2836,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
 
   Future<void> _compartilhar() async {
     final texto = conversa.mensagens
-        .map((m) => '${m.doUsuario ? 'Você' : nomeDoAssistente()}: ${m.texto}')
+        .map((m) =>
+            '${m.doUsuario ? 'Você' : nomeDoAssistente()}: ${_textoCompletoDaMensagem(m)}')
         .join('\n\n');
     if (texto.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1446,6 +3251,60 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   _bolha(const MensagemConversa(autor: 'assistant', texto: ''),
                       colors,
                       textoEmCurso: parcial),
+                if (_pendenteAcao != null) ...[
+                  Container(
+                    key: const ValueKey('aprovacao-pendente'),
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF55DFFF).withValues(alpha: .08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: const Color(0xFF55DFFF).withValues(alpha: .35)),
+                    ),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Aguardando sua confirmação',
+                              style: TextStyle(
+                                  color: Color(0xFF55DFFF),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 5),
+                          Text(_pendenteAcao!.descricao,
+                              key: const ValueKey('aprovacao-descricao'),
+                              style: const TextStyle(
+                                  fontSize: 11.5, height: 1.45)),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Nada é salvo nem enviado antes do seu “sim”. '
+                            'Diga “sim”, “não” ou “cancelar”.',
+                            style: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 10,
+                                height: 1.4),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            FilledButton(
+                              key: const ValueKey('confirmar-acao-pendente'),
+                              onPressed: () => unawaited(_executarPendencia(
+                                  'sim',
+                                  registrarPedido: false)),
+                              child: const Text('Confirmar'),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              key: const ValueKey('cancelar-acao-pendente'),
+                              onPressed: () => unawaited(_cancelarPendencia(
+                                  'cancelar',
+                                  registrarPedido: false)),
+                              child: const Text('Cancelar'),
+                            ),
+                          ]),
+                        ]),
+                  ),
+                ],
                 if (_telaPendente != null) ...[
                   Container(
                     key: const ValueKey('confirmacao-toque-tela'),
@@ -1505,6 +3364,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   ),
                 ],
                 if (_telaPendente == null &&
+                    _pendenteAcao == null &&
                     !enviando &&
                     conversa.mensagens.isNotEmpty &&
                     !conversa.mensagens.last.doUsuario)
@@ -1802,6 +3662,61 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   style:
                       const TextStyle(color: Color(0xFF55DFFF), fontSize: 10)),
             ],
+            if (mensagem.fontesWeb.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text('Fontes usadas:',
+                  style: TextStyle(
+                      color: Color(0xFF55DFFF),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              for (var i = 0; i < mensagem.fontesWeb.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: InkWell(
+                    key: ValueKey('fonte-web-${mensagem.fontesWeb[i].url}'),
+                    onTap: () => _abrirFonteWeb(mensagem.fontesWeb[i]),
+                    child: Text(
+                      '[${i + 1}] ${mensagem.fontesWeb[i].titulo}\n'
+                      '${mensagem.fontesWeb[i].url}',
+                      style: const TextStyle(
+                        color: Color(0xFF55DFFF),
+                        fontSize: 10,
+                        height: 1.3,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            if (mensagem.citacoesDocumentos.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text('Documentos usados:',
+                  style: TextStyle(
+                      color: Color(0xFF55DFFF),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              for (final citacao in mensagem.citacoesDocumentos)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: InkWell(
+                    key: ValueKey(
+                        'citacao-documento-${citacao.documentoId}-${citacao.trechoNumero}'),
+                    onTap: () => _abrirCitacaoDocumento(citacao),
+                    child: Text(
+                      '[${citacao.indiceDocumento}] ${citacao.documentoNome} · '
+                      '${citacao.rotulo}',
+                      style: const TextStyle(
+                        color: Color(0xFF55DFFF),
+                        fontSize: 10,
+                        height: 1.3,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
             if (mensagem.habilidades.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text('Habilidades usadas: ${mensagem.habilidades.join(', ')}',
@@ -1824,7 +3739,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                     IconButton(
                       tooltip: 'Copiar resposta',
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => _copiar(texto),
+                      onPressed: () =>
+                          _copiar(_textoCompletoDaMensagem(mensagem)),
                       icon: const Icon(Icons.copy_rounded, size: 16),
                     ),
                   ],
@@ -1841,4 +3757,22 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       ),
     );
   }
+}
+
+/// Ação preparada que espera confirmação explícita na conversa.
+class _AcaoPendenteAgenda {
+  _AcaoPendenteAgenda({
+    required this.tipo,
+    required this.descricao,
+    required this.executar,
+  });
+
+  /// `compromisso`, `e-mail` ou `google`.
+  final String tipo;
+
+  /// Resumo mostrado antes de confirmar.
+  final String descricao;
+
+  /// Só roda depois do “sim” ou do toque em Confirmar.
+  final Future<({bool ok, String mensagem})> Function() executar;
 }

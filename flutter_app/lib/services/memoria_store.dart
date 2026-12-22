@@ -17,8 +17,10 @@ class MemoriaStore {
   static Future<MemoriaStore> abrir() async =>
       MemoriaStore(await SharedPreferences.getInstance());
 
-  List<NotaMemoria> listar() {
-    final notas = notasDeJson(_prefs.getString(chave));
+  List<NotaMemoria> listar({String? tipo}) {
+    final notas = notasDeJson(_prefs.getString(chave))
+        .where((n) => tipo == null || n.tipo == tipoValido(tipo))
+        .toList();
     notas.sort((a, b) => b.atualizadaEm.compareTo(a.atualizadaEm));
     return notas;
   }

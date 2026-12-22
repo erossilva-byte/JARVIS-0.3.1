@@ -12,6 +12,35 @@ const temasMemoria = <String, String>{
 
 String temaValido(String id) => temasMemoria.containsKey(id) ? id : 'contextos';
 
+/// Tipos da memória viva local. O tema legado continua guardado para o cofre
+/// e para o Obsidian; o tipo é o que a tela e a conversa usam.
+const tiposMemoria = <String, String>{
+  'preferencia': 'Preferência',
+  'pessoa': 'Pessoa',
+  'projeto': 'Projeto',
+  'compromisso': 'Compromisso',
+  'fato': 'Fato',
+};
+
+String tipoValido(String id) =>
+    tiposMemoria.containsKey(id) ? id : 'fato';
+
+String tipoDeTema(String tema) => switch (temaValido(tema)) {
+      'preferencias' => 'preferencia',
+      'pessoas' => 'pessoa',
+      'projetos' => 'projeto',
+      'rotinas' => 'compromisso',
+      _ => 'fato',
+    };
+
+String temaDeTipo(String tipo) => switch (tipoValido(tipo)) {
+      'preferencia' => 'preferencias',
+      'pessoa' => 'pessoas',
+      'projeto' => 'projetos',
+      'compromisso' => 'rotinas',
+      _ => 'contextos',
+    };
+
 /// Nota do cofre local.
 ///
 /// `extras` guarda chaves de frontmatter que este app não conhece: elas sobrevivem à leitura e à
@@ -22,6 +51,7 @@ class NotaMemoria {
     required this.titulo,
     required this.texto,
     this.tema = 'contextos',
+    String? tipo,
     List<String>? tags,
     this.importancia = 1,
     required this.criadaEm,
@@ -30,7 +60,8 @@ class NotaMemoria {
     this.caminho,
     this.hashSincronizado,
     Map<String, String>? extras,
-  })  : tags = List<String>.unmodifiable(tags ?? const <String>[]),
+  })  : tipo = tipoValido(tipo ?? tipoDeTema(tema)),
+        tags = List<String>.unmodifiable(tags ?? const <String>[]),
         extras = Map<String, String>.unmodifiable(
             extras ?? const <String, String>{});
 
@@ -38,6 +69,7 @@ class NotaMemoria {
   final String titulo;
   final String texto;
   final String tema;
+  final String tipo;
   final List<String> tags;
 
   /// 0 a 3, definida por quem escreve a nota.
@@ -58,33 +90,38 @@ class NotaMemoria {
     String? titulo,
     String? texto,
     String? tema,
+    String? tipo,
     List<String>? tags,
     int? importancia,
     DateTime? atualizadaEm,
     int? usos,
     String? caminho,
     String? hashSincronizado,
-  }) =>
-      NotaMemoria(
-        id: id,
-        titulo: titulo ?? this.titulo,
-        texto: texto ?? this.texto,
-        tema: tema ?? this.tema,
-        tags: tags ?? this.tags,
-        importancia: (importancia ?? this.importancia).clamp(0, 3),
-        criadaEm: criadaEm,
-        atualizadaEm: atualizadaEm ?? this.atualizadaEm,
-        usos: usos ?? this.usos,
-        caminho: caminho ?? this.caminho,
-        hashSincronizado: hashSincronizado ?? this.hashSincronizado,
-        extras: extras,
-      );
+  }) {
+    final novoTipo = tipoValido(tipo ?? this.tipo);
+    return NotaMemoria(
+      id: id,
+      titulo: titulo ?? this.titulo,
+      texto: texto ?? this.texto,
+      tema: tema ?? (tipo == null ? this.tema : temaDeTipo(novoTipo)),
+      tipo: novoTipo,
+      tags: tags ?? this.tags,
+      importancia: (importancia ?? this.importancia).clamp(0, 3),
+      criadaEm: criadaEm,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      usos: usos ?? this.usos,
+      caminho: caminho ?? this.caminho,
+      hashSincronizado: hashSincronizado ?? this.hashSincronizado,
+      extras: extras,
+    );
+  }
 
   Map<String, Object?> paraJson() => {
         'id': id,
         'titulo': titulo,
         'texto': texto,
         'tema': tema,
+        'tipo': tipo,
         'tags': tags,
         'importancia': importancia,
         'criadaEm': criadaEm.toIso8601String(),
@@ -113,12 +150,17 @@ class NotaMemoria {
     final tags = dados['tags'];
     final extras = dados['extras'];
     final importancia = dados['importancia'];
+    final tema = temaValido(
+        dados['tema'] is String ? dados['tema'] as String : 'contextos');
+    final tipo = dados['tipo'] is String
+        ? tipoValido(dados['tipo'] as String)
+        : tipoDeTema(tema);
     return NotaMemoria(
       id: id,
       titulo: titulo.trim(),
       texto: texto,
-      tema: temaValido(
-          dados['tema'] is String ? dados['tema'] as String : 'contextos'),
+      tema: tema,
+      tipo: tipo,
       tags: tags is List
           ? tags
               .whereType<String>()
@@ -200,6 +242,7 @@ String escreverMarkdown(NotaMemoria nota) {
     'id: ${nota.id}',
     'titulo: ${nota.titulo}',
     'tema: ${nota.tema}',
+    'tipo: ${nota.tipo}',
     'tags: [${nota.tags.join(', ')}]',
     'importancia: ${nota.importancia}',
     'criada: ${data(nota.criadaEm)}',
@@ -211,6 +254,7 @@ String escreverMarkdown(NotaMemoria nota) {
         'title',
         'nome',
         'tema',
+        'tipo',
         'tags',
         'importancia',
         'criada',
@@ -274,11 +318,15 @@ ImportacaoMemoria importarMarkdowns(
     final importancia =
         int.tryParse(lido.extras['importancia'] ?? '')?.clamp(0, 3) ?? 1;
     final tema = temaValido(lido.extras['tema'] ?? 'contextos');
+    final tipo = lido.extras['tipo'] is String
+        ? tipoValido(lido.extras['tipo']!)
+        : tipoDeTema(tema);
     final nota = NotaMemoria(
       id: '${quando.microsecondsSinceEpoch}-${sequencia++}',
       titulo: lido.titulo,
       texto: lido.texto,
       tema: tema,
+      tipo: tipo,
       tags: tags,
       importancia: importancia,
       criadaEm: quando,
@@ -290,6 +338,7 @@ ImportacaoMemoria importarMarkdowns(
               'title',
               'nome',
               'tema',
+              'tipo',
               'tags',
               'importancia'
             }.contains(chave)),
@@ -337,6 +386,97 @@ String tituloSemSufixoBackup(String titulo) {
 
 String jsonDeNotas(List<NotaMemoria> notas) =>
     jsonEncode(notas.map((n) => n.paraJson()).toList());
+
+/// Captura explícita de memória viva: “lembre que…”, “guarde que…”,
+/// “anote que…”. Só age quando o pedido é explícito; conversa comum não vira
+/// memória.
+class PedidoDeMemoria {
+  const PedidoDeMemoria({required this.conteudo, required this.tipo});
+
+  final String conteudo;
+  final String tipo;
+
+  String get titulo {
+    final limpo = conteudo.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (limpo.length <= 64) return limpo;
+    final corte = limpo.substring(0, 61);
+    final espaco = corte.lastIndexOf(' ');
+    return '${(espaco > 30 ? corte.substring(0, espaco) : corte).trim()}…';
+  }
+}
+
+const _prefixosDeCaptura = <String>[
+  'lembre que ',
+  'lembre-se que ',
+  'lembre disso: ',
+  'lembre disso ',
+  'lembra que ',
+  'guarde que ',
+  'guarde isto: ',
+  'guarde isso: ',
+  'anote que ',
+  'anota que ',
+  'salve que ',
+  'memorize que ',
+  'registre que ',
+];
+
+String _normalizarMemoria(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
+  const para = 'aaaaaeeeeiiiiooooouuuuc';
+  final saida = StringBuffer();
+  for (final rune in texto.toLowerCase().runes) {
+    final caractere = String.fromCharCode(rune);
+    final indice = de.indexOf(caractere);
+    saida.write(indice < 0 ? caractere : para[indice]);
+  }
+  return saida.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Classifica o conteúdo em um dos cinco tipos por palavras-chave simples.
+String classificarMemoria(String conteudo) {
+  final limpo = _normalizarMemoria(conteudo);
+  if (RegExp(
+          r'\b(prefiro|preferencia|gosto|nao gosto|odeio|amo|favorit[oa]|sempre uso|nunca uso)\b')
+      .hasMatch(limpo)) {
+    return 'preferencia';
+  }
+  if (RegExp(
+          r'\b(compromisso|reuniao|consulta|entrevista|prazo|agendar|agendado|amanha|hoje a noite|segunda|terca|quarta|quinta|sexta|sabado|domingo|as \d{1,2}h|as \d{1,2} horas|\d{1,2}/\d{1,2})\b')
+      .hasMatch(limpo)) {
+    return 'compromisso';
+  }
+  if (RegExp(
+          r'\b(projeto|trabalho|aplicativo|app|empresa|curso|estudo|cliente|obra|servico)\b')
+      .hasMatch(limpo)) {
+    return 'projeto';
+  }
+  if (RegExp(
+          r'\b(meu pai|minha mae|meu irmao|minha irma|meu filho|minha filha|minha esposa|meu marido|meu amigo|minha amiga|meu chefe|minha chefe|meu colega|minha colega)\b')
+      .hasMatch(limpo)) {
+    return 'pessoa';
+  }
+  return 'fato';
+}
+
+PedidoDeMemoria? analisarPedidoDeMemoria(String texto) {
+  final bruto = texto.trim();
+  if (bruto.isEmpty || bruto.endsWith('?')) return null;
+  final minusculo = bruto.toLowerCase();
+  for (final prefixo in _prefixosDeCaptura) {
+    if (!minusculo.startsWith(prefixo)) continue;
+    final conteudo = bruto
+        .substring(prefixo.length)
+        .replaceAll(RegExp(r'[\s.!;]+$'), '')
+        .trim();
+    if (conteudo.length < 3) return null;
+    return PedidoDeMemoria(
+      conteudo: conteudo,
+      tipo: classificarMemoria(conteudo),
+    );
+  }
+  return null;
+}
 
 List<NotaMemoria> notasDeJson(String? bruto) {
   if (bruto == null || bruto.isEmpty) return [];
