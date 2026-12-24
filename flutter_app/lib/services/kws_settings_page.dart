@@ -433,9 +433,11 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
           ),
         ],
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -645,6 +647,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                 ?.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
+        ),
       ),
     );
   }
@@ -1113,9 +1116,33 @@ class _EscutaMotorCardState extends State<EscutaMotorCard> {
   }
 
   Future<void> _carregar() async {
-    final motor = await _service.carregar();
-    final aceita = await _service.nuvemAceita();
-    final chave = await _service.chaveGroqConfigurada();
+    String motor = EscutaConfigService.padrao;
+    bool aceita = false;
+    bool chave = false;
+    try {
+      motor = await Future.any([
+        _service.carregar(),
+        Future.value(EscutaConfigService.padrao),
+      ]);
+    } catch (_) {
+      motor = EscutaConfigService.padrao;
+    }
+    try {
+      aceita = await Future.any([
+        _service.nuvemAceita(),
+        Future.value(false),
+      ]);
+    } catch (_) {
+      aceita = false;
+    }
+    try {
+      chave = await Future.any([
+        _service.chaveGroqConfigurada(),
+        Future.value(false),
+      ]);
+    } catch (_) {
+      chave = false;
+    }
     if (!mounted) return;
     setState(() {
       _motor = motor;
