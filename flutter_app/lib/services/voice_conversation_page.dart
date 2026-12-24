@@ -456,7 +456,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     if (!pedidoEntraNoChat(pedido)) return;
     try {
       final itens = await PalcoService().buscar(pedido);
-      final cartoes = cartoesDoPalco(itens, tipo: pedido.tipo);
+      final cartoes = cartoesDoPalco(itens);
       if (cartoes.isEmpty) return;
       final frase = fraseDosCartoes(cartoes, tipo: pedido.tipo);
       conversa.adicionar(MensagemConversa(
@@ -526,7 +526,11 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     // Bloco 7C ligado à conversa: o laço vira plano guardado com os recibos de
     // cada passo, para consultar depois ("meus planos") e retomar ao abrir.
     // Falha ao gravar não apaga o recibo nem a resposta da conversa.
-    final planoDoLaco = planoDeResultadoDoAgente(resultado);
+    final planoDoLaco = planoDeResultadoDoAgente(ResultadoDoLaco(
+      estado: resultado.estado,
+      concluido: resultado.concluido,
+      mensagem: resultado.mensagem,
+    ));
     if (planoDoLaco != null) {
       try {
         await (await PlanosStore.abrir()).salvar(planoDoLaco);

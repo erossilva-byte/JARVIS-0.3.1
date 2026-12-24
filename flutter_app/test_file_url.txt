@@ -1,1 +1,0 @@
-file:///workspace/chats/8637d692d371bee52de8c091/flutter_app/pubspec.yaml
