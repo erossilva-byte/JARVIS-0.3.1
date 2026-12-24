@@ -1,13 +1,13 @@
 {
   "nome": "J.A.R.V.I.S. Nova",
-  "version": "3.14.0",
-  "versionCode": 314000,
+  "version": "3.15.0",
+  "versionCode": 315000,
   "androidAppId": "com.jarvis.nova",
   "base": "núcleo web compartilhado na raiz; camadas por plataforma em platforms/",
   "gerado": "2026-12-24",
-  "status": "3.14.0: Fase 8 fechada — segurança, qualidade e medição do agente. Entra núcleo puro (seguranca_qualidade_medicao.dart) com níveis de risco e confirmação, detecção de injeção de prompt, guarda SSRF, limitador de taxa, auditoria, guardrail de capacidades, revisão de privacidade com consentimento, painel de diagnóstico com testes de aparelho esperados, medição do app e avaliador de rotas/ferramentas; cópias equivalentes e serviço da Fase 8. Nenhum APK 3.14.0 foi compilado nem testado em aparelho físico. Backup e restauração completos (AES-256-GCM, PBKDF2) seguem disponíveis.",
+  "status": "3.15.0: Fases 9 e 10 fechadas formalmente. Fase 9: arquivos de texto na pasta privada do app (criar, ler, editar, renomear, apagar .txt, caminho confinado, limites 200 arquivos/512 kB, aviso de texto não salvo); sandbox de execução de código não entregue (declarado); pasta externa via SAF/Downloads não entregue. Fase 10: estudo do formato .cad do CADeSIMU concluído; nada do app alterado para ler ou gerar .cad; importação somente leitura viável; exportação condicionada a tabela de pinos validada e teste no CADeSIMU oficial. Nenhum APK 3.15.0 foi compilado nem testado em aparelho físico. Backup e restauração completos (AES-256-GCM, PBKDF2) seguem disponíveis.",
   "identidade": "aplicativo independente; não substitui com.jarvis.app nem com.jarvis.assistente",
-  "notas": "Versão e Release: a versão sobe para 3.14.0 (versionCode 314000), maior que o 313000 da 3.13.0, para a instalação por cima continuar aceita pelo Android. VERSAO.json, pubspec.yaml, package.json, package-lock.json, app.js, index.html, LEIA-ME, MODO-OFFLINE, backup_service.dart e o CHANGELOG dizem 3.14.0. O campo build fica pendente: nenhum APK 3.14.0 foi compilado nem testado em aparelho físico.\n\nSegurança do agente: níveis de risco (baixo/médio/alto/crítico) com confirmação por risco; padrões de injeção de prompt; guarda SSRF com validação de URL; limitador de taxa; auditoria com registro; guardrail de capacidades com risco. Privacidade: revisão de privacidade com saída de dados condicionada a consentimento. Diagnóstico: painel de diagnóstico com resultado de teste em aparelho e testes esperados. Medição: MedicaoApp. Avaliação: AvaliadorRotasFerramentas com ResultadoAvaliacao.\n\nLIMITES: nada foi compilado nem testado em aparelho físico neste bloco; flutter analyze, flutter test e os widget tests novos não rodaram neste ambiente. Nenhum APK 3.14.0 foi compilado. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes (Fase 3 como infraestrutura).",
+  "notas": "Versão e Release: a versão sobe para 3.15.0 (versionCode 315000), maior que o 314000 da 3.14.0, para a instalação por cima continuar aceita pelo Android. VERSAO.json, pubspec.yaml, package.json, package-lock.json, app.js, index.html, LEIA-ME, MODO-OFFLINE, backup_service.dart e o CHANGELOG dizem 3.15.0. O campo build fica pendente: nenhum APK 3.15.0 foi compilado nem testado em aparelho físico.\n\nFase 9 (arquivos de texto): pasta isolada nos documentos do app via path_provider; criar, ler, editar, renomear e apagar .txt; nome seguro, caminho confinado, limites de 200 arquivos e 512 kB; sem rede; aviso de texto não salvo. Sandbox de execução de código não entregue (Dart não oferece isolamento de SO); pasta externa via SAF/Downloads não entregue; plugin de pasta não exercitado no aparelho.\n\nFase 10 (CADeSIMU): estudo concluído; .cad é texto ISO-8859-1; leitura ida e volta byte a byte; inventário de símbolos/fios/junções; netlist elétrica completa não reconstruível com segurança; exportação não entregue (exige biblioteca de símbolos e layout). Nada do app foi alterado.\n\nLIMITES: nada foi compilado nem testado em aparelho físico neste bloco; flutter analyze, flutter test e build de APK não rodaram neste ambiente. Nenhum APK 3.15.0 foi compilado. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes (Fase 3 como infraestrutura).",
   "arquivos_documentacao": [
     "GUIA-ACESSOS-ANDROID.md",
     "MODELOS-IA-LOCAL.md",
@@ -16,7 +16,7 @@
   ],
   "build": {
     "resultado": "pendente",
-    "observacao": "Nenhum APK 3.14.0 foi compilado. A esteira deve publicar o próximo APK com versionCode 314000, maior que o 313000 da 3.13.0."
+    "observacao": "Nenhum APK 3.15.0 foi compilado. A esteira deve publicar o próximo APK com versionCode 315000, maior que o 314000 da 3.14.0."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
@@ -37,5 +37,5 @@
       "suite": "suíte completa em Node e Python executada localmente; CI não executado nesta versão"
     }
   },
-  "versao": "3.14.0"
+  "versao": "3.15.0"
 }

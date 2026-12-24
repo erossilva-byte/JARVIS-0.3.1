@@ -16,7 +16,7 @@ Este script é a regra única:
 Uso:
     python3 ci/conferir_versao.py
     python3 ci/conferir_versao.py --pubspec flutter_app/pubspec.yaml \
-        --versao VERSAO.json --pacote package.json --tag android-v3.14.0
+        --versao VERSAO.json --pacote package.json --tag android-v3.15.0
 
 Saída: uma linha "Versão conferida: X (versionCode N)." e código 0. Em
 divergência, imprime o motivo e sai com 1.

@@ -1,21 +1,20 @@
-# J.A.R.V.I.S. Nova 3.14.0
+# J.A.R.V.I.S. Nova 3.15.0
 
-## 3.14.0 — Fase 8 fechada: segurança, qualidade e medição do agente
+## 3.15.0 — Fases 9 e 10 fechadas: arquivos de texto e estudo CADeSIMU
 
-- **Versão**: 3.14.0 com `versionCode 314000`, maior que o `313000` da 3.13.0.
-  O build 3.14.0 está **pendente** (não compilado, não testado em aparelho).
-- **Escopo da Fase 8**: segurança do agente (níveis de risco e confirmação,
-  detecção de injeção de prompt, guarda SSRF, limitador de taxa, auditoria e
-  guardrail de capacidades), revisão de privacidade com consentimento para
-  saída de dados, painel de diagnóstico com testes de aparelho esperados,
-  medição do app e avaliador de rotas e ferramentas. Núcleo puro em Dart sem
-  dependências de Flutter/IO/rede, com cópias equivalentes e serviço da Fase 8.
-- **Limites**: sem Flutter/Android SDK neste ambiente; `flutter analyze`,
-  `flutter test` e build de APK não rodaram. Sem aparelho físico: automação
-  real, medições e diagnóstico não foram exercitados. Build 3.14.0 fica
-  `pendente`.
-- **Documentação**: `CHANGELOG.md` traz a seção 3.14.0;
-  `docs/FASE-8-SEGURANCA-QUALIDADE-MEDICAO.md` e os relatórios em
+- **Versão**: 3.15.0 com `versionCode 315000`, maior que o `314000` da 3.14.0.
+  O build 3.15.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 9**: arquivos de texto na pasta privada do app (criar, ler,
+  editar, renomear, apagar `.txt`), caminho confinado, limites de 200 arquivos e
+  512 kB por texto, aviso de texto não salvo. Sandbox de execução de código não
+  entregue (declarado). Pasta externa via SAF/Downloads não entregue.
+- **Escopo da Fase 10**: estudo do formato `.cad` do CADeSIMU concluído; nada do
+  app foi alterado para ler ou gerar `.cad`. Importação somente leitura viável;
+  exportação condicionada a tabela de pinos validada e teste no CADeSIMU oficial.
+- **Limites**: sem Flutter/Android SDK neste ambiente; build 3.15.0 fica
+  `pendente`. O modelo KWS pt-BR e o TTS pt-BR seguem pendentes (Fase 3).
+- **Documentação**: `CHANGELOG.md` traz a seção 3.15.0;
+  `docs/FASE-9-ACEITE.md`, `docs/FASE-10-ESTUDO.md` e os relatórios em
   `docs/relatorios/`.
 
 ## 3.11.0 — Fase 5 fechada (proatividade e aviso ao abrir)

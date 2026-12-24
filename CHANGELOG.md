@@ -1,3 +1,30 @@
+## 3.15.0 — Fases 9 e 10 fechadas: arquivos de texto e estudo CADeSIMU
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento das Fases 9 e 10)**: a versão sobe para
+  **3.15.0** (`versionCode 315000`), maior que o `314000` da 3.14.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.15.0. O campo `build` fica `pendente`: nenhum APK 3.15.0 foi compilado nem
+  testado em aparelho.
+
+- **Fase 9 — Arquivos de texto**: pasta isolada nos documentos do app
+  (`path_provider` + `JarvisArquivos`), criar/ler/editar/renomear/apagar `.txt`,
+  nome seguro, caminho confinado, limites de 200 arquivos e 512 kB por texto,
+  aviso de texto não salvo. Sandbox de execução de código não entregue (Dart
+  não oferece isolamento de SO); pasta externa via SAF/Downloads não entregue.
+  Catálogo, gaveta e tela declaram a ausência.
+
+- **Fase 10 — Estudo CADeSIMU**: estudo concluído; `.cad` é texto ISO-8859-1;
+  leitura ida e volta byte a byte; inventário de símbolos/fios/junções; netlist
+  elétrica completa não reconstruível com segurança; exportação não entregue
+  (exige biblioteca de símbolos e layout). Nada do app foi alterado.
+
+- **Limites**: sem Flutter/Android SDK neste ambiente; build 3.15.0 fica
+  `pendente`. O modelo KWS pt-BR e o TTS pt-BR seguem pendentes (Fase 3).
+
 ## 3.14.0 — Fase 8 fechada: segurança, qualidade e medição do agente
 
 ### O que mudou

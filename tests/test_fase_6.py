@@ -18,8 +18,8 @@ Fase 6 do roteiro:
    miniaturas locais. Sem página nova (imagem ampliada é diálogo).
 5. Testes Dart puros registrados em `tests/test_dart_core.py`; contrato em
    `npm run test:all`. Miniaturas ficam fora do backup.
-6. Fechamento: versão 3.14.0 (314000), maior que 311000 da 3.11.0; build
-   pendente sem APK compilado; CHANGELOG abre em `## 3.14.0`; relatório de
+6. Fechamento: versão 3.15.0 (315000), maior que 311000 da 3.11.0; build
+   pendente sem APK compilado; CHANGELOG abre em `## 3.15.0`; relatório de
    fechamento presente.
 """
 from __future__ import annotations
@@ -286,23 +286,23 @@ exigir((RAIZ / "docs" / "FASE-6-IMAGENS-NA-CONVERSA.md").is_file(),
 exigir((RAIZ / "docs" / "relatorios" / "2026-12-24_fase-6.md").is_file(),
        "relatório da Fase 6 ausente")
 
-# Fechamento da Fase 6: versão 3.14.0 / 314000, build pendente.
+# Fechamento da Fase 6: versão 3.15.0 / 315000, build pendente.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.14.0",
-       "versão precisa ser 3.14.0 (fechamento da Fase 6)")
-exigir(versao.get("versionCode") == 314000,
-       "versionCode precisa ser 314000 (fechamento da Fase 6)")
+exigir(versao.get("version") == "3.15.0",
+       "versão precisa ser 3.15.0 (fechamento da Fase 6)")
+exigir(versao.get("versionCode") == 315000,
+       "versionCode precisa ser 315000 (fechamento da Fase 6)")
 exigir(versao.get("build", {}).get("resultado") == "pendente",
-       "build 3.14.0 precisa ficar pendente sem APK compilado")
-exigir(ler(RAIZ / "CHANGELOG.md").lstrip().startswith("## 3.14.0"),
-       "CHANGELOG.md precisa abrir com a seção 3.14.0")
+       "build 3.15.0 precisa ficar pendente sem APK compilado")
+exigir(ler(RAIZ / "CHANGELOG.md").lstrip().startswith("## 3.15.0"),
+       "CHANGELOG.md precisa abrir com a seção 3.15.0")
 exigir((RAIZ / "docs" / "relatorios" /
        "2026-12-24_fase-6-fechamento.md").is_file(),
        "relatório de fechamento da Fase 6 ausente")
-exigir("version: 3.14.0+314000" in ler(APP / "pubspec.yaml"),
-       "pubspec.yaml precisa dizer 3.14.0+314000")
-exigir('"version": "3.14.0"' in ler(RAIZ / "package.json"),
-       "package.json precisa dizer 3.14.0")
+exigir("version: 3.15.0+315000" in ler(APP / "pubspec.yaml"),
+       "pubspec.yaml precisa dizer 3.15.0+315000")
+exigir('"version": "3.15.0"' in ler(RAIZ / "package.json"),
+       "package.json precisa dizer 3.15.0")
 
 if falhas:
     for f in falhas:

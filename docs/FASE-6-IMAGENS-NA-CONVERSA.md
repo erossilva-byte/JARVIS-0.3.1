@@ -1,7 +1,7 @@
 # Fase 6 — Imagens na conversa (infraestrutura)
 
 Data: 2026-12-24
-Versão: 3.14.0 (314000) — fechamento da Fase 6
+Versão: 3.15.0 (315000) — fechamento da Fase 6
 
 ## O que foi feito
 

@@ -3,7 +3,7 @@
 
 Fase 0 (versão e Release):
 
-1. versão 3.14.0 e versionCode 314000 (maior que o 307000 da 3.7.0 publicada)
+1. versão 3.15.0 e versionCode 315000 (maior que o 307000 da 3.7.0 publicada)
    em VERSAO.json, pubspec, package.json, package-lock, app.js, index.html,
    LEIA-ME e CHANGELOG, com build ainda `pendente` (nada de status falso);
 2. esteira Android dispara com tag `android-v*`; a do PC continua com `v*`;
@@ -54,32 +54,32 @@ def ler(caminho: Path) -> str:
 
 # ---------------------------------------------------------------- Fase 0
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.14.0", "VERSAO.json fora da 3.14.0")
-exigir(versao.get("versao") == "3.14.0", "campo 'versao' do VERSAO.json fora da 3.14.0")
-exigir(versao.get("versionCode") == 314000,
-       "versionCode precisa ser 314000 (maior que o 307000 da 3.7.0)")
-exigir(314000 > 307000, "versionCode precisa superar o 307000 publicado")
+exigir(versao.get("version") == "3.15.0", "VERSAO.json fora da 3.15.0")
+exigir(versao.get("versao") == "3.15.0", "campo 'versao' do VERSAO.json fora da 3.15.0")
+exigir(versao.get("versionCode") == 315000,
+       "versionCode precisa ser 315000 (maior que o 307000 da 3.7.0)")
+exigir(315000 > 307000, "versionCode precisa superar o 307000 publicado")
 exigir(versao.get("build", {}).get("resultado") == "pendente",
-       "build 3.14.0 não pode ser declarado concluído sem compilação real")
+       "build 3.15.0 não pode ser declarado concluído sem compilação real")
 
 pubspec = ler(APP / "pubspec.yaml")
-exigir(re.search(r"^version:\s*3\.14\.0\+314000\s*$", pubspec, re.M) is not None,
-       "pubspec.yaml fora da 3.14.0+314000")
+exigir(re.search(r"^version:\s*3\.15\.0\+315000\s*$", pubspec, re.M) is not None,
+       "pubspec.yaml fora da 3.15.0+315000")
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.14.0", "package.json fora da 3.14.0")
+exigir(pacote.get("version") == "3.15.0", "package.json fora da 3.15.0")
 bloqueio = json.loads(ler(RAIZ / "package-lock.json"))
-exigir(bloqueio.get("version") == "3.14.0", "package-lock.json fora da 3.14.0")
-exigir(bloqueio.get("packages", {}).get("", {}).get("version") == "3.14.0",
-       "package-lock.json (packages['']) fora da 3.14.0")
-exigir("const VERSAO_APP = '3.14.0';" in ler(RAIZ / "app.js"),
-       "app.js com VERSAO_APP fora da 3.14.0")
+exigir(bloqueio.get("version") == "3.15.0", "package-lock.json fora da 3.15.0")
+exigir(bloqueio.get("packages", {}).get("", {}).get("version") == "3.15.0",
+       "package-lock.json (packages['']) fora da 3.15.0")
+exigir("const VERSAO_APP = '3.15.0';" in ler(RAIZ / "app.js"),
+       "app.js com VERSAO_APP fora da 3.15.0")
 exigir("v2.2.0" not in ler(RAIZ / "index.html"), "index.html ainda mostra v2.2.0")
-exigir("v3.14.0" in ler(RAIZ / "index.html"), "index.html sem o chip v3.14.0")
+exigir("v3.15.0" in ler(RAIZ / "index.html"), "index.html sem o chip v3.15.0")
 changelog = ler(RAIZ / "CHANGELOG.md")
-exigir(changelog.lstrip().startswith("## 3.14.0"), "CHANGELOG sem a seção 3.14.0 no topo")
+exigir(changelog.lstrip().startswith("## 3.15.0"), "CHANGELOG sem a seção 3.15.0 no topo")
 leia = ler(RAIZ / "LEIA-ME.md")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.14.0"), "LEIA-ME com título fora da 3.14.0")
-for termo in ("versionCode 314000", "android-v*", "legado", "2.2.0", "3.7.0"):
+exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.15.0"), "LEIA-ME com título fora da 3.15.0")
+for termo in ("versionCode 315000", "android-v*", "legado", "2.2.0", "3.7.0"):
     exigir(termo in leia, f"LEIA-ME não registra {termo!r}")
 
 android_yaml = ler(RAIZ / ".github/workflows/flutter-release-apk.yml")
@@ -101,7 +101,7 @@ conferir_teste = ler(TESTES / "test_conferir_versao.py")
 exigir('tag="android-v2.2.0"' in conferir_teste, "teste do portão sem caso android-v")
 exigir("tag com prefixo desconhecido" in conferir_teste,
        "teste do portão não recusa prefixo desconhecido")
-exigir(ler(RAIZ / "MODO-OFFLINE.md").startswith("# Modo Offline — J.A.R.V.I.S. Nova 3.14.0"),
+exigir(ler(RAIZ / "MODO-OFFLINE.md").startswith("# Modo Offline — J.A.R.V.I.S. Nova 3.15.0"),
        "MODO-OFFLINE.md ainda com título de versão antiga")
 
 # ---------------------------------------------------------------- Fase 1
@@ -238,5 +238,5 @@ if falhas:
         print(f"FALHA: {f}")
     print(f"\nFases 0 e 1: {len(falhas)} problema(s).")
     raise SystemExit(1)
-print("OK: Fases 0 e 1 — versão 3.14.0/314000, esteira android-v*, ULTRON mais "
+print("OK: Fases 0 e 1 — versão 3.15.0/315000, esteira android-v*, ULTRON mais "
       "exigente, tokenização oficial, guarda tolerante e KWS sem fallback mudo.")

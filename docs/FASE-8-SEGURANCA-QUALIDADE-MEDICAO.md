@@ -1,6 +1,6 @@
 # Fase 8 — Segurança, qualidade e medição
 
-Versão: 3.14.0 (314000) — Fase 8 em andamento; a versão só sobe no fechamento
+Versão: 3.15.0 (315000) — Fase 8 em andamento; a versão só sobe no fechamento
 
 ## Objetivo
 
