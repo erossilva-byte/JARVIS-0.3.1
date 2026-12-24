@@ -1,0 +1,18 @@
+name: Apply vcp patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git apply flutter_app/vcp.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flutter_app/lib/services/voice_conversation_page.dart
+          git rm -f flutter_app/vcp.patch .github/workflows/apply-vcp-patch.yml flutter_app/test_push.txt flutter_app/test_file_ref.txt flutter_app/test_b64_folded.txt flutter_app/test_file_url.txt flutter_app/test_url_content.txt || true
+          git commit -m "Apply voice_conversation_page edits and cleanup" || true
+          git push
