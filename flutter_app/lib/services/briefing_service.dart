@@ -158,7 +158,7 @@ class BriefingService {
     try {
       final atual = await _aparelho.midiaAtual();
       final estado = EstadoDaMusica.deMapa(atual.detalhes['estado']);
-      if (estado.tocando) return false;
+      if (estado?.tocando ?? false) return false;
     } catch (_) {
       // Sem canal de mídia, a discrição continua valendo.
     }

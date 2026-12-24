@@ -299,11 +299,14 @@ Future<void> mostrarImagemAmpliada(BuildContext context, BlocoImagem bloco) {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (bloco.caminhoMiniatura.trim().isNotEmpty)
               FutureBuilder<Uint8List?>(
-                future: File(bloco.caminhoMiniatura)
-                    .exists()
-                    .then((existe) =>
-                        existe ? File(bloco.caminhoMiniatura).readAsBytes() : null)
-                    .catchError((_) => null),
+                future: () async {
+                  try {
+                    if (!await File(bloco.caminhoMiniatura).exists()) return null;
+                    return await File(bloco.caminhoMiniatura).readAsBytes();
+                  } catch (_) {
+                    return null;
+                  }
+                }(),
                 builder: (_, snap) => snap.hasData
                     ? Image.memory(snap.data!, fit: BoxFit.contain)
                     : const Padding(
@@ -392,7 +395,7 @@ class BlocosDaMensagem extends StatelessWidget {
           ));
         case BlocoCartao():
           itens.add(BlocoCartaoView(
-            cartao: bloco,
+            cartao: cartao,
             aoAbrir: aoAbrirCartao == null
                 ? null
                 : () => aoAbrirCartao!(bloco),
