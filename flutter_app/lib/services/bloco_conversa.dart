@@ -248,7 +248,7 @@ class BlocoCartaoView extends StatelessWidget {
           Text(cartao.titulo,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
           if (cartao.detalhe.trim().isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(cartao.detalhe.trim(),
                 style: const TextStyle(color: muted, fontSize: 9.5)),
           ],
@@ -395,7 +395,7 @@ class BlocosDaMensagem extends StatelessWidget {
           ));
         case BlocoCartao():
           itens.add(BlocoCartaoView(
-            cartao: cartao,
+            cartao: bloco,
             aoAbrir: aoAbrirCartao == null
                 ? null
                 : () => aoAbrirCartao!(bloco),
