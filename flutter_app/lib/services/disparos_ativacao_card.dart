@@ -117,7 +117,9 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 6),
-          SwitchListTile(
+          Material(
+            color: Colors.transparent,
+            child: SwitchListTile(
             key: const ValueKey('disparos-identificar-pessoas'),
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -128,10 +130,11 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
               style: const TextStyle(fontSize: 12.5),
             ),
             subtitle: const Text(
-              'Mostra quem falou quando há voz cadastrada na ficha. Desligado, '
+              'Mostra o locutor quando há voz cadastrada na ficha. Desligado, '
               'nenhum nome aparece.',
               style: TextStyle(fontSize: 10.5, height: 1.35),
             ),
+          ),
           ),
           if (_disparos.isNotEmpty) ...[
             const SizedBox(height: 10),
