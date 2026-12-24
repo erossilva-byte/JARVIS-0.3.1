@@ -6,7 +6,7 @@
 /// - `nuvem`: transcrição na nuvem (Groq), só com aviso aceito e chave
 ///   configurada. Sem caminho de nuvem, fica indisponível com motivo.
 ///
-/// Nada aqui faz rede nem lê preferências: é só a regra e os avisos, para
+/// Nada aqui fez rede nem lê preferências: é só a regra e os avisos, para
 /// testar sem Flutter. A gravação fica em [MotorEscutaGuardado].
 enum MotorEscuta { androidOffline, local, nuvem }
 
@@ -42,7 +42,7 @@ class MotoresDeEscuta {
 
   /// Motivos explícitos da nuvem quando falta o aceite ou a chave da Groq.
   static const String avisoNuvemNaoAceito =
-      'aviso de envio do áudio à nuvem não aceito';
+      'Aviso de envio do áudio à nuvem não aceito';
   static const String semChaveGroq = 'chave da Groq não configurada';
 
   static const String pacoteOfflineAusente = 'pacote offline pt-BR ausente';
@@ -160,8 +160,7 @@ class MotorEscutaGuardado {
 
   Future<bool> aceitarNuvem(bool aceito) async {
     try {
-      await _armazenamento.gravar(
-          MotoresDeEscuta.chaveNuvemAceita, aceito ? MotoresDeEscuta.aceito : '');
+      await _armazenamento.gravar(MotoresDeEscuta.chaveNuvemAceita, aceito ? MotoresDeEscuta.aceito : '');
       return aceito;
     } catch (_) {
       return false;
@@ -179,7 +178,7 @@ class MotorEscutaGuardado {
     try {
       await _armazenamento.gravar(MotoresDeEscuta.chave, seguro);
     } catch (_) {
-      // Sem preferência, a escolha não persiste; a tela mostra o valor lido.
+      // Sem preferência, a escolha n�o persiste; a tela mostra o valor lido.
     }
     return seguro;
   }
