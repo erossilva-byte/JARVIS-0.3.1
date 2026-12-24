@@ -48,7 +48,6 @@ class _MinhaVozPageState extends State<MinhaVozPage> {
 
   void _avisar(String texto) {
     if (!mounted) return;
-    setState(() => _mensagem = texto);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(texto)));
   }
