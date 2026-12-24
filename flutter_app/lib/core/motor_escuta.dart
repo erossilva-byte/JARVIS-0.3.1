@@ -178,7 +178,7 @@ class MotorEscutaGuardado {
     try {
       await _armazenamento.gravar(MotoresDeEscuta.chave, seguro);
     } catch (_) {
-      // Sem preferência, a escolha n�o persiste; a tela mostra o valor lido.
+      // Sem preferência, a escolha não persiste; a tela mostra o valor lido.
     }
     return seguro;
   }
