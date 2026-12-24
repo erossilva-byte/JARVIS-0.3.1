@@ -1,6 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
-import '../core/acessibilidade.dart';
 import '../core/acessibilidade_objetivo.dart';
 import 'acessibilidade_service.dart';
 
@@ -17,7 +14,7 @@ class AcessibilidadeObjetivoService {
 
   Future<void> iniciarObjetivo(String texto) async {
     BarraDeParada.limpar();
-    objetivoAtual = AcessibilidadeObjetivo.interpretarObjetivo(texto);
+    objetivoAtual = interpretarObjetivo(texto);
   }
 
   Future<void> parar() async {
