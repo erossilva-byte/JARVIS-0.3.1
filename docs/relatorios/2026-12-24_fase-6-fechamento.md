@@ -1,21 +1,21 @@
-# Fechamento da Fase 6 — Imagens na conversa (3.13.0)
+# Fechamento da Fase 6 — Imagens na conversa (3.14.0)
 
 Data: 2026-12-24
-Versão: 3.13.0 (versionCode 313000)
-Status do build: pendente (nenhum APK 3.13.0 compilado)
+Versão: 3.14.0 (versionCode 314000)
+Status do build: pendente (nenhum APK 3.14.0 compilado)
 
 ## O que foi fechado
 
-- Versão alinhada em 3.13.0 / 313000: `VERSAO.json`, `flutter_app/pubspec.yaml`,
+- Versão alinhada em 3.14.0 / 314000: `VERSAO.json`, `flutter_app/pubspec.yaml`,
   `package.json`, `package-lock.json`, `app.js`, `index.html`, `LEIA-ME.md`,
   `MODO-OFFLINE.md`, `backup_service.dart`, `ci/conferir_versao.py` e o
-  workflow de release (`android-v3.13.0`).
-- `CHANGELOG.md` com a seção `## 3.13.0` no topo, preservando o histórico 3.11.0
+  workflow de release (`android-v3.14.0`).
+- `CHANGELOG.md` com a seção `## 3.14.0` no topo, preservando o histórico 3.11.0
   e anteriores.
 - `docs/FASE-6-IMAGENS-NA-CONVERSA.md` atualizado para a versão de fechamento.
-- Testes que fixam a versão atual (Python) atualizados para 3.13.0/313000.
-- `tests/test_fase_6.py` passa a exigir 3.13.0/313000 com build pendente,
-  CHANGELOG abrindo em `## 3.13.0`, relatório de fechamento, `pubspec.yaml`
+- Testes que fixam a versão atual (Python) atualizados para 3.14.0/314000.
+- `tests/test_fase_6.py` passa a exigir 3.14.0/314000 com build pendente,
+  CHANGELOG abrindo em `## 3.14.0`, relatório de fechamento, `pubspec.yaml`
   e `package.json` na versão nova.
 - `VERSAO.json` com status/notas das imagens na conversa (blocos com migração,
   anexo com miniatura local fora do backup, consentimento da visão, imagem
@@ -30,7 +30,7 @@ Status do build: pendente (nenhum APK 3.13.0 compilado)
   `palco_test`): OK.
 - `tests/test_fase_6.py`, `tests/test_fase_5.py`, `tests/test_fase_4.py` e
   `tests/test_bloco_117.py`: OK.
-- `ci/conferir_versao.py`: OK — 3.13.0 (versionCode 313000).
+- `ci/conferir_versao.py`: OK — 3.14.0 (versionCode 314000).
 - Testes Python do `test:all` executados neste ambiente (contratos de
   Dart/Flutter e Node/jsdom ficaram de fora): resultado na conversa.
 
@@ -48,7 +48,7 @@ Status do build: pendente (nenhum APK 3.13.0 compilado)
   fisicamente.
 - O provedor de conversa continua só texto: imagem vai pela visão. Com mais de
   uma imagem, a análise usa o primeiro anexo. O modelo KWS pt-BR e o TTS pt-BR
-  seguem pendentes (Fase 3 como infraestrutura). O build 3.13.0 fica
+  seguem pendentes (Fase 3 como infraestrutura). O build 3.14.0 fica
   `pendente`.
 
 ## Patch

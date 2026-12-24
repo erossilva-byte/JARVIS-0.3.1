@@ -167,7 +167,7 @@ def contrato_da_documentacao() -> None:
 
     changelog = ler(RAIZ / "CHANGELOG.md")
     if changelog:
-        exigir(changelog.lstrip().startswith("## 3.13.0"),
+        exigir(changelog.lstrip().startswith("## 3.14.0"),
                "o CHANGELOG não deve ganhar seção antes da publicação")
 
 

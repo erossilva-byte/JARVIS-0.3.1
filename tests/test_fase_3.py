@@ -12,7 +12,7 @@ Fase 3 (modelo pt-BR e detector híbrido):
    das já existentes.
 4. `tool/modelo_kws_ptbr_test.dart` existe e está registrado em
    tests/test_dart_core.py.
-5. A versão é 3.13.0/313000 (fechamento da Fase 3).
+5. A versão é 3.14.0/314000 (fechamento da Fase 3).
 """
 from __future__ import annotations
 
@@ -142,8 +142,8 @@ for nome in ("tts_local_test.dart", "locutor_fase3_test.dart",
 # ---------------------------------------------------------------- Versão
 import json
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.13.0", "versão precisa ser 3.13.0 (fechamento da Fase 3)")
-exigir(versao.get("versionCode") == 313000, "versionCode precisa ser 313000")
+exigir(versao.get("version") == "3.14.0", "versão precisa ser 3.14.0 (fechamento da Fase 3)")
+exigir(versao.get("versionCode") == 314000, "versionCode precisa ser 314000")
 
 if falhas:
     for f in falhas:

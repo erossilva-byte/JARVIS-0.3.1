@@ -1,7 +1,7 @@
 # Fase 7 — Trabalho complexo (em blocos)
 
 Data: 2026-12-24
-Versão: 3.13.0 (313000) — blocos 7A, 7B, 7C, 7D, 7E, 7F, 7G e 7H em andamento; a versão só sobe no fechamento
+Versão: 3.14.0 (314000) — blocos 7A, 7B, 7C, 7D, 7E, 7F, 7G e 7H em andamento; a versão só sobe no fechamento
 
 A Fase 7 do roteiro (`files/JARVIS-NOVA-analise-e-roteiro.md`, linhas 400–412)
 foi dividida em blocos. Esta página acompanha o que já entrou.

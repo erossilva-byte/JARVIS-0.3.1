@@ -8,7 +8,7 @@ name: APK de release assinado (Flutter)
 # que o Android recusa atualizar por cima. Esta esteira publica o artefato
 # (APK + SHA-256) na própria execução, com o commit já versionado.
 #
-# Disparo: tag `android-v<versão>` (android-v3.13.0) ou à mão no botão. Esta é
+# Disparo: tag `android-v<versão>` (android-v3.14.0) ou à mão no botão. Esta é
 # a convenção real das tags de APK Android do repositório (android-v3.7.0). A
 # tag é conferida antes de qualquer compilação: tag, `pubspec.yaml` e
 # `VERSAO.json` precisam dizer a mesma versão e o mesmo versionCode. A esteira

@@ -1,23 +1,22 @@
-# J.A.R.V.I.S. Nova 3.13.0
+# J.A.R.V.I.S. Nova 3.14.0
 
-## 3.13.0 — Fase 7 fechada (trabalho complexo)
+## 3.14.0 — Fase 8 fechada: segurança, qualidade e medição do agente
 
-- **Versão**: 3.13.0 com `versionCode 313000`, maior que o `311000` da 3.11.0.
-  O build 3.13.0 está **pendente** (não compilado, não testado em aparelho).
-- **Escopo da Fase 6**: mensagens em blocos (texto, imagem e cartão) com
-  migração automática das conversas antigas; anexo de imagem pela galeria ou
-  câmera (JPEG, PNG ou WebP até 6 MB, até 3 por mensagem), com prévia, remoção,
-  legenda e miniatura local de até 512 px em `conversa_anexos` (fora do
-  backup); sem consentimento do modo visão a imagem fica só no aparelho e a
-  resposta avisa; com consentimento, a análise vai para o `VisaoService` e
-  imagem antiga não é reenviada; pedidos do palco inserem até 3 cartões no
-  histórico, com cache de 24 h e miniaturas locais; imagem ampliada em diálogo,
-  sem página nova.
-- **Limites**: o provedor de conversa continua só texto (imagem vai pela
-  visão); com mais de uma imagem, a análise usa o primeiro anexo. O modelo KWS
-  pt-BR e o TTS pt-BR seguem pendentes (Fase 3 como infraestrutura).
-- **Documentação**: `CHANGELOG.md` traz a seção 3.13.0;
-  `docs/FASE-6-IMAGENS-NA-CONVERSA.md` e os relatórios em `docs/relatorios/`.
+- **Versão**: 3.14.0 com `versionCode 314000`, maior que o `313000` da 3.13.0.
+  O build 3.14.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 8**: segurança do agente (níveis de risco e confirmação,
+  detecção de injeção de prompt, guarda SSRF, limitador de taxa, auditoria e
+  guardrail de capacidades), revisão de privacidade com consentimento para
+  saída de dados, painel de diagnóstico com testes de aparelho esperados,
+  medição do app e avaliador de rotas e ferramentas. Núcleo puro em Dart sem
+  dependências de Flutter/IO/rede, com cópias equivalentes e serviço da Fase 8.
+- **Limites**: sem Flutter/Android SDK neste ambiente; `flutter analyze`,
+  `flutter test` e build de APK não rodaram. Sem aparelho físico: automação
+  real, medições e diagnóstico não foram exercitados. Build 3.14.0 fica
+  `pendente`.
+- **Documentação**: `CHANGELOG.md` traz a seção 3.14.0;
+  `docs/FASE-8-SEGURANCA-QUALIDADE-MEDICAO.md` e os relatórios em
+  `docs/relatorios/`.
 
 ## 3.11.0 — Fase 5 fechada (proatividade e aviso ao abrir)
 

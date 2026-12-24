@@ -1,3 +1,40 @@
+## 3.14.0 — Fase 8 fechada: segurança, qualidade e medição do agente
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 8)**: a versão sobe para
+  **3.14.0** (`versionCode 314000`), maior que o `313000` da 3.13.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.14.0. O campo `build` fica `pendente`: nenhum APK 3.14.0 foi compilado nem
+  testado em aparelho.
+
+- **8A — Núcleo puro de segurança do agente**: `core/seguranca_qualidade_medicao.dart`
+  com níveis de risco (`RiscoAcao`: baixo, médio, alto, crítico) e
+  `requerConfirmacao`; padrões de injeção de prompt (`padroesInjecaoPrompt`) e
+  `FiltroInjecaoPrompt.analisar`/`bloqueia`; `GuardaSsrf.urlSegura`; `LimitadorTaxa`;
+  `AuditoriaAgente` e `RegistroAuditoria`; `CapacidadeAgente` com risco e
+  `GuardrailAgente`. Sem `package:flutter`, `dart:io`, `http.` nem
+  `SharedPreferences`.
+
+- **8B — Privacidade, diagnóstico e medição**: `RevisaoPrivacidade.saidaPermitida`
+  condiciona saída de dados a consentimento; `PainelDiagnostico` com
+  `ResultadoTesteAparelho`; `MedicaoApp`; `AvaliadorRotasFerramentas` com
+  `ResultadoAvaliacao`; `testesAparelhoEsperados`. Cópias equivalentes nos
+  aliases (`seguranca_agente.dart`, `seguranca_qualidade.dart`, `injecao_prompt.dart`,
+  `privacidade.dart`, `diagnostico.dart`, `avaliacao.dart`, `qualidade.dart`,
+  `medicao.dart`, `fase_8.dart`) e serviço `SegurancaQualidadeService`.
+
+- **8C — Testes e contrato**: teste puro
+  `tool/seguranca_qualidade_medicao_test.dart` (injeção, SSRF, taxa, auditoria,
+  painel, avaliador, privacidade) registrado em `tests/test_dart_core.py`;
+  contrato `tests/test_fase_8.py` (núcleo, cópias, serviço, doc e relatório).
+
+- **Limites**: sem Flutter/Android SDK neste ambiente; `flutter analyze`,
+  `flutter test` e build de APK não rodaram. Sem aparelho físico: medições e
+  diagnóstico não foram exercitados. Build 3.14.0 fica `pendente`.
+
 ## 3.13.0 — Fase 6 fechada: imagens na conversa
 
 ### O que mudou

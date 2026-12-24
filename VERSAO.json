@@ -1,13 +1,13 @@
 {
   "nome": "J.A.R.V.I.S. Nova",
-  "version": "3.13.0",
-  "versionCode": 313000,
+  "version": "3.14.0",
+  "versionCode": 314000,
   "androidAppId": "com.jarvis.nova",
   "base": "núcleo web compartilhado na raiz; camadas por plataforma em platforms/",
   "gerado": "2026-12-24",
-  "status": "3.13.0: Fase 7 do roteiro fechada (trabalho complexo). A versão sobe para 3.13.0 (313000), maior que o 311000 da 3.11.0, para o Android aceitar a instalação por cima. Entram blocos de conversa (texto, imagem e cartão) com migração transparente do JSON antigo; anexo de imagem pela galeria ou câmera (JPEG, PNG ou WebP até 6 MB, até 3 por mensagem), com miniatura local de até 512 px em conversa_anexos fora do backup; legenda e texto alternativo; aviso honesto quando o modo visão está desligado e análise pelo VisaoService só com o consentimento existente; imagem antiga não é reenviada; pedidos do palco inserem até 3 cartões no histórico, com cache de 24 h em jarvis.palco.cache.v1 e miniaturas locais; imagem ampliada em diálogo, sem página nova. Backup e restauração local (AES-256-GCM, PBKDF2) seguem disponíveis. O modelo KWS pt-BR e o TTS pt-BR seguem pendentes (Fase 3 como infraestrutura). Nenhum APK 3.13.0 foi compilado nem testado em aparelho físico; sem google_oauth_client_id configurado a conta não conecta.",
+  "status": "3.14.0: Fase 8 fechada — segurança, qualidade e medição do agente. Entra núcleo puro (seguranca_qualidade_medicao.dart) com níveis de risco e confirmação, detecção de injeção de prompt, guarda SSRF, limitador de taxa, auditoria, guardrail de capacidades, revisão de privacidade com consentimento, painel de diagnóstico com testes de aparelho esperados, medição do app e avaliador de rotas/ferramentas; cópias equivalentes e serviço da Fase 8. Nenhum APK 3.14.0 foi compilado nem testado em aparelho físico. Backup e restauração completos (AES-256-GCM, PBKDF2) seguem disponíveis.",
   "identidade": "aplicativo independente; não substitui com.jarvis.app nem com.jarvis.assistente",
-  "notas": "Versão 3.13.0 — Fase 6 fechada: imagens na conversa.\n\nVersão e Release: a versão sobe para 3.13.0 (versionCode 313000), maior que o 311000 da 3.11.0, para a instalação por cima continuar aceita pelo Android. VERSAO.json, pubspec.yaml, package.json, package-lock.json, app.js, index.html, LEIA-ME, MODO-OFFLINE, backup_service.dart e o CHANGELOG dizem 3.13.0. O campo build fica pendente: nenhum APK 3.13.0 foi compilado nem testado em aparelho físico.\n\nImagens na conversa: mensagens passam a ter blocos de texto, imagem e cartão, com migração automática das conversas antigas (só texto). Anexo pela galeria ou câmera (JPEG, PNG ou WebP até 6 MB, até 3 por mensagem), prévia e remoção no compositor, legenda no texto e miniatura local de até 512 px em conversa_anexos (fora do backup). Sem consentimento do modo visão, a imagem fica só no aparelho e a resposta avisa; com consentimento, a primeira imagem é analisada pelo VisaoService e só o turno atual leva a imagem — imagem antiga não é reenviada. Cartões de imagem, vídeo e notícia do palco entram no histórico (até 3 por pedido), com cache de 24 h em jarvis.palco.cache.v1 e miniaturas locais; falha de rede usa o cache. Imagem ampliada abre em diálogo, sem página nova.\n\nLIMITES: nada foi compilado nem testado em aparelho físico neste bloco; flutter analyze, flutter test e os widget tests novos não rodaram neste ambiente. O provedor de conversa continua só texto: imagem vai pela visão. A análise usa o primeiro anexo quando há mais de uma imagem. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes (URL/SHA-256).",
+  "notas": "Versão e Release: a versão sobe para 3.14.0 (versionCode 314000), maior que o 313000 da 3.13.0, para a instalação por cima continuar aceita pelo Android. VERSAO.json, pubspec.yaml, package.json, package-lock.json, app.js, index.html, LEIA-ME, MODO-OFFLINE, backup_service.dart e o CHANGELOG dizem 3.14.0. O campo build fica pendente: nenhum APK 3.14.0 foi compilado nem testado em aparelho físico.\n\nSegurança do agente: níveis de risco (baixo/médio/alto/crítico) com confirmação por risco; padrões de injeção de prompt; guarda SSRF com validação de URL; limitador de taxa; auditoria com registro; guardrail de capacidades com risco. Privacidade: revisão de privacidade com saída de dados condicionada a consentimento. Diagnóstico: painel de diagnóstico com resultado de teste em aparelho e testes esperados. Medição: MedicaoApp. Avaliação: AvaliadorRotasFerramentas com ResultadoAvaliacao.\n\nLIMITES: nada foi compilado nem testado em aparelho físico neste bloco; flutter analyze, flutter test e os widget tests novos não rodaram neste ambiente. Nenhum APK 3.14.0 foi compilado. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes (Fase 3 como infraestrutura).",
   "arquivos_documentacao": [
     "GUIA-ACESSOS-ANDROID.md",
     "MODELOS-IA-LOCAL.md",
@@ -16,7 +16,7 @@
   ],
   "build": {
     "resultado": "pendente",
-    "observacao": "Nenhum APK 3.13.0 foi compilado. A esteira deve publicar o próximo APK com versionCode 313000, maior que o 311000 da 3.11.0."
+    "observacao": "Nenhum APK 3.14.0 foi compilado. A esteira deve publicar o próximo APK com versionCode 314000, maior que o 313000 da 3.13.0."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
@@ -37,5 +37,5 @@
       "suite": "suíte completa em Node e Python executada localmente; CI não executado nesta versão"
     }
   },
-  "versao": "3.13.0"
+  "versao": "3.14.0"
 }

@@ -1,7 +1,7 @@
 name: jarvis_nova
 description: Interface nativa Flutter do J.A.R.V.I.S. Nova.
 publish_to: none
-version: 3.13.0+313000
+version: 3.14.0+314000
 environment:
   sdk: ">=3.4.0 <4.0.0"
   flutter: ">=3.47.0"
