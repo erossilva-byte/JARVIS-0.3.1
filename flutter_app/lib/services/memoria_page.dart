@@ -28,6 +28,7 @@ class MemoriaPage extends StatefulWidget {
 class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
   List<NotaMemoria> notas = const [];
   String busca = '';
+  bool buscaHibrida = false;
   bool carregando = true;
   PastaSaf? pasta;
   bool lendoPasta = false;
@@ -212,12 +213,32 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       notas = lista;
+      buscaHibrida = widget.store.buscaHibridaAtiva;
       carregando = false;
     });
   }
 
-  List<ResultadoMemoria> get resultados =>
-      busca.trim().isEmpty ? const [] : widget.store.buscar(busca, limite: 30);
+  /// Liga ou desliga a busca híbrida (bloco 7F). Desligada, a busca é só
+  /// lexical (FTS); ligada, mistura com a similaridade e diz isso no motivo.
+  Future<void> _alternarHibrida() async {
+    final nova = !buscaHibrida;
+    await widget.store.definirBuscaHibrida(nova);
+    if (!mounted) return;
+    setState(() => buscaHibrida = nova);
+  }
+
+  List<ResultadoMemoria> get resultados {
+    if (busca.trim().isEmpty) return const [];
+    if (!buscaHibrida) return widget.store.buscar(busca, limite: 30);
+    return widget.store.buscarHibrida(busca, limite: 30).map((r) {
+      return ResultadoMemoria(
+        nota: r.nota,
+        pontuacao: r.pontuacao,
+        cosseno: r.semantica,
+        motivo: r.motivo,
+      );
+    }).toList();
+  }
 
   Future<void> _editar([NotaMemoria? nota]) async {
     final salvou = await Navigator.of(context).push<bool>(
@@ -311,6 +332,15 @@ class _MemoriaPageState extends State<MemoriaPage> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('Memória'),
         actions: [
+          IconButton(
+            key: const ValueKey('memoria-busca-hibrida'),
+            tooltip: buscaHibrida
+                ? 'Busca híbrida ligada (FTS + similaridade)'
+                : 'Busca híbrida desligada (só FTS)',
+            onPressed: _alternarHibrida,
+            icon: Icon(Icons.hub_rounded,
+                color: buscaHibrida ? Theme.of(context).colorScheme.primary : null),
+          ),
           if (pasta == null)
             IconButton(
               tooltip: 'Conectar pasta do Obsidian',

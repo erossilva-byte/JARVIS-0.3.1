@@ -59,7 +59,7 @@ void main() {
       gateway: KwsFalso(),
       conjuntos: ConjuntosEmpacotados(
           ler: (caminho) async => caminho.contains('ultron')
-              ? '# do APK\n▁ UL T RO N\n▁ AL T RO N\n'
+              ? '# do APK\n▁ UL T RO N\n▁A L T RO N\n'
               : '▁JA R VI S\n'),
     );
 
@@ -67,7 +67,7 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(HotwordDoModo.chaveLinhasUltron),
-        '▁ UL T RO N\n▁ AL T RO N');
+        '▁ UL T RO N\n▁A L T RO N');
   });
 
   test('sem arquivo empacotado, gravar cai para o conjunto do núcleo',

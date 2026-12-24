@@ -747,6 +747,9 @@ function pareamentoDoPC() {
 // (`controle.js`); aqui ficam só o executor real da plataforma, a confirmação
 // na janela e o registro local.
 const CTRL = require(path.join(__dirname, 'controle.js'));
+// Sandbox de código (bloco 7E): o PC roda em processo separado o código que o
+// celular pareado delega por `POST /jarvis/sandbox`.
+const SANDBOX = require(path.join(__dirname, 'sandbox_codigo.js'));
 let servidorDeControle = null;
 
 function executarAcaoDeControle(acao, argumento) {
@@ -833,6 +836,7 @@ function controleDoPC() {
         return registro && registro.controle ? registro.controle.token : null;
       },
       executar: executarAcaoDeControle,
+      executarSandbox: (pedido) => SANDBOX.executarIsolado(pedido),
       pedirConfirmacao: async (acao, segundos) => {
         const nomes = { dormir: 'dormir', desligar: 'desligar' };
         const escolha = await dialog.showMessageBox({
@@ -893,7 +897,8 @@ Object.assign(acoes, {
       seguro: servidor.seguro,
       codigoCurto: certificadoDoPC().codigoCurto,
       historico: servidor.historico.slice(-10),
-      acoes: Object.keys(CTRL.ACOES_DO_PC)
+      acoes: Object.keys(CTRL.ACOES_DO_PC),
+      sandbox: Object.keys(SANDBOX.LINGUAGENS_SANDBOX)
     };
   },
 

@@ -41,7 +41,7 @@ void main() {
 
 ▁ UL T RO N
    ▁ UL   T  RO N
-▁ AL T RO N
+▁A L T RO N
 ''';
   final linhas = ConjuntoEmpacotado.linhasDoTexto(texto);
   iguais(3, linhas.length, 'três linhas válidas, sem comentário nem vazio');

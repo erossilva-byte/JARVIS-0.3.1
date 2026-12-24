@@ -9,8 +9,9 @@
 /// - rearme ao trocar de modo, sem deixar o detector surdo.
 ///
 /// As linhas do ULTRON usam só tokens que existem no vocabulário do modelo:
-/// `▁ UL T RO N`, `▁ U T RO N` e `▁ AL T RO N`. Token inventado faria o
-/// KeywordSpotter falhar na criação do stream.
+/// `▁ UL T RO N`, `▁ U T RO N` e `▁A L T RO N` (as do tokenizador oficial do
+/// sherpa-onnx 1.13.8, guardadas em `test/fixtures/kws/hotwords_esperadas.json`).
+/// Token inventado faria o KeywordSpotter falhar na criação do stream.
 ///
 /// Dart puro: o Android lê as mesmas chaves de preferência.
 library;
@@ -31,7 +32,8 @@ class ConjuntoDeAtivacao {
   final String nome;
   final List<VarianteHotword> variantes;
 
-  /// Quanto o limiar sobe neste conjunto (0–100). Palavra curta pede mais.
+  /// Quanto a sensibilidade efetiva muda neste conjunto. Negativo deixa o
+  /// detector mais exigente (limiar de ativação mais alto).
   final int ajusteDeSensibilidade;
 
   List<String> get linhas {
@@ -46,15 +48,67 @@ class ConjuntoDeAtivacao {
   Set<String> get ids => {for (final v in variantes) v.id};
 
   /// O ouvido é uma linha deste conjunto?
+  ///
+  /// Aceita a linha exata e, para alvos com 5 letras ou mais, uma diferença de
+  /// até uma letra (troca, falta ou sobra): “UTRON” chega a ULTRON. A distância
+  /// não aproxima personas: as palavras dos dois conjuntos são distantes.
   bool aceita(String ouvido) {
-    final chave = HotwordPortugues.letras(
-        HotwordPortugues.semAcento(ouvido.trim()));
+    final chave = _chaveHotword(ouvido);
     if (chave.isEmpty) return false;
     for (final variante in variantes) {
-      if (HotwordPortugues.letras(variante.tokens) == chave) return true;
+      final alvo = _chaveHotword(variante.tokens);
+      if (alvo.isEmpty) continue;
+      if (alvo == chave) return true;
+      if (alvo.length >= 5 && _distanciaAteUm(chave, alvo)) return true;
     }
     return false;
   }
+}
+
+/// Normaliza palavra ouvida ou linha tokenizada: sem acento, maiúsculas e só
+/// letras (o `▁` e os espaços saem).
+String _chaveHotword(String texto) {
+  final limpo = HotwordPortugues.semAcento(texto.trim())
+      .replaceAll(RegExp(r'[^A-Za-z▁\s]'), '');
+  return HotwordPortugues.letras(limpo);
+}
+
+/// Versão pública para o detector híbrido do ULTRON (Fase 2, 2D) usar a
+/// mesma normalização do conjunto armado, sem duplicar a regra.
+String chaveHotword(String texto) => _chaveHotword(texto);
+
+/// Versão pública da distância de edição até 1 usada pelo modo e pelo 2D.
+bool distanciaAteUm(String a, String b) => _distanciaAteUm(a, b);
+
+/// Diferença de edição até 1 (troca, falta ou sobra de uma letra).
+bool _distanciaAteUm(String a, String b) {
+  if ((a.length - b.length).abs() > 1) return false;
+  if (a.length == b.length) {
+    var diferencas = 0;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) {
+        diferencas++;
+        if (diferencas > 1) return false;
+      }
+    }
+    return diferencas == 1;
+  }
+  final curto = a.length < b.length ? a : b;
+  final longo = a.length < b.length ? b : a;
+  var i = 0;
+  var j = 0;
+  var pulou = false;
+  while (i < curto.length && j < longo.length) {
+    if (curto[i] == longo[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (pulou) return false;
+    pulou = true;
+    j++;
+  }
+  return true;
 }
 
 /// As variantes do ULTRON.
@@ -82,7 +136,7 @@ const List<VarianteHotword> variantesUltron = <VarianteHotword>[
   VarianteHotword(
     id: 'altron',
     frase: 'Altron',
-    tokens: '▁ AL T RO N',
+    tokens: '▁A L T RO N',
     dica: '“al-TRON”, com A no começo',
     grupo: 'ultron',
     padrao: true,
@@ -102,8 +156,10 @@ class HotwordDoModo {
   /// A persona em vigor; o Android lê a mesma chave (prefixo `flutter.`).
   static const String chaveDaPersona = 'jarvis.persona.modo';
 
-  /// Palavra curta confunde: o ULTRON exige dez pontos a mais de confiança.
-  static const int ajusteDeSensibilidadeUltron = 10;
+  /// Palavra curta confunde: o ULTRON exige mais confiança. No detector,
+  /// sensibilidade maior = limiar menor (mais permissivo); por isso o ajuste
+  /// é negativo: dez pontos a MENOS de sensibilidade efetiva.
+  static const int ajusteDeSensibilidadeUltron = -10;
 
   /// Quantas variantes um conjunto aceita ao mesmo tempo.
   static const int limite = 16;
@@ -164,16 +220,21 @@ class HotwordDoModo {
       idsJarvis: idsJarvis,
       temConjuntoUltron: temConjuntoUltron,
     );
-    final chave = HotwordPortugues.letras(
-        HotwordPortugues.semAcento(ouvido.trim()));
+    final chave = _chaveHotword(ouvido);
     if (chave.isEmpty) return false;
     for (final linha in linhas) {
-      if (HotwordPortugues.letras(linha) == chave) return true;
+      final alvo = _chaveHotword(linha);
+      if (alvo.isEmpty) continue;
+      if (alvo == chave) return true;
+      if (alvo.length >= 5 && _distanciaAteUm(chave, alvo)) return true;
     }
     return false;
   }
 
   /// Sensibilidade efetiva do conjunto, presa em 0–100.
+  ///
+  /// O ajuste do ULTRON é negativo: sensibilidade menor significa limiar de
+  /// ativação mais alto, ou seja, detector mais exigente.
   static int sensibilidadeDe(Persona persona, int base) {
     final ajuste =
         persona == Persona.ultron ? ajusteDeSensibilidadeUltron : 0;

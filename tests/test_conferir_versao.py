@@ -74,12 +74,15 @@ def caso(nome: str, esperado_ok: bool, tag: str = "", **campos) -> None:
 caso("versão igual nos três arquivos", True)
 caso("tag com v vale", True, tag="v2.2.0")
 caso("tag sem v vale", True, tag="2.2.0")
+caso("tag android-v vale", True, tag="android-v2.2.0")
 
 # Casos ruins.
 caso("VERSAO.json com versão diferente", False, versao_json="2.3.0")
 caso("versionCode diferente", False, codigo_json=20201)
 caso("package.json com versão diferente", False, pacote="2.1.9")
 caso("tag de outra versão", False, tag="v2.2.1")
+caso("tag android-v de outra versão", False, tag="android-v2.2.1")
+caso("tag com prefixo desconhecido", False, tag="pc-v2.2.0")
 caso("pubspec sem versionCode", False, pubspec="version: 2.2.0\n")
 
 # Arquivo ausente precisa falhar, não estourar.

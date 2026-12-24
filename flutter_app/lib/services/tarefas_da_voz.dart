@@ -6,7 +6,11 @@ import '../core/encerrar_ligacao.dart';
 import '../core/entendimento.dart';
 import '../core/entrega_mensagem.dart';
 import '../core/execucao.dart';
+import '../core/ferramentas.dart';
+import '../core/ferramentas_fase4.dart';
+import '../core/ferramentas_fase5.dart';
 import '../core/inicio_da_rota.dart';
+import '../core/laco_agente.dart';
 import '../core/ligacao_pelo_discador.dart';
 import '../core/memoria_conversa.dart';
 import '../core/midia_voz.dart';
@@ -14,6 +18,7 @@ import '../core/musica_do_aparelho.dart';
 import '../core/pedido_app.dart';
 import '../core/pedido_nucleo.dart';
 import '../core/parar_tudo.dart';
+import '../core/roteador.dart';
 import '../core/portao_tatico.dart';
 import '../core/retentativa_de_envio.dart';
 import '../core/responder_notificacao.dart';
@@ -23,6 +28,7 @@ import '../nucleo/nucleo_controle.dart';
 import 'acessibilidade_service.dart';
 import 'aparelho_service.dart';
 import 'fala_jarvis.dart';
+import 'executor_ferramentas.dart';
 import 'luz_da_casa_service.dart';
 import 'memoria_conversa_store.dart';
 import 'rotinas_service.dart';
@@ -34,6 +40,7 @@ class ResultadoTarefa {
     required this.mensagem,
     required this.acao,
     this.caminho = '',
+    this.recibo,
   });
 
   final bool ok;
@@ -45,6 +52,10 @@ class ResultadoTarefa {
   /// Caminho cumprido pela máquina de estados (preparar → … → relatar), com o
   /// ponto de parada quando falhou. Vazio nas tarefas que não passam por ela.
   final String caminho;
+
+  /// Recibo emitido pelo roteador único (bloco 7A); nulo nas tarefas que ainda
+  /// não passam pelo executor de ferramentas.
+  final ReciboFerramenta? recibo;
 }
 
 /// Executa no aparelho as tarefas que a voz pede antes de gastar provedor.
@@ -147,6 +158,37 @@ class TarefasDaVoz {
             RegExp(r'\b(tocar|toca|toque|clicar|clica|clique)\s+(em|no|na|nos|nas)\b')
                 .hasMatch(limpo))) {
       return null;
+    }
+
+    // Fase 5: resumo do dia, desligar aviso de e-mail e silenciar hoje.
+    // A execução (FerramentasFase5Service) passa pelo ExecutorFerramentas, que
+    // fecha com recibo de sucesso ou de falha.
+    final comandoBriefing = interpretarComandoFase5(texto);
+    if (comandoBriefing != null) {
+      final resultado = await ExecutorFerramentas()
+          .executar(rotaDaFerramenta5(comandoBriefing, textoOriginal: texto));
+      return ResultadoTarefa(
+        ok: resultado.ok,
+        acao: comandoBriefing.descricao,
+        mensagem: resultado.mensagem,
+        recibo: resultado.recibo,
+      );
+    }
+
+    // Fase 4: e-mail, agenda, tarefas e manchetes (Google + RSS).
+    // Ações de risco voltam como pedido de confirmação, sem executar. A
+    // execução (FerramentasFase4Service) passa pelo ExecutorFerramentas, que
+    // fecha com recibo de sucesso, de falha ou pendente de confirmação.
+    final comandoGoogle = interpretarComandoFase4(texto);
+    if (comandoGoogle != null) {
+      final resultado = await ExecutorFerramentas()
+          .executar(rotaDaFerramenta4(comandoGoogle, textoOriginal: texto));
+      return ResultadoTarefa(
+        ok: resultado.ok,
+        acao: comandoGoogle.descricao,
+        mensagem: resultado.mensagem,
+        recibo: resultado.recibo,
+      );
     }
 
     // “Para tudo” cancela fala, pausa a música e interrompe a automação.
@@ -912,6 +954,9 @@ class TarefasDaVoz {
   /// sem estado legível nada é dito como pausado. A frase vem do núcleo e só
   /// relata sucesso do que realmente parou.
   Future<ResultadoTarefa> _pararTudo() async {
+    // Bloco 7B: “para tudo” também aciona a parada de emergência do laço de
+    // agente; se não houver laço rodando, a próxima execução limpa a marca.
+    ParadaDeEmergencia.parar();
     final estado = await _estadoDaMusica();
     final musicaTocando = estado?.tocando == true;
     final plano = PlanoDoParar.de(musicaTocando: musicaTocando);

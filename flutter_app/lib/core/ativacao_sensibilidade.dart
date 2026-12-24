@@ -4,6 +4,10 @@
 /// KWS. Os números daqui precisam bater com `JarvisKwsEngine.limiarPara` e
 /// `JarvisKwsEngine.pontuacaoPalavra`; o contrato
 /// `tests/test_sensibilidade_ativacao_flutter.py` confere os dois lados.
+library;
+
+import 'persona.dart';
+
 class AtivacaoSensibilidade {
   const AtivacaoSensibilidade._();
 
@@ -46,6 +50,21 @@ class AtivacaoSensibilidade {
     if (s >= 85) return 2.0;
     if (s >= 70) return 1.8;
     return 1.5;
+  }
+
+  /// Boosting do ULTRON (Fase 2, 2A): soma à pontuação das palavras, não ao
+  /// limiar. Espelha `BOOSTING_EXTRA_ULTRON` no Kotlin.
+  static const double boostingExtraUltron = 0.4;
+
+  /// Teto da pontuação das palavras, o mesmo do Kotlin e do motor Java.
+  static const double pontuacaoMaxima = 2.5;
+
+  /// Pontuação efetiva do modo: base da sensibilidade + boosting do ULTRON.
+  static double pontuacaoDoModo(Persona persona, int valor) {
+    final base = pontuacaoPalavra(valor);
+    final extra = persona == Persona.ultron ? boostingExtraUltron : 0.0;
+    final soma = base + extra;
+    return soma > pontuacaoMaxima ? pontuacaoMaxima : soma;
   }
 
   static String rotulo(int valor) {

@@ -20,6 +20,8 @@ class DisparoDaAtivacao {
     required this.palavra,
     required this.conjunto,
     this.confianca,
+    this.locutor = '',
+    this.margem,
   });
 
   final DateTime momento;
@@ -32,6 +34,22 @@ class DisparoDaAtivacao {
 
   /// Nota do motor, de 0 a 1; `null` quando ele não informou.
   final double? confianca;
+
+  /// Fase 2 (2C): nome de quem falou, quando a identificação entre pessoas
+  /// estava ligada e reconheceu alguém. Vazio quando não há nome.
+  final String locutor;
+
+  /// Margem entre a melhor e a segunda voz na identificação; `null` sem nome.
+  final double? margem;
+
+  /// Texto curto de "quem falou" para o cartão e o contrato.
+  String get quemFalouTexto {
+    final nome = locutor.trim();
+    if (nome.isEmpty) return 'quem falou não informado';
+    final m = margem;
+    final sufixo = m == null || m.isNaN ? '' : ' (margem ${m.toStringAsFixed(2)})';
+    return 'quem falou: $nome$sufixo';
+  }
 
   /// `87%` ou "não informada" — sem nota, não há número para mostrar.
   String get confiancaTexto {
@@ -53,13 +71,16 @@ class DisparoDaAtivacao {
 
   /// Linha curta para a tela e o contrato.
   String get descricao =>
-      '$horaTexto · $palavra · $conjuntoTexto · confiança $confiancaTexto';
+      '$horaTexto · $palavra · $conjuntoTexto · confiança $confiancaTexto'
+      '${locutor.trim().isEmpty ? '' : ' · $quemFalouTexto'}';
 
   Map<String, Object?> paraMapa() => {
         'momento': momento.toIso8601String(),
         'palavra': palavra,
         'conjunto': conjunto.name,
         'confianca': confianca,
+        'locutor': locutor,
+        'margem': margem,
       };
 
   /// Lê um mapa gravado; `null` quando falta o essencial.
@@ -69,11 +90,20 @@ class DisparoDaAtivacao {
     final palavra = '${dados['palavra'] ?? ''}'.trim();
     if (momento == null || palavra.isEmpty) return null;
     final confianca = dados['confianca'];
+    final locutorBruto = dados['locutor'];
+    final locutor =
+        locutorBruto is String ? locutorBruto.trim() : '';
+    final margemBruta = dados['margem'];
     return DisparoDaAtivacao(
       momento: momento,
       palavra: palavra,
       conjunto: Persona.porNome('${dados['conjunto'] ?? ''}') ?? Persona.jarvis,
       confianca: confianca is num ? confianca.toDouble().clamp(0.0, 1.0) : null,
+      // Registros antigos não têm locutor/margem: ficam vazios, sem inventar.
+      locutor: locutor,
+      margem: locutor.isEmpty || margemBruta is! num
+          ? null
+          : margemBruta.toDouble().clamp(0.0, 2.0).toDouble(),
     );
   }
 }

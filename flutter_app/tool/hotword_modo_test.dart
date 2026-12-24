@@ -2,8 +2,9 @@
 ///
 /// Roda com `dart run tool/hotword_modo_test.dart`; Dart puro, sem emulador.
 /// Prende: os tokens do ULTRON existem no modelo, as linhas fecham a palavra,
-/// um conjunto é armado por vez, o disparo cruzado é recusado, o limiar do
-/// ULTRON é maior e a queda para o conjunto do JARVIS não deixa o detector mudo.
+/// um conjunto é armado por vez, o disparo cruzado é recusado, o ULTRON
+/// exige mais (sensibilidade menor), a guarda tolera uma letra e a queda para
+/// o conjunto do JARVIS não deixa o detector mudo.
 library;
 
 // ignore_for_file: avoid_print
@@ -67,9 +68,11 @@ void main() {
   iguais('palavra de ativação do ULTRON', ultron.nome, 'nome do conjunto ULTRON');
   exigir(jarvis.linhas.length > 3, 'o JARVIS mantém o conjunto de fábrica');
   iguais(3, ultron.linhas.length, 'o ULTRON arma três linhas');
-  iguais(0, jarvis.ajusteDeSensibilidade, 'o JARVIS não sobe o limiar');
+  iguais(0, jarvis.ajusteDeSensibilidade, 'o JARVIS não ajusta a sensibilidade');
   iguais(HotwordDoModo.ajusteDeSensibilidadeUltron,
-      ultron.ajusteDeSensibilidade, 'o ULTRON sobe o limiar');
+      ultron.ajusteDeSensibilidade, 'o ULTRON usa o ajuste próprio');
+  iguais(-10, ultron.ajusteDeSensibilidade,
+      'o ULTRON exige mais: ajuste negativo de dez pontos');
 
   // Nenhuma linha do ULTRON pode ser também do JARVIS (disparo cruzado).
   for (final linha in ultron.linhas) {
@@ -92,6 +95,24 @@ void main() {
       'no JARVIS, o próprio conjunto acorda');
   exigir(HotwordDoModo.aceita(Persona.jarvis, '') == false,
       'palavra vazia não acorda');
+
+  // ------------------------------------------- guarda tolerante (Fase 1)
+  exigir(HotwordDoModo.aceita(Persona.ultron, 'ULTRON'),
+      'no ULTRON, a palavra escrita sem token acorda');
+  exigir(HotwordDoModo.aceita(Persona.ultron, 'ALTRON'),
+      'no ULTRON, ALTRON acorda');
+  exigir(HotwordDoModo.aceita(Persona.ultron, 'ULTRO'),
+      'uma letra faltando em alvo com 5+ letras ainda acorda');
+  exigir(HotwordDoModo.aceita(Persona.ultron, 'ALTRAM') == false,
+      'duas letras diferentes já não acordam');
+  exigir(HotwordDoModo.aceita(Persona.jarvis, 'JAVA') == false,
+      'alvo com menos de 5 letras não aceita distância');
+  exigir(HotwordDoModo.aceita(Persona.ultron, 'JARVIS') == false,
+      'no ULTRON, Jarvis escrito não acorda');
+  exigir(HotwordDoModo.aceita(Persona.jarvis, 'ALTRON') == false,
+      'no JARVIS, ALTRON não acorda');
+  exigir(HotwordDoModo.aceita(Persona.jarvis, 'ULTRON') == false,
+      'no JARVIS, ULTRON não acorda');
 
   // ----------------------------------------------- queda sem conjunto próprio
   // Com o conjunto do ULTRON ausente, ele arma o do JARVIS em vez de ficar mudo.
@@ -120,10 +141,12 @@ void main() {
   // ------------------------------------------------------------ limiar
   iguais(75, HotwordDoModo.sensibilidadeDe(Persona.jarvis, 75),
       'JARVIS mantém a sensibilidade escolhida');
-  iguais(85, HotwordDoModo.sensibilidadeDe(Persona.ultron, 75),
-      'ULTRON soma dez pontos');
-  iguais(100, HotwordDoModo.sensibilidadeDe(Persona.ultron, 95),
-      'o limiar é preso em 100');
+  iguais(65, HotwordDoModo.sensibilidadeDe(Persona.ultron, 75),
+      'ULTRON tira dez pontos: fica mais exigente');
+  iguais(85, HotwordDoModo.sensibilidadeDe(Persona.ultron, 95),
+      'ULTRON tira dez pontos da base 95');
+  iguais(0, HotwordDoModo.sensibilidadeDe(Persona.ultron, 5),
+      'o piso continua 0');
   iguais(0, HotwordDoModo.sensibilidadeDe(Persona.jarvis, 0),
       'o piso continua 0');
 
@@ -146,8 +169,8 @@ void main() {
       'em espera, o motivo diz quem está no comando');
   exigir(HotwordDoModo.resumoDoConjunto(Persona.ultron).contains('3 linha'),
       'o resumo conta as linhas do ULTRON');
-  exigir(HotwordDoModo.resumoDoConjunto(Persona.ultron).contains('85%'),
-      'o resumo mostra o limiar padrão do ULTRON');
+  exigir(HotwordDoModo.resumoDoConjunto(Persona.ultron).contains('65%'),
+      'o resumo mostra o limiar padrão do ULTRON (65%)');
 
   // ----------------------------------------------------- queda na tela
   exigir(HotwordDoModo.quedaParaJarvis(Persona.ultron,

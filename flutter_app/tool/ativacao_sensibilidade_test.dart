@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:jarvis_nova/core/ativacao_sensibilidade.dart';
+import 'package:jarvis_nova/core/persona.dart';
 
 void main() {
   // 1. Padrão igual ao serviço Android: quem nunca mexeu continua em 75%.
@@ -35,6 +36,37 @@ void main() {
   assert(AtivacaoSensibilidade.pontuacaoPalavra(10) == 1.5, 'pontuação base');
   assert(AtivacaoSensibilidade.pontuacaoPalavra(75) == 1.8, 'pontuação alta');
   assert(AtivacaoSensibilidade.pontuacaoPalavra(95) == 2.0, 'pontuação máxima');
+
+  // 5b. Fase 2 (2A): boosting do ULTRON soma 0,4 à pontuação, sem tocar no
+  // limiar; JARVIS fica na base; teto 2,5.
+  assert(AtivacaoSensibilidade.boostingExtraUltron == 0.4,
+      'boosting do ULTRON precisa ser 0.4');
+  assert(AtivacaoSensibilidade.pontuacaoDoModo(Persona.jarvis, 10) == 1.5,
+      'JARVIS deveria ficar na pontuação base');
+  assert(AtivacaoSensibilidade.pontuacaoDoModo(Persona.jarvis, 75) == 1.8,
+      'JARVIS 75% deveria ser 1.8');
+  assert(
+      (AtivacaoSensibilidade.pontuacaoDoModo(Persona.ultron, 10) - 1.9)
+              .abs() <
+          1e-9,
+      'ULTRON 10% deveria ser 1.5 + 0.4');
+  assert(
+      (AtivacaoSensibilidade.pontuacaoDoModo(Persona.ultron, 75) - 2.2)
+              .abs() <
+          1e-9,
+      'ULTRON 75% deveria ser 1.8 + 0.4');
+  assert(AtivacaoSensibilidade.pontuacaoDoModo(Persona.ultron, 95) == 2.4,
+      'ULTRON 95% deveria ser 2.0 + 0.4');
+  for (var v = 0; v <= 100; v += 5) {
+    assert(AtivacaoSensibilidade.pontuacaoDoModo(Persona.ultron, v) <= 2.5,
+        'pontuação passou do teto em $v');
+    assert(
+        AtivacaoSensibilidade.pontuacaoDoModo(Persona.ultron, v) >=
+            AtivacaoSensibilidade.pontuacaoPalavra(v),
+        'boosting reduziu a pontuação em $v');
+    assert(AtivacaoSensibilidade.limiar(v) == AtivacaoSensibilidade.limiar(v),
+        'limiar não pode depender do boosting');
+  }
 
   // 6. Rótulos curtos e descrição sempre presente, sem prometer acerto.
   assert(AtivacaoSensibilidade.rotulo(0) == 'Mínima', 'rótulo mínimo');

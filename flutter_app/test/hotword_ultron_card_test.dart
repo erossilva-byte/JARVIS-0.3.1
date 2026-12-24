@@ -50,7 +50,7 @@ void main() {
     expect(find.textContaining('Ultron —'), findsOneWidget);
     expect(find.textContaining('Altron —'), findsOneWidget);
     expect(find.textContaining('3 linha(s)'), findsOneWidget);
-    expect(find.textContaining('85%'), findsOneWidget);
+    expect(find.textContaining('65%'), findsOneWidget);
     expect(find.byKey(const ValueKey('hotword-ultron-confirmacao')),
         findsOneWidget);
     expect(find.textContaining('um toque curto e grave'), findsOneWidget);

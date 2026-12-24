@@ -1,7 +1,12 @@
 package com.jarvis.nova
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,10 +18,16 @@ import android.os.Build
 /**
  * Escuta o comando curto depois da palavra de ativação, sem abrir a tela.
  *
- * Usa exclusivamente o reconhecedor **offline** do Android (`createOnDeviceSpeechRecognizer`),
- * o mesmo caminho da tela. O áudio não sai do aparelho e não existe fallback de nuvem: se o
- * pacote offline de português não estiver instalado, a resposta é o erro, não uma alternativa
- * silenciosa.
+ * Fase 2, bloco 2E: quem transcreve é o motor escolhido nas preferências
+ * (`flutter.jarvis.escuta.motor`), sem troca silenciosa:
+ * - `android_offline` (padrão): reconhecedor **offline** do Android
+ *   (`createOnDeviceSpeechRecognizer`), como antes;
+ * - `local`: captura PCM 16 kHz e transcreve com o `JarvisAsrLocal` (Whisper
+ *   quantizado no APK, com SHA-256 conferido);
+ * - `nuvem`: captura PCM 16 kHz e envia à Groq pela ponte do Flutter, só com
+ *   aviso aceito e chave configurada; falha é erro explícito, sem fallback.
+ *
+ * O áudio não sai do aparelho nos caminhos offline e local.
  *
  * A mesma captura atende **pergunta livre**, não só comando curto: por isso o limite é maior
  * (20 s), o silêncio de fim de fala tem folga e o vocabulário de domínio entra como pista no
@@ -61,6 +72,11 @@ class JarvisEscutaFundo(private val context: Context) {
             "microfone", "volume", "lanterna",
         )
 
+        /** Blocos de 100 ms guardados antes da fala para não cortar o começo. */
+        const val PRE_ROLL_BLOCOS = 20
+        /** Silêncio seguido que encerra a captura do comando local. */
+        const val SILENCIO_FIM_MS = 1200
+
         /** Erros em que insistir resolve: silêncio, “não entendi” e microfone ocupado. */
         fun valeRepetir(codigo: Int): Boolean = when (codigo) {
             SpeechRecognizer.ERROR_NO_MATCH,
@@ -84,12 +100,30 @@ class JarvisEscutaFundo(private val context: Context) {
 
     val ouvindo: Boolean get() = ativo
 
-    /** Reconhecimento offline disponível neste aparelho (Android 12+). */
-    fun disponivel(): Boolean = try {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-    } catch (_: Exception) {
-        false
+    private var gravadorLocal: AudioRecord? = null
+    private var threadLocal: Thread? = null
+    @Volatile private var canceladoLocal = false
+
+    private fun motorEscolhido(): String = KwsForegroundService.motorEscutaDe(context)
+
+    /** Reconhecimento do motor escolhido disponível neste aparelho? */
+    fun disponivel(): Boolean = when (motorEscolhido()) {
+        KwsForegroundService.MOTOR_LOCAL -> JarvisAsrLocal(context).disponivel()
+        KwsForegroundService.MOTOR_NUVEM -> JarvisAsrNuvem.disponivel(context)
+        else -> try {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Motivo explícito quando o motor escolhido não pode rodar agora. */
+    fun motivoIndisponivel(): String = when (motorEscolhido()) {
+        KwsForegroundService.MOTOR_LOCAL -> JarvisAsrLocal(context).motivoIndisponivel()
+        KwsForegroundService.MOTOR_NUVEM -> JarvisAsrNuvem.motivoIndisponivel(context)
+        else -> "Este aparelho não oferece reconhecimento de fala offline em português. " +
+            "Abra o app para falar comigo por escrito."
     }
 
     /**
@@ -98,6 +132,9 @@ class JarvisEscutaFundo(private val context: Context) {
      */
     fun ouvir(listener: Listener): Boolean {
         cancelar()
+        val motor = motorEscolhido()
+        if (motor == KwsForegroundService.MOTOR_LOCAL) return ouvirPorCaptura(listener)
+        if (motor == KwsForegroundService.MOTOR_NUVEM) return ouvirPorCaptura(listener)
         ativo = true
         entregou = false
         melhorParcial = ""
@@ -250,9 +287,193 @@ class JarvisEscutaFundo(private val context: Context) {
         limite = null
     }
 
+    /**
+     * Comando curto pelo motor que captura PCM 16 bits mono a 16 kHz:
+     * corta no silêncio (1,2 s depois da fala, com pré-roll de 2 s) e entrega
+     * ao `JarvisAsrLocal` (no aparelho) ou ao `JarvisAsrNuvem` (Groq). Sem
+     * troca silenciosa: falha do motor escolhido vira erro explícito.
+     */
+    private fun ouvirPorCaptura(listener: Listener): Boolean {
+        val motor = motorEscolhido()
+        val asr: JarvisAsrLocal? = if (motor == KwsForegroundService.MOTOR_LOCAL) {
+            val local = JarvisAsrLocal(context)
+            if (!local.disponivel()) {
+                listener.onErro(local.motivoIndisponivel())
+                return false
+            }
+            local
+        } else if (motor == KwsForegroundService.MOTOR_NUVEM) {
+            if (!JarvisAsrNuvem.disponivel(context)) {
+                listener.onErro(JarvisAsrNuvem.motivoIndisponivel(context))
+                return false
+            }
+            null
+        } else {
+            listener.onErro("O motor escolhido não usa captura direta de áudio.")
+            return false
+        }
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            listener.onErro("Permissão de microfone insuficiente.")
+            return false
+        }
+        ativo = true
+        entregou = false
+        canceladoLocal = false
+        val trabalho = Thread {
+            val taxa = JarvisAsrLocal.TAXA
+            val porta = PortaoDeEnergia(taxa)
+            val bloco = ShortArray(1600)
+            val preRoll = ArrayDeque<ShortArray>()
+            val gravado = ArrayList<Short>(taxa * 6)
+            var falou = false
+            var totalMs = 0
+            var silencioFimMs = 0
+            val tamanhoBuffer = maxOf(
+                AudioRecord.getMinBufferSize(
+                    taxa, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+                ),
+                bloco.size * 2 * 4
+            )
+            val gravador = try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    taxa,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    tamanhoBuffer
+                )
+            } catch (_: Exception) {
+                null
+            }
+            if (gravador == null || gravador.state != AudioRecord.STATE_INITIALIZED) {
+                try { gravador?.release() } catch (_: Exception) { }
+                entregarLocal(listener, erro = "Não consegui abrir o microfone para ouvir o comando.")
+                return@Thread
+            }
+            gravadorLocal = gravador
+            handler.post {
+                if (!canceladoLocal) listener.onStatus("Ouvindo: pergunte ou dê um comando…")
+            }
+            try {
+                gravador.startRecording()
+                while (!canceladoLocal && totalMs < LIMITE_MS) {
+                    val lidos = gravador.read(bloco, 0, bloco.size)
+                    if (lidos < 0) break
+                    if (lidos == 0) continue
+                    val trecho = if (lidos == bloco.size) bloco.copyOf() else bloco.copyOf(lidos)
+                    totalMs += trecho.size * 1000 / taxa
+                    if (!falou) {
+                        val temFala = porta.temFala(trecho)
+                        if (temFala) {
+                            falou = true
+                            for (anterior in preRoll) for (amostra in anterior) gravado.add(amostra)
+                            preRoll.clear()
+                            for (amostra in trecho) gravado.add(amostra)
+                        } else {
+                            preRoll.addLast(trecho)
+                            while (preRoll.size > PRE_ROLL_BLOCOS) preRoll.removeFirst()
+                        }
+                    } else {
+                        for (amostra in trecho) gravado.add(amostra)
+                        if (porta.temFala(trecho)) {
+                            silencioFimMs = 0
+                        } else {
+                            silencioFimMs = porta.silencioMs
+                            if (silencioFimMs >= SILENCIO_FIM_MS) break
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Captura interrompida: cai na entrega abaixo, com erro explícito.
+            } finally {
+                try { gravador.stop() } catch (_: Exception) { }
+                try { gravador.release() } catch (_: Exception) { }
+                if (gravadorLocal === gravador) gravadorLocal = null
+            }
+            if (canceladoLocal) return@Thread
+            if (!falou || gravado.size < taxa / 2) {
+                entregarLocal(
+                    listener,
+                    codigo = SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                    erro = "Nenhuma fala foi detectada após a ativação."
+                )
+                return@Thread
+            }
+            handler.post {
+                if (!canceladoLocal) {
+                    listener.onStatus(
+                        if (motor == KwsForegroundService.MOTOR_NUVEM) {
+                            "Enviando sua fala para transcrição na nuvem (Groq)…"
+                        } else {
+                            "Processando sua fala no aparelho…"
+                        }
+                    )
+                }
+            }
+            val pcm = ShortArray(gravado.size) { gravado[it] }
+            var texto = ""
+            var erroNuvem = ""
+            if (motor == KwsForegroundService.MOTOR_NUVEM) {
+                val resultado = JarvisAsrNuvem(context).transcrever(pcm, taxa)
+                if (resultado.ok) texto = resultado.texto.trim() else erroNuvem = resultado.erro
+            } else {
+                texto = try {
+                    asr?.transcrever(pcm, taxa)?.trim().orEmpty()
+                } catch (_: Throwable) {
+                    ""
+                }
+            }
+            if (erroNuvem.isNotEmpty()) {
+                entregarLocal(listener, erro = erroNuvem)
+            } else if (texto.isEmpty()) {
+                entregarLocal(
+                    listener,
+                    codigo = SpeechRecognizer.ERROR_NO_MATCH,
+                    erro = "Não consegui entender sua fala. Chame o JARVIS e fale de novo."
+                )
+            } else {
+                entregarLocal(listener, texto = texto)
+            }
+        }
+        trabalho.name = "jarvis-asr-local"
+        threadLocal = trabalho
+        try {
+            trabalho.start()
+        } catch (_: Exception) {
+            ativo = false
+            threadLocal = null
+            listener.onErro("Não consegui iniciar a transcrição local.")
+            return false
+        }
+        return true
+    }
+
+    private fun entregarLocal(listener: Listener, texto: String = "", codigo: Int = 0, erro: String = "") {
+        if (canceladoLocal || entregou) return
+        entregou = true
+        ativo = false
+        cancelarLimite()
+        handler.post {
+            if (canceladoLocal) return@post
+            if (texto.isNotEmpty()) {
+                listener.onTexto(texto)
+            } else if (codigo != 0) {
+                listener.onErroRepetivel(codigo, erro)
+            } else {
+                listener.onErro(erro.ifEmpty { "Não consegui entender sua fala." })
+            }
+        }
+    }
+
     /** Libera o microfone sem chamar callback. */
     fun cancelar() {
         entregou = true
+        canceladoLocal = true
+        try { gravadorLocal?.stop() } catch (_: Exception) { }
+        threadLocal?.interrupt()
+        threadLocal = null
         encerrar()
     }
 

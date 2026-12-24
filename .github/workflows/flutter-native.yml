@@ -52,6 +52,12 @@ jobs:
         if: runner.os == 'Linux'
         run: python3 ../preparar_kws.py android/app
         working-directory: flutter_app
+      - name: Download speaker model for locutor and ASR model
+        if: runner.os == 'Linux'
+        run: |
+          python3 ../tools/baixar_modelo_locutor.py android/app
+          python3 ../tools/baixar_modelo_asr.py android/app
+        working-directory: flutter_app
       - name: Register native Kotlin KWS plugin and foreground service
         if: runner.os == 'Linux'
         run: python3 tool/prepare_android_kws.py android/app

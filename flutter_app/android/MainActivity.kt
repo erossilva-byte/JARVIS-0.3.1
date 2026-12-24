@@ -91,6 +91,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingTestSeconds: Int? = null
     private var speechRecognizer: SpeechRecognizer? = null
+    // Fase 2 (2E): escuta do comando pelo modelo local (Whisper no aparelho).
+    private var escutaComandoLocal: JarvisEscutaFundo? = null
     private var voz: JarvisVoz? = null
     private var recognitionInProgress = false
     private var wakeIntentPending = false
@@ -110,6 +112,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     // Atualizador OTA: consulta o release, confere o SHA-256 e abre o instalador.
     private var atualizacao: JarvisAtualizacao? = null
     private var vigiaSensores: JarvisSensores.Vigia? = null
+    private var locutorDoCanal: JarvisLocutor? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -117,6 +120,58 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             .setMethodCallHandler(this)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.jarvis.nova/kws/events")
             .setStreamHandler(this)
+        // Fase 2 (2B): reconhecimento de locutor local (Minha voz).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.jarvis.nova/locutor")
+            .setMethodCallHandler { call, result ->
+                // Uma instância por canal: as frases pendentes do cadastro
+                // precisam sobreviver entre `capturar` e `cadastrar`.
+                val locutor = locutorDoCanal ?: JarvisLocutor(applicationContext).also {
+                    locutorDoCanal = it
+                }
+                when (call.method) {
+                    "estado" -> result.success(locutor.estadoMapa())
+                    "capturar" -> Thread {
+                        val resposta = locutor.capturarFraseMapa()
+                        mainHandler.post { result.success(resposta) }
+                    }.start()
+                    "cancelarCadastro" -> {
+                        locutor.cancelarCadastro()
+                        result.success(locutor.estadoMapa())
+                    }
+                    "cadastrar" -> Thread {
+                        val resposta = locutor.cadastrarMapa()
+                        mainHandler.post { result.success(resposta) }
+                    }.start()
+                    "esquecer" -> {
+                        locutor.esquecer()
+                        result.success(locutor.estadoMapa())
+                    }
+                    "definirLimiar" -> {
+                        val valor = call.argument<Number>("valor")?.toFloat()
+                            ?: JarvisLocutor.limiarDe(applicationContext)
+                        locutor.definirLimiar(valor)
+                        result.success(locutor.estadoMapa())
+                    }
+                    "testar" -> Thread {
+                        val resposta = locutor.testarMapa()
+                        mainHandler.post { result.success(resposta) }
+                    }.start()
+                    // Fase 2 (2C): voz opcional de cada pessoa (3 frases).
+                    "cadastrarPessoa" -> Thread {
+                        val pessoaId = call.argument<String>("pessoaId") ?: ""
+                        val resposta = locutor.cadastrarPessoaMapa(pessoaId)
+                        mainHandler.post { result.success(resposta) }
+                    }.start()
+                    "removerVozPessoa" -> {
+                        val pessoaId = call.argument<String>("pessoaId") ?: ""
+                        val removeu = locutor.removerPerfilPessoa(pessoaId)
+                        val base = locutor.estadoMapa().toMutableMap()
+                        base["removeu"] = removeu
+                        result.success(base)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         JarvisComandos(this).registrar(flutterEngine)
         // Automação de tela: só age com o interruptor do app ligado e o serviço
         // autorizado nas configurações do Android.
@@ -421,6 +476,70 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
                     }
                     "esquecerPasta" -> {
                         esquecerPasta()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Fase 4: conta Google (OAuth PKCE), Gmail, Agenda e Tarefas.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, JarvisContaGoogle.CANAL)
+            .setMethodCallHandler { call, result ->
+                Thread {
+                    val resposta: Map<String, Any> = try {
+                        when (call.method) {
+                            "estado" -> JarvisContaGoogle.estado(this)
+                            "iniciar" -> JarvisContaGoogle.iniciar(this)
+                            "concluir" -> JarvisContaGoogle.concluir(
+                                this,
+                                call.argument<String>("codigo").orEmpty(),
+                                call.argument<String>("state").orEmpty(),
+                            )
+                            "retornoPendente" -> JarvisContaGoogle.retornoPendente(this)
+                            "desconectar" -> JarvisContaGoogle.desconectar(this)
+                            "renovar" -> JarvisContaGoogle.ok(mapOf("renovado" to JarvisContaGoogle.renovar(this)))
+                            "gmail" -> JarvisGmail.executar(
+                                this,
+                                call.argument<String>("acao").orEmpty(),
+                                call.argument<Map<String, Any?>>("args") ?: emptyMap(),
+                            )
+                            "agendaEventos" -> JarvisAgendaGoogle.eventos(
+                                this, call.argument<Number>("dias")?.toInt() ?: 7,
+                            )
+                            "agendaTarefas" -> JarvisAgendaGoogle.tarefas(this)
+                            "agendaCriarEvento" -> JarvisAgendaGoogle.criarEvento(
+                                this, call.argument<Map<String, Any?>>("args") ?: emptyMap(),
+                            )
+                            "agendaCriarTarefa" -> JarvisAgendaGoogle.criarTarefa(
+                                this, call.argument<Map<String, Any?>>("args") ?: emptyMap(),
+                            )
+                            "agendaConcluirTarefa" -> JarvisAgendaGoogle.concluirTarefa(
+                                this, call.argument<String>("id").orEmpty(),
+                            )
+                            else -> JarvisContaGoogle.erro("invalido", "Método desconhecido: ${call.method}")
+                        }
+                    } catch (erro: Exception) {
+                        JarvisContaGoogle.erro(
+                            "desconhecido", erro.message ?: erro.javaClass.simpleName,
+                        )
+                    }
+                    mainHandler.post { result.success(resposta) }
+                }.start()
+            }
+
+        // Fase 5: notificação nativa do briefing (resumo do dia).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, JarvisBriefing.CANAL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "notificar" -> result.success(
+                        JarvisBriefing.notificar(
+                            this,
+                            call.argument<String>("titulo").orEmpty(),
+                            call.argument<String>("texto").orEmpty(),
+                        ),
+                    )
+                    "cancelar" -> {
+                        JarvisBriefing.cancelar(this)
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -827,6 +946,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         // Histórico gravado antes da máscara de PIN é limpo na primeira abertura.
         JarvisFundo.sanearHistorico(this)
         wakeIntentPending = intent?.getStringExtra("jarvis_wake_keyword") != null
+        // Fase 4: retorno do consentimento OAuth da conta Google.
+        JarvisContaGoogle.capturarRetorno(this, intent)
         // Atalho, widget ou compartilhamento que abriu o app: o Flutter busca ao iniciar.
         intencaoInicial = lerIntencao(intent)
     }
@@ -834,6 +955,7 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        JarvisContaGoogle.capturarRetorno(this, intent)
         // A palavra é lida antes porque a intenção é consumida na entrega.
         val palavra = intent.getStringExtra("jarvis_wake_keyword")
         despacharIntencao(intent)
@@ -1012,6 +1134,37 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             encerrarComando()
             return
         }
+        // Fase 2 (2E): o motor escolhido decide o caminho, sem troca silenciosa.
+        val motor = KwsForegroundService.motorEscutaDe(this)
+        if (motor == KwsForegroundService.MOTOR_NUVEM) {
+            // Caminho explícito da nuvem (Groq): exige aviso aceito; a chave é
+            // conferida no Flutter antes de qualquer envio. Falha nunca cai
+            // para o Android offline nem para o modelo local.
+            if (!JarvisAsrNuvem.disponivel(this)) {
+                emitEvent(mapOf(
+                    "type" to "command_error",
+                    "message" to JarvisAsrNuvem.motivoIndisponivel(this)
+                ))
+                encerrarComando()
+                return
+            }
+            KwsForegroundService.marcarComandoAtivo(true)
+            if (KwsForegroundService.isServiceRunning()) KwsForegroundService.pausarMotor(this)
+            abrirMicrofoneDoComando()
+            return
+        }
+        if (motor == KwsForegroundService.MOTOR_LOCAL) {
+            val asrLocal = JarvisAsrLocal(this)
+            if (!asrLocal.disponivel()) {
+                emitEvent(mapOf("type" to "command_error", "message" to asrLocal.motivoIndisponivel()))
+                encerrarComando()
+                return
+            }
+            KwsForegroundService.marcarComandoAtivo(true)
+            if (KwsForegroundService.isServiceRunning()) KwsForegroundService.pausarMotor(this)
+            abrirMicrofoneDoComando()
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             emitEvent(mapOf(
@@ -1052,6 +1205,13 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
 
     /** Cria o reconhecedor offline e começa a ouvir o comando. */
     private fun iniciarEscutaDoComando() {
+        val motor = KwsForegroundService.motorEscutaDe(this)
+        if (motor == KwsForegroundService.MOTOR_LOCAL ||
+            motor == KwsForegroundService.MOTOR_NUVEM
+        ) {
+            iniciarEscutaLocalDoComando()
+            return
+        }
         melhorParcialComando = ""
         try {
             destroySpeechRecognizer()
@@ -1137,6 +1297,75 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             recognitionInProgress = false
             emitEvent(mapOf("type" to "command_error", "message" to "Falha ao iniciar reconhecimento offline: ${error.message ?: error.javaClass.simpleName}"))
             destroySpeechRecognizer()
+            encerrarComando()
+        }
+    }
+
+    /**
+     * Comando pelo modelo local (Whisper no aparelho) — Fase 2, bloco 2E.
+     *
+     * Usa a mesma captura e o mesmo portão de energia do híbrido. Nada sai do
+     * aparelho; se o modelo faltar ou o áudio não puder ser transcrito, o erro
+     * é explícito e nenhum outro motor é chamado no lugar.
+     */
+    private fun iniciarEscutaLocalDoComando() {
+        melhorParcialComando = ""
+        destroySpeechRecognizer()
+        recognitionInProgress = true
+        val escuta = JarvisEscutaFundo(applicationContext)
+        escutaComandoLocal = escuta
+        val motorCaptura = KwsForegroundService.motorEscutaDe(this)
+        val nomeMotor = if (motorCaptura == KwsForegroundService.MOTOR_NUVEM) {
+            "Nuvem (Groq Whisper)"
+        } else {
+            "Modelo local (sherpa-onnx Whisper)"
+        }
+        val iniciou = escuta.ouvir(object : JarvisEscutaFundo.Listener {
+            override fun onStatus(mensagem: String) {
+                if (!recognitionInProgress) return
+                emitEvent(mapOf("type" to "command_status", "message" to mensagem))
+            }
+
+            override fun onTexto(texto: String) {
+                if (!recognitionInProgress) return
+                recognitionInProgress = false
+                destroySpeechRecognizer()
+                tentativasComando = 0
+                emitEvent(mapOf(
+                    "type" to "command_result",
+                    "text" to texto,
+                    "language" to "pt-BR",
+                    "engine" to nomeMotor
+                ))
+                encerrarComando()
+            }
+
+            override fun onErro(mensagem: String) {
+                if (!recognitionInProgress) return
+                recognitionInProgress = false
+                destroySpeechRecognizer()
+                emitEvent(mapOf("type" to "command_error", "message" to mensagem))
+                encerrarComando()
+            }
+
+            override fun onErroRepetivel(codigo: Int, mensagem: String) {
+                if (!recognitionInProgress) return
+                if (tentativasComando < 1) {
+                    tentativasComando++
+                    destroySpeechRecognizer()
+                    emitEvent(mapOf("type" to "command_status", "message" to "Não entendi. Fale de novo, por favor…"))
+                    mainHandler.postDelayed({
+                        if (isFinishing || isDestroyed) return@postDelayed
+                        iniciarTentativaComando()
+                    }, 350L)
+                    return
+                }
+                onErro(mensagem)
+            }
+        })
+        if (!iniciou && recognitionInProgress) {
+            recognitionInProgress = false
+            emitEvent(mapOf("type" to "command_error", "message" to "Não consegui abrir o microfone para ouvir o comando."))
             encerrarComando()
         }
     }
@@ -1239,6 +1468,8 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
         try { speechRecognizer?.cancel() } catch (_: Exception) { }
         try { speechRecognizer?.destroy() } catch (_: Exception) { }
         speechRecognizer = null
+        try { escutaComandoLocal?.cancelar() } catch (_: Exception) { }
+        escutaComandoLocal = null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -1356,6 +1587,31 @@ class MainActivity : FlutterActivity(), MethodChannel.MethodCallHandler, EventCh
             "listening" to KwsForegroundService.isListening(),
             "sensibilidade" to sensibilidade,
             "limiar" to JarvisKwsEngine.limiarPara(sensibilidade).toDouble(),
+            // Fase 2 (2A/2F): pontuação com boosting e reciclagens do detector.
+            "pontuacao" to KwsForegroundService.pontuacaoDoModo(this).toDouble(),
+            "reciclagens" to KwsForegroundService.reciclagens(),
+            "ultimaReciclagem" to KwsForegroundService.ultimaReciclagem(),
+            "vidaDoMotorMs" to KwsForegroundService.vidaDoMotorMs(),
+            // Fase 2 (2B): último resultado do locutor e recusas no disparo.
+            "locutor" to KwsForegroundService.ultimoResultadoLocutor(),
+            "locutorRecusas" to KwsForegroundService.recusasLocutor(),
+            // Fase 2 (2C): quem falou no último disparo aceito.
+            "locutorPessoa" to KwsForegroundService.ultimoLocutorPessoa(),
+            "locutorMargem" to KwsForegroundService.ultimoLocutorMargem(),
+            // Fase 2 (2D): escuta híbrida do ULTRON — modo, caminho e último candidato.
+            "hibrida" to KwsForegroundService.escutaHibridaDe(this),
+            "hibridaCaminho" to KwsForegroundService.caminhoAtivo(),
+            "hibridaCandidato" to KwsForegroundService.ultimoCandidatoHibrido(),
+            "hibridaDecisaoMs" to KwsForegroundService.ultimaDecisaoMs(),
+            "hibridaAviso" to KwsForegroundService.avisoHibrido(),
+            // Fase 2 (2E): motor de transcrição do comando e estado real de cada um.
+            "motorEscuta" to KwsForegroundService.motorEscutaDe(this),
+            "offlineDisponivel" to KwsForegroundService.offlineDisponivel(this),
+            "offlineMotivo" to KwsForegroundService.offlineMotivo(this),
+            "localDisponivel" to KwsForegroundService.localDisponivel(this),
+            "localMotivo" to KwsForegroundService.localMotivo(this),
+            "nuvemDisponivel" to KwsForegroundService.nuvemDisponivel(this),
+            "nuvemMotivo" to KwsForegroundService.nuvemMotivo(this),
             "hotword" to KwsForegroundService.quantasHotwordsDe(this),
             "engine" to KwsForegroundService.ENGINE,
             "ok" to erro.isEmpty(),

@@ -4,7 +4,10 @@
 # conjunto por vez; no modo ULTRON, este é o conjunto armado.
 # Os tokens precisam existir no tokens.txt do modelo; o contrato
 # tests/test_bloco_161.py confere isso contra o fixture do app.
+#
+# A linha do Altron foi conferida com o tokenizador oficial do sherpa-onnx
+# 1.13.8: "ALTRON" vira "▁A L T RO N" (não "▁ AL T RO N").
 
 ▁ UL T RO N
 ▁ U T RO N
-▁ AL T RO N
+▁A L T RO N

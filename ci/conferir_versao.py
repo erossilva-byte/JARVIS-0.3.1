@@ -8,12 +8,15 @@ Este script é a regra única:
 - `pubspec.yaml` e `VERSAO.json` precisam ter a mesma versão e o mesmo
   versionCode;
 - `package.json` precisa ter a mesma versão;
-- quando há tag (`--tag v2.2.0`), ela precisa ser a mesma versão.
+- quando há tag (`--tag v2.2.0`, `--tag android-v2.2.0`), ela precisa ser a
+  mesma versão;
+- a tag de release do APK Android usa o prefixo `android-v`; `v` e `android-v`
+  são aceitos, o resto é recusado.
 
 Uso:
     python3 ci/conferir_versao.py
     python3 ci/conferir_versao.py --pubspec flutter_app/pubspec.yaml \
-        --versao VERSAO.json --pacote package.json --tag v2.2.0
+        --versao VERSAO.json --pacote package.json --tag android-v3.13.0
 
 Saída: uma linha "Versão conferida: X (versionCode N)." e código 0. Em
 divergência, imprime o motivo e sai com 1.
@@ -88,7 +91,9 @@ def conferir(
 
     if tag:
         limpa = tag.strip()
-        if limpa.startswith("v"):
+        if limpa.startswith("android-v"):
+            limpa = limpa[len("android-v"):]
+        elif limpa.startswith("v"):
             limpa = limpa[1:]
         if limpa != versao:
             raise ErroDeVersao(
@@ -101,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pubspec", default=str(RAIZ / "flutter_app" / "pubspec.yaml"))
     parser.add_argument("--versao", default=str(RAIZ / "VERSAO.json"))
     parser.add_argument("--pacote", default=str(RAIZ / "package.json"))
-    parser.add_argument("--tag", default="", help="tag do Release, com ou sem «v»")
+    parser.add_argument("--tag", default="", help="tag do Release (vX.Y.Z ou android-vX.Y.Z)")
     args = parser.parse_args(argv)
 
     try:

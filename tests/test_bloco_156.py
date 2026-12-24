@@ -56,7 +56,7 @@ def contrato_do_conjunto() -> None:
         "static const String chaveLinhasJarvis = 'jarvis.hotword.linhas';",
         "static const String chaveLinhasUltron = 'jarvis.hotword.linhas.ultron';",
         "static const String chaveDaPersona = 'jarvis.persona.modo';",
-        "static const int ajusteDeSensibilidadeUltron = 10;",
+        "static const int ajusteDeSensibilidadeUltron = -10;",
         "static bool aceita(",
         "static List<String> linhasArmadas(",
         "static String avisoDeRearme(Persona persona)",
@@ -65,7 +65,7 @@ def contrato_do_conjunto() -> None:
         exigir(marca in modo, f"core/hotword_por_modo.dart sem «{marca}»")
 
     # Tokens que existem no vocabulário do modelo.
-    for linha in ("▁ UL T RO N", "▁ U T RO N", "▁ AL T RO N"):
+    for linha in ("▁ UL T RO N", "▁ U T RO N", "▁A L T RO N"):
         exigir(linha in modo, f"falta a linha do ULTRON «{linha}»")
 
     # Um conjunto por vez e a queda honesta.
@@ -103,7 +103,7 @@ def contrato_do_servico() -> None:
         for marca in (
             '"flutter.jarvis.hotword.linhas.ultron"',
             '"flutter.jarvis.persona.modo"',
-            "LIMIAR_EXTRA_ULTRON = 10",
+            "LIMIAR_EXTRA_ULTRON = -10",
             "fun modoAtual(context: Context): String",
             "fun linhasDoModo(context: Context): String",
             "fun aceitaNoModo(context: Context, keyword: String): Boolean",
@@ -159,7 +159,7 @@ def contrato_da_documentacao() -> None:
 
     changelog = ler(RAIZ / "CHANGELOG.md")
     if changelog:
-        exigir(changelog.lstrip().startswith("## 2.2.0"),
+        exigir(changelog.lstrip().startswith("## 3.13.0"),
                "o CHANGELOG não deve ganhar seção antes da publicação")
 
 

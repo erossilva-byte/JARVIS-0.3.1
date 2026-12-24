@@ -1,0 +1,18 @@
+{
+  "modelo": "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01",
+  "versao_sherpa_onnx": "1.13.8",
+  "tokens_type": "cjkchar+bpe",
+  "tokens_sha256": "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53",
+  "comando": "sherpa-onnx-cli text2token --tokens tokens.txt --tokens-type cjkchar+bpe --bpe-model bpe.model palavras.txt saida.txt",
+  "palavras": {
+    "ULTRON": "▁ UL T RO N",
+    "UTRON": "▁ U T RO N",
+    "ALTRON": "▁A L T RO N",
+    "JARVIS": "▁JA R VI S"
+  },
+  "ultron_linhas": [
+    "▁ UL T RO N",
+    "▁ U T RO N",
+    "▁A L T RO N"
+  ]
+}

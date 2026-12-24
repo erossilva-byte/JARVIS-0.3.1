@@ -1,3 +1,305 @@
+## 3.13.0 — Fase 6 fechada: imagens na conversa
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 6)**: a versão sobe para
+  **3.13.0** (`versionCode 313000`), maior que o `311000` da 3.11.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.13.0. O campo `build` fica `pendente`: nenhum APK 3.13.0 foi compilado nem
+  testado em aparelho.
+- **6A — Regras puras em core**: `core/anexo.dart` (limites de 6 MB, miniatura
+  de 512 px e 3 anexos por mensagem; mimes JPEG/PNG/WebP; validação com recusa
+  explicada; nome seguro; id local; texto alternativo sem inventar conteúdo;
+  avisos e base64), `core/mensagem_blocos.dart` (blocos texto/imagem/cartão com
+  migração transparente do JSON antigo, descrição da imagem para modelo de
+  texto e `image_url` só no último turno autorizado) e `core/palco_chat.dart`
+  (até 3 cartões, miniatura só `https`, frase curta, chave e validade de 24 h
+  do cache e JSON do item). `core/conversa.dart` ganhou `blocos`, `temImagem`,
+  `temCartao`, `textoParaHistorico` e `idsDeImagem`; JSON antigo (só texto)
+  continua válido e mensagem simples não grava `blocos`.
+- **6B — Serviços**: `services/anexo_store.dart` guarda miniaturas em
+  `getApplicationSupportDirectory()/conversa_anexos` (fora do backup) com
+  limpeza de órfãs; `services/anexo_service.dart` gera a miniatura (JPEG 78%,
+  até 512 px) e os bytes de envio para a visão (JPEG 80%, até 1024 px, só em
+  memória) com `package:image`; `services/bloco_conversa.dart` desenha imagem e
+  cartão na bolha (miniatura local primeiro, rede depois, estados de
+  carregamento e erro, `Semantics`, fonte e licença) e abre a imagem ampliada
+  em diálogo, sem página nova; `services/compositor_anexo.dart` traz galeria e
+  câmera, prévia com remoção, limite de 3 e aviso honesto sem consentimento.
+  `services/palco_service.dart` ganhou cache de 24 h em `jarvis.palco.cache.v1`
+  por tipo+consulta, fallback para cache vencido quando a rede falha e
+  download das capas para o `AnexoStore`; `services/conversa_store.dart` limpa
+  miniaturas órfãs ao apagar uma conversa.
+- **6C — Chat**: `services/voice_conversation_page.dart` ganhou o compositor
+  acima do campo de texto, envio com anexo sem texto, persistência antes do
+  provedor e análise pela `VisaoService` só com o consentimento existente
+  (`ConsentimentoVisao`). Sem consentimento, a imagem fica só no aparelho e a
+  resposta avisa; imagem antiga não é reenviada. Pedido do palco registra a
+  pergunta e insere até 3 cartões no histórico, mantendo a `PalcoPage` como
+  antes; tocar no cartão abre o link.
+- **6D — Testes e contrato**: `tool/anexo_test.dart`,
+  `tool/mensagem_blocos_test.dart` e `tool/palco_chat_test.dart` registrados em
+  `tests/test_dart_core.py`; `tests/test_fase_6.py` em `npm run test:all`,
+  exigindo 3.13.0/313000 com build pendente e a seção 3.13.0 no topo.
+- **Documentação**: `docs/FASE-6-IMAGENS-NA-CONVERSA.md`,
+  `docs/relatorios/2026-12-24_fase-6.md` e
+  `docs/relatorios/2026-12-24_fase-6-fechamento.md`.
+
+### Limites
+
+- Nada foi compilado nem testado em aparelho físico neste bloco: sem
+  Flutter/Android SDK aqui, `flutter analyze`, `flutter test`, widget tests e
+  APK não rodaram. Os testes Dart puros novos e os contratos Python rodaram.
+- O provedor de conversa continua só texto: imagem vai pela visão. Com mais de
+  uma imagem, a análise usa o primeiro anexo. Sem a miniatura local, a conversa
+  mostra “Imagem indisponível” com o texto alternativo.
+
+## 3.11.0 — Fase 5 fechada: proatividade e aviso ao abrir
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 5)**: a versão sobe para
+  **3.11.0** (`versionCode 311000`), maior que o `310000` da 3.10.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.11.0. O campo `build` fica `pendente`: nenhum APK 3.11.0 foi compilado nem
+  testado em aparelho.
+- **5A — Regras puras e coleta em paralelo**: `core/briefing.dart` traz
+  configuração (avisar ao abrir, seções, horário padrão 07:00, silenciar hoje,
+  VIPs e palavras-chave), estado do dia sem repetição, classificação de
+  e-mail importante (IMPORTANT/estrela/VIP/palavra-chave), resumo extrativo
+  local, montagem com aviso de conta não conectada, fala curta, texto da
+  notificação e cache de 30 minutos. `core/briefing_coletor.dart` coleta as
+  fontes em paralelo com timeout de 6 s por fonte e 12 s no total, sem chamar
+  fonte em modo offline.
+- **5A — Serviço**: `services/briefing_service.dart`, `briefing_store.dart` e
+  `briefing_ao_abrir.dart` reutilizam `GmailService`, `AgendaGoogleService`,
+  `NoticiasService`, `ClimaService`, `ContaGoogleService` e `AparelhoService`;
+  respeitam discrição, mídia tocando e offline (cache marcado); gravam o
+  estado do dia; mostram a notificação nativa pelo canal
+  `com.jarvis.nova/briefing`; e rodam ao abrir, chamados em `main.dart` antes
+  do `runApp`. O briefing só lê: não envia e-mail nem cria rascunho.
+- **5B — Ajustes ▸ Avisar ao abrir**: `services/briefing_page.dart` com
+  interruptor, seções individuais, horário, silenciar hoje, VIPs,
+  palavras-chave e “Gerar resumo agora”; tudo em `jarvis.briefing.*.v1`.
+- **5C — Cartão na home**: `services/briefing_card.dart` mostra a fala curta,
+  até três itens, “Ler o primeiro”, “Responder” (quando o primeiro item é
+  e-mail com remetente), “Abrir no app” e “Silenciar hoje”.
+- **5D — Voz**: `core/ferramentas_fase5.dart` e
+  `services/ferramentas_fase5_service.dart`, ligados em `TarefasDaVoz`,
+  reconhecem “resumo do dia”, “desligar aviso de e-mail” (e das outras seções)
+  e “silenciar os avisos hoje”.
+- **5E — Android**: `android/JarvisBriefing.kt` mostra a notificação nativa do
+  resumo do dia; `MainActivity.kt` expõe `notificar`/`cancelar` no canal do
+  briefing; `prepare_android_sistema.py` copia a classe.
+- **Privacidade**: o cache do briefing (que pode conter assunto de e-mail) fica
+  fora do backup; nenhum envio automático de e-mail.
+- **Testes e documentação**: 3 testes Dart puros novos (`briefing_test`,
+  `briefing_coletor_test`, `ferramentas_fase5_test`), contrato
+  `tests/test_fase_5.py` no `test:all`, `docs/FASE-5-PROATIVIDADE-AVISO-AO-ABRIR.md`
+  e relatórios de entrega e de fechamento.
+- **Limites**: sem Flutter/Android SDK neste ambiente, Kotlin/Java não foi
+  compilado, `flutter analyze`, `flutter test` e build do APK não rodaram. A
+  coleta roda ao abrir/retomar o app (não com o app fechado); o resumo é
+  extrativo local, sem IA; a detecção de chamada ativa não foi incluída. O
+  modelo KWS pt-BR e o TTS pt-BR continuam pendentes (Fase 3 como
+  infraestrutura).
+
+## 3.10.0 — Fase 4 fechada: Gmail, agenda, tarefas e notícias
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 4)**: a versão sobe para
+  **3.10.0** (`versionCode 310000`), maior que o `309000` da 3.9.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.10.0. O campo `build` fica `pendente`: nenhum APK 3.10.0 foi compilado nem
+  testado em aparelho. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes
+  (Fase 3 como infraestrutura); o app usa o GigaSpeech (inglês) com fallback
+  honesto.
+- **4A — Conta Google (OAuth 2.0 + PKCE)**: `core/conta_google.dart` com
+  escopos incrementais, URL de autorização com S256, `state`, renovação
+  antecipada e estado da conta. `android/JarvisContaGoogle.kt` faz a troca do
+  código, obtém o e-mail pelo perfil do Gmail, cifra os tokens com AES-256-GCM
+  no Android Keystore, renova em 401, revoga e limpa o cache ao desconectar.
+  Sem `google_oauth_client_id` no APK, a tela explica o que falta e não abre
+  consentimento.
+- **4B — Gmail**: `core/gmail.dart` e `android/JarvisGmail.kt` cobrem listar,
+  ler, buscar, criar rascunho, responder em rascunho, enviar, arquivar,
+  etiquetar e marcar como lido, com resposta estruturada
+  `ok/dados/erro/codigo` e risco por ação. O envio é bloqueado duas vezes
+  (serviço Flutter e ponte Kotlin) sem `confirmado: true`.
+- **4B — Agenda e Tarefas Google**: `core/agenda_google.dart` e
+  `android/JarvisAgendaGoogle.kt` listam eventos e tarefas, criam evento e
+  tarefa e concluem tarefa. Separado do `JarvisAgenda` local de alarmes.
+- **4C — Roteador e voz**: `core/ferramentas_fase4.dart` registra 8
+  ferramentas com risco e confirmação e interpreta comandos como “o que tenho
+  de importante no e-mail?”, “responde pro João que chego às 14h” (rascunho +
+  confirmação), “o que tenho na agenda hoje?”, “quais minhas tarefas?”,
+  “últimas notícias” e criação simples de evento. Ligado em `TarefasDaVoz`.
+- **4D — Notícias**: `core/noticias_manchetes.dart` reutiliza o RSS do Google
+  Notícias do palco e extrai 3 manchetes com fonte, sem repetir título nem
+  link; `noticias_service.dart` guarda cache de 30 minutos e usa o cache
+  vencido (marcado como vencido) quando a rede falha.
+- **4E — Ajustes ▸ Conta Google**: `conta_google_page.dart` mostra estado,
+  escopos, último erro, conectar e desconectar, com aviso honesto quando o ID
+  de cliente OAuth não está configurado.
+- **Testes e documentação**: 5 testes Dart puros novos
+  (`conta_google_test`, `gmail_test`, `agenda_google_test`,
+  `noticias_manchetes_test`, `ferramentas_fase4_test`), contrato
+  `tests/test_fase_4.py` no `test:all`, documento
+  `docs/FASE-4-GMAIL-AGENDA-NOTICIAS.md` e relatórios da entrega e do
+  fechamento.
+- **Limites**: sem Flutter/Android SDK neste ambiente, Kotlin/Java não foi
+  compilado, `flutter analyze`, `flutter test` e build do APK não rodaram. O
+  fluxo real com conta Google precisa de projeto no Google Cloud, cliente OAuth
+  Android e `google_oauth_client_id`; nada foi exercitado em aparelho.
+
+## 3.9.0 — Fase 3 fechada: ativação pt-BR (infraestrutura), detector híbrido refinado, TTS neural local e locutor refinado
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 3)**: a versão sobe para
+  **3.9.0** (`versionCode 309000`), maior que o `308000` da 3.8.0, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.9.0. O campo `build` fica `pendente`: nenhum APK 3.9.0 foi compilado nem
+  testado em aparelho. O modelo KWS pt-BR permanece pendente de URL/SHA-256
+  (ver `tools/baixar_modelo_kws_ptbr.py`); o app usa o GigaSpeech (inglês)
+  com fallback honesto.
+- **3.1 — Modelo de ativação pt-BR (seleção e fallback)**: `core/modelo_kws.dart`
+  com `ModeloKws`, `CatalogoModeloKws` (ordem de preferência, chave
+  `jarvis.kws.modelo`, padrão GigaSpeech) e `SelecaoModeloKws` (primeiro,
+  avisos, sem conjunto padrão silencioso). Script `tools/baixar_modelo_kws_ptbr.py`
+  espelhando `baixar_modelo_asr.py`, marcado `PENDENTE = True`.
+- **3.2 — Detector híbrido refinado**: grafias pt-BR (`ultrô`, `ultrom`, `ultro`)
+  em `grafias_ultron.dart` e `JarvisDetectorHibrido.kt`;
+  `core/detector_hibrido.dart` com `porKws` e `combinar`.
+- **3.3 — TTS neural local (infraestrutura)**: `core/tts_local.dart` com
+  `PerfilTts`, `FonteFala`, `OrdemFala` (cache externo, TTS local, TTS do
+  aparelho, piso 0,50, fallback PIN); `android/JarvisTtsLocal.kt` honesto
+  (`disponivel()` devolve false até publicação do modelo).
+- **3.4 — Locutor refinado**: `core/locutor_fase3.dart` com `audioQualidadeOk`,
+  `limiarPiso`, `textoFallbackPin`, `ResultadoLocutorFinal`.
+- **Limites**: sem Flutter/Android SDK neste ambiente; compilação Kotlin/Java,
+  `flutter analyze`, `flutter test` e build do APK não rodaram. Modelos KWS e
+  TTS pt-BR ainda não publicados.
+
+## 3.8.0 — Fase 2 fechada: escuta mais forte, locutor, híbrido e nuvem
+
+### O que mudou
+
+- **Versão e Release alinhados (fechamento da Fase 2)**: a versão sobe para
+  **3.8.0** (`versionCode 308000`), maior que o `307100` da 3.7.1, para o
+  Android continuar aceitando atualização por cima. `VERSAO.json`,
+  `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`, `index.html`,
+  `LEIA-ME`, `MODO-OFFLINE`, `backup_service.dart` e este CHANGELOG dizem
+  3.8.0. O campo `build` fica `pendente`: nenhum APK 3.8.0 foi compilado nem
+  testado em aparelho.
+- **2A — KWS mais forte**: pré-roll de 400 ms, vida máxima de 10 min, teto de
+  5 falhas seguidas com reciclagem limpa, boosting do ULTRON (+0,4, teto 2,5)
+  e métricas expostas em `statusMap` e na tela.
+- **2B — Reconhecimento de locutor**: vetor no aparelho, cifrado com Android
+  Keystore (AES-256-GCM), cadastro/esquecer/verificar/comparar, consentimento
+  e 3 frases, canal `com.jarvis.nova/locutor`.
+- **2C — Identificação entre pessoas**: `Pessoa.vetorDeVoz` só referência local,
+  `identificarEntrePessoas` puro, perfis por pessoa e “quem falou” no registro.
+- **2D — Detector híbrido do ULTRON**: `PortaoDeEnergia` puro, pré-roll de 2 s,
+  ASR local, `GrafiasUltron.aceita`, locutor antes de `onCandidato`, chave
+  `jarvis.escuta.hibrida` (padrão desligado), queda para KWS com aviso.
+- **2E — STT local e nuvem explícita**: motor Whisper tiny int8 com SHA-256 e
+  script de download; caminho na nuvem (Groq Whisper) só com aviso aceito e
+  chave existente, sem fallback silencioso, envio só no Flutter, ponte
+  `transcreverNuvem` e `JarvisAsrNuvem.kt`.
+- **2F — Métricas e diagnóstico de escuta**: `core/medicao_escuta.dart` puro,
+  p50/p95, janela de 7 dias, teto de 500 amostras, cartão
+  `DiagnosticoEscutaCard` e cronometragem no `KwsController`.
+
+### Limites
+
+- Nada foi compilado nem testado em aparelho físico neste bloco. Dart/Flutter
+  não rodaram no ambiente de edição; os contratos estáticos e os testes Python
+  passaram.
+- A precisão acústica em voz real pt-BR continua pendente de medição; modelo
+  pt-BR/detector híbrido ficam para a Fase 3.
+
+## 3.9.0 — Fase 3 (infraestrutura): modelo pt-BR de ativação, detector híbrido refinado, TTS neural local e locutor refinado
+
+### O que mudou
+
+- **3A — Modelo KWS pt-BR (infraestrutura)**: `core/modelo_kws.dart` puro com
+  `ModeloKws` (gigaSpeech, ptBr), `CatalogoModeloKws` (ordem de preferência,
+  chave `jarvis.kws.modelo`, padrão GigaSpeech) e `SelecaoModeloKws` (primeiro,
+  avisos). Fallback explícito: sem modelo pt-BR, usa GigaSpeech com aviso; sem
+  nenhum modelo, desliga a ativação sem conjunto padrão silencioso.
+  `tools/baixar_modelo_kws_ptbr.py` espelha `baixar_modelo_asr.py` e é honesto
+  sobre o estado pendente (URL/SHA-256/tamanho a preencher).
+- **3B — Detector híbrido refinado**: `core/detector_hibrido.dart` puro com
+  combinação KWS + ASR pt-BR (`porKws`, `combinar`). `grafias_ultron.dart` e
+  `JarvisDetectorHibrido.kt` ganham grafias pt-BR (`ultrô`, `ultrom`, `ultro`).
+- **3C — TTS neural local (infraestrutura)**: `core/tts_local.dart` puro com
+  perfis por persona (taxa/pitch), ordem de fala (cache externo → TTS local →
+  TTS do aparelho) e `podeTrocarNoMeio = false`. `android/JarvisTtsLocal.kt`
+  existe e é honesto (disponível false até o modelo ser publicado).
+- **3D — Locutor refinado**: `core/locutor_fase3.dart` puro com qualidade
+  mínima de áudio (duração, energia), piso absoluto do limiar (0,50) e fallback
+  para PIN quando a voz não confirma.
+- **Testes**: 4 novos testes Dart puros (`modelo_kws_ptbr_test`, `tts_local_test`,
+  `locutor_fase3_test`, `detector_hibrido_test`) registrados em
+  `test_dart_core.py`. Contrato `tests/test_fase_3.py`.
+
+### Limites
+
+- Nada foi compilado nem testado em aparelho físico. Os modelos pt-BR de KWS e
+  TTS ainda não foram publicados (URL/SHA-256 pendentes); o código é a
+  infraestrutura e os fallbacks honestos.
+- Dart/Flutter não rodaram no ambiente de edição; os testes Dart puros e os
+  contratos Python passaram.
+
+## 3.7.1 — Fases 0 e 1 do roteiro: versão/Release, ULTRON e motor KWS
+
+### O que mudou
+
+- **Versão e Release alinhados (Fase 0)**: a versão sobe para **3.7.1**
+  (`versionCode 307100`), maior que o `307000` da 3.7.0 publicada em
+  `android-v3.7.0`, para o Android continuar aceitando atualização por cima.
+  A base de código do repositório dizia 2.2.0; o build 3.7.0 publicado não
+  tem fonte correspondente neste repositório. `VERSAO.json`, `pubspec.yaml`,
+  `package.json`, `package-lock.json`, `app.js`, `index.html`, LEIA-ME e este
+  CHANGELOG dizem 3.7.1. O campo `build` fica `pendente`: nenhum APK 3.7.1 foi
+  compilado nem testado em aparelho.
+- **Esteira de release (Fase 0)**: `flutter-release-apk.yml` dispara com tag
+  `android-v*` (a convenção real das tags Android) em vez de `v*`, que é a
+  convenção do PC. A conferência de versão aceita `android-vX.Y.Z`, `vX.Y.Z` e
+  `X.Y.Z` (`ci/conferir_versao.py`) e chama o portão único de versão.
+- **Palavra de ativação do ULTRON (Fase 1)**: a variante ALTRON passou a usar
+  `▁A L T RO N`, sequência do tokenizador oficial do modelo, conferida contra
+  uma fixture gerada pelo sherpa-onnx 1.13.8. A sensibilidade do ULTRON ficou
+  **mais exigente** (ajuste −10: 65% no lugar de 75%; 85% no lugar de 95%),
+  corrigindo o ajuste anterior que a deixava mais permissiva. A guarda de modo
+  compara a palavra normalizada e aceita distância de edição até 1 em alvos
+  com 5 letras ou mais (`UTRON` ≈ `ULTRON`), sem cruzar personas.
+- **Motor KWS sem fallback silencioso (Fase 1)**: quando o modo manda linhas
+  de hotword e nenhuma pode ser gravada, o `JarvisKwsEngine` recusa iniciar
+  com erro explícito em vez de cair em silêncio no conjunto de exemplo. Quando
+  o modo ULTRON cai para o conjunto do JARVIS, o serviço avisa na notificação.
+- **Documentação (Fase 0)**: `LEIA-ME.md` registra a base real (2.2.0), a
+  publicação 3.7.0 sem fonte e o escopo do legado JS/Electron (PC); o título
+  defasado de `MODO-OFFLINE.md` foi corrigido.
+
+### Limites
+
+- Nada foi compilado nem testado em aparelho físico neste bloco. Dart/Flutter
+  não rodaram no ambiente de edição; os contratos estáticos e os testes
+  Python passaram.
+- A precisão acústica do ULTRON em voz real pt-BR continua pendente de
+  medição; modelo pt-BR/detector híbrido ficam para as Fases 2 e 3.
+
 ## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
 
 ### O que mudou

@@ -58,6 +58,45 @@ void main() {
     expect(status.error, contains('maxActivePaths'));
   });
 
+  test('estado traz pontuação e reciclagens da Fase 2 com padrões seguros',
+      () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(methods, (call) async {
+      return {
+        'available': true,
+        'listening': true,
+        'engine': 'sherpa-onnx-kws',
+        'pontuacao': 2.2,
+        'reciclagens': 3,
+        'ultimaReciclagem': 60000,
+        'vidaDoMotorMs': 15000,
+      };
+    });
+    final bridge = JarvisKwsBridge(methods: methods, events: events);
+    final status = await bridge.status();
+    expect(status.pontuacao, 2.2);
+    expect(status.reciclagens, 3);
+    expect(status.ultimaReciclagem, 60000);
+    expect(status.vidaDoMotorMs, 15000);
+  });
+
+  test('mapa antigo sem campos da Fase 2 usa padrões seguros', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(methods, (call) async {
+      return {
+        'available': true,
+        'listening': true,
+        'engine': 'sherpa-onnx-kws',
+      };
+    });
+    final bridge = JarvisKwsBridge(methods: methods, events: events);
+    final status = await bridge.status();
+    expect(status.pontuacao, 1.8);
+    expect(status.reciclagens, 0);
+    expect(status.ultimaReciclagem, 0);
+    expect(status.vidaDoMotorMs, 0);
+  });
+
   test('limita janela do teste KWS entre 10 e 60 segundos', () async {
     int? receivedSeconds;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

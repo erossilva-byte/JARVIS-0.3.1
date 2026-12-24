@@ -1041,10 +1041,10 @@ aparelho nesta sessão.
 
 | Função | Onde | Estado | Arquivo |
 |---|---|---|---|
-| conjunto do ULTRON | ativação | três linhas com tokens do modelo: `▁ UL T RO N`, `▁ U T RO N`, `▁ AL T RO N` | `variantesUltron`, `flutter_app/lib/core/hotword_por_modo.dart` |
+| conjunto do ULTRON | ativação | três linhas com tokens do tokenizador oficial: `▁ UL T RO N`, `▁ U T RO N`, `▁A L T RO N` | `variantesUltron`, `flutter_app/lib/core/hotword_por_modo.dart` |
 | um conjunto por vez | detector | `linhasArmadas` escolhe a persona em vigor; sem conjunto próprio, cai para o JARVIS | `HotwordDoModo.linhasArmadas` |
 | guarda cruzada | disparo | no ULTRON, "Jarvis" é recusado; no JARVIS, "Ultron" é recusado | `HotwordDoModo.aceita` |
-| limiar do modo | motor | ULTRON soma dez pontos à sensibilidade, preso em 0–100 | `HotwordDoModo.sensibilidadeDe` |
+| limiar do modo | motor | ULTRON tira dez pontos da sensibilidade (mais exigente), preso em 0–100 | `HotwordDoModo.sensibilidadeDe` |
 | chaves separadas | preferências | `jarvis.hotword.linhas.ultron` e `jarvis.hotword.linhas` | `HotwordDoModo.chaveLinhasDe` |
 | gravação e rearme | troca de persona | `services/hotword_modo_service.dart` grava o conjunto e pede `aplicarHotword` | `HotwordModoService` |
 | escolha no Android | `KwsForegroundService` | lê a persona, escolhe o conjunto, filtra o disparo cruzado e usa o limiar do modo | `linhasDoModo`, `aceitaNoModo`, `sensibilidadeDoModo` |
@@ -1107,7 +1107,7 @@ aparelho nesta sessão.
 | Função | Onde | Estado | Arquivo |
 |---|---|---|---|
 | arquivo do JARVIS | assets | 11 linhas tokenizadas de fábrica, com cabeçalho `#` | `flutter_app/assets/hotwords/keywords_jarvis.txt` |
-| arquivo do ULTRON | assets | 3 linhas: `▁ UL T RO N`, `▁ U T RO N`, `▁ AL T RO N` | `flutter_app/assets/hotwords/keywords_ultron.txt` |
+| arquivo do ULTRON | assets | 3 linhas: `▁ UL T RO N`, `▁ U T RO N`, `▁A L T RO N` | `flutter_app/assets/hotwords/keywords_ultron.txt` |
 | formato e leitura | núcleo | comentário, vazio, espaços repetidos, repetidas e limite de 16 | `ConjuntoEmpacotado.linhasDoTexto` |
 | caminho por persona | núcleo | JARVIS e ULTRON têm caminho próprio | `ConjuntoEmpacotado.caminhoDe` |
 | leitor de assets | serviço | `rootBundle` com cache; falha devolve vazio | `ConjuntosEmpacotados.linhasDe` |

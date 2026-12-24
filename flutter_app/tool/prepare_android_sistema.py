@@ -333,6 +333,21 @@ def copiar_codigo(app: Path) -> None:
     shutil.copy2(ANDROID / "JarvisSonsDaTroca.kt", kotlin / "JarvisSonsDaTroca.kt")
     # Tile de configurações rápidas para trocar de persona (Fase 5.5).
     shutil.copy2(ANDROID / "JarvisTileModo.kt", kotlin / "JarvisTileModo.kt")
+    # Fases 2 e 3: escuta hibrida, ASR local/nuvem, locutor, TTS e portao de voz.
+    shutil.copy2(ANDROID / "DetectorHibrido.kt", kotlin / "DetectorHibrido.kt")
+    shutil.copy2(ANDROID / "JarvisAsrLocal.kt", kotlin / "JarvisAsrLocal.kt")
+    shutil.copy2(ANDROID / "JarvisAsrNuvem.kt", kotlin / "JarvisAsrNuvem.kt")
+    shutil.copy2(ANDROID / "JarvisDetectorHibrido.kt", kotlin / "JarvisDetectorHibrido.kt")
+    shutil.copy2(ANDROID / "JarvisLocutor.kt", kotlin / "JarvisLocutor.kt")
+    shutil.copy2(ANDROID / "LocutorFase3.kt", kotlin / "LocutorFase3.kt")
+    shutil.copy2(ANDROID / "JarvisTtsLocal.kt", kotlin / "JarvisTtsLocal.kt")
+    shutil.copy2(ANDROID / "JarvisPortaoVoz.kt", kotlin / "JarvisPortaoVoz.kt")
+    # Fase 4: conta Google, Gmail e agenda/tarefas Google.
+    shutil.copy2(ANDROID / "JarvisContaGoogle.kt", kotlin / "JarvisContaGoogle.kt")
+    shutil.copy2(ANDROID / "JarvisGmail.kt", kotlin / "JarvisGmail.kt")
+    shutil.copy2(ANDROID / "JarvisAgendaGoogle.kt", kotlin / "JarvisAgendaGoogle.kt")
+    # Fase 5: notificação nativa do briefing (resumo do dia).
+    shutil.copy2(ANDROID / "JarvisBriefing.kt", kotlin / "JarvisBriefing.kt")
 
 
 def garantir_permissoes(texto: str) -> str:

@@ -1,4 +1,101 @@
-# J.A.R.V.I.S. Nova 2.2.0
+# J.A.R.V.I.S. Nova 3.13.0
+
+## 3.13.0 — Fase 7 fechada (trabalho complexo)
+
+- **Versão**: 3.13.0 com `versionCode 313000`, maior que o `311000` da 3.11.0.
+  O build 3.13.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 6**: mensagens em blocos (texto, imagem e cartão) com
+  migração automática das conversas antigas; anexo de imagem pela galeria ou
+  câmera (JPEG, PNG ou WebP até 6 MB, até 3 por mensagem), com prévia, remoção,
+  legenda e miniatura local de até 512 px em `conversa_anexos` (fora do
+  backup); sem consentimento do modo visão a imagem fica só no aparelho e a
+  resposta avisa; com consentimento, a análise vai para o `VisaoService` e
+  imagem antiga não é reenviada; pedidos do palco inserem até 3 cartões no
+  histórico, com cache de 24 h e miniaturas locais; imagem ampliada em diálogo,
+  sem página nova.
+- **Limites**: o provedor de conversa continua só texto (imagem vai pela
+  visão); com mais de uma imagem, a análise usa o primeiro anexo. O modelo KWS
+  pt-BR e o TTS pt-BR seguem pendentes (Fase 3 como infraestrutura).
+- **Documentação**: `CHANGELOG.md` traz a seção 3.13.0;
+  `docs/FASE-6-IMAGENS-NA-CONVERSA.md` e os relatórios em `docs/relatorios/`.
+
+## 3.11.0 — Fase 5 fechada (proatividade e aviso ao abrir)
+
+- **Versão**: 3.11.0 com `versionCode 311000`, maior que o `310000` da 3.10.0.
+  O build 3.11.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 5**: resumo do dia ao abrir com e-mails importantes, agenda,
+  tarefas, notícias e clima; coleta em paralelo com timeout (6 s por fonte,
+  12 s no total); cache de 30 min para offline; aviso honesto quando falta
+  conta Google ou conexão; ajustes em Ajustes ▸ Avisar ao abrir (interruptor,
+  seções, horário, silenciar hoje, VIPs e palavras-chave); cartão na home com
+  “Ler o primeiro”, “Responder”, “Abrir no app” e “Silenciar hoje”; comandos
+  de voz “resumo do dia” e “desligar aviso de e-mail”; notificação nativa
+  (`JarvisBriefing.kt`). Nada é enviado nem respondido sozinho.
+- **Limites**: a coleta roda ao abrir/retomar o app, não com o app fechado; o
+  resumo é extrativo local, sem IA; a detecção de chamada ativa não foi
+  incluída. O modelo KWS pt-BR e o TTS pt-BR seguem pendentes (Fase 3 como
+  infraestrutura).
+- **Documentação**: `CHANGELOG.md` traz a seção 3.11.0;
+  `docs/FASE-5-PROATIVIDADE-AVISO-AO-ABRIR.md` e os relatórios em
+  `docs/relatorios/`.
+
+## 3.10.0 — Fase 4 fechada (Gmail, agenda, tarefas e notícias)
+
+- **Versão**: 3.10.0 com `versionCode 310000`, maior que o `309000` da 3.9.0.
+  O build 3.10.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 4**: conta Google com OAuth 2.0 e PKCE (escopos incrementais,
+  tokens no Android Keystore, renovação e desconexão com revogação); Gmail
+  (listar, ler, buscar, rascunho, responder, arquivar, etiquetar, marcar lido e
+  enviar só com confirmação); Agenda e Tarefas Google; 3 manchetes com fonte,
+  cache e deduplicação; tela Ajustes ▸ Conta Google; comandos de voz.
+- **Limites**: sem ID de cliente OAuth configurado a conta não conecta; nada foi
+  compilado nem testado em aparelho. O modelo KWS pt-BR e o TTS pt-BR seguem
+  pendentes (Fase 3 como infraestrutura).
+- **Documentação**: `CHANGELOG.md` traz a seção 3.10.0;
+  `docs/FASE-4-GMAIL-AGENDA-NOTICIAS.md` e os relatórios em `docs/relatorios/`.
+
+## 3.9.0 — Fase 3 fechada (ativação pt-BR como infraestrutura, detector híbrido refinado, TTS neural local, locutor refinado)
+
+- **Versão**: 3.9.0 com `versionCode 309000`, maior que o `308000` da 3.8.0.
+  O build 3.9.0 está **pendente** (não compilado, não testado em aparelho).
+- **Modelo KWS pt-BR**: permanece pendente de URL/SHA-256; o app usa o
+  GigaSpeech (inglês) com fallback honesto.
+- **Documentação**: `CHANGELOG.md` traz a seção 3.9.0.
+
+
+## 3.8.0 — Fase 2 do roteiro (escuta, locutor, híbrido e nuvem) fechada
+
+- **Versão**: 3.8.0 com `versionCode 308000`, maior que o `307100` da 3.7.1.
+  O build 3.8.0 está **pendente** (não compilado, não testado em aparelho).
+- **Escopo da Fase 2**: blocos 2A (KWS mais forte), 2B (reconhecimento de
+  locutor), 2C (identificação entre pessoas), 2D (detector híbrido do ULTRON),
+  2E (STT local Whisper tiny int8 e caminho explícito na nuvem via Groq
+  Whisper) e 2F (métricas e diagnóstico de escuta). Nenhum áudio sai do
+  aparelho sem escolha explícita; a nuvem exige aviso aceito e chave Groq.
+- **Documentação**: `CHANGELOG.md` traz a seção 3.8.0; relatórios em
+  `docs/relatorios/` (2A/2F, 2B, 2C, 2D, 2E local, 2E nuvem) e o fechamento
+  desta fase.
+
+## 3.7.1 — Fases 0 e 1 do roteiro (versão, Release, ULTRON e KWS)
+
+- **Versão**: 3.7.1 com `versionCode 307100`, maior que o `307000` da 3.7.0
+  publicada. O código-base deste repositório é o da 2.2.0; a release 3.7.0
+  foi publicada sem fonte correspondente aqui. O build 3.7.1 está **pendente**
+  (não compilado, não testado em aparelho).
+- **Release**: a esteira `APK de release assinado (Flutter)` dispara com tag
+  `android-v*` e usa `ci/conferir_versao.py` para conferir tag, pubspec,
+  `VERSAO.json` e `package.json`.
+- **Escopo**: o APK distribuído é o app Flutter em `flutter_app/`. O núcleo
+  web/Electron (`app.js`, `index.html`, Electron e Capacitor) é legado; o app
+  de PC atual está em `platforms/desktop/` e `release-pc.yml`. As duas esteiras
+  são separadas: PC usa tag `v*`, Android usa tag `android-v*`.
+- **ULTRON**: ALTRON usa `▁A L T RO N` (tokenizador oficial); sensibilidade
+  mais exigente (ajuste −10); guarda de modo tolerante (distância ≤ 1 para
+  alvos com 5+ letras); motor KWS falha explicitamente se não gravar o conjunto
+  do modo; notificação avisa quando o ULTRON cai para o conjunto do JARVIS.
+- **Documentação**: `CHANGELOG.md` traz a seção 3.7.1; `MODO-OFFLINE.md`
+  teve o título de versão corrigido. Limites conhecidos: sem compilação nem
+  teste em aparelho; precisão do ULTRON em voz real pt-BR ainda não medida.
 
 ## 2.2.0 — M8 e M9: controle do Windows pelo celular e TLS na rede local
 

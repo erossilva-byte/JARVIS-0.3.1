@@ -8,6 +8,8 @@ import 'services/persona_service.dart';
 import 'services/ponte_ia_fundo.dart';
 import 'services/modo_tatico_store.dart';
 import 'services/pilula_service.dart';
+import 'services/briefing_ao_abrir.dart';
+import 'services/planos_ao_abrir.dart';
 import 'services/rotinas_ao_abrir.dart';
 import 'services/acoes_da_pilula_service.dart';
 import 'services/voz_externa_service.dart';
@@ -37,6 +39,13 @@ Future<void> main() async {
   // Rotinas: o alarme toca com o app fechado; aqui os passos que venceram
   // nesse meio-tempo rodam e o próximo toque é reprogramado.
   RotinasAoAbrir.iniciar();
+  // Briefing (Fase 5): coleta e-mail, agenda, tarefas, notícias e clima ao
+  // abrir, respeita horário/silêncio/discrição e não segura a abertura.
+  BriefingAoAbrir.iniciar();
+  // Bloco 7C: planos persistentes em curso continuam do passo pendente ao
+  // abrir; espera de permissão fica parada; aviso só em resultado, bloqueio ou
+  // decisão.
+  PlanosAoAbrir.iniciar();
   runApp(const JarvisApp());
 }
 

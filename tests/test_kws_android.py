@@ -37,6 +37,9 @@ def runner(base: Path) -> Path:
         "keywords.txt",
     ):
         (kws / nome).write_text("x", encoding="utf-8")
+    locutor = app / "src" / "main" / "assets" / "locutor"
+    locutor.mkdir(parents=True)
+    (locutor / "locutor.onnx").write_text("x", encoding="utf-8")
     return app
 
 
@@ -66,6 +69,7 @@ def main() -> int:
         engine = (RAIZ / "JarvisKwsEngine.java").read_text(encoding="utf-8")
         assert 'createStream("")' in engine
         assert "createStream(keywords)" not in engine
+        assert (app / "src" / "main" / "kotlin" / "com" / "jarvis" / "nova" / "JarvisLocutor.kt").is_file()
 
         # Rodar de novo não pode duplicar nem apagar as regras.
         antes = proguard

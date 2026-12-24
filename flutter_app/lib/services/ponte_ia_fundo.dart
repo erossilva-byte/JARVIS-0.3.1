@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
@@ -13,6 +14,7 @@ import 'executor_app.dart';
 import 'habilidades_service.dart';
 import 'personalidade_store.dart';
 import 'provider_service.dart';
+import 'transcricao_nuvem_service.dart';
 import 'voz_externa_service.dart';
 
 /// Ponte que responde perguntas livres vindas do serviço de segundo plano.
@@ -55,6 +57,9 @@ class PonteIaFundo {
           ? (argumentos['texto']?.toString() ?? '').trim()
           : '';
       return falarComVozExterna(texto);
+    }
+    if (call.method == 'transcreverNuvem') {
+      return transcreverNuvem(call.arguments);
     }
     if (call.method != 'responderPergunta') {
       throw MissingPluginException('Método não tratado: ${call.method}');
@@ -111,6 +116,40 @@ class PonteIaFundo {
   static void _pararBatida() {
     _batida?.cancel();
     _batida = null;
+  }
+
+  /// Transcrição explícita na nuvem (Groq) pedida pelo serviço Android.
+  ///
+  /// O Android captura o PCM e manda aqui; a chave da Groq nunca sai do cofre
+  /// do Flutter. Sem aviso aceito ou sem chave, devolve erro explícito e nada
+  /// é enviado. Nunca há troca silenciosa para o Android ou o modelo local.
+  static Future<Map<String, Object?>> transcreverNuvem(
+    Object? argumentos, {
+    TranscricaoNuvemService? servico,
+  }) async {
+    final args = argumentos is Map ? argumentos : const <Object?, Object?>{};
+    final bruto = args['pcm'];
+    Uint8List? pcm;
+    if (bruto is Uint8List) {
+      pcm = bruto;
+    } else if (bruto is List) {
+      pcm = Uint8List.fromList(bruto.whereType<int>().toList());
+    }
+    if (pcm == null || pcm.isEmpty) {
+      return <String, Object?>{
+        'ok': false,
+        'erro': 'Áudio vazio para transcrição na nuvem. Nada foi enviado.',
+      };
+    }
+    final taxa = args['taxa'] is num ? (args['taxa'] as num).toInt() : 16000;
+    final transcricao = servico ??
+        TranscricaoNuvemService(secrets: PlatformSecretStore());
+    final resultado = await transcricao.transcreverPcm(pcm, taxa);
+    return <String, Object?>{
+      'ok': resultado.ok,
+      'texto': resultado.texto,
+      'erro': resultado.erro,
+    };
   }
 
   /// Resposta curta e falável para [texto]; lança quando não há provedor.

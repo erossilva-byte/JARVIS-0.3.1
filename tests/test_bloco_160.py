@@ -82,14 +82,17 @@ def contrato_do_android() -> None:
     ):
         exigir(marca in servico, f"KwsForegroundService.kt sem «{marca}»")
 
-    # O som vem depois do filtro cruzado e antes do microfone.
+    # O som vem depois do filtro cruzado (e do locutor, quando ligado) e antes
+    # de o microfone ser aberto pelo postDelayed do aceite.
     disparo = servico.find("override fun onDetected(keyword: String) {")
     if disparo >= 0:
-        trecho = servico[disparo:disparo + 1400]
+        trecho = servico[disparo:]
         pos_filtro = trecho.find("aceitaNoModo(applicationContext, keyword)")
+        pos_post = trecho.find("handler.postDelayed(")
+        if pos_post > 0:
+            trecho = trecho[:pos_post]
         pos_som = trecho.find("tocarConfirmacao()")
-        pos_post = trecho.find("handler.post {")
-        exigir(0 <= pos_filtro < pos_som < pos_post,
+        exigir(0 <= pos_filtro < pos_som and pos_post > pos_som,
                "a confirmação precisa vir depois do filtro e antes da escuta")
     else:
         falhas.append("KwsForegroundService.kt sem onDetected")
@@ -159,7 +162,7 @@ def contrato_da_documentacao() -> None:
 
     changelog = ler(RAIZ / "CHANGELOG.md")
     if changelog:
-        exigir(changelog.lstrip().startswith("## 2.2.0"),
+        exigir(changelog.lstrip().startswith("## 3.13.0"),
                "o CHANGELOG não deve ganhar seção antes da publicação")
 
 

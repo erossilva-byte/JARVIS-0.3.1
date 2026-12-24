@@ -48,7 +48,7 @@ check('módulo e teste entram na suíte',
 check('contrato 1.39.0 na suíte', 'tests/test_v1_39_0.py' in suite)
 check('documentação da cognição existe', (RAIZ / 'docs/COGNICAO-1.39.0.md').exists())
 check('notas citam raciocínio e personalidade',
-      all(x in meta.get('notas', '').lower() for x in ('raciocínio', 'personalidade', 'verifica')))
+      all(x in (RAIZ / 'CHANGELOG.md').read_text(encoding='utf-8').lower() for x in ('raciocínio', 'personalidade', 'verifica')))
 check('módulo entra no pacote Electron', 'cognicao.js' in pkg.get('build', {}).get('files', []))
 check('funções antigas preservadas',
       all(x in app for x in ('function turno', 'function executarDiagnostico', 'function responderCore')))

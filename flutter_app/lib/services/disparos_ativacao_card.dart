@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/registro_ativacao.dart';
+import 'identificar_pessoas_store.dart';
 import 'registro_ativacao_store.dart';
 
 /// Cartão dos últimos disparos da palavra de ativação.
@@ -11,9 +12,17 @@ import 'registro_ativacao_store.dart';
 /// quando o motor não manda nota. O botão de limpar apaga só o registro; não
 /// mexe na escuta nem nas frases escolhidas.
 class DisparosDaAtivacaoCard extends StatefulWidget {
-  const DisparosDaAtivacaoCard({super.key, this.registro});
+  const DisparosDaAtivacaoCard({
+    super.key,
+    this.registro,
+    this.identificarStore,
+  });
 
   final RegistroDaAtivacao? registro;
+
+  /// Fase 2 (2C): interruptor "identificar pessoas". Sem ele explícito, usa a
+  /// preferência local `jarvis.pessoas.identificarVoz`.
+  final IdentificarPessoasStore? identificarStore;
 
   @override
   State<DisparosDaAtivacaoCard> createState() => _DisparosDaAtivacaoCardState();
@@ -22,8 +31,11 @@ class DisparosDaAtivacaoCard extends StatefulWidget {
 class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
   late final RegistroDaAtivacao _registro =
       widget.registro ?? const RegistroDeAtivacaoStore();
+  late final IdentificarPessoasStore _identificar =
+      widget.identificarStore ?? const IdentificarPessoasStore();
   List<DisparoDaAtivacao> _disparos = const [];
   bool _carregado = false;
+  bool _identificarLigado = true;
 
   @override
   void initState() {
@@ -31,11 +43,22 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
     unawaited(_carregar());
   }
 
+  Future<void> _alternarIdentificar(bool ligado) async {
+    setState(() => _identificarLigado = ligado);
+    await _definir(ligado);
+  }
+
+  Future<void> _definir(bool ligado) async {
+    await _identificar.definir(ligado);
+  }
+
   Future<void> _carregar() async {
     final lista = await _registro.carregar();
+    final ligado = await _identificar.carregar();
     if (!mounted) return;
     setState(() {
       _disparos = lista;
+      _identificarLigado = ligado;
       _carregado = true;
     });
   }
@@ -46,6 +69,13 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
     setState(() {
       if (ok) _disparos = const [];
     });
+  }
+
+  /// "Quem falou" só aparece com o interruptor ligado e com nome no registro.
+  String _mostrarQuemFalou(DisparoDaAtivacao disparo) {
+    if (!_identificarLigado) return '';
+    if (disparo.locutor.trim().isEmpty) return '';
+    return ' · ${disparo.quemFalouTexto}';
   }
 
   @override
@@ -86,6 +116,23 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
                 : 'Lendo o registro…',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            key: const ValueKey('disparos-identificar-pessoas'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: _identificarLigado,
+            onChanged: (valor) => unawaited(_alternarIdentificar(valor)),
+            title: Text(
+              'Identificar pessoas: ${_identificarLigado ? "ligado" : "desligado"}',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            subtitle: const Text(
+              'Mostra quem falou quando há voz cadastrada na ficha. Desligado, '
+              'nenhum nome aparece.',
+              style: TextStyle(fontSize: 10.5, height: 1.35),
+            ),
+          ),
           if (_disparos.isNotEmpty) ...[
             const SizedBox(height: 10),
             for (var i = 0; i < _disparos.length; i++)
@@ -104,7 +151,8 @@ class _DisparosDaAtivacaoCardState extends State<DisparosDaAtivacaoCard> {
                       child: Text(
                         '${_disparos[i].palavra} · '
                         '${_disparos[i].conjuntoTexto} · '
-                        'confiança ${_disparos[i].confiancaTexto}',
+                        'confiança ${_disparos[i].confiancaTexto}'
+                        '${_mostrarQuemFalou(_disparos[i])}',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),

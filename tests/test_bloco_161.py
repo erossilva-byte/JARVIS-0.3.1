@@ -78,8 +78,8 @@ def contrato_dos_arquivos() -> None:
     exigir(len(linhas_ultron) == 3,
            f"o arquivo do ULTRON precisa de três linhas (tem "
            f"{len(linhas_ultron)})")
-    exigir(linhas_ultron == ['▁ UL T RO N', '▁ U T RO N', '▁ AL T RO N'],
-           "as três linhas do ULTRON precisam ser as do núcleo")
+    exigir(linhas_ultron == ['▁ UL T RO N', '▁ U T RO N', '▁A L T RO N'],
+           "as três linhas do ULTRON precisam ser as do tokenizador oficial")
     exigir('▁JA R VI S' in linhas_jarvis,
            "o arquivo do JARVIS precisa conter “▁JA R VI S”")
     exigir(len(linhas_jarvis) <= 16 and len(linhas_ultron) <= 16,
@@ -96,6 +96,29 @@ def contrato_dos_arquivos() -> None:
                     exigir(token in modelo,
                            f"token «{token}» do arquivo do {nome} não existe no "
                            f"tokens.txt do modelo")
+
+    # Fixture gerada pelo tokenizador oficial (Fase 1): o asset, o núcleo Dart
+    # e o fixture precisam dizer a mesma tokenização.
+    fixture = APP / "test" / "fixtures" / "kws" / "hotwords_esperadas.json"
+    if not fixture.is_file():
+        falhas.append("falta a fixture hotwords_esperadas.json")
+        return
+    esperadas = json.loads(ler(fixture))
+    palavras = esperadas.get("palavras", {})
+    exigir(linhas_ultron == esperadas.get("ultron_linhas"),
+           "keywords_ultron.txt diverge da fixture do tokenizador oficial")
+    for palavra in ("ULTRON", "UTRON", "ALTRON"):
+        exigir(f"tokens: '{palavras.get(palavra, '')}'" in ler(LIB / "core" / "hotword_por_modo.dart"),
+               f"variantesUltron.{palavra} não usa a linha da fixture")
+        for token in str(palavras.get(palavra, "")).split():
+            exigir(token in modelo, f"token «{token}» da fixture de {palavra} não existe no modelo")
+    exigir(esperadas.get("versao_sherpa_onnx") == "1.13.8",
+           "a fixture precisa registrar a versão 1.13.8 do tokenizador")
+    exigir("text2token" in str(esperadas.get("comando", "")),
+           "a fixture precisa registrar o comando oficial do tokenizador")
+    gerador = RAIZ / "tools" / "gerar_fixture_hotwords.py"
+    exigir(gerador.is_file() and "text2token" in ler(gerador),
+           "falta o gerador/validador da fixture (tools/gerar_fixture_hotwords.py)")
 
 
 def contrato_do_core() -> None:
@@ -208,7 +231,7 @@ def contrato_da_documentacao() -> None:
 
     changelog = ler(RAIZ / "CHANGELOG.md")
     if changelog:
-        exigir(changelog.lstrip().startswith("## 2.2.0"),
+        exigir(changelog.lstrip().startswith("## 3.13.0"),
                "o CHANGELOG não deve ganhar seção antes da publicação")
 
 

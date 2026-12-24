@@ -111,6 +111,26 @@ EXCLUIDOS = {
         "texto e tocar; abrir por voz cairia num popup sem a explicação lida",
     "takeover": "a troca de persona em si; abre pelo comando de persona, não como "
         "tela do mapa",
+    "conta_google": "fluxo OAuth com consentimento do Google e chamada de rede; abrir por "
+        "voz cairia num redirecionamento sem a tela de Ajustes explicar os escopos",
+    "minha_voz": "tela de escolha de voz e teste de fala, aberta a partir de Ajustes; "
+        "exige ouvir o audio e tocar nas opcoes, nao um comando falado",
+    "pessoas_voz": "cadastro de amostras de voz por pessoa, aberto a partir de Pessoas; "
+        "o fluxo grava audio e depende de toque na tela",
+    "briefing": "tela de ajustes do resumo do dia, aberta a partir de Ajustes; "
+        "exige ver e tocar nas secoes e no horario, nao um comando falado",
+    "planos": "lista de planos persistentes com retomar/parar/apagar; a retomada "
+        "acontece ao abrir o app, e a tela exige toque para decidir",
+    "acessibilidade_objetivo": "automação de tela orientada a objetivo com barra de "
+        "PARAR; exige ver a tela e tocar, não um comando falado",
+    "automacao_objetivo": "automação de tela orientada a objetivo com barra de "
+        "PARAR; exige ver a tela e tocar, não um comando falado",
+    "tela_objetivo": "automação de tela orientada a objetivo com barra de "
+        "PARAR; exige ver a tela e tocar, não um comando falado",
+    "objetivo_acessibilidade": "automação de tela orientada a objetivo com barra de "
+        "PARAR; exige ver a tela e tocar, não um comando falado",
+    "acessibilidade_orientada_objetivo": "automação de tela orientada a objetivo com barra de "
+        "PARAR; exige ver a tela e tocar, não um comando falado",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")
@@ -184,8 +204,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 2.2.0+220000" in pubspec,
-       "pubspec.yaml não está em 2.2.0+220000")
+exigir("version: 3.13.0+313000" in pubspec,
+       "pubspec.yaml não está em 3.13.0+313000")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

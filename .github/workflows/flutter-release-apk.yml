@@ -8,14 +8,18 @@ name: APK de release assinado (Flutter)
 # que o Android recusa atualizar por cima. Esta esteira publica o artefato
 # (APK + SHA-256) na própria execução, com o commit já versionado.
 #
-# Disparo: tag `v<versão>` (v2.0.0) ou à mão no botão. A tag é conferida antes
-# de qualquer compilação: tag, `pubspec.yaml` e `VERSAO.json` precisam dizer a
-# mesma versão e o mesmo versionCode. Era o que faltava para lançar a 2.0.0 —
-# antes, a tag `v*` acionava a esteira do app Capacitor, que já não existe.
+# Disparo: tag `android-v<versão>` (android-v3.13.0) ou à mão no botão. Esta é
+# a convenção real das tags de APK Android do repositório (android-v3.7.0). A
+# tag é conferida antes de qualquer compilação: tag, `pubspec.yaml` e
+# `VERSAO.json` precisam dizer a mesma versão e o mesmo versionCode. A esteira
+# do PC (`release-pc.yml`) continua com as tags `v*`; as duas não se cruzam.
+#
+# A conferência usa `ci/conferir_versao.py`, que aceita `android-vX.Y.Z`,
+# `vX.Y.Z` e `X.Y.Z`, e recusa qualquer outro prefixo.
 
 on:
   push:
-    tags: ['v*']
+    tags: ['android-v*']
   workflow_dispatch:
 
 # `contents: write` serve só para publicar o Release com o APK e o SHA-256, que
@@ -62,11 +66,16 @@ jobs:
           test "$V" = "$JV" || { echo "pubspec.yaml ($V) e VERSAO.json ($JV) divergem."; exit 1; }
           test "$C" = "$JC" || { echo "versionCode divergente: pubspec ($C) e VERSAO.json ($JC)."; exit 1; }
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME#v}"
+            case "$GITHUB_REF_NAME" in
+              android-v*) TAG="${GITHUB_REF_NAME#android-v}" ;;
+              v*) TAG="${GITHUB_REF_NAME#v}" ;;
+              *) TAG="$GITHUB_REF_NAME" ;;
+            esac
             test "$TAG" = "$V" || {
               echo "tag $GITHUB_REF_NAME não bate com a versão $V do pubspec.yaml." >&2
               exit 1; }
           fi
+          python3 ../ci/conferir_versao.py --tag "${GITHUB_REF_NAME:-}"
           echo "Versão conferida: $V (versionCode $C)."
 
       - name: Gerar o runner Android
@@ -88,6 +97,8 @@ jobs:
         run: |
           python3 ../baixar_sherpa.py android/app
           python3 ../preparar_kws.py android/app
+          python3 ../tools/baixar_modelo_locutor.py android/app
+          python3 ../tools/baixar_modelo_asr.py android/app
 
       - name: Registrar plugin KWS, atalhos, widget e compartilhamento
         run: |

@@ -60,12 +60,18 @@ for nome in publicadores:
                f"{nome} publica um Release sem ser a esteira oficial e sem "
                "marcar o artefato como de teste")
 
-exigir(re.search(r"^on:\n(?:.*\n)*?  push:\n    tags: \['v\*'\]", oficial, re.M),
-       "a tag v* não aciona a esteira do APK de release")
+exigir(re.search(r"^on:\n(?:.*\n)*?  push:\n    tags: \['android-v\*'\]", oficial, re.M),
+       "a tag android-v* não aciona a esteira do APK de release")
+exigir("      tags: ['v*']" not in oficial,
+       "a esteira do APK ainda dispara com tag v* (convenção do PC), que não é a tag Android")
 exigir("workflow_dispatch" in oficial,
        "a esteira do APK de release perdeu o disparo manual")
-exigir("GITHUB_REF_TYPE" in oficial and 'TAG="${GITHUB_REF_NAME#v}"' in oficial,
-       "a esteira não confere a tag contra a versão publicada")
+exigir("GITHUB_REF_TYPE" in oficial
+       and 'android-v*) TAG="${GITHUB_REF_NAME#android-v}"' in oficial
+       and 'v*) TAG="${GITHUB_REF_NAME#v}"' in oficial,
+       "a esteira não confere a tag (com prefixo android-v ou v) contra a versão publicada")
+exigir("ci/conferir_versao.py" in oficial and '--tag "${GITHUB_REF_NAME:-}"' in oficial,
+       "a esteira não usa o portão único de versão (ci/conferir_versao.py) com a tag")
 exigir("VERSAO.json" in oficial and "versionCode" in oficial,
        "a esteira não confere o versionCode do VERSAO.json")
 

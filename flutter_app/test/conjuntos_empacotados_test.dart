@@ -21,12 +21,12 @@ void main() {
     final pedidos = <String>[];
     final conjuntos = ConjuntosEmpacotados(ler: (caminho) async {
       pedidos.add(caminho);
-      return '▁ UL T RO N\n▁ U T RO N\n▁ AL T RO N\n';
+      return '▁ UL T RO N\n▁ U T RO N\n▁A L T RO N\n';
     });
 
     final linhas = await conjuntos.linhasDe(Persona.ultron);
 
-    expect(linhas, ['▁ UL T RO N', '▁ U T RO N', '▁ AL T RO N']);
+    expect(linhas, ['▁ UL T RO N', '▁ U T RO N', '▁A L T RO N']);
     expect(pedidos, [ConjuntoEmpacotado.caminhoUltron]);
   });
 

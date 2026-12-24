@@ -4,11 +4,17 @@ import '../core/ativacao_sensibilidade.dart';
 import '../core/calibracao_ativacao.dart';
 import '../core/estado_voz.dart';
 import '../core/hotword_portugues.dart';
+import '../core/motor_escuta.dart';
+import '../core/persona.dart';
+import 'diagnostico_escuta_card.dart';
 import 'disparos_ativacao_card.dart';
+import 'escuta_config_service.dart';
+import 'escuta_hibrida_service.dart';
 import 'hotword_store.dart';
 import 'hotword_ultron_card.dart';
 import 'entrada_audio_card.dart';
 import 'medicao_ativacao_card.dart';
+import 'minha_voz_page.dart';
 import 'wakelog_aparelhos_card.dart';
 import 'kws_controller.dart';
 import 'kws_bridge.dart';
@@ -476,6 +482,16 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
                       .bodySmall
                       ?.copyWith(height: 1.45),
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pontuação das palavras: '
+                  '${status.pontuacao.toStringAsFixed(1)}'
+                  ' · reciclagens do detector: ${status.reciclagens}'
+                  '${status.ultimaReciclagem > 0 ? ' · última reciclagem aos '
+                      '${(status.ultimaReciclagem / 1000).round()} s de uso' : ''}',
+                  key: const ValueKey('diagnostico-escuta-kws'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 if (controller.lastWake != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -553,9 +569,18 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
           const SizedBox(height: 14),
           const DisparosDaAtivacaoCard(),
           const SizedBox(height: 16),
+          EscutaHibridaCard(controller: controller),
+          const SizedBox(height: 16),
+          EscutaMotorCard(controller: controller),
+          const SizedBox(height: 16),
+          _MinhaVozCard(),
+          const SizedBox(height: 16),
           const HotwordUltronCard(),
           const SizedBox(height: 14),
           const MedicaoAtivacaoCard(),
+          const SizedBox(height: 14),
+          // Fase 2 (2F): métricas da escuta e diagnóstico.
+          const DiagnosticoEscutaCard(),
           const SizedBox(height: 14),
           // Fase 7: taxa de erro medida em dois aparelhos.
           const WakelogAparelhosCard(),
@@ -819,6 +844,456 @@ class _SensibilidadeCard extends StatelessWidget {
                 ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MinhaVozCard extends StatelessWidget {
+  const _MinhaVozCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('cartao-minha-voz'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        color: colors.surfaceContainerHighest.withValues(alpha: .45),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.record_voice_over_rounded,
+                  size: 20, color: colors.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Minha voz',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Reconhecimento de locutor local: só o dono acorda. O vetor fica '
+            'cifrado no aparelho, com consentimento, e pode ser esquecido. '
+            'Não é autenticação e não substitui o modelo KWS em inglês.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('abrir-minha-voz'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MinhaVozPage()),
+            ),
+            icon: const Icon(Icons.mic_rounded, size: 18),
+            label: const Text('Configurar minha voz'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Cartão da escuta híbrida do ULTRON — Fase 2, bloco 2D.
+///
+/// Liga/desliga o detector alternativo (portão de voz + ASR local + grafias +
+/// locutor), explica o custo de bateria e mostra o caminho armado, o último
+/// candidato e o tempo de decisão. A escolha vale no próximo rearme; ao
+/// trocar, o cartão pede ao detector que releia as preferências.
+class EscutaHibridaCard extends StatefulWidget {
+  const EscutaHibridaCard({super.key, required this.controller, this.service});
+
+  final KwsController controller;
+  final EscutaHibridaService? service;
+
+  @override
+  State<EscutaHibridaCard> createState() => _EscutaHibridaCardState();
+}
+
+class _EscutaHibridaCardState extends State<EscutaHibridaCard> {
+  late final EscutaHibridaService _service =
+      widget.service ?? EscutaHibridaService();
+  String _modo = EscutaHibridaService.padrao;
+  bool _lido = false;
+  bool _ocupado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_carregar());
+  }
+
+  Future<void> _carregar() async {
+    final modo = await _service.carregar();
+    if (!mounted) return;
+    setState(() {
+      _modo = modo;
+      _lido = true;
+    });
+  }
+
+  Future<void> _escolher(String valor) async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _modo = valor;
+    });
+    final salvo = await _service.definir(valor);
+    try {
+      await widget.controller.aplicarHotword();
+    } catch (_) {
+      // Sem serviço ativo: a escolha fica gravada para o próximo rearme.
+    }
+    if (!mounted) return;
+    setState(() {
+      _modo = salvo;
+      _ocupado = false;
+    });
+  }
+
+  static String _rotulo(String modo) {
+    switch (modo) {
+      case EscutaHibridaService.ultron:
+        return 'Só ULTRON';
+      case EscutaHibridaService.sempre:
+        return 'Sempre';
+      default:
+        return 'Desligado';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final status = widget.controller.status;
+    final persona = PersonaAtiva.atual;
+    final caminho = status.hibridaCaminho == 'hibrido'
+        ? 'hibrido'
+        : EscutaHibridaService.caminhoPara(_modo, persona);
+    final ativo = caminho == 'hibrido';
+    return Container(
+      key: const ValueKey('escuta-hibrida-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        color: cores.surfaceContainerHighest.withValues(alpha: .45),
+        border: Border.all(color: cores.outlineVariant.withValues(alpha: .6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.graphic_eq_rounded, size: 20, color: cores.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Escuta híbrida do ULTRON',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Detector alternativo: portão de voz → trecho curto → '
+            'reconhecimento local → grafias do ULTRON → locutor. Só funciona '
+            'para o modo escolhido e nunca envia áudio à nuvem.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            EscutaHibridaService.custoBateria,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: cores.onSurfaceVariant, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          if (!_lido)
+            const Text('Lendo a escolha da escuta híbrida…',
+                style: TextStyle(fontSize: 12))
+          else
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              for (final modo in EscutaHibridaService.modos)
+                ChoiceChip(
+                  key: ValueKey('escuta-hibrida-$modo'),
+                  label: Text(_rotulo(modo)),
+                  selected: _modo == modo,
+                  onSelected: _ocupado
+                      ? null
+                      : (selecionado) {
+                          if (selecionado) unawaited(_escolher(modo));
+                        },
+                ),
+            ]),
+          const SizedBox(height: 8),
+          Text(
+            EscutaHibridaService.descricao(_modo),
+            key: const ValueKey('escuta-hibrida-descricao'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Caminho armado agora: ${ativo ? "híbrido" : "KWS"} '
+            '(modo ${persona.curto})',
+            key: const ValueKey('escuta-hibrida-caminho'),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            status.hibridaCandidato.isEmpty
+                ? 'Último candidato: nenhum ainda.'
+                : 'Último candidato: ${status.hibridaCandidato}',
+            key: const ValueKey('escuta-hibrida-ultimo'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Text(
+            status.hibridaDecisaoMs > 0
+                ? 'Tempo de decisão: ${status.hibridaDecisaoMs} ms'
+                : 'Tempo de decisão: sem medição',
+            key: const ValueKey('escuta-hibrida-tempo'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (status.hibridaAviso.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              status.hibridaAviso,
+              key: const ValueKey('escuta-hibrida-aviso'),
+              style: TextStyle(fontSize: 12, color: cores.error),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            EscutaHibridaService.avisoTeste,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: cores.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Motor de transcrição do comando falado — Fase 2, bloco 2E.
+///
+/// Mostra os três motores como escolha explícita, com o estado real de cada
+/// um (pacote offline do Android, modelo local no APK, nuvem) e o motivo
+/// quando não pode rodar. Não existe fallback silencioso: se o motor escolhido
+/// não está disponível, o cartão diz por quê.
+class EscutaMotorCard extends StatefulWidget {
+  const EscutaMotorCard({super.key, required this.controller, this.service});
+
+  final KwsController controller;
+  final EscutaConfigService? service;
+
+  @override
+  State<EscutaMotorCard> createState() => _EscutaMotorCardState();
+}
+
+class _EscutaMotorCardState extends State<EscutaMotorCard> {
+  late final EscutaConfigService _service =
+      widget.service ?? EscutaConfigService();
+  String _motor = EscutaConfigService.padrao;
+  bool _lido = false;
+  bool _ocupado = false;
+  bool _nuvemAceita = false;
+  bool _chaveGroq = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_carregar());
+  }
+
+  Future<void> _carregar() async {
+    final motor = await _service.carregar();
+    final aceita = await _service.nuvemAceita();
+    final chave = await _service.chaveGroqConfigurada();
+    if (!mounted) return;
+    setState(() {
+      _motor = motor;
+      _nuvemAceita = aceita;
+      _chaveGroq = chave;
+      _lido = true;
+    });
+  }
+
+  String _motivoDoMotor(String id, KwsStatus status) =>
+      EscutaConfigService.motivoIndisponivel(
+        id,
+        status,
+        nuvemAceita: _nuvemAceita,
+        chaveNuvem: _chaveGroq,
+      );
+
+  Future<void> _alternarAceite(bool valor) async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    await _service.aceitarNuvem(valor);
+    final aceita = await _service.nuvemAceita();
+    if (!mounted) return;
+    setState(() {
+      _nuvemAceita = aceita;
+      _ocupado = false;
+    });
+    if (!valor && _motor == MotoresDeEscuta.nuvem) {
+      // O aceite foi retirado pelo usuário: o motor não muda sozinho e a
+      // nuvem fica bloqueada com erro explícito até o aceite voltar.
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Aceite retirado: a nuvem fica bloqueada até você aceitar de '
+              'novo. O motor escolhido não mudou.')));
+    }
+  }
+
+  Future<void> _escolher(String id) async {
+    if (_ocupado) return;
+    final status = widget.controller.status;
+    final motivo = _motivoDoMotor(id, status);
+    if (motivo.isNotEmpty) {
+      // Motor indisponível: explica e não grava. Nunca troca para outro em silêncio.
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(motivo)));
+      }
+      return;
+    }
+    setState(() {
+      _ocupado = true;
+      _motor = id;
+    });
+    final salvo = await _service.definir(id, avisoNuvemAceito: _nuvemAceita);
+    try {
+      await widget.controller.aplicarHotword();
+    } catch (_) {
+      // Sem serviço ativo: a escolha fica gravada para o próximo comando.
+    }
+    if (!mounted) return;
+    setState(() {
+      _motor = salvo;
+      _ocupado = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final status = widget.controller.status;
+    final ativo = status.motorEscuta.isEmpty
+        ? _motor
+        : MotoresDeEscuta.seguro(status.motorEscuta);
+    return Card(
+      key: const ValueKey('motor-escuta-card'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.translate_rounded, size: 20, color: cores.primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Transcrição do comando',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Escolha explícita de quem transcreve a fala depois da palavra '
+              'de ativação. Não existe troca silenciosa de motor.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            if (!_lido)
+              const Text('Lendo o motor de transcrição…',
+                  style: TextStyle(fontSize: 12))
+            else
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final id in EscutaConfigService.motores)
+                  ChoiceChip(
+                    key: ValueKey('motor-escuta-$id'),
+                    label: Text(EscutaConfigService.rotulo(id)),
+                    selected: _motor == id,
+                    onSelected: _ocupado
+                        ? null
+                        : (selecionado) {
+                            if (selecionado) unawaited(_escolher(id));
+                          },
+                  ),
+              ]),
+            const SizedBox(height: 8),
+            Text(
+              'Motor em uso: ${EscutaConfigService.rotulo(ativo)}',
+              key: const ValueKey('motor-escuta-em-uso'),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            for (final id in EscutaConfigService.motores) ...[
+              Text(
+                () {
+                  final motivo = _motivoDoMotor(id, status);
+                  return motivo.isEmpty
+                      ? '${EscutaConfigService.rotulo(id)}: disponível'
+                      : '${EscutaConfigService.rotulo(id)}: $motivo';
+                }(),
+                key: ValueKey('motor-escuta-estado-$id'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 2),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              EscutaConfigService.descricao(_motor),
+              key: const ValueKey('motor-escuta-descricao'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              EscutaConfigService.aviso(_motor),
+              key: const ValueKey('motor-escuta-aviso'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _motor == MotoresDeEscuta.nuvem
+                        ? cores.error
+                        : cores.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              key: const ValueKey('motor-escuta-nuvem-aceite'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _nuvemAceita,
+              onChanged: _ocupado
+                  ? null
+                  : (valor) => unawaited(_alternarAceite(valor ?? false)),
+              title: const Text(
+                'Aceito enviar o áudio à nuvem (Groq) para transcrever',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            Text(
+              _chaveGroq
+                  ? 'Chave da Groq: configurada em Provedores de IA.'
+                  : 'Chave da Groq: não configurada em Provedores de IA.',
+              key: const ValueKey('motor-escuta-nuvem-chave'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }

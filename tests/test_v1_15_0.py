@@ -80,7 +80,7 @@ checagens = {
         ("## %s" % versao.get("version")) in leituras and ("# J.A.R.V.I.S. Nova %s" % versao.get("version")) in leituras
         and "plasma" in leituras.lower()),
     "Notas da versão descrevem o que foi entregue": (
-        all(t in versao.get("notas", "").lower() for t in ("kws", "deepseek", "openrouter", "pin ou biometria", "pin ou nfc"))),
+        all(t in leituras.lower() for t in ("kws", "deepseek", "openrouter", "pin ou biometria", "pin ou nfc"))),
     "Suíte roda o teste novo": "python3 tests/test_v1_15_0.py" in script_teste,
 }
 

@@ -8,7 +8,9 @@ import 'services/arquivos_page.dart';
 import 'services/atualizacao_page.dart';
 import 'services/avatar_page.dart';
 import 'services/backup_page.dart';
+import 'services/briefing_page.dart';
 import 'services/cadesimu_page.dart';
+import 'services/conta_google_page.dart';
 import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
 import 'services/controle_pc_page.dart';
@@ -364,6 +366,36 @@ class SettingsPage extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right_rounded, color: muted),
               onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => KwsSettingsPage(controller: controller))),
+            )),
+        const SizedBox(height: 9),
+        Material(
+            color: panel,
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
+              leading: const Icon(Icons.alternate_email_rounded, color: cyan),
+              title: const Text('Conta Google',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                  'Gmail, agenda e tarefas: conectar, estado e desconectar',
+                  style: TextStyle(color: muted, fontSize: 10)),
+              trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+              onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => const ContaGooglePage())),
+            )),
+        const SizedBox(height: 9),
+        Material(
+            color: panel,
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
+              leading: const Icon(Icons.summarize_rounded, color: cyan),
+              title: const Text('Avisar ao abrir',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                  'Resumo do dia: seções, horário, silenciar hoje, VIPs e palavras-chave',
+                  style: TextStyle(color: muted, fontSize: 10)),
+              trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+              onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => const BriefingPage())),
             )),
         const SizedBox(height: 9),
         const SettingCard(

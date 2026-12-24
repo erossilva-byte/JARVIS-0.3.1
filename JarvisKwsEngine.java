@@ -52,9 +52,29 @@ final class JarvisKwsEngine {
         void onDetected(String keyword);
         void onError(String message);
         void onState(String state);
+
+        /**
+         * Fase 2 (2A): o laço pediu reciclagem limpa do motor (vida máxima ou
+         * falhas seguidas de leitura/decodificação). O serviço reinicia o
+         * detector sem contar como falha.
+         */
+        default void onRecycle(String motivo) { }
     }
 
     static final int SAMPLE_RATE = 16000;
+    /**
+     * Fase 2 (2A): anel de pré-roll de 400 ms (4 blocos de 100 ms = 6400
+     * amostras). Ele é reenviado ao stream quando o detector reabre, para a
+     * primeira sílaba da fala não se perder.
+     */
+    static final int PREROLL_MS = 400;
+    static final int PREROLL_BLOCOS = 4;
+    /** Vida máxima do motor antes da reciclagem preventiva (10 min). */
+    static final long VIDA_MAX_MS = 10 * 60_000L;
+    /** Falhas seguidas de leitura/decodificação que pedem reciclagem do motor. */
+    static final int MAX_FALHAS_RECICLAGEM = 5;
+    /** Teto da pontuação das palavras (o mesmo do Dart e do serviço). */
+    static final float PONTUACAO_MAXIMA = 2.5f;
     static final String MODEL_DIR = "kws";
     static final String MODEL_NAME = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01";
 
@@ -65,6 +85,8 @@ final class JarvisKwsEngine {
 
     private final float keywordThreshold;
     private final int sensibilidade;
+    /** Boosting do modo (Fase 2, 2A): soma à pontuação, nunca ao limiar. */
+    private final float extraPontuacao;
     private final String keywords;
     /** Linhas tokenizadas escolhidas na tela; vazio usa o keywords.txt dos assets. */
     private final String linhasHotword;
@@ -93,16 +115,22 @@ final class JarvisKwsEngine {
     }
 
     JarvisKwsEngine(Context context, Listener listener, int sensitivity, String extraKeywords) {
-        this(context, listener, sensitivity, extraKeywords, "");
+        this(context, listener, sensitivity, extraKeywords, "", 0f);
     }
 
     JarvisKwsEngine(Context context, Listener listener, int sensitivity,
                     String extraKeywords, String linhasHotword) {
+        this(context, listener, sensitivity, extraKeywords, linhasHotword, 0f);
+    }
+
+    JarvisKwsEngine(Context context, Listener listener, int sensitivity,
+                    String extraKeywords, String linhasHotword, float pontuacaoExtra) {
         this.context = context.getApplicationContext();
         this.listener = listener;
         int s = Math.max(0, Math.min(100, sensitivity));
         this.sensibilidade = s;
         this.keywordThreshold = limiarPara(s);
+        this.extraPontuacao = Math.max(0f, pontuacaoExtra);
         this.keywords = montarPalavrasChave(extraKeywords);
         this.linhasHotword = linhasHotword == null ? "" : linhasHotword;
         this.palavrasLegiveis = this.keywords.replace('/', ',');
@@ -130,6 +158,67 @@ final class JarvisKwsEngine {
         if (s >= 85) return 2.0f;
         if (s >= 70) return 1.8f;
         return 1.5f;
+    }
+
+    /**
+     * Pontuação efetiva do modo: base da sensibilidade + boosting (Fase 2, 2A).
+     * O limiar não muda; o boosting é a alavanca medida para o modo exigente.
+     */
+    static float pontuacaoComExtra(int sensibilidade, float extra) {
+        float soma = pontuacaoPalavra(sensibilidade) + Math.max(0f, extra);
+        return Math.min(PONTUACAO_MAXIMA, soma);
+    }
+
+    /** Anel de pré-roll compartilhado entre reciclagens do motor (2A). */
+    private static final Object PREROLL_TRAVA = new Object();
+    private static final float[][] PREROLL_ANEL = new float[PREROLL_BLOCOS][];
+    private static int prerollProximo = 0;
+
+    private static void guardarNoPreRoll(float[] bloco) {
+        if (bloco == null || bloco.length == 0) return;
+        synchronized (PREROLL_TRAVA) {
+            PREROLL_ANEL[prerollProximo] = bloco.clone();
+            prerollProximo = (prerollProximo + 1) % PREROLL_BLOCOS;
+        }
+    }
+
+    /**
+     * Fase 2 (2B): trecho capturado no anel de pré-roll em PCM 16 bits, do
+     * mais antigo ao mais novo. O serviço usa este trecho para o locutor
+     * verificar quem falou antes de tocar o tom e acordar o app.
+     */
+    static short[] trechoParaLocutor() {
+        synchronized (PREROLL_TRAVA) {
+            int total = 0;
+            for (int i = 0; i < PREROLL_BLOCOS; i++) {
+                float[] bloco = PREROLL_ANEL[(prerollProximo + i) % PREROLL_BLOCOS];
+                if (bloco != null) total += bloco.length;
+            }
+            short[] saida = new short[total];
+            int pos = 0;
+            for (int i = 0; i < PREROLL_BLOCOS; i++) {
+                float[] bloco = PREROLL_ANEL[(prerollProximo + i) % PREROLL_BLOCOS];
+                if (bloco == null) continue;
+                for (float amostra : bloco) {
+                    int valor = Math.round(amostra * 32767f);
+                    if (valor > 32767) valor = 32767;
+                    else if (valor < -32768) valor = -32768;
+                    saida[pos++] = (short) valor;
+                }
+            }
+            return saida;
+        }
+    }
+
+    /** Reenvia os blocos do anel (do mais antigo ao mais novo) antes do bloco atual. */
+    private static void enviarPreRoll(KeywordSpotter kws, OnlineStream alvo) {
+        synchronized (PREROLL_TRAVA) {
+            for (int i = 0; i < PREROLL_BLOCOS; i++) {
+                float[] bloco = PREROLL_ANEL[(prerollProximo + i) % PREROLL_BLOCOS];
+                if (bloco != null) alvo.acceptWaveform(bloco, SAMPLE_RATE);
+            }
+        }
+        while (kws.isReady(alvo)) kws.decode(alvo);
     }
 
     /** Limiar em uso nesta sessão (mostrado no diagnóstico). */
@@ -271,7 +360,14 @@ final class JarvisKwsEngine {
             listener.onState("Preparando detector acústico local");
             File dir = new File(context.getFilesDir(), MODEL_DIR);
             instalarAssets(dir);
-            gravarPalavrasChave(dir);
+            int gravadas = gravarPalavrasChave(dir);
+            // O modo manda linhas de hotword: se nenhuma pôde ser gravada, não
+            // pode cair em silêncio no keywords.txt de fábrica (outro conjunto).
+            if (linhasHotword != null && !linhasHotword.trim().isEmpty() && gravadas <= 0) {
+                throw new IllegalStateException(
+                    "Conjunto de palavras do modo não pôde ser gravado; "
+                        + "o detector não inicia com outro conjunto.");
+            }
 
             String base = dir.getAbsolutePath() + File.separator;
             // O AAR Android oficial expõe a Kotlin API (data classes + AssetManager),
@@ -296,7 +392,11 @@ final class JarvisKwsEngine {
             config.setFeatConfig(features);
             config.setModelConfig(model);
             config.setKeywordsFile(base + "keywords.txt");
-            config.setKeywordsScore(pontuacaoPalavra(sensibilidade));
+            if (extraPontuacao == 0f) {
+                config.setKeywordsScore(pontuacaoPalavra(sensibilidade));
+            } else {
+                config.setKeywordsScore(pontuacaoComExtra(sensibilidade, extraPontuacao));
+            }
             config.setKeywordsThreshold(keywordThreshold);
             config.setMaxActivePaths(8);
             config.setNumTrailingBlanks(2);
@@ -308,6 +408,9 @@ final class JarvisKwsEngine {
             // Passar "Jarvis/Javis" em texto puro faz EncodeKeywords falhar e
             // createStream devolver um ponteiro nulo.
             kwsStream = kws.createStream("");
+            // Fase 2 (2A): devolve o pré-roll ao stream novo — o começo da fala
+            // capturado nos últimos 400 ms não se perde na reciclagem.
+            enviarPreRoll(kws, kwsStream);
             if (!running.get()) return;
 
             int minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE,
@@ -334,22 +437,53 @@ final class JarvisKwsEngine {
             short[] pcm = new short[Math.max(1600, SAMPLE_RATE / 10)];
             float[] samples = new float[pcm.length];
             float ganho = 1f;
+            long nascimento = SystemClock.uptimeMillis();
+            int falhasSeguidas = 0;
             while (running.get() && !Thread.currentThread().isInterrupted()) {
-                int n = audio.read(pcm, 0, pcm.length, AudioRecord.READ_BLOCKING);
-                if (n < 0) throw new IllegalStateException("Falha de leitura do microfone: " + n);
+                // Fase 2 (2A): vida máxima do motor → reciclagem limpa.
+                if (SystemClock.uptimeMillis() - nascimento >= VIDA_MAX_MS) {
+                    reciclar("tempo");
+                    return;
+                }
+                int n;
+                try {
+                    n = audio.read(pcm, 0, pcm.length, AudioRecord.READ_BLOCKING);
+                } catch (Throwable erroLeitura) {
+                    n = -1;
+                }
+                if (n < 0) {
+                    falhasSeguidas++;
+                    if (falhasSeguidas >= MAX_FALHAS_RECICLAGEM) {
+                        reciclar("leitura");
+                        return;
+                    }
+                    try { Thread.sleep(20L); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    continue;
+                }
                 if (n == 0) continue;
+                falhasSeguidas = 0;
                 ganho = aplicarGanho(pcm, n, samples, ganho);
                 float[] frame = new float[n];
                 System.arraycopy(samples, 0, frame, 0, n);
-                kwsStream.acceptWaveform(frame, SAMPLE_RATE);
-                while (kws.isReady(kwsStream)) {
-                    kws.decode(kwsStream);
-                    KeywordSpotterResult result = kws.getResult(kwsStream);
-                    String keyword = result == null ? "" : result.getKeyword();
-                    if (keyword != null && !keyword.trim().isEmpty()) {
-                        kws.reset(kwsStream);
-                        running.set(false);
-                        listener.onDetected(keyword.trim());
+                guardarNoPreRoll(frame);
+                try {
+                    kwsStream.acceptWaveform(frame, SAMPLE_RATE);
+                    while (kws.isReady(kwsStream)) {
+                        kws.decode(kwsStream);
+                        KeywordSpotterResult result = kws.getResult(kwsStream);
+                        String keyword = result == null ? "" : result.getKeyword();
+                        if (keyword != null && !keyword.trim().isEmpty()) {
+                            kws.reset(kwsStream);
+                            running.set(false);
+                            listener.onDetected(keyword.trim());
+                            return;
+                        }
+                    }
+                } catch (Throwable erroDecode) {
+                    falhasSeguidas++;
+                    if (falhasSeguidas >= MAX_FALHAS_RECICLAGEM) {
+                        reciclar("decodificação");
                         return;
                     }
                 }
@@ -376,6 +510,12 @@ final class JarvisKwsEngine {
             }
             worker = null;
         }
+    }
+
+    /** Pede ao serviço a reciclagem limpa do motor (não conta como falha). */
+    private void reciclar(String motivo) {
+        running.set(false);
+        listener.onRecycle(motivo);
     }
 
     /**
@@ -412,9 +552,10 @@ final class JarvisKwsEngine {
      *
      * O Flutter manda as linhas já tokenizadas. Aqui a linha só é aceita se
      * todos os tokens existirem no tokens.txt do modelo: uma linha inválida
-     * faria o KeywordSpotter falhar na criação, então é descartada em vez de
-     * derrubar o detector. Sem nenhuma linha válida, o arquivo dos assets
-     * continua valendo — é o conjunto de fábrica.
+     * faria o KeywordSpotter falhar na criação, então é descartada. Quando o
+     * modo mandou linhas e nenhuma é válida/gravável, devolve 0 e o chamador
+     * recusa iniciar (nunca usa o conjunto de fábrica em silêncio). O conjunto
+     * de fábrica só vale quando o modo não manda linhas (construtor legado).
      *
      * @return quantas frases foram gravadas.
      */

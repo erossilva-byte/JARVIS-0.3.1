@@ -27,6 +27,8 @@ const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+// Sandbox de código (bloco 7E): validação e execução em processo separado.
+const SANDBOX = require(path.join(__dirname, 'sandbox_codigo.js'));
 
 const PORTA_CONTROLE = 47601;
 const PROTOCOLO = 'jarvis/2';
@@ -36,6 +38,7 @@ const INTERVALO_MINIMO_MS = 1000;
 const MAX_POR_MINUTO = 20;
 const CONFIRMACAO_MS = 30000;
 const TAMANHO_MAXIMO = 4096;
+const TAMANHO_MAXIMO_SANDBOX = SANDBOX.TAMANHO_MAXIMO_CODIGO + 2048;
 
 /// Lista fechada. A lista de valores é o que a ação aceita em
 /// `argumentos.argumento`; lista vazia quer dizer “sem argumento”.
@@ -130,6 +133,7 @@ function criarServidorDeControle(opcoes = {}) {
   const host = opcoes.host || '0.0.0.0';
   const tokenAtual = opcoes.tokenAtual || (() => null);
   const executar = opcoes.executar || (async () => { throw erro('Este PC não tem executor de ações configurado.'); });
+  const executarSandbox = opcoes.executarSandbox || null;
   const pedirConfirmacao = opcoes.pedirConfirmacao || (async () => false);
   const relogio = opcoes.relogio || (() => Date.now());
   // Ritmo configurável: o padrão é 1 s entre pedidos, e o teste do ritmo usa
@@ -186,13 +190,13 @@ function criarServidorDeControle(opcoes = {}) {
     resposta.end(JSON.stringify(corpo));
   }
 
-  function corpo(pedido) {
+  function corpo(pedido, limite = TAMANHO_MAXIMO) {
     return new Promise((ok, falha) => {
       let texto = '';
       let tamanho = 0;
       pedido.on('data', (parte) => {
         tamanho += parte.length;
-        if (tamanho > TAMANHO_MAXIMO) {
+        if (tamanho > limite) {
           falha(erro('Corpo grande demais.'));
           pedido.destroy();
           return;
@@ -306,6 +310,66 @@ function criarServidorDeControle(opcoes = {}) {
     }
   }
 
+  /* Sandbox de código (bloco 7E): mesma autenticação, mesmo prazo, mesmo
+   * nonce e mesmo ritmo do controle. O corpo é maior porque leva código. */
+  async function receberSandbox(pedido, resposta) {
+    let conferido;
+    try {
+      conferido = SANDBOX.validarPedidoSandbox(await corpo(pedido, TAMANHO_MAXIMO_SANDBOX));
+    } catch (e) {
+      return responder(resposta, 422, { ok: false, erro: e.message });
+    }
+    const agora = relogio();
+    limpar(agora);
+    if (Math.abs(agora - conferido.emitidoEm) > JANELA_MS) {
+      return responder(resposta, 409, {
+        ok: false, id: conferido.id,
+        erro: 'O pedido chegou fora do prazo de ' + Math.round(JANELA_MS / 1000) + ' s. Confira a hora dos dois aparelhos.'
+      });
+    }
+    if (nonces.has(conferido.id) || pendentes.has(conferido.id)) {
+      return responder(resposta, 409, { ok: false, id: conferido.id, erro: 'Este pedido já foi executado uma vez.' });
+    }
+    if (recentes.length >= MAX_POR_MINUTO ||
+        (recentes.length && agora - recentes[recentes.length - 1] < intervaloMinimo)) {
+      return responder(resposta, 429, { ok: false, id: conferido.id, erro: 'Ações demais em pouco tempo. Espere alguns segundos.' });
+    }
+    recentes.push(agora);
+    nonces.set(conferido.id, agora);
+    if (!executarSandbox) {
+      return responder(resposta, 503, {
+        ok: false, id: conferido.id, linguagem: conferido.linguagem,
+        erro: 'Este PC não tem o sandbox de código configurado.'
+      });
+    }
+    try {
+      const resultado = await executarSandbox({ ...conferido });
+      const saida = String((resultado && resultado.saida) || '');
+      const motivo = String((resultado && resultado.erro) || '');
+      anotar({
+        id: conferido.id, acao: 'sandbox', linguagem: conferido.linguagem,
+        resultado: resultado && resultado.ok ? 'aceito' : 'falhou',
+        motivo: resultado && resultado.ok ? undefined : motivo
+      });
+      return responder(resposta, 200, {
+        ok: Boolean(resultado && resultado.ok),
+        id: conferido.id,
+        linguagem: conferido.linguagem,
+        saida: saida,
+        erro: motivo,
+        ms: Number(resultado && resultado.ms) || 0,
+        codigoSaida: resultado && Number.isFinite(Number(resultado.codigoSaida))
+          ? Number(resultado.codigoSaida) : -1
+      });
+    } catch (e) {
+      anotar({ id: conferido.id, acao: 'sandbox', linguagem: conferido.linguagem, resultado: 'falhou', motivo: String((e && e.message) || e) });
+      return responder(resposta, 500, {
+        ok: false, id: conferido.id,
+        erro: 'O PC recebeu o código mas não conseguiu rodar: ' + ((e && e.message) || e)
+      });
+    }
+  }
+
   function atender(pedido, resposta) {
     const remoto = String((pedido.socket && pedido.socket.remoteAddress) || '');
     if (!enderecoLocal(remoto)) {
@@ -318,6 +382,12 @@ function criarServidorDeControle(opcoes = {}) {
         return responder(resposta, 401, { ok: false, erro: 'token de controle inválido ou ausente' });
       }
       return receber(pedido, resposta);
+    }
+    if (caminho === '/jarvis/sandbox' && pedido.method === 'POST') {
+      if (!autorizado(pedido)) {
+        return responder(resposta, 401, { ok: false, erro: 'token de controle inválido ou ausente' });
+      }
+      return receberSandbox(pedido, resposta);
     }
     const consulta = /^\/jarvis\/controle\/([0-9a-f]{32,64})$/.exec(caminho);
     if (consulta && pedido.method === 'GET') {

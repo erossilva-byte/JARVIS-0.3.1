@@ -50,6 +50,11 @@ class PessoasStore {
 
   static const chave = 'jarvis.pessoas.v1';
 
+  /// Fase 2 (2C): vínculo local `pessoaId -> id do perfil de voz`, separado do
+  /// JSON das fichas. Não entra em exportação nem em backup e não guarda o
+  /// vetor: só o identificador do perfil cifrado no lado Android.
+  static const chaveVoz = 'jarvis.pessoas.voz.v1';
+
   final ArmazenamentoSeguro _armazenamento;
   final DateTime Function() _agora;
 
@@ -61,7 +66,68 @@ class PessoasStore {
 
   Future<List<Pessoa>> listar() async {
     final bruto = await _armazenamento.ler(chave);
-    return ordenarPessoas(pessoasDeJson(bruto));
+    final vozes = await lerVozes();
+    final pessoas = pessoasDeJson(bruto);
+    if (vozes.isEmpty) return ordenarPessoas(pessoas);
+    return ordenarPessoas(pessoas
+        .map((p) => vozes.containsKey(p.id)
+            ? p.copiarCom(vetorDeVoz: vozes[p.id])
+            : p)
+        .toList());
+  }
+
+  /// Mapa local `pessoaId -> perfilId`. Sem dado ou JSON inválido vira vazio.
+  Future<Map<String, String>> lerVozes() async {
+    try {
+      final bruto = await _armazenamento.ler(chaveVoz);
+      if (bruto == null || bruto.trim().isEmpty) return <String, String>{};
+      final dados = jsonDecode(bruto);
+      if (dados is! Map) return <String, String>{};
+      final saida = <String, String>{};
+      for (final entrada in dados.entries) {
+        final chavePessoa = '${entrada.key}'.trim();
+        final valor = '${entrada.value ?? ''}'.trim();
+        if (chavePessoa.isNotEmpty && valor.isNotEmpty) {
+          saida[chavePessoa] = valor;
+        }
+      }
+      return saida;
+    } catch (_) {
+      return <String, String>{};
+    }
+  }
+
+  Future<String?> lerVozDaPessoa(String pessoaId) async {
+    if (pessoaId.trim().isEmpty) return null;
+    return (await lerVozes())[pessoaId.trim()];
+  }
+
+  Future<bool> vincularVoz(String pessoaId, String perfilId) async {
+    final id = pessoaId.trim();
+    final perfil = perfilId.trim();
+    if (id.isEmpty || perfil.isEmpty) return false;
+    final vozes = await lerVozes();
+    vozes[id] = perfil;
+    try {
+      await _armazenamento.gravar(chaveVoz, jsonEncode(vozes));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> desvincularVoz(String pessoaId) async {
+    final id = pessoaId.trim();
+    if (id.isEmpty) return false;
+    final vozes = await lerVozes();
+    if (!vozes.containsKey(id)) return true;
+    vozes.remove(id);
+    try {
+      await _armazenamento.gravar(chaveVoz, jsonEncode(vozes));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<ResultadoSalvarPessoa> salvar(Pessoa dados) async {
@@ -109,6 +175,7 @@ class PessoasStore {
     if (proxima.length == lista.length) return false;
     try {
       await _armazenamento.gravar(chave, jsonDePessoas(proxima));
+      await desvincularVoz(id);
       return true;
     } catch (_) {
       return false;

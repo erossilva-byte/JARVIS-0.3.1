@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/conversa.dart';
 import '../core/segredo_pedido.dart';
+import 'anexo_service.dart';
 
 /// Guarda conversas e o rascunho no armazenamento local da plataforma.
 ///
@@ -111,6 +112,15 @@ class ConversaStore {
   Future<void> apagar(String id) async {
     final lista = listar()..removeWhere((c) => c.id == id);
     await _gravar(lista);
+    await _limparAnexosOrfaos();
+  }
+
+  /// Apaga miniaturas de imagem que ficaram sem conversa (Fase 6).
+  /// Falha de disco ou de plugin não impede a conversa de ser apagada.
+  Future<void> _limparAnexosOrfaos() async {
+    try {
+      await AnexoService().limparOrfasDasConversas(listar());
+    } catch (_) {}
   }
 
   Future<void> alternarFixada(String id) async {

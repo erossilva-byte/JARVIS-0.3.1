@@ -20,6 +20,27 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
+/** Motor de escuta que o serviço pode armar: KWS ou híbrido (Fase 2, 2D). */
+internal interface MotorDeEscuta {
+    fun isRunning(): Boolean
+    fun pararEAguardar(esperaMs: Long): Boolean
+    fun start()
+    fun stop()
+}
+
+private class MotorKws(private val kws: JarvisKwsEngine) : MotorDeEscuta {
+    override fun isRunning(): Boolean = kws.isRunning
+    override fun pararEAguardar(esperaMs: Long): Boolean = kws.pararEAguardar(esperaMs)
+    override fun start() = kws.start()
+    override fun stop() = kws.stop()
+}
+
+/** Fase 2 (2D): resultado do locutor/identificação calculado no detector híbrido. */
+private class PonteHibrida {
+    @Volatile var resultadoLocutor: ResultadoLocutor = ResultadoLocutor.DESLIGADO
+    @Volatile var identificacao: Map<String, Any> = emptyMap()
+}
+
 /**
  * Serviço foreground dedicado ao KWS Flutter. A captura só começa após permissão
  * explícita e após o Android aceitar o serviço do tipo microphone.
@@ -58,7 +79,25 @@ class KwsForegroundService : Service() {
         private const val CHAVE_HOTWORD_LINHAS_ULTRON =
             "flutter.jarvis.hotword.linhas.ultron"
         private const val CHAVE_PERSONA = "flutter.jarvis.persona.modo"
-        private const val LIMIAR_EXTRA_ULTRON = 10
+        // Fase 2 (2D): escuta híbrida do ULTRON ("desligado" por padrão).
+        private const val CHAVE_ESCUTA_HIBRIDA = "flutter.jarvis.escuta.hibrida"
+        // Fase 2 (2E): motor de transcrição do comando escolhido no Flutter.
+        private const val CHAVE_MOTOR_ESCUTA = "flutter.jarvis.escuta.motor"
+        const val MOTOR_ANDROID_OFFLINE = "android_offline"
+        const val MOTOR_LOCAL = "local"
+        const val MOTOR_NUVEM = "nuvem"
+        /** Fase 2 (2E): o caminho da nuvem (Groq) existe, mas exige aviso aceito. */
+        const val MOTIVO_NUVEM_NAO_ACEITO =
+            "Aviso de envio do áudio à nuvem não aceito. Abra o app, aceite o aviso em " +
+                "Transcrição do comando e tente de novo. Nada saiu do aparelho."
+        // Ajuste da sensibilidade efetiva do ULTRON. No JarvisKwsEngine,
+        // sensibilidade maior = limiar de ativação menor (mais permissivo).
+        // Negativo deixa o detector mais exigente, não mais permissivo.
+        private const val LIMIAR_EXTRA_ULTRON = -10
+        // Fase 2 (2A): boosting do ULTRON — soma 0,4 à pontuação das palavras,
+        // sem mexer no limiar (contrato da Fase 1). Teto 2,5 como no Dart.
+        const val BOOSTING_EXTRA_ULTRON = 0.4f
+        private const val PONTUACAO_MAXIMA = 2.5f
 
         // Sensibilidade da palavra de ativação, guardada no aparelho.
         private const val PREFS_ATIVACAO = "jarvis_kws"
@@ -83,7 +122,26 @@ class KwsForegroundService : Service() {
         @Volatile private var error = ""
         @Volatile private var comandoAtivo = false
         /** Detector que está com o microfone agora (inclusive enquanto encerra). */
-        @Volatile private var motorAtual: JarvisKwsEngine? = null
+        @Volatile private var motorAtual: MotorDeEscuta? = null
+        /** Fase 2 (2A/2F): reciclagens do motor e quando ocorreu a última. */
+        @Volatile private var reciclagens = 0
+        @Volatile private var ultimaReciclagem = 0L
+        @Volatile private var inicioMotor = 0L
+        /** Fase 2 (2B): último resultado do locutor e recusas no disparo. */
+        @Volatile private var ultimoLocutorValor = "desligado"
+        @Volatile private var recusasLocutorValor = 0
+        /** Fase 2 (2C): quem falou no último disparo aceito (vazio = sem nome). */
+        @Volatile private var ultimoLocutorPessoaValor = ""
+        /** Fase 2 (2C): margem da identificação entre pessoas; 0 sem nome. */
+        @Volatile private var ultimoLocutorMargemValor = 0.0
+        /** Fase 2 (2D): caminho armado ("kws" ou "hibrido") e último candidato. */
+        @Volatile private var caminhoAtivoValor = "kws"
+        @Volatile private var ultimoCandidatoValor = ""
+        @Volatile private var ultimoCandidatoGrafiaValor = ""
+        @Volatile private var ultimaDecisaoMsValor = 0L
+        @Volatile private var avisoHibridoValor = ""
+        /** Fase 3: último resultado do DetectorHibrido no caminho híbrido. */
+        @Volatile private var ultimoResultadoDetectorValor = "acordar"
 
         /** Tom da confirmação; o desenho vem de `core/confirmacao_ativacao.dart`. */
         private var tomDeConfirmacao: ToneGenerator? = null
@@ -100,6 +158,106 @@ class KwsForegroundService : Service() {
             listening = false
             error = ""
             comandoAtivo = false
+            reciclagens = 0
+            ultimaReciclagem = 0L
+            inicioMotor = 0L
+            ultimoLocutorValor = "desligado"
+            recusasLocutorValor = 0
+            ultimoLocutorPessoaValor = ""
+            ultimoLocutorMargemValor = 0.0
+            caminhoAtivoValor = "kws"
+            ultimoCandidatoValor = ""
+            ultimoCandidatoGrafiaValor = ""
+            ultimaDecisaoMsValor = 0L
+            avisoHibridoValor = ""
+            ultimoResultadoDetectorValor = "acordar"
+        }
+
+        /** Fase 2 (2A/2F): quantas reciclagens limpas do detector já ocorreram. */
+        @JvmStatic fun reciclagens() = reciclagens
+        /** Tempo de uso (ms) em que ocorreu a última reciclagem; 0 = nenhuma. */
+        @JvmStatic fun ultimaReciclagem() = ultimaReciclagem
+        /** Há quanto tempo (ms) o motor atual está de pé; 0 = sem motor. */
+        @JvmStatic fun vidaDoMotorMs(): Long {
+            val inicio = inicioMotor
+            if (inicio <= 0L) return 0L
+            return SystemClock.uptimeMillis() - inicio
+        }
+
+        /** Fase 2 (2B): último resultado do locutor no disparo. */
+        @JvmStatic fun ultimoResultadoLocutor() = ultimoLocutorValor
+        /** Fase 2 (2B): disparos rejeitados pelo locutor desde o início. */
+        @JvmStatic fun recusasLocutor() = recusasLocutorValor
+        /** Fase 2 (2C): pessoa identificada no último disparo (vazio = desconhecida). */
+        @JvmStatic fun ultimoLocutorPessoa() = ultimoLocutorPessoaValor
+        /** Fase 2 (2C): margem da identificação no último disparo. */
+        @JvmStatic fun ultimoLocutorMargem() = ultimoLocutorMargemValor
+        /** Fase 2 (2D): caminho de escuta armado agora ("kws" ou "hibrido"). */
+        @JvmStatic fun caminhoAtivo() = caminhoAtivoValor
+        /** Fase 2 (2D): última grafia candidata aceita pelo detector híbrido. */
+        @JvmStatic fun ultimoCandidatoHibrido() = ultimoCandidatoValor
+        /** Fase 2 (2D): tempo de decisão do último candidato híbrido (ms). */
+        @JvmStatic fun ultimaDecisaoMs() = ultimaDecisaoMsValor
+        /** Fase 2 (2D): aviso de ausência/falha do caminho híbrido. */
+        @JvmStatic fun avisoHibrido() = avisoHibridoValor
+        /** Fase 3: último resultado do DetectorHibrido (acordar/ignorar/confirmar com ASR). */
+        @JvmStatic fun ultimoResultadoDetector() = ultimoResultadoDetectorValor
+
+        /** Fase 2 (2E): motor de transcrição do comando. Padrão: Android offline. */
+        @JvmStatic fun motorEscutaDe(context: Context): String {
+            val valor = context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_MOTOR_ESCUTA, MOTOR_ANDROID_OFFLINE) ?: MOTOR_ANDROID_OFFLINE
+            return if (valor == MOTOR_LOCAL || valor == MOTOR_NUVEM) valor else MOTOR_ANDROID_OFFLINE
+        }
+
+        /** Pacote offline pt-BR do Android disponível neste aparelho? */
+        @JvmStatic fun offlineDisponivel(context: Context): Boolean = try {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        } catch (_: Exception) {
+            false
+        }
+
+        /** Motivo explícito quando o pacote offline do Android não existe. */
+        @JvmStatic fun offlineMotivo(context: Context): String =
+            if (offlineDisponivel(context)) "" else "pacote offline pt-BR ausente"
+
+        /** Modelo local (Whisper no APK) disponível e com SHA-256 conferido. */
+        @JvmStatic fun localDisponivel(context: Context): Boolean =
+            JarvisAsrLocal(context).disponivel()
+
+        /** Motivo explícito quando o modelo local falta ou está corrompido. */
+        @JvmStatic fun localMotivo(context: Context): String =
+            if (localDisponivel(context)) "" else JarvisAsrLocal(context).motivoIndisponivel()
+
+        /** Aviso de envio do áudio à nuvem aceito no app? */
+        @JvmStatic fun nuvemAceita(context: Context): Boolean = try {
+            context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString("flutter.jarvis.escuta.nuvem.aceita", "") == "aceito"
+        } catch (_: Exception) {
+            false
+        }
+
+        /** Caminho explícito da nuvem (Groq) disponível: exige o aviso aceito. */
+        @JvmStatic fun nuvemDisponivel(context: Context): Boolean =
+            nuvemAceita(context)
+
+        /** Motivo explícito quando a nuvem não pode rodar. */
+        @JvmStatic fun nuvemMotivo(context: Context): String =
+            if (nuvemAceita(context)) "" else MOTIVO_NUVEM_NAO_ACEITO
+
+        /** Modo da escuta híbrida: "desligado" (padrão), "ultron" ou "sempre". */
+        @JvmStatic fun escutaHibridaDe(context: Context): String {
+            val valor = context.getSharedPreferences(PREFS_FLUTTER, Context.MODE_PRIVATE)
+                .getString(CHAVE_ESCUTA_HIBRIDA, "desligado") ?: "desligado"
+            return if (valor == "ultron" || valor == "sempre") valor else "desligado"
+        }
+
+        /** O caminho híbrido vale para o modo em vigor? Padrão: não. */
+        @JvmStatic fun usaEscutaHibrida(context: Context): Boolean {
+            val modo = escutaHibridaDe(context)
+            if (modo == "sempre") return true
+            return modo == "ultron" && modoAtual(context) == "ultron"
         }
 
         /** Sensibilidade da palavra de ativação guardada no aparelho (0–100). */
@@ -153,8 +311,9 @@ class KwsForegroundService : Service() {
         /**
          * Lê um arquivo empacotado, sem comentários e sem linha vazia.
          *
-         * O Flutter põe os assets em `flutter_assets`; falha de leitura devolve
-         * vazio e o motor segue com o `keywords.txt` do modelo.
+         * O Flutter põe os assets em `flutter_assets`. Falha de leitura devolve
+         * vazio; com o modo mandando linhas e nenhuma gravável, o motor recusa
+         * iniciar em vez de cair em silêncio no `keywords.txt` de fábrica.
          */
         @JvmStatic fun linhasEmpacotadas(context: Context, nome: String): String {
             return try {
@@ -172,21 +331,84 @@ class KwsForegroundService : Service() {
             }
         }
 
-        /** A palavra ouvida pertence ao conjunto armado? (guarda cruzada) */
+        /** Normaliza palavra ouvida ou linha tokenizada: sem acento, maiúsculas, só letras. */
+        private fun normalizarHotword(texto: String): String {
+            val semAcento = java.text.Normalizer.normalize(texto.trim(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+            return semAcento.uppercase().replace("▁", "").filter { it in 'A'..'Z' }
+        }
+
+        /** Diferença de edição até 1 (troca, falta ou sobra de uma letra). */
+        private fun distanciaAteUm(a: String, b: String): Boolean {
+            if (kotlin.math.abs(a.length - b.length) > 1) return false
+            if (a.length == b.length) {
+                var diferencas = 0
+                for (i in a.indices) {
+                    if (a[i] != b[i] && ++diferencas > 1) return false
+                }
+                return diferencas == 1
+            }
+            val curto = if (a.length < b.length) a else b
+            val longo = if (a.length < b.length) b else a
+            var i = 0
+            var j = 0
+            var pulou = false
+            while (i < curto.length && j < longo.length) {
+                if (curto[i] == longo[j]) { i++; j++; continue }
+                if (pulou) return false
+                pulou = true
+                j++
+            }
+            return true
+        }
+
+        /**
+         * A palavra ouvida pertence ao conjunto armado? (guarda cruzada)
+         *
+         * Aceita a linha exata e, para alvos com 5 letras ou mais, distância de
+         * edição até 1 ("UTRON" ≈ "ULTRON"), sem aproximar personas.
+         */
         @JvmStatic fun aceitaNoModo(context: Context, keyword: String): Boolean {
-            val chave = keyword.trim()
+            val chave = normalizarHotword(keyword)
             if (chave.isEmpty()) return false
-            return linhasDoModo(context).split("\n").any { it.trim() == chave }
+            return linhasDoModo(context).split("\n").any { linha ->
+                val alvo = normalizarHotword(linha)
+                alvo.isNotEmpty() &&
+                    (alvo == chave || (alvo.length >= 5 && distanciaAteUm(chave, alvo)))
+            }
+        }
+
+        /**
+         * O modo é ULTRON, mas não há conjunto próprio do ULTRON gravado nem
+         * empacotado: o detector está ouvindo o conjunto do JARVIS.
+         */
+        @JvmStatic fun estaUsandoConjuntoDoJarvis(context: Context): Boolean {
+            if (modoAtual(context) != "ultron") return false
+            val doUltron = linhasUltronDe(context).ifBlank {
+                linhasEmpacotadas(context, "keywords_ultron.txt")
+            }
+            return doUltron.isBlank()
         }
 
         /**
          * Sensibilidade efetiva do modo em vigor. O ULTRON exige mais confiança:
-         * "Ultron" é palavra curta e confunde com "elétron", "altron".
+         * "Ultron" é palavra curta e confunde com "elétron", "altron". O ajuste
+         * é negativo (sensibilidade menor = limiar de ativação maior).
          */
         @JvmStatic fun sensibilidadeDoModo(context: Context): Int {
             val base = sensibilidadeDe(context)
             val extra = if (modoAtual(context) == "ultron") LIMIAR_EXTRA_ULTRON else 0
             return (base + extra).coerceIn(SENSIBILIDADE_MINIMA, SENSIBILIDADE_MAXIMA)
+        }
+
+        /**
+         * Pontuação das palavras do modo em vigor (Fase 2, 2A): base da
+         * sensibilidade + boosting do ULTRON, com teto. O limiar não muda.
+         */
+        @JvmStatic fun pontuacaoDoModo(context: Context): Float {
+            val base = JarvisKwsEngine.pontuacaoPalavra(sensibilidadeDoModo(context))
+            val extra = if (modoAtual(context) == "ultron") BOOSTING_EXTRA_ULTRON else 0f
+            return (base + extra).coerceAtMost(PONTUACAO_MAXIMA)
         }
 
         /** Quantas frases o detector aceita agora (para o diagnóstico). */
@@ -274,7 +496,9 @@ class KwsForegroundService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var engine: JarvisKwsEngine? = null
+    private var motor: MotorDeEscuta? = null
+    /** Fase 2 (2D): híbrido falhou nesta sessão; rearma direto no KWS. */
+    @Volatile private var hibridoEmFalha = false
     private var testStop: Runnable? = null
     private var rearmeForcado: Runnable? = null
     private var voz: JarvisVoz? = null
@@ -288,6 +512,7 @@ class KwsForegroundService : Service() {
     private var falhasMotor = 0
     private var ultimaDeteccao = 0L
     private var vigia: Runnable? = null
+    private var reciclagemAgendada: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -313,8 +538,9 @@ class KwsForegroundService : Service() {
         // Sensibilidade nova na tela: solta o motor atual e religa com o limiar novo.
         if (intent?.action == ACTION_REINICIAR) {
             cancelarRearme()
-            val motor = engine
-            engine = null
+            hibridoEmFalha = false
+            val motor = motor
+            motor = null
             Thread {
                 motor?.pararEAguardar(LIBERAR_MICROFONE_MS)
                 handler.post {
@@ -325,15 +551,16 @@ class KwsForegroundService : Service() {
         }
         if (intent?.action == ACTION_REARM) {
             cancelarRearme()
-            if (engine?.isRunning != true) iniciarMotor(0)
+            if (motor?.isRunning != true) iniciarMotor(0)
             return START_STICKY
         }
         // Comando por voz a caminho: solta o microfone e fica quieto até o rearme.
         if (intent?.action == ACTION_PAUSE) {
             cancelarRearme()
+            cancelarReciclagem()
             testStop?.let(handler::removeCallbacks)
             testStop = null
-            engine = null
+            motor = null
             listening = false
             // Encerra fora da thread principal: a tela não pode ficar travada
             // esperando o AudioRecord fechar.
@@ -362,7 +589,7 @@ class KwsForegroundService : Service() {
 
         // Um pedido "Ativar" recebido durante o teste deve transformar a sessão
         // temporária em escuta contínua, não ser ignorado e deixar o timer desligá-la.
-        if (engine?.isRunning == true) {
+        if (motor?.isRunning == true) {
             testStop?.let(handler::removeCallbacks)
             testStop = null
             if (testSeconds > 0) scheduleTestStop(testSeconds)
@@ -384,27 +611,196 @@ class KwsForegroundService : Service() {
         testStop = null
         error = ""
         listening = false
-        engine?.stop()
+        motor?.pararEAguardar(LIBERAR_MICROFONE_MS)
+        motor = null
+        val hibridoPedido = usaEscutaHibrida(applicationContext) && !hibridoEmFalha
+        if (hibridoPedido) {
+            val ponte = PonteHibrida()
+            val detector = JarvisDetectorHibrido(
+                applicationContext,
+                object : JarvisDetectorHibrido.Listener {
+                    override fun onCandidato(texto: String, grafia: String) {
+                        ultimoCandidatoValor = grafia
+                        ultimoCandidatoGrafiaValor = grafia
+                        ultimaDecisaoMsValor = JarvisDetectorHibrido.ultimaDecisaoMs
+                        handler.post { tratarCandidatoHibrido(grafia, ponte) }
+                    }
+
+                    override fun onRejeitado(motivo: String) {
+                        handler.post {
+                            listening = false
+                            motor = null
+                            recusasLocutorValor++
+                            JarvisLocutor.ultimoResultado = ponte.resultadoLocutor
+                            ultimoLocutorValor = ponte.resultadoLocutor.name.lowercase()
+                            updateNotification(
+                                "Disparo rejeitado pelo locutor (" +
+                                    ponte.resultadoLocutor.name.lowercase() +
+                                    "); ouvindo de novo"
+                            )
+                            MainActivity.emitEvent(
+                                mapOf(
+                                    "type" to "locutor_rejeitado",
+                                    "message" to ponte.resultadoLocutor.name.lowercase(),
+                                )
+                            )
+                            scheduleRearme(400L)
+                        }
+                    }
+
+                    override fun onEstado(estado: String) {
+                        handler.post {
+                            listening = estado.startsWith("KWS local ativo") ||
+                                estado.startsWith("Híbrido do ULTRON ativo")
+                            if (listening) falhasMotor = 0
+                            val texto = if (listening) {
+                                "Escuta híbrida do ULTRON ativa (portão + ASR local)"
+                            } else {
+                                estado
+                            }
+                            updateNotification(texto)
+                        }
+                    }
+
+                    override fun onErro(mensagem: String) {
+                        handler.post { falharHibrido(mensagem) }
+                    }
+
+                    override fun onReciclar(motivo: String) {
+                        handler.post {
+                            listening = false
+                            motor = null
+                            iniciarReciclagem("híbrido: $motivo")
+                        }
+                    }
+                },
+                locutor = { pcm, taxa ->
+                    val loc = JarvisLocutor(applicationContext)
+                    val ligado = JarvisLocutor.ligadoDe(applicationContext) && loc.temPerfil()
+                    val resultado = if (ligado) loc.verificar(pcm, taxa) else ResultadoLocutor.DESLIGADO
+                    ponte.resultadoLocutor = resultado
+                    val aceita = !ligado || resultado == ResultadoLocutor.COMPATIVEL
+                    if (aceita && ligado) {
+                        ponte.identificacao = loc.identificarPessoaNoDisparo(pcm, taxa)
+                    }
+                    aceita
+                },
+            )
+            if (detector.disponivel()) {
+                caminhoAtivoValor = "hibrido"
+                avisoHibridoValor = ""
+                motor = detector
+                motorAtual = detector
+                inicioMotor = SystemClock.uptimeMillis()
+                agendarReciclagem()
+                detector.start()
+                if (testSeconds > 0) scheduleTestStop(testSeconds)
+                return
+            }
+            // Sem modelo/falha: cai para o KWS com aviso, nunca fica surdo.
+            avisoHibridoValor = detector.motivoIndisponivel().ifEmpty {
+                "Escuta híbrida indisponível neste aparelho; usando o KWS."
+            }
+            caminhoAtivoValor = "kws"
+            updateNotification("Escuta híbrida indisponível: $avisoHibridoValor · usando o KWS")
+        } else {
+            caminhoAtivoValor = "kws"
+            if (!usaEscutaHibrida(applicationContext)) avisoHibridoValor = ""
+        }
         val sensibilidade = sensibilidadeDoModo(applicationContext)
         // Fase 7: a entrada de áudio escolhida na tela vale para a próxima captura.
         JarvisKwsEngine.preferirEntrada(JarvisEntradaAudio.preferencia(applicationContext))
-        engine = JarvisKwsEngine(
+        motor = MotorKws(JarvisKwsEngine(
             applicationContext,
             object : JarvisKwsEngine.Listener {
                 override fun onDetected(keyword: String) {
                     // Conjunto trocado e o motor ainda com o antigo: o disparo
                     // cruzado não acorda o assistente errado.
                     if (!aceitaNoModo(applicationContext, keyword)) return
-                    // Fase 6: confirmação distinta por conjunto — dois bipes no
-                    // JARVIS, um alerta curto no ULTRON.
-                    tocarConfirmacao()
+                    // Fase 2 (2B): com o locutor ligado e perfil cadastrado,
+                    // verifica o trecho (pré-roll + detecção) ANTES do tom e do
+                    // acordar. Diferente/inconclusivo não toca tom nem acorda.
+                    val locutorLigado =
+                        JarvisLocutor.ligadoDe(applicationContext) &&
+                            JarvisLocutor(applicationContext).temPerfil()
+                    val trechoLocutor = if (locutorLigado) {
+                        JarvisKwsEngine.trechoParaLocutor()
+                    } else {
+                        null
+                    }
+                    // A inferência do locutor roda fora da thread principal.
+                    val resultadoLocutor =
+                        if (locutorLigado && trechoLocutor != null) {
+                            JarvisLocutor(applicationContext)
+                                .verificar(trechoLocutor, JarvisKwsEngine.SAMPLE_RATE)
+                        } else {
+                            ResultadoLocutor.DESLIGADO
+                        }
+                    // Fase 2 (2C): identifica quem falou entre os perfis de
+                    // pessoas, também fora da thread principal. Só com o
+                    // locutor ligado, disparo compatível e "identificar
+                    // pessoas" ligado no aparelho.
+                    val identificacaoPessoa =
+                        if (locutorLigado &&
+                            resultadoLocutor == ResultadoLocutor.COMPATIVEL &&
+                            trechoLocutor != null
+                        ) {
+                            JarvisLocutor(applicationContext)
+                                .identificarPessoaNoDisparo(
+                                    trechoLocutor,
+                                    JarvisKwsEngine.SAMPLE_RATE,
+                                )
+                        } else {
+                            emptyMap<String, Any>()
+                        }
                     handler.post {
+                        if (locutorLigado) {
+                            JarvisLocutor.ultimoResultado = resultadoLocutor
+                            ultimoLocutorValor = resultadoLocutor.name.lowercase()
+                            if (resultadoLocutor != ResultadoLocutor.COMPATIVEL) {
+                                recusasLocutorValor++
+                                listening = false
+                                motor = null
+                                updateNotification(
+                                    "Disparo rejeitado pelo locutor (" +
+                                        resultadoLocutor.name.lowercase() +
+                                        "); ouvindo de novo"
+                                )
+                                MainActivity.emitEvent(
+                                    mapOf(
+                                        "type" to "locutor_rejeitado",
+                                        "message" to resultadoLocutor.name.lowercase(),
+                                    )
+                                )
+                                scheduleRearme(400L)
+                                return@post
+                            }
+                        }
+                        // Fase 2 (2C): guarda quem falou só quando o disparo
+                        // passou pelo locutor e a identificação foi informada.
+                        if (locutorLigado &&
+                            identificacaoPessoa["informado"] == true
+                        ) {
+                            ultimoLocutorPessoaValor =
+                                "${identificacaoPessoa["pessoa"] ?: ""}".trim()
+                            ultimoLocutorMargemValor =
+                                (identificacaoPessoa["margem"] as? Number)
+                                    ?.toDouble() ?: 0.0
+                        } else {
+                            ultimoLocutorPessoaValor = ""
+                            ultimoLocutorMargemValor = 0.0
+                        }
+                        // Fase 6: confirmação distinta por conjunto — dois bipes no
+                        // JARVIS, um alerta curto no ULTRON.
+                        tocarConfirmacao()
                         listening = false
+                        // Disparo aceito zera a contagem de falhas do motor.
+                        falhasMotor = 0
                         ultimaDeteccao = SystemClock.uptimeMillis()
                         // Solta o AudioRecord fora da thread principal e só abre o
                         // ouvinte depois de confirmar que o microfone está livre.
-                        val motor = engine
-                        engine = null
+                        val motor = motor
+                        motor = null
                         Thread {
                             val livre = motor?.pararEAguardar(LIBERAR_MICROFONE_MS) ?: true
                             val espera =
@@ -445,7 +841,7 @@ class KwsForegroundService : Service() {
                     handler.post {
                         listening = false
                         error = message
-                        engine = null
+                        motor = null
                         falhasMotor++
                         // Uma falha passageira do motor não pode deixar o JARVIS
                         // surdo até o app ser aberto de novo: tenta religar sozinho.
@@ -469,17 +865,192 @@ class KwsForegroundService : Service() {
                         listening = state.startsWith("KWS local ativo")
                         // Motor de pé: a contagem de falhas recomeça.
                         if (listening) falhasMotor = 0
-                        updateNotification(if (listening) "Ouvindo palavra de ativação localmente" else state)
+                        val texto = when {
+                            !listening -> state
+                            estaUsandoConjuntoDoJarvis(applicationContext) ->
+                                "Modo ULTRON sem conjunto próprio: ouvindo o conjunto do JARVIS"
+                            else -> "Ouvindo palavra de ativação localmente"
+                        }
+                        updateNotification(texto)
+                    }
+                }
+
+                /** Fase 2 (2A): reciclagem limpa pedida pelo laço do motor. */
+                override fun onRecycle(motivo: String) {
+                    handler.post {
+                        listening = false
+                        motor = null
+                        iniciarReciclagem(motivo)
                     }
                 }
             },
             sensibilidade,
             "",
-            linhasDoModo(applicationContext)
-        )
-        motorAtual = engine
-        engine?.start()
+            linhasDoModo(applicationContext),
+            pontuacaoDoModo(applicationContext)
+        ))
+        motorAtual = motor
+        inicioMotor = SystemClock.uptimeMillis()
+        agendarReciclagem()
+        motor?.start()
         if (testSeconds > 0) scheduleTestStop(testSeconds)
+    }
+
+    /**
+     * Fase 2 (2A): reciclagem preventiva do detector a cada 10 min.
+     *
+     * Reinicia o motor sem contar como falha. Nunca tira o microfone de um
+     * comando em andamento: nesse caso o pedido é reagendado.
+     */
+    private fun agendarReciclagem(atrasoMs: Long = JarvisKwsEngine.VIDA_MAX_MS) {
+        reciclagemAgendada?.let(handler::removeCallbacks)
+        val tarefa = Runnable {
+            reciclagemAgendada = null
+            if (!running) return@Runnable
+            if (comandoAtivo || comandoEmAndamento) {
+                agendarReciclagem(15_000L)
+                return@Runnable
+            }
+            if (motor?.isRunning != true) {
+                agendarReciclagem(15_000L)
+                return@Runnable
+            }
+            reciclarMotor("tempo")
+        }
+        reciclagemAgendada = tarefa
+        handler.postDelayed(tarefa, atrasoMs)
+    }
+
+    private fun cancelarReciclagem() {
+        reciclagemAgendada?.let(handler::removeCallbacks)
+        reciclagemAgendada = null
+    }
+
+    /** Reciclagem pedida pelo laço do motor (vida máxima ou falhas seguidas). */
+    private fun iniciarReciclagem(motivo: String) {
+        if (!running) return
+        if (comandoAtivo || comandoEmAndamento) {
+            agendarReciclagem(2_000L)
+            return
+        }
+        reciclarMotor(motivo)
+    }
+
+    /** Fecha o motor atual e religa um novo, contando a reciclagem limpa. */
+    private fun reciclarMotor(motivo: String) {
+        if (!running) return
+        if (comandoAtivo || comandoEmAndamento) {
+            agendarReciclagem(2_000L)
+            return
+        }
+        val motor = motor
+        motor = null
+        listening = false
+        reciclagens++
+        ultimaReciclagem = SystemClock.uptimeMillis()
+        updateNotification("Reciclando detector acústico local… ($motivo)")
+        Thread {
+            motor?.pararEAguardar(LIBERAR_MICROFONE_MS)
+            handler.post {
+                if (running && !comandoAtivo && !comandoEmAndamento) iniciarMotor(0)
+            }
+        }.start()
+    }
+
+    /**
+     * Falha do caminho híbrido (2D): avisa, cai para o KWS e nunca fica surdo.
+     */
+    private fun falharHibrido(mensagem: String) {
+        listening = false
+        motor = null
+        error = mensagem
+        avisoHibridoValor = mensagem
+        caminhoAtivoValor = "kws"
+        hibridoEmFalha = true
+        updateNotification("Escuta híbrida falhou: $mensagem · religando com o KWS")
+        falhasMotor++
+        if (falhasMotor <= MAX_TENTATIVAS_FALHA && !comandoAtivo && !comandoEmAndamento) {
+            scheduleRearme(atrasoFalha(falhasMotor))
+            return
+        }
+        updateNotification("Detector parado: falha")
+        stopSelf()
+    }
+
+    /**
+     * Candidato vindo do detector híbrido (2D): o detector já passou pelo
+     * portão, pelo ASR, pelas grafias e pelo locutor. Aqui segue o mesmo
+     * fluxo de confirmação e acordar do KWS, sem tocar em áudio da rede.
+     */
+    private fun tratarCandidatoHibrido(keyword: String, ponte: PonteHibrida) {
+        if (!running) return
+        // Fase 3: combinação KWS + ASR (DetectorHibrido) decide se acorda.
+        val decisao = DetectorHibrido.combinar(1.0, keyword)
+        ultimoResultadoDetectorValor = DetectorHibrido.resumo(decisao)
+        if (decisao != ResultadoDetector.ACORDAR) {
+            listening = false
+            motor = null
+            updateNotification("Candidato híbrido ignorado pelo detector")
+            scheduleRearme(400L)
+            return
+        }
+        val locutorLigado = ponte.resultadoLocutor != ResultadoLocutor.DESLIGADO
+        if (locutorLigado) {
+            JarvisLocutor.ultimoResultado = ponte.resultadoLocutor
+            ultimoLocutorValor = ponte.resultadoLocutor.name.lowercase()
+            if (ponte.resultadoLocutor != ResultadoLocutor.COMPATIVEL) {
+                recusasLocutorValor++
+                listening = false
+                motor = null
+                updateNotification(
+                    "Disparo rejeitado pelo locutor (" +
+                        ponte.resultadoLocutor.name.lowercase() +
+                        "); ouvindo de novo"
+                )
+                MainActivity.emitEvent(
+                    mapOf(
+                        "type" to "locutor_rejeitado",
+                        "message" to ponte.resultadoLocutor.name.lowercase(),
+                    )
+                )
+                scheduleRearme(400L)
+                return
+            }
+        }
+        if (locutorLigado && ponte.identificacao["informado"] == true) {
+            ultimoLocutorPessoaValor = "${ponte.identificacao["pessoa"] ?: ""}".trim()
+            ultimoLocutorMargemValor =
+                (ponte.identificacao["margem"] as? Number)?.toDouble() ?: 0.0
+        } else {
+            ultimoLocutorPessoaValor = ""
+            ultimoLocutorMargemValor = 0.0
+        }
+        tocarConfirmacao()
+        listening = false
+        falhasMotor = 0
+        ultimaDeteccao = SystemClock.uptimeMillis()
+        val motorDisparo = motor
+        motor = null
+        Thread {
+            val livre = motorDisparo?.pararEAguardar(LIBERAR_MICROFONE_MS) ?: true
+            val espera = if (livre) ESPERA_MICROFONE_MS else ESPERA_MICROFONE_LONGO_MS
+            handler.postDelayed({
+                MainActivity.emitWake(keyword)
+                if (!MainActivity.estaVisivel() &&
+                    (JarvisFundo.modoSemTela(applicationContext) ||
+                        !JarvisFundo.podeAbrirApps(applicationContext))
+                ) {
+                    iniciarComandoEmSegundoPlano(keyword)
+                    return@postDelayed
+                }
+                updateNotification("Palavra detectada · ouvindo sua fala")
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                launch?.putExtra("jarvis_wake_keyword", keyword)
+                if (launch != null) startActivity(launch)
+                scheduleRearme(REARM_DELAY_MS)
+            }, espera)
+        }.start()
     }
 
     /**
@@ -545,10 +1116,7 @@ class KwsForegroundService : Service() {
         val escutaComando = JarvisEscutaFundo(applicationContext)
         escuta = escutaComando
         if (!escutaComando.disponivel()) {
-            finalizarComando(
-                "Este aparelho não oferece reconhecimento de fala offline em português. "
-                    + "Abra o app para falar comigo por escrito."
-            )
+            finalizarComando(escutaComando.motivoIndisponivel())
             return
         }
         val iniciou = escutaComando.ouvir(object : JarvisEscutaFundo.Listener {
@@ -756,6 +1324,21 @@ class KwsForegroundService : Service() {
 
     /** Executa fora da thread principal: percorrer a árvore da tela custa tempo. */
     private fun executarTela(pedido: JarvisTelaVoz.Pedido, texto: String) {
+        // Fase 2 (2B): ação de risco já confirmada no fundo exige que o
+        // último disparo tenha passado pelo locutor quando há perfil ligado.
+        if (!JarvisLocutor(applicationContext).permiteAcaoDeRisco()) {
+            val recusa = "Não reconheci sua voz para essa ação."
+            JarvisFundo.registrarHistorico(
+                applicationContext,
+                origem = JarvisFundo.ORIGEM_SEGUNDO_PLANO,
+                pedido = texto,
+                acao = "ação de risco recusada pelo locutor",
+                ok = false,
+                mensagem = recusa,
+            )
+            finalizarComando(recusa)
+            return
+        }
         updateNotification("Executando na tela…")
         avisarAtivo(
             JarvisTextosDoModo.tituloAtivo(this),
@@ -1122,6 +1705,8 @@ class KwsForegroundService : Service() {
                 val ocupado = comandoAtivo || comandoEmAndamento
                 val ativacaoRecente =
                     SystemClock.uptimeMillis() - ultimaDeteccao < JANELA_POS_DETECCAO_MS
+                // `engine` é o motor armado agora (KWS ou híbrido do bloco 2D).
+                val engine = motor
                 if (!ocupado && !ativacaoRecente && rearmeForcado == null &&
                     engine?.isRunning != true
                 ) {
@@ -1144,7 +1729,7 @@ class KwsForegroundService : Service() {
         cancelarRearme()
         val rearme = Runnable {
             rearmeForcado = null
-            if (engine?.isRunning != true) iniciarMotor(0)
+            if (motor?.isRunning != true) iniciarMotor(0)
         }
         rearmeForcado = rearme
         handler.postDelayed(rearme, delayMs)
@@ -1159,7 +1744,7 @@ class KwsForegroundService : Service() {
         testStop?.let(handler::removeCallbacks)
         val stopTest = Runnable {
             testStop = null
-            engine?.stop()
+            motor?.pararEAguardar(LIBERAR_MICROFONE_MS)
             listening = false
             updateNotification("Teste de ativação concluído")
             stopSelf()
@@ -1179,6 +1764,7 @@ class KwsForegroundService : Service() {
         testStop = null
         pararVigia()
         cancelarRearme()
+        cancelarReciclagem()
         escuta?.cancelar()
         escuta = null
         comandoEmAndamento = false
@@ -1187,7 +1773,7 @@ class KwsForegroundService : Service() {
         voz?.shutdown()
         voz = null
         JarvisPonteIa.usarVoz(null)
-        engine = null
+        motor = null
         // O motor sem tela da ponte de IA não deve sobreviver ao serviço.
         JarvisPonteIa.encerrar()
         // Solta o AudioRecord sem travar a thread principal.

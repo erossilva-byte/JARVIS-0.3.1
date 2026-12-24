@@ -4,10 +4,13 @@ import '../core/ativacao_sensibilidade.dart';
 import '../core/eco_da_fala.dart';
 import '../core/estado_voz.dart';
 import '../core/hotword_por_modo.dart';
+import '../core/medicao_escuta.dart';
 import '../core/persona.dart';
 import '../core/registro_ativacao.dart';
 import 'fala_jarvis.dart';
+import 'identificar_pessoas_store.dart';
 import 'kws_bridge.dart';
+import 'medicao_escuta_store.dart';
 import 'registro_ativacao_store.dart';
 
 enum KwsPhase {
@@ -24,9 +27,11 @@ class KwsController extends ChangeNotifier {
   KwsController({
     KwsGateway? gateway,
     RegistroDaAtivacao? registro,
+    MedicaoEscutaStore? medicao,
     Future<void> Function()? pararFala,
   })  : _gateway = gateway ?? JarvisKwsBridge(),
         _registro = registro ?? const RegistroDeAtivacaoStore(),
+        _medicao = medicao ?? MedicaoEscutaStore(),
         _pararFala = pararFala ?? _pararFalaPadrao;
 
   final Future<void> Function() _pararFala;
@@ -46,6 +51,8 @@ class KwsController extends ChangeNotifier {
 
   final KwsGateway _gateway;
   final RegistroDaAtivacao _registro;
+  final MedicaoEscutaStore _medicao;
+  DateTime? _inicioEscuta;
   StreamSubscription<String>? _wakeSubscription;
   StreamSubscription<KwsCommandEvent>? _commandSubscription;
   KwsPhase _phase = KwsPhase.unknown;
@@ -169,14 +176,13 @@ class KwsController extends ChangeNotifier {
     _wakeSubscription ??= _gateway.wakeEvents.listen((keyword) {
       if (_disposed) return;
       _lastWake = keyword;
-      // Fase 6: cada disparo entra no registro local (últimos 20), com a
-      // palavra legível e o conjunto que estava armado. O motor não manda nota
-      // de certeza; o registro diz "não informada" em vez de inventar uma.
-      unawaited(_registro.registrar(DisparoDaAtivacao(
-        momento: DateTime.now(),
-        palavra: HotwordDoModo.nomeAmigavel(keyword),
-        conjunto: PersonaAtiva.atual,
-      )));
+      // Fase 2 (2F): marca o acordar para medir o tempo até a transcrição.
+      _inicioEscuta = DateTime.now();
+      // Fase 6/2C: cada disparo entra no registro local (últimos 20), com a
+      // palavra legível e o conjunto armado. Quando "identificar pessoas" está
+      // ligado, o registro também diz quem falou e com que margem, se o
+      // Android reconheceu alguém; desligado, nenhum nome entra.
+      unawaited(_registrarDisparo(keyword));
       // A tela também fica sabendo da ativação para mostrar que o Jarvis
       // acordou e que o microfone está aberto.
       _definirCaptura(true);
@@ -194,6 +200,7 @@ class KwsController extends ChangeNotifier {
       if (event.type == 'command_result' && event.text.trim().isNotEmpty) {
         _lastCommand = event.text.trim();
         _commandMessage = null;
+        unawaited(_registrarEscuta(resultado: 'ok'));
         _definirCaptura(false);
       } else if (event.type == 'command_partial' &&
           event.text.trim().isNotEmpty) {
@@ -205,7 +212,13 @@ class KwsController extends ChangeNotifier {
         _definirCaptura(event.message.toLowerCase().contains('ouvindo'));
       } else if (event.type == 'command_error') {
         _commandMessage = event.message;
+        unawaited(_registrarEscuta(resultado: 'erro'));
         _definirCaptura(false);
+      } else if (event.type == 'locutor_rejeitado') {
+        // Fase 2 (2B): disparo descartado pelo locutor antes do tom e do
+        // acordar. Entra nas métricas como tentativa sem comando.
+        unawaited(_registrarEscuta(
+            resultado: 'sem_comando', locutor: event.message.trim()));
       }
       _commandBus.add(event);
       _notify();
@@ -214,6 +227,69 @@ class KwsController extends ChangeNotifier {
       _commandMessage = 'Falha no fluxo de transcrição: $error';
       _notify();
     });
+  }
+
+  /// Registra o disparo com "quem falou" quando a identificação entre pessoas
+  /// está ligada (Fase 2, 2C). Desligada, grava sem nome, sem consultar o canal.
+  Future<void> _registrarDisparo(String keyword) async {
+    var locutor = '';
+    double? margem;
+    if (IdentificarPessoasStore.ativoAgora) {
+      try {
+        final atual = await _gateway.status();
+        if (IdentificarPessoasStore.ativoAgora) {
+          final pessoa = atual.locutorPessoa.trim();
+          if (pessoa.isNotEmpty) {
+            locutor = pessoa;
+            final m = atual.locutorMargem;
+            margem = m > 0 && !m.isNaN ? m : null;
+          }
+        }
+      } catch (_) {
+        // Sem diagnóstico: registra sem nome, sem inventar.
+      }
+    }
+    if (_disposed) return;
+    await _registro.registrar(DisparoDaAtivacao(
+      momento: DateTime.now(),
+      palavra: HotwordDoModo.nomeAmigavel(keyword),
+      conjunto: PersonaAtiva.atual,
+      locutor: locutor,
+      margem: margem,
+    ));
+  }
+
+  /// Grava uma amostra das métricas da escuta (Fase 2, 2F).
+  ///
+  /// Só números: duração, persona, motor, sensibilidade/limiar/pontuação em
+  /// uso e reciclagens. Nenhum texto falado entra aqui.
+  Future<void> _registrarEscuta({required String resultado, String? locutor}) async {
+    final inicio = _inicioEscuta;
+    _inicioEscuta = null;
+    final agora = DateTime.now();
+    final duracao = inicio == null
+        ? null
+        : agora
+            .difference(inicio)
+            .inMilliseconds
+            .clamp(0, 86400000)
+            .toInt();
+    try {
+      await _medicao.registrar(AmostraDaEscuta(
+        momento: agora,
+        persona: PersonaAtiva.atual,
+        motor: 'androidOffline',
+        duracaoMs: duracao,
+        resultado: resultado,
+        sensibilidade: _status.sensibilidade,
+        limiar: _status.limiar,
+        pontuacao: _status.pontuacao,
+        reciclagens: _status.reciclagens,
+        locutor: locutor ?? _status.locutor,
+      ));
+    } catch (_) {
+      // Sem preferência ou disco cheio: a escuta segue sem métrica.
+    }
   }
 
   void _apply(KwsStatus value) {

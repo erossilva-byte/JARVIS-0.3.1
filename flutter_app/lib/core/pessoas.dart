@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'locutor.dart';
 import 'memoria_busca.dart' show normalizar;
 
 /// Limites de cada campo. O perfil é digitado pelo usuário; nada é preenchido sozinho.
@@ -32,6 +33,7 @@ class Pessoa {
     this.compromissos = '',
     this.historico = '',
     this.consentimento = false,
+    this.vetorDeVoz,
     required this.criadaEm,
     required this.atualizadaEm,
   });
@@ -53,6 +55,13 @@ class Pessoa {
   /// Declaração explícita de que o usuário tem o consentimento da pessoa (LGPD).
   final bool consentimento;
 
+  /// Fase 2 (2C): referência local ao perfil de voz desta pessoa, quando houver.
+  ///
+  /// É só um identificador (ex.: `voz_p_123`), nunca os números da voz. Fica
+  /// no armazenamento local à parte e **não** entra no JSON exportado nem no
+  /// backup; depois de restaurar um backup o campo volta nulo.
+  final String? vetorDeVoz;
+
   final DateTime criadaEm;
   final DateTime atualizadaEm;
 
@@ -66,6 +75,7 @@ class Pessoa {
     String? compromissos,
     String? historico,
     bool? consentimento,
+    String? vetorDeVoz,
     DateTime? criadaEm,
     DateTime? atualizadaEm,
   }) =>
@@ -80,6 +90,7 @@ class Pessoa {
         compromissos: compromissos ?? this.compromissos,
         historico: historico ?? this.historico,
         consentimento: consentimento ?? this.consentimento,
+        vetorDeVoz: vetorDeVoz ?? this.vetorDeVoz,
         criadaEm: criadaEm ?? this.criadaEm,
         atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       );
@@ -99,10 +110,14 @@ class Pessoa {
             limparCampoPessoa(compromissos, limitesPessoa['compromissos']!),
         historico: limparCampoPessoa(historico, limitesPessoa['historico']!),
         consentimento: consentimento,
+        // A referência de voz não é gravada no JSON das fichas: fica à parte,
+        // só no aparelho, e nunca vai para exportação ou backup.
         criadaEm: criadaEm,
         atualizadaEm: atualizadaEm,
       );
 
+  /// JSON da ficha para armazenamento/exportação. `vetorDeVoz` fica de fora
+  /// de propósito: é referência local, não dado exportável.
   Map<String, Object?> paraJson() => {
         'id': id,
         'nome': nome,
@@ -138,6 +153,8 @@ class Pessoa {
       compromissos: texto(dados['compromissos']),
       historico: texto(dados['historico']),
       consentimento: dados['consentimento'] == true,
+      // Registros antigos (ou vindos de backup) não trazem voz local.
+      vetorDeVoz: null,
       criadaEm: data(dados['criadaEm']),
       atualizadaEm: data(dados['atualizadaEm']),
     );
@@ -405,4 +422,85 @@ String contextoPessoas(List<Pessoa> pessoas, {int limite = 12}) {
           '${p.relacao.isNotEmpty ? ' · ${p.relacao}' : ''}'
           '${p.preferencias.isNotEmpty ? ' · prefere ${p.preferencias}' : ''}')
       .join('\n');
+}
+
+
+/// Resultado da identificação entre pessoas (Fase 2, bloco 2C).
+class IdentificacaoEntrePessoas {
+  const IdentificacaoEntrePessoas.desconhecida({this.margem = 0, this.confianca = 0})
+      : pessoa = null;
+
+  const IdentificacaoEntrePessoas.identificada({
+    required String this.pessoa,
+    required this.margem,
+    required this.confianca,
+  });
+
+  /// Id da pessoa identificada; nulo quando a resposta é "desconhecida".
+  final String? pessoa;
+
+  /// Distância entre a melhor e a segunda melhor similaridade.
+  final double margem;
+
+  /// Similaridade da melhor pessoa (0 a 1).
+  final double confianca;
+
+  bool get conhecida => pessoa != null && pessoa!.isNotEmpty;
+
+  /// Nome legível quando houver; senão, a palavra explícita "desconhecida".
+  String texto({String? nome}) {
+    if (!conhecida) return 'desconhecida';
+    final limpo = (nome ?? '').trim();
+    return limpo.isEmpty ? pessoa! : limpo;
+  }
+}
+
+/// Decide quem falou a partir das similaridades por pessoa (Fase 2, 2C).
+///
+/// Regra pura, espelhando o Kotlin: só há identificação quando a melhor
+/// similaridade passa do limiar **e** fica pelo menos [margem] acima da
+/// segunda. Empate, margem curta, mapa vazio, valor inválido ou abaixo do
+/// limiar devolvem "desconhecida". Nunca escolhe no chute.
+IdentificacaoEntrePessoas identificarEntrePessoas(
+  Map<String, double> similaridades, {
+  double limiar = RegraLocutor.limiarPadrao,
+  double margem = RegraLocutor.margemMinima,
+}) {
+  final validas = <MapEntry<String, double>>[];
+  for (final entrada in similaridades.entries) {
+    final id = entrada.key.trim();
+    final valor = entrada.value;
+    if (id.isEmpty || valor.isNaN || valor.isInfinite) continue;
+    validas.add(MapEntry(id, valor.clamp(-1.0, 1.0).toDouble()));
+  }
+  if (validas.isEmpty) {
+    return const IdentificacaoEntrePessoas.desconhecida();
+  }
+  validas.sort((a, b) {
+    final porValor = b.value.compareTo(a.value);
+    if (porValor != 0) return porValor;
+    return a.key.compareTo(b.key);
+  });
+  final melhor = validas.first;
+  final segunda = validas.length > 1 ? validas[1].value : 0.0;
+  final banda = margem.isNaN || margem < 0 ? RegraLocutor.margemMinima : margem;
+  final limiarSeguro = RegraLocutor.seguroLimiar(limiar);
+  final margemReal = melhor.value - segunda;
+  if (melhor.value < limiarSeguro) {
+    return IdentificacaoEntrePessoas.desconhecida(
+      margem: margemReal < 0 ? 0 : margemReal,
+      confianca: melhor.value < 0 ? 0 : melhor.value,
+    );
+  }
+  if (margemReal < banda) {
+    return IdentificacaoEntrePessoas.desconhecida(
+      margem: margemReal < 0 ? 0 : margemReal,
+      confianca: melhor.value,
+    );
+  }
+  return IdentificacaoEntrePessoas.identificada(
+    pessoa: melhor.key,
+    margem: margemReal,
+    confianca: melhor.value,
+  );
 }

@@ -57,6 +57,8 @@ object JarvisPonteIa {
     private const val MOTIVO_TEMPO = "tempo"
     private const val MOTIVO_INDISPONIVEL = "indisponivel"
     private const val MOTIVO_VAZIO = "vazio"
+    private const val MOTIVO_SEM_TRANSCRICAO =
+        "A transcrição na nuvem (Groq) não respondeu. Nada foi enviado a outro motor."
 
     @Volatile private var canal: MethodChannel? = null
 
@@ -189,6 +191,92 @@ object JarvisPonteIa {
         principal.post {
             if (canal == null) subirMotor(app)
             esperarCanal(pedido, tentativas = restantesDoMotor(), entregar = entregar)
+        }
+    }
+
+    /**
+     * Pede ao Flutter a transcrição explícita na nuvem (Groq) do PCM capturado.
+     *
+     * A chave e o aceite do aviso ficam no cofre do Flutter; aqui só trafega o
+     * áudio. [retorno] recebe o texto ou uma mensagem de erro explícita, na
+     * thread principal. Nunca cai para outro motor.
+     */
+    fun transcreverNuvem(
+        contexto: Context,
+        pcm: ByteArray,
+        taxa: Int,
+        retorno: (String?, String?) -> Unit,
+    ) {
+        val app = contexto.applicationContext
+        val respondido = AtomicBoolean(false)
+        val entregar: (String?, String?) -> Unit = { texto, erro ->
+            if (respondido.compareAndSet(false, true)) {
+                principal.post {
+                    retorno(
+                        texto?.trim()?.takeIf { it.isNotEmpty() },
+                        erro?.trim()?.takeIf { it.isNotEmpty() },
+                    )
+                }
+            }
+        }
+        principal.post {
+            if (canal == null) subirMotor(app)
+            esperarCanalNuvem(app, pcm, taxa, restantesDoMotor(), entregar)
+        }
+    }
+
+    private fun esperarCanalNuvem(
+        contexto: Context,
+        pcm: ByteArray,
+        taxa: Int,
+        tentativas: Int,
+        entregar: (String?, String?) -> Unit,
+    ) {
+        val ativo = canal
+        if (ativo == null) {
+            if (tentativas <= 0) {
+                entregar(null, MOTIVO_SEM_TRANSCRICAO)
+                return
+            }
+            principal.postDelayed({
+                esperarCanalNuvem(contexto, pcm, taxa, tentativas - 1, entregar)
+            }, PASSO_MOTOR_MS)
+            return
+        }
+        try {
+            ativo.invokeMethod(
+                "transcreverNuvem",
+                mapOf("pcm" to pcm, "taxa" to taxa),
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        val mapa = result as? Map<*, *>
+                        val ok = mapa?.get("ok") == true
+                        val texto = mapa?.get("texto")?.toString().orEmpty()
+                        val erro = mapa?.get("erro")?.toString().orEmpty()
+                        if (ok && texto.isNotBlank()) {
+                            entregar(texto, null)
+                        } else {
+                            entregar(null, erro.ifEmpty { MOTIVO_SEM_TRANSCRICAO })
+                        }
+                    }
+
+                    override fun error(codigo: String, mensagem: String?, detalhe: Any?) {
+                        entregar(null, mensagem ?: MOTIVO_SEM_TRANSCRICAO)
+                    }
+
+                    override fun notImplemented() {
+                        if (tentativas > 0) {
+                            principal.postDelayed({
+                                esperarCanalNuvem(contexto, pcm, taxa, tentativas - 1, entregar)
+                            }, PASSO_MOTOR_MS)
+                        } else {
+                            entregar(null, MOTIVO_SEM_TRANSCRICAO)
+                        }
+                    }
+                }
+            )
+        } catch (_: Exception) {
+            entregar(null, MOTIVO_SEM_TRANSCRICAO)
         }
     }
 

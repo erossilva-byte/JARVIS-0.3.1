@@ -110,8 +110,9 @@ SEM_VOZ = [
      ["memoria?.salvar(", "memoria!.salvar("]),
     ("notificações", "ler e responder exigem o serviço de notificações",
      ["notificacoes(", "responderNotificacao("]),
-    ("visão de imagem", "a câmera e o modelo ficam na tela de visão",
-     ["VisaoService("]),
+    # Fase 6: a visão de imagem passou a ter voz no chat (anexo + análise com
+    # consentimento via VisaoService); câmera e modelo continuam na tela de
+    # visão. Por isso saiu desta tabela.
     ("tarefas e rotinas", "criação de tarefa é formulário da tela",
      ["TarefasStore"]),
     ("compartilhar arquivo", "o compartilhamento é gesto do painel",
@@ -205,8 +206,8 @@ pacote = ler(RAIZ / "package.json")
 nucleo = ler(RAIZ / "tests" / "test_dart_core.py")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_122-paridade-das-acoes.md")
-exigir("version: 2.2.0+220000" in pubspec,
-       "pubspec.yaml não está em 2.2.0+220000")
+exigir("version: 3.13.0+313000" in pubspec,
+       "pubspec.yaml não está em 3.13.0+313000")
 exigir("## 1.99.0" in changelog, "CHANGELOG.md não tem o bloco 1.99.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 122")
 exigir("test_bloco_122.py" in pacote, "package.json não roda o contrato 122")

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_nova/core/ativacao_sensibilidade.dart';
 import 'package:jarvis_nova/services/kws_bridge.dart';
 import 'package:jarvis_nova/services/kws_controller.dart';
+import 'package:jarvis_nova/services/medicao_escuta_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeKwsGateway implements KwsGateway {
   final StreamController<String> events = StreamController<String>.broadcast();
@@ -170,6 +172,48 @@ void main() {
     await controller.definirSensibilidade(140);
     expect(gateway.sensibilidades.single, lessThanOrEqualTo(100));
     expect(controller.sensibilidade, 100);
+  });
+
+  test('registra tempo até a transcrição nas métricas da escuta', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = MedicaoEscutaStore();
+    final comMedicao = KwsController(gateway: gateway, medicao: store);
+    await comMedicao.initialize();
+
+    gateway.events.add('Jarvis');
+    await Future<void>.delayed(Duration.zero);
+    gateway.commands.add(
+        const KwsCommandEvent(type: 'command_result', text: 'Que horas são?'));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    final medicao = await store.carregar();
+    expect(medicao.total, 1);
+    expect(medicao.amostras.single.resultado, 'ok');
+    expect(medicao.amostras.single.duracaoMs, isNotNull);
+    final gravado = medicao.amostras.single.paraJson();
+    expect(gravado.containsKey('texto'), isFalse);
+    comMedicao.dispose();
+  });
+
+  test('falha no comando registra amostra de erro sem texto falado',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = MedicaoEscutaStore();
+    final comMedicao = KwsController(gateway: gateway, medicao: store);
+    await comMedicao.initialize();
+
+    gateway.events.add('Jarvis');
+    await Future<void>.delayed(Duration.zero);
+    gateway.commands.add(const KwsCommandEvent(
+        type: 'command_error', message: 'Não entendi o comando.'));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    final medicao = await store.carregar();
+    expect(medicao.total, 1);
+    expect(medicao.amostras.single.resultado, 'erro');
+    comMedicao.dispose();
   });
 
   test('falha no comando não deixa estado falsamente ativo', () async {

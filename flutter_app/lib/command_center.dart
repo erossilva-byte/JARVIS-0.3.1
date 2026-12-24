@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'hologram.dart';
+import 'services/briefing_card.dart';
 import 'services/cartao_aparelho.dart';
 import 'ui_common.dart';
 
@@ -128,6 +129,8 @@ class CommandCenter extends StatelessWidget {
         _sectionHeader('MONITOR DO SISTEMA', 'ESTADO DO SISTEMA'),
         const SizedBox(height: 9),
         const CartaoAparelho(),
+        const SizedBox(height: 8),
+        const BriefingCartao(),
         const SizedBox(height: 8),
         _statusCard(
             Icons.hub_rounded,

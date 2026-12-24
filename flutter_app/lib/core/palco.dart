@@ -66,6 +66,7 @@ class ItemPalco {
     this.detalhe = '',
     this.largura = 0,
     this.altura = 0,
+    this.miniaturaLocal = '',
   });
 
   final TipoPalco tipo;
@@ -88,6 +89,10 @@ class ItemPalco {
   /// Tamanho declarado da imagem, quando a fonte informa. Zero é "não sei".
   final int largura;
   final int altura;
+
+  /// Caminho local da miniatura guardada no aparelho (Fase 6). Vazio quando
+  /// ainda não foi baixada; o cartão cai na miniatura da rede.
+  final String miniaturaLocal;
 
   /// Proporção da mídia; 0 quando não há imagem nem tamanho declarado.
   double get proporcao {

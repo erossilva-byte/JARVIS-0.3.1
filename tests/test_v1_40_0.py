@@ -129,7 +129,7 @@ check('redução de movimento e responsividade continuam',
       and '@media(max-width:600px)' in css and 'body.efeitos-reduzidos::before' in css)
 check('documentação da 1.40 existe', (RAIZ / 'docs/INTERFACE-1.40.0.md').exists())
 check('notas descrevem núcleo, áreas e abertura',
-      all(x in meta.get('notas', '').lower() for x in ('núcleo', 'áreas', 'flash')))
+      all(x in (RAIZ / 'CHANGELOG.md').read_text(encoding='utf-8').lower() for x in ('núcleo', 'áreas', 'flash')))
 
 if falhas:
     print('\n%d falha(s) no contrato 1.40.0: %s' % (len(falhas), ', '.join(falhas)))

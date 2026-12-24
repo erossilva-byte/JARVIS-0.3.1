@@ -27,7 +27,12 @@ JAVA_DIR.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ROOT / "JarvisKwsEngine.java", JAVA_DIR / "JarvisKwsEngine.java")
 shutil.copy2(ROOT / "flutter_app/android/KwsForegroundService.kt", PACKAGE_DIR / "KwsForegroundService.kt")
 shutil.copy2(ROOT / "flutter_app/android/MainActivity.kt", PACKAGE_DIR / "MainActivity.kt")
-for extra in ("JarvisFundo.kt", "JarvisFundoCanal.kt", "JarvisEscutaFundo.kt"):
+for extra in (
+    "JarvisFundo.kt", "JarvisFundoCanal.kt", "JarvisEscutaFundo.kt", "JarvisLocutor.kt",
+    "JarvisPortaoVoz.kt", "JarvisAsrLocal.kt", "JarvisAsrNuvem.kt", "JarvisDetectorHibrido.kt",
+    "DetectorHibrido.kt", "LocutorFase3.kt", "JarvisTtsLocal.kt",
+    "JarvisContaGoogle.kt", "JarvisGmail.kt", "JarvisAgendaGoogle.kt",
+):
     shutil.copy2(ROOT / "flutter_app/android" / extra, PACKAGE_DIR / extra)
 
 gradle = GRADLE.read_text(encoding="utf-8")
@@ -82,6 +87,24 @@ service = """        <service
             android:foregroundServiceType="microphone" />\n"""
 if ".KwsForegroundService" not in manifest:
     manifest = manifest.replace("</application>", service + "    </application>", 1)
+
+# Fase 4: retorno do OAuth Google (com.jarvis.nova:/oauth2redirect) na
+# MainActivity. Idempotente: só acrescenta o filtro se o esquema ainda não existe.
+import re as _re
+if 'android:scheme="com.jarvis.nova"' not in manifest:
+    filtro = (
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        '                <category android:name="android.intent.category.BROWSABLE" />\n'
+        '                <data android:scheme="com.jarvis.nova" android:host="oauth2redirect" />\n'
+        '            </intent-filter>\n'
+    )
+    alvo = _re.search(r'(<activity[^>]*android:name=\"\.MainActivity\"[^>]*>)(.*?)(</activity>)', manifest, _re.DOTALL)
+    if alvo:
+        manifest = (
+            manifest[:alvo.end(2)] + filtro + manifest[alvo.end(2):]
+        )
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 assets = APP / "src/main/assets/kws"
@@ -95,4 +118,7 @@ required = [
 missing = [name for name in required if not (assets / name).is_file() or (assets / name).stat().st_size == 0]
 if missing:
     raise SystemExit("Modelo KWS incompleto: " + ", ".join(missing))
-print("Runner Android preparado com sherpa-onnx, assets KWS e serviço foreground.")
+locutor = APP / "src/main/assets/locutor/locutor.onnx"
+if not locutor.is_file() or locutor.stat().st_size == 0:
+    raise SystemExit("Modelo de locutor ausente: " + str(locutor) + " (rode tools/baixar_modelo_locutor.py)")
+print("Runner Android preparado com sherpa-onnx, assets KWS, locutor e serviço foreground.")

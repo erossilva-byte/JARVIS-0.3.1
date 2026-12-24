@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/pessoas.dart';
 import '../ui_common.dart';
 import 'pessoas_store.dart';
+import 'pessoas_voz_page.dart';
+import 'pessoas_voz_service.dart';
 
 /// Fichas de pessoas: criar, editar, pesquisar, consultar e excluir — tudo local.
 ///
@@ -205,6 +207,58 @@ class _PessoaEditorPageState extends State<PessoaEditorPage> {
   };
   late bool consentimento = widget.pessoa?.consentimento ?? false;
   bool salvando = false;
+  late String? _vozId = widget.pessoa?.vetorDeVoz;
+  bool _vozOcupada = false;
+  final PessoasVozGateway _vozGateway = PessoasVozService();
+
+  Future<void> _abrirVozDaPessoa() async {
+    final pessoa = widget.pessoa;
+    if (pessoa == null || pessoa.id.isEmpty) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VozDaPessoaPage(
+          pessoaId: pessoa.id,
+          nome: pessoa.nome,
+          gateway: _vozGateway,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final estado = await _vozGateway.ler();
+    final perfil = await widget.store.lerVozDaPessoa(pessoa.id);
+    if (!mounted) return;
+    setState(() {
+      final tem = estado.temVoz(pessoa.id);
+      if (tem && perfil != null) {
+        _vozId = perfil;
+      } else if (!tem) {
+        _vozId = null;
+      }
+    });
+  }
+
+  Future<void> _removerVozDaPessoa() async {
+    final pessoa = widget.pessoa;
+    if (pessoa == null || _vozOcupada) return;
+    setState(() => _vozOcupada = true);
+    final resultado = await _vozGateway.remover(pessoa.id);
+    if (!mounted) return;
+    if (resultado.ok) {
+      await widget.store.desvincularVoz(pessoa.id);
+    }
+    if (!mounted) return;
+    setState(() {
+      _vozOcupada = false;
+      if (resultado.ok) _vozId = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(resultado.ok
+          ? 'Voz removida do aparelho.'
+          : (resultado.motivo.isEmpty
+              ? 'Não foi possível remover a voz.'
+              : resultado.motivo)),
+    ));
+  }
 
   String _valorInicial(String chave) {
     final p = widget.pessoa;
@@ -375,6 +429,64 @@ class _PessoaEditorPageState extends State<PessoaEditorPage> {
               icon: const Icon(Icons.save_outlined),
               label: Text(salvando ? 'Salvando…' : 'Salvar ficha'),
             ),
+            if (widget.pessoa != null && widget.pessoa!.id.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Card(
+                key: const ValueKey('pessoa-voz-card'),
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Voz desta pessoa (opcional)',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Cadastre 3 frases, com o consentimento da pessoa, para '
+                        'tentar dizer quem falou nos disparos. O vetor fica '
+                        'cifrado no aparelho, fora do backup e da exportação; '
+                        'não é autenticação.',
+                        style: TextStyle(
+                            fontSize: 11, height: 1.4, color: muted),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _vozId == null
+                            ? 'Nenhuma voz cadastrada para esta pessoa.'
+                            : 'Voz cadastrada no aparelho.',
+                        key: const ValueKey('pessoa-voz-resumo'),
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey('pessoa-voz-cadastrar-abrir'),
+                          onPressed:
+                              _vozOcupada ? null : () => _abrirVozDaPessoa(),
+                          icon: const Icon(Icons.record_voice_over_rounded,
+                              size: 18),
+                          label: Text(_vozId == null
+                              ? 'Cadastrar voz desta pessoa'
+                              : 'Gravar frases outra vez'),
+                        ),
+                        if (_vozId != null)
+                          TextButton.icon(
+                            key: const ValueKey('pessoa-voz-remover'),
+                            onPressed: _vozOcupada
+                                ? null
+                                : () => _removerVozDaPessoa(),
+                            icon: const Icon(Icons.delete_forever_rounded,
+                                size: 18),
+                            label: const Text('Remover voz'),
+                          ),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (widget.pessoa != null) ...[
               const SizedBox(height: 8),
               Text(

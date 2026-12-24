@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/anexo.dart';
+import '../core/mensagem_blocos.dart';
 import '../core/circuito.dart';
 import '../core/circuito_em_uso.dart';
 import '../core/circuito_no_chat.dart';
@@ -16,32 +20,45 @@ import '../core/correcao_na_conversa.dart';
 import '../core/especialidades.dart';
 import '../core/estado_voz.dart';
 import '../core/fala_em_fluxo.dart';
+import '../core/ferramentas.dart';
 import '../core/habilidades.dart';
 import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
+import '../core/laco_agente.dart';
 import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
 import '../core/modo_confiante.dart';
 import '../core/palco.dart';
+import '../core/palco_chat.dart';
 import '../core/pedido_abrir.dart';
 import '../core/personalidade.dart';
 import '../core/persona.dart';
 import '../core/humor_ultron.dart';
 import '../core/pessoas.dart';
+import '../core/plano_da_conversa.dart';
+import '../core/plano_persistente.dart';
+import '../core/sandbox_codigo.dart';
 import '../core/textos_da_conversa.dart';
 import '../core/troca_persona.dart';
 import '../core/stream_buffer.dart';
 import '../core/tela_assistida.dart';
+import '../core/visao.dart';
+import '../core/web_busca.dart';
 import '../nucleo/humor_nucleo.dart';
 import '../ui_common.dart';
 import 'abrir_app.dart';
+import 'agente_service.dart';
+import 'anexo_service.dart';
 import 'apelido.dart';
+import 'bloco_conversa.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
 import 'comandos_android_service.dart';
+import 'compositor_anexo.dart';
+import 'consentimento_visao.dart';
 import 'localizacao_service.dart';
 import 'continuidade_resposta_store.dart';
 import 'conversa_store.dart';
@@ -58,14 +75,20 @@ import 'memoria_conversa_store.dart';
 import 'memoria_store.dart';
 import 'modo_confiante_store.dart';
 import 'palco_page.dart';
+import 'palco_service.dart';
 import 'personalidade_store.dart';
 import 'pessoas_store.dart';
+import 'planos_store.dart';
 import 'provider_service.dart';
+import 'sandbox_codigo_service.dart';
 import 'sistema_android.dart';
 import 'takeover_page.dart';
 import 'tarefas_da_voz.dart';
+import 'visao_page.dart' as visao;
+import 'visao_service.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
+import 'web_busca_service.dart';
 
 class VoiceConversationPage extends StatefulWidget {
   const VoiceConversationPage(
@@ -157,6 +180,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   late final HistoricoVozGateway _historico =
       widget.historico ?? HistoricoVozService();
   int _sequenciaComandos = 0;
+
+  /// Recibos das ações locais desta conversa (bloco 7A): toda ação que fecha
+  /// em `_concluirLocal` deixa um recibo de sucesso, de falha ou pendente.
+  final HistoricoDeRecibos _recibos = HistoricoDeRecibos();
   late final TextEditingController composer =
       TextEditingController(text: widget.initialCommand);
   late Conversa conversa;
@@ -173,6 +200,13 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   AiProvider? provedorAtivo;
   bool enviouInicial = false;
   bool vozAtiva = true;
+
+  /// Fase 6: imagens anexadas à mensagem em construção. Os bytes de envio
+  /// ficam só em memória e valem para a análise da vez.
+  final AnexoService _anexoService = AnexoService();
+  List<BlocoImagem> _anexos = const [];
+  final Map<String, Uint8List> _bytesDeAnexo = {};
+  bool _consentimentoVisao = false;
 
   VozJarvis get voz => widget.voz;
 
@@ -224,6 +258,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     // quando chegam a Fase 2 corrige o nome dito e sugere o pedido certo.
     unawaited(_tarefas.carregarApelidos());
     unawaited(_preparar());
+    unawaited(_lerConsentimentoVisao());
     // O interruptor vale para os toques desta sessão; falha de leitura mantém
     // a pergunta do “sim” como caminho.
     unawaited(() async {
@@ -276,6 +311,323 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     await atual.salvar(conversa);
   }
 
+  Future<void> _lerConsentimentoVisao() async {
+    final ligado = await ConsentimentoVisao.ler();
+    if (!mounted) return;
+    setState(() => _consentimentoVisao = ligado);
+  }
+
+  Future<void> _pedirConsentimentoVisao() async {
+    final aceito = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('Modo visão'),
+        content: const Text(
+            'Para analisar uma imagem anexada, o JARVIS envia a foto e a sua '
+            'pergunta à visão configurada. Sem esta autorização, a imagem fica '
+            'só neste aparelho e não é analisada nem enviada.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(false),
+            child: const Text('Agora não'),
+          ),
+          FilledButton(
+            key: const ValueKey('anexo-confirmar-consentimento'),
+            onPressed: () => Navigator.of(dialogo).pop(true),
+            child: const Text('Autorizar'),
+          ),
+        ],
+      ),
+    );
+    if (aceito != true) return;
+    await ConsentimentoVisao.salvar(true);
+    if (!mounted) return;
+    setState(() => _consentimentoVisao = true);
+  }
+
+  /// Envia mensagem com imagens: guarda a mensagem do usuário com os blocos,
+  /// pede o consentimento de visão e só então analisa a primeira imagem.
+  Future<void> _enviarComAnexos(String texto, List<BlocoImagem> anexos) async {
+    if (enviando) return;
+    final primeiro = anexos.first;
+    final bytesEnvio = _bytesDeAnexo[primeiro.idLocal];
+    final legenda = texto.trim();
+    final blocos = <BlocoConversa>[
+      if (legenda.isNotEmpty) BlocoTexto(legenda),
+      for (final anexo in anexos)
+        anexo.idLocal == primeiro.idLocal && legenda.isNotEmpty
+            ? BlocoImagem(
+                idLocal: anexo.idLocal,
+                mime: anexo.mime,
+                textoAlternativo: textoAlternativoDeImagem(
+                    legenda: legenda, origem: anexo.origem.name),
+                origem: anexo.origem,
+                legenda: legenda,
+                fonte: anexo.fonte,
+                licenca: anexo.licenca,
+                url: anexo.url,
+                caminhoMiniatura: anexo.caminhoMiniatura,
+                largura: anexo.largura,
+                altura: anexo.altura,
+                dataMs: anexo.dataMs,
+              )
+            : anexo,
+    ];
+    unawaited(_fala.parar());
+    _registrarPedido(legenda.isEmpty ? 'imagem anexada' : legenda);
+    conversa.adicionar(MensagemConversa(
+      autor: 'user',
+      texto: legenda,
+      blocos: blocos,
+    ));
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+      _anexos = const [];
+    });
+    final idsEnviados = anexos.map((b) => b.idLocal).toSet();
+    _bytesDeAnexo.removeWhere((id, _) => idsEnviados.contains(id));
+    await _persistir();
+
+    final ligado = await ConsentimentoVisao.ler();
+    if (!mounted) return;
+    setState(() => _consentimentoVisao = ligado);
+    if (!ligado) {
+      conversa.adicionar(const MensagemConversa(
+          autor: 'assistant', texto: avisoSemConsentimento));
+      await _persistir();
+      if (!mounted) return;
+      setState(() => enviando = false);
+      unawaited(_falar(avisoSemConsentimento));
+      return;
+    }
+    if (bytesEnvio == null || bytesEnvio.isEmpty) {
+      final falha = explicacaoSemAnalise(
+          'A imagem desta sessão não está mais disponível para análise.');
+      conversa.adicionar(
+          MensagemConversa(autor: 'assistant', texto: falha));
+      await _persistir();
+      if (!mounted) return;
+      setState(() => enviando = false);
+      unawaited(_falar(falha));
+      return;
+    }
+    try {
+      final servico = VisaoService(secrets: PlatformSecretStore());
+      final resposta = await servico.analisar(
+        imagem: ImagemParaAnalise(
+          bytes: bytesEnvio,
+          mime: 'image/jpeg',
+          nome: '${primeiro.idLocal}.jpg',
+        ),
+        pergunta: legenda.isEmpty
+            ? 'Descreva com cuidado o que está visível na imagem.'
+            : legenda,
+      );
+      if (!mounted) return;
+      final textoResposta = resposta.trim().isEmpty
+          ? explicacaoSemAnalise('A visão não devolveu texto para esta imagem.')
+          : resposta.trim();
+      conversa.adicionar(
+          MensagemConversa(autor: 'assistant', texto: textoResposta));
+      unawaited(_persistir());
+      if (!mounted) return;
+      setState(() => enviando = false);
+      unawaited(_falar(textoResposta));
+    } catch (e) {
+      if (!mounted) return;
+      final falha = explicacaoSemAnalise(e.toString());
+      conversa.adicionar(MensagemConversa(autor: 'assistant', texto: falha));
+      unawaited(_persistir());
+      if (!mounted) return;
+      setState(() => enviando = false);
+      unawaited(_falar(falha));
+    }
+  }
+
+  /// Insere no histórico a pergunta e até três cartões do palco (Fase 6).
+  /// A tela do palco continua abrindo em seguida; falha aqui não a impede.
+  Future<void> _inserirCartoesDoPalco(
+      PedidoPalco pedido, String texto) async {
+    if (!pedidoEntraNoChat(pedido)) return;
+    try {
+      final itens = await PalcoService().buscar(pedido);
+      final cartoes = cartoesDoPalco(itens, tipo: pedido.tipo);
+      if (cartoes.isEmpty) return;
+      final frase = fraseDosCartoes(cartoes, tipo: pedido.tipo);
+      conversa.adicionar(MensagemConversa(
+        autor: 'assistant',
+        texto: frase,
+        blocos: <BlocoConversa>[BlocoTexto(frase), ...cartoes],
+      ));
+      await _persistir();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // A tela do palco explica o motivo; o histórico fica sem cartões.
+    }
+  }
+
+  Future<void> _abrirCartao(BlocoCartao cartao) async {
+    try {
+      final abriu = await launchUrl(Uri.parse(cartao.url),
+          mode: LaunchMode.externalApplication);
+      if (!abriu && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Não foi possível abrir o link agora.')));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Não foi possível abrir o link agora.')));
+    }
+  }
+
+  /// Laço de agente (bloco 7B): planejar → agir → observar → corrigir.
+  ///
+  /// Ativado só para objetivo de várias etapas. O provedor só decide o próximo
+  /// passo; quem executa é o executor único (7A). Sem provedor, o laço bloqueia
+  /// com aviso honesto e não inventa passo.
+  Future<void> _executarLacoDeAgente(String texto,
+      {AiProvider? provedor}) async {
+    ParadaDeEmergencia.limpar();
+    AiProvider? escolhido = provedor ?? provedorAtivo;
+    if (escolhido == null) {
+      try {
+        escolhido = await service.firstConfiguredProvider();
+      } catch (_) {
+        escolhido = null;
+      }
+    }
+    if (!mounted) return;
+    final quem = escolhido;
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    _registrarPedido(texto);
+    conversa.adicionar(MensagemConversa(autor: 'user', texto: texto));
+    unawaited(_persistir());
+    HumorNucleoControle.definirPensando(true);
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+    });
+    final agente = AgenteService(
+      responder: quem == null
+          ? null
+          : (mensagens) => service.complete(quem.id, mensagens),
+    );
+    final resultado = await agente.executar(texto);
+    HumorNucleoControle.definirPensando(false);
+    // Bloco 7C ligado à conversa: o laço vira plano guardado com os recibos de
+    // cada passo, para consultar depois ("meus planos") e retomar ao abrir.
+    // Falha ao gravar não apaga o recibo nem a resposta da conversa.
+    final planoDoLaco = planoDeResultadoDoAgente(resultado);
+    if (planoDoLaco != null) {
+      try {
+        await (await PlanosStore.abrir()).salvar(planoDoLaco);
+      } catch (_) {
+        // Sem armazenamento, a conversa ainda mostra o resultado real.
+      }
+    }
+    if (!mounted) return;
+    _concluirLocal(
+      texto,
+      ok: resultado.concluido,
+      mensagemRecebida: resultado.mensagem,
+      acao: 'laço de agente '
+          '(${resultado.acoes} ${resultado.acoes == 1 ? 'passo' : 'passos'})',
+      registrarPedido: false,
+      recibo: resultado.reciboFinal,
+    );
+  }
+
+  /// Busca web (7D): baixa fontes públicas pelo serviço com proteção SSRF,
+  /// responde só com os trechos recebidos e põe um cartão com link por fonte.
+  /// Falha de rede ou fonte vazia nega com recibo de falha — nunca inventa.
+  Future<void> _responderBuscaWeb(String texto, String consulta) async {
+    if (!mounted) return;
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    _registrarPedido(texto);
+    conversa.adicionar(MensagemConversa(autor: 'user', texto: texto));
+    unawaited(_persistir());
+    HumorNucleoControle.definirPensando(true);
+    var ok = false;
+    var mensagem = '';
+    var cartoes = <BlocoConversa>[];
+    try {
+      final fontes = await WebBuscaService().buscar(consulta);
+      mensagem = montarResumoComFontes(consulta, fontes);
+      ok = fontes.isNotEmpty && mensagem.trim().isNotEmpty;
+      cartoes = [
+        for (final fonte in fontes.take(3))
+          BlocoCartao(
+            tipoPalco: TipoPalco.noticia,
+            titulo: fonte.titulo,
+            url: fonte.url,
+            fonte: fonte.fonte.isEmpty ? 'web' : fonte.fonte,
+            resumo: fonte.trecho,
+            textoAlternativo: '${fonte.titulo} — ${fonte.url}',
+          ),
+      ];
+    } on WebBuscaException catch (erro) {
+      mensagem = erro.message;
+    } catch (_) {
+      mensagem =
+          'Não consegui buscar na web agora. Confira a conexão e tente de novo.';
+    }
+    HumorNucleoControle.definirPensando(false);
+    if (!mounted) return;
+    _concluirLocal(
+      texto,
+      ok: ok,
+      mensagemRecebida: mensagem,
+      acao: 'busca web: $consulta',
+      registrarPedido: false,
+      blocos: cartoes.isEmpty ? null : cartoes,
+    );
+  }
+
+  /// Sandbox de código (7E): o celular não roda código. Sem PC pareado com
+  /// credencial de controle, a resposta é o modo restrito (nada rodou aqui).
+  /// Com o PC pareado, o pedido é delegado e a resposta traz a saída real.
+  Future<void> _responderSandboxDeCodigo(
+      String texto, PedidoSandbox pedido) async {
+    if (!mounted) return;
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    _registrarPedido(texto);
+    conversa.adicionar(MensagemConversa(autor: 'user', texto: texto));
+    unawaited(_persistir());
+    HumorNucleoControle.definirPensando(true);
+    ResultadoSandbox resultado;
+    try {
+      resultado = await SandboxCodigoService.delegarDoAparelho(pedido);
+    } catch (_) {
+      resultado = ResultadoSandbox.falhou(
+        'Não consegui delegar o código ao PC agora. Nada rodou aqui.',
+        linguagem: pedido.linguagem.id,
+      );
+    }
+    HumorNucleoControle.definirPensando(false);
+    if (!mounted) return;
+    final mensagem = resultado.ok
+        ? 'No PC pareado (${pedido.linguagem.nome}):\n${resultado.evidencia}'
+        : resultado.erro;
+    _concluirLocal(
+      texto,
+      ok: resultado.ok,
+      mensagemRecebida: mensagem,
+      acao: 'sandbox de código (${pedido.linguagem.nome})',
+      registrarPedido: false,
+    );
+  }
+
   Future<void> _enviarInicialSeConfigurado() async {
     if (enviouInicial || !mounted) return;
     enviouInicial = true;
@@ -286,7 +638,11 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
 
   Future<void> _enviar({AiProvider? provedor}) async {
     final texto = composer.text.trim();
-    if (texto.isEmpty || enviando) return;
+    if ((texto.isEmpty && _anexos.isEmpty) || enviando) return;
+    if (_anexos.isNotEmpty) {
+      await _enviarComAnexos(texto, List<BlocoImagem>.of(_anexos));
+      return;
+    }
     // Modo ULTRON: “modo Ultron”, “Ultron, assuma”, “volta JARVIS”. Vem antes
     // de qualquer comando e não apaga a conversa — só troca tom, cor e voz.
     final troca = TrocaDePersona();
@@ -342,6 +698,45 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       );
       return;
     }
+    // Planos guardados (7C ligado à conversa): “meus planos” responde no
+    // aparelho, com o estado real de cada plano, sem provedor.
+    if (pedidoDeListarPlanos(texto)) {
+      List<PlanoPersistente> guardados = const [];
+      try {
+        guardados = (await PlanosStore.abrir()).listar();
+      } catch (_) {
+        guardados = const [];
+      }
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: respostaDosPlanos(guardados),
+        acao: 'listar planos guardados',
+      );
+      return;
+    }
+    // Busca web com citação (7D): “pesquisa X” e “pesquisa X e me resume”
+    // respondem com trecho e link de cada fonte, sem provedor. Vem antes do
+    // laço para a busca de uma etapa não virar plano de várias ações.
+    final consultaWeb = consultaDeBuscaWeb(texto);
+    if (consultaWeb != null) {
+      await _responderBuscaWeb(texto, consultaWeb);
+      return;
+    }
+    // Sandbox de código (7E): “executa no sandbox: <código>”. O celular não
+    // roda código; sem PC pareado responde no modo restrito, com o PC delega.
+    final pedidoSandbox = pedidoDeSandboxNoTexto(texto);
+    if (pedidoSandbox != null) {
+      await _responderSandboxDeCodigo(texto, pedidoSandbox);
+      return;
+    }
+    // Bloco 7B: objetivo de várias etapas usa o laço de agente (planejar →
+    // agir → observar → corrigir). Vem antes das rotas simples para o pedido
+    // composto não ser tratado como uma ação só.
+    if (objetivoMultiEtapa(texto)) {
+      await _executarLacoDeAgente(texto, provedor: provedor);
+      return;
+    }
     // Modo palco: “mostra fotos de…”, “me mostra um vídeo sobre…” ou “traz as
     // últimas notícias de…” abrem a tela já pesquisando. Vem antes do provedor
     // porque a pesquisa do palco não usa chave e não depende da conversa.
@@ -350,6 +745,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
       if (!mounted) return;
       composer.clear();
       unawaited(store?.limparRascunho());
+      _registrarPedido(texto);
+      conversa.adicionar(MensagemConversa(autor: 'user', texto: texto));
+      unawaited(_persistir());
+      unawaited(_inserirCartoesDoPalco(palco, texto));
       await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => PalcoPage(pedidoInicial: palco)));
       return;
@@ -440,6 +839,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         ok: tarefa.ok,
         mensagemRecebida: tarefa.mensagem,
         acao: tarefa.acao,
+        recibo: tarefa.recibo,
       );
       return;
     }
@@ -658,12 +1058,29 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
   }
 
   /// Guarda a troca na memória local, sem nuvem e sem travar a conversa.
+  ///
+  /// Bloco 7F: depois de guardar a troca, tenta extrair fatos automáticos do
+  /// que a pessoa disse (nunca da resposta da IA) e, quando já há trocas
+  /// suficientes desde o último resumo, grava o resumo da sessão. Falha em
+  /// qualquer um dos passos não apaga a troca nem derruba a conversa.
   Future<void> _guardarNaMemoria(String pergunta, String resposta) async {
     try {
       await (await _memoriaConversa)
           .registrar(pergunta: pergunta, resposta: resposta);
     } catch (_) {
       // Memória indisponível não pode derrubar a resposta já dada.
+    }
+    try {
+      await memoria?.aprenderDaConversa(
+          pergunta: pergunta, resposta: resposta);
+    } catch (_) {
+      // Sem cofre: os fatos ficam para a próxima troca.
+    }
+    try {
+      final trocas = (await _memoriaConversa).listar();
+      await memoria?.guardarResumoDeSessao(trocas);
+    } catch (_) {
+      // Resumo de sessão é opcional; a conversa segue igual.
     }
   }
 
@@ -795,6 +1212,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     required String mensagemRecebida,
     required String acao,
     bool registrarPedido = true,
+    ReciboFerramenta? recibo,
+    List<BlocoConversa>? blocos,
   }) {
     unawaited(_fala.parar());
     if (registrarPedido) _registrarPedido(texto);
@@ -803,7 +1222,28 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
     final mensagem = bloqueado
         ? 'Limite de cinco comandos seguidos atingido. Faça uma pergunta ou peça outra coisa para continuar.'
         : mensagemRecebida;
-    conversa.adicionar(MensagemConversa(autor: 'assistant', texto: mensagem));
+    // Bloco 7A: sem recibo, o JARVIS não diz "feito". Sucesso só com resultado;
+    // falha, limite de comandos e texto vazio geram recibo de falha.
+    final chamada = ChamadaFerramenta(ferramenta: acao, textoOriginal: texto);
+    final deuCerto = ok && !bloqueado && mensagem.trim().isNotEmpty;
+    final reciboFinal = deuCerto
+        ? (recibo != null && recibo.ok
+            ? recibo
+            : reciboDeSucesso(chamada, evidencia: mensagem))
+        : (recibo != null && !recibo.ok && !bloqueado
+            ? recibo
+            : reciboDeFalha(
+                chamada,
+                motivo: mensagem.trim().isEmpty
+                    ? 'a ação não teve resultado'
+                    : mensagem,
+              ));
+    _recibos.adicionar(reciboFinal);
+    conversa.adicionar(MensagemConversa(
+      autor: 'assistant',
+      texto: mensagem,
+      blocos: blocos ?? const [],
+    ));
     composer.clear();
     unawaited(store?.limparRascunho());
     setState(() {
@@ -1020,6 +1460,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
 
   /// Interrompe a geração mantendo o que já apareceu: cancelar a assinatura fecha a conexão.
   void _parar() {
+    // Bloco 7B: a mesma parada vale para o laço de agente em andamento.
+    ParadaDeEmergencia.parar();
     final assinatura = _assinatura;
     if (assinatura == null) return;
     _assinatura = null;
@@ -1400,7 +1842,39 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CompositorAnexo(
+                    anexos: _anexos,
+                    consentimento: _consentimentoVisao,
+                    enviando: enviando,
+                    onPedirConsentimento: _pedirConsentimentoVisao,
+                    onChanged: (lista) {
+                      final ids = lista.map((b) => b.idLocal).toSet();
+                      _bytesDeAnexo.removeWhere((id, _) => !ids.contains(id));
+                      setState(() => _anexos = List.unmodifiable(lista));
+                    },
+                    onBytes: (bloco, bytes) =>
+                        _bytesDeAnexo[bloco.idLocal] = bytes,
+                    escolher: (camera) => visao.escolherImagemPadrao(camera
+                        ? visao.OrigemImagem.camera
+                        : visao.OrigemImagem.galeria),
+                    preparar: (bytes, nome, camera) async {
+                      final pronto = await _anexoService.prepararAnexo(
+                        bytes,
+                        nome: nome,
+                        origem: camera
+                            ? OrigemImagem.camera
+                            : OrigemImagem.galeria,
+                      );
+                      return (
+                        bloco: pronto.bloco,
+                        bytesEnvio: pronto.bytesEnvio
+                      );
+                    },
+                  ),
+                  Row(
                 children: [
                   Expanded(
                     child: TextField(
@@ -1433,6 +1907,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
                       onPressed: () => _enviar(),
                       icon: const Icon(Icons.send_rounded),
                     ),
+                ],
+                  ),
                 ],
               ),
             ),
@@ -1560,7 +2036,15 @@ class _VoiceConversationPageState extends State<VoiceConversationPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(texto, style: const TextStyle(fontSize: 13, height: 1.45)),
+            if (mensagem.temImagem || mensagem.temCartao) ...[
+              BlocosDaMensagem(
+                blocos: mensagem.blocos,
+                aoAbrirCartao: _abrirCartao,
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (texto.isNotEmpty)
+              Text(texto, style: const TextStyle(fontSize: 13, height: 1.45)),
             if (mensagem.contextoPessoas.isNotEmpty) ...[
               const SizedBox(height: 6),
               Theme(
