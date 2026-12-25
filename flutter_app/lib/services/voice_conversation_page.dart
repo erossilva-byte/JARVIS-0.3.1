@@ -3381,14 +3381,42 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         );
         return true;
       }
-      // Baixa e instala em sequência (confirmação final é do Android).
+      // Confirmação do usuário antes de baixar.
+      final confirmou = await _confirmarAcao(
+        'Nova versão ${release.versao} disponível. Baixar e instalar agora?',
+      );
+      if (!confirmou) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'Atualização cancelada pelo usuário.',
+          acao: 'atualizacao',
+        );
+        return true;
+      }
+      // Baixa o APK conferindo o SHA-256 publicado.
       final baixado = await _atualizacao.baixar();
+      // Confirmação final antes de abrir o instalador do Android.
+      final confirmouInstalar = await _confirmarAcao(
+        'APK baixado (${baixado.bytes} bytes). Instalar agora? '
+        'O Android pedirá a confirmação final.',
+      );
+      if (!confirmouInstalar) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida:
+              'Download concluído, mas a instalação foi cancelada.',
+          acao: 'atualizacao',
+        );
+        return true;
+      }
       final instalacao = await _atualizacao.instalar();
       _concluirLocal(
         texto,
         ok: instalacao.ok,
         mensagemRecebida: instalacao.ok
-            ? 'Atualização ${release.versao} baixada e instalada: ${instalacao.mensagem}'
+            ? 'Atualização ${release.versao} instalada: ${instalacao.mensagem}'
             : 'Baixado (${baixado.bytes} bytes), mas a instalação falhou: ${instalacao.mensagem}',
         acao: 'atualizacao',
       );
