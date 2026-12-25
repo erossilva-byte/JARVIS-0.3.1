@@ -143,7 +143,7 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Obsidian',
-    estado: EstadoModulo.parcial,
+    estado: EstadoModulo.pronto,
     titulo: 'Cofre lido e gravado; sincronização tem tela própria',
     detalhe:
         'Ler e gravar o cofre do Obsidian funciona pela pasta escolhida. A '

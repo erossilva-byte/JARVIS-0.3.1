@@ -55,6 +55,7 @@ void main() {
 
   // 5. O que o usuário pediu para terminar está como pronto.
   for (final pronto in [
+    'Obsidian',
     'Modelos locais',
     'ESP32 e Home Assistant',
     'Modo palco',
