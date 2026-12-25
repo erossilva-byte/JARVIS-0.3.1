@@ -10,6 +10,7 @@ import '../core/reconhecimento_voz.dart';
 import '../core/cadastro_voz.dart';
 import '../core/acessibilidade_voz.dart';
 import '../core/ocr_local.dart';
+import '../core/instalacao_habilidade_remota.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -58,6 +59,7 @@ import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
 import 'atualizacao_service.dart';
 import 'ocr_service.dart';
+import 'instalacao_habilidade_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -114,6 +116,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.tela,
       this.atualizacao,
       this.ocr,
+      this.habilidadesRemotas,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -159,6 +162,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// OCR local; nulo usa a ponte Android. Injetável para teste.
   final OcrService? ocr;
+
+  /// Instalação remota de habilidades. Injetável para teste.
+  final InstalacaoHabilidadeService? habilidadesRemotas;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -238,6 +244,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   late final AtualizacaoService _atualizacao =
       widget.atualizacao ?? AtualizacaoService();
   late final OcrService _ocr = widget.ocr ?? OcrService();
+  late final InstalacaoHabilidadeService _habilidadesRemotas =
+      widget.habilidadesRemotas ?? InstalacaoHabilidadeService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -720,6 +728,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Instalação remota de habilidade em Markdown.
+    if (await _tratarInstalacaoHabilidadeRemota(texto)) return;
     // OCR local: lê textos da tela ou de imagem.
     if (await _tratarOcr(texto)) return;
     // Atualização OTA por voz: checa, baixa e instala (confirmação do Android).
@@ -3377,6 +3387,40 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: false,
         mensagemRecebida: e.toString(),
         acao: 'ocr',
+      );
+      return true;
+    }
+  }
+
+  Future<bool> _tratarInstalacaoHabilidadeRemota(String texto) async {
+    if (!pedidoDeInstalacaoHabilidade(texto)) return false;
+    final url = extrairUrlHabilidade(texto);
+    if (url == null) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: mensagemUrlHabilidadeInvalida,
+        acao: 'instalar-habilidade',
+      );
+      return true;
+    }
+    try {
+      final remota = await _habilidadesRemotas.instalar(url);
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida:
+            'Habilidade “${remota.nome}” instalada e verificada. '
+            'Ela passa a valer nas próximas perguntas.',
+        acao: 'instalar-habilidade',
+      );
+      return true;
+    } catch (e) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: e.toString(),
+        acao: 'instalar-habilidade',
       );
       return true;
     }
