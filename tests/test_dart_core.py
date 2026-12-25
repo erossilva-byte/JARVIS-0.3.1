@@ -96,6 +96,8 @@ CASOS = (
      "OCR local: resultado, blocos, limpeza, resumo e aliases"),
     ("tool/instalacao_habilidade_remota_test.dart",
      "instalação remota de habilidade: verificação, registro e aliases"),
+    ("tool/execucao_sandbox_test.dart",
+     "execução sandbox: detecção, validação, timeout e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",

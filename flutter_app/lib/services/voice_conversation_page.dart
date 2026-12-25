@@ -11,6 +11,7 @@ import '../core/cadastro_voz.dart';
 import '../core/acessibilidade_voz.dart';
 import '../core/ocr_local.dart';
 import '../core/instalacao_habilidade_remota.dart';
+import '../core/execucao_sandbox.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -60,6 +61,7 @@ import 'acessibilidade_service.dart';
 import 'atualizacao_service.dart';
 import 'ocr_service.dart';
 import 'instalacao_habilidade_service.dart';
+import 'execucao_sandbox_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -117,6 +119,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.atualizacao,
       this.ocr,
       this.habilidadesRemotas,
+      this.sandbox,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -165,6 +168,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// Instalação remota de habilidades. Injetável para teste.
   final InstalacaoHabilidadeService? habilidadesRemotas;
+
+  /// Execução de código em sandbox. Injetável para teste.
+  final ExecucaoSandboxService? sandbox;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -246,6 +252,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   late final OcrService _ocr = widget.ocr ?? OcrService();
   late final InstalacaoHabilidadeService _habilidadesRemotas =
       widget.habilidadesRemotas ?? InstalacaoHabilidadeService();
+  late final ExecucaoSandboxService _sandbox =
+      widget.sandbox ?? ExecucaoSandboxService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -728,6 +736,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Execução de código em sandbox.
+    if (await _tratarExecucaoSandbox(texto)) return;
     // Instalação remota de habilidade em Markdown.
     if (await _tratarInstalacaoHabilidadeRemota(texto)) return;
     // OCR local: lê textos da tela ou de imagem.
@@ -3421,6 +3431,29 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: false,
         mensagemRecebida: e.toString(),
         acao: 'instalar-habilidade',
+      );
+      return true;
+    }
+  }
+
+  Future<bool> _tratarExecucaoSandbox(String texto) async {
+    final pedido = pedidoDeSandbox(texto);
+    if (pedido == null) return false;
+    try {
+      final resultado = await _sandbox.executar(pedido);
+      _concluirLocal(
+        texto,
+        ok: resultado.ok,
+        mensagemRecebida: resumoResultadoSandbox(resultado),
+        acao: 'sandbox',
+      );
+      return true;
+    } catch (e) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: e.toString(),
+        acao: 'sandbox',
       );
       return true;
     }
