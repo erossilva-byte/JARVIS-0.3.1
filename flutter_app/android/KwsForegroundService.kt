@@ -799,8 +799,8 @@ class KwsForegroundService : Service() {
                         ultimaDeteccao = SystemClock.uptimeMillis()
                         // Solta o AudioRecord fora da thread principal e só abre o
                         // ouvinte depois de confirmar que o microfone está livre.
-                        val motor = this.motor
-                        this.motor = null
+                        val motor = this@KwsForegroundService.motor
+                        this@KwsForegroundService.motor = null
                         Thread {
                             val livre = motor?.pararEAguardar(LIBERAR_MICROFONE_MS) ?: true
                             val espera =
