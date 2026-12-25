@@ -75,6 +75,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm .github/workflows/corrige-kotlin-tmp.yml
-          git add flutter_app/android/JarvisContaGoogle.kt flutter_app/android/LocutorFase3.kt flutter_app/android/KwsForegroundService.kt
+          git add -f flutter_app/android/JarvisContaGoogle.kt flutter_app/android/LocutorFase3.kt flutter_app/android/KwsForegroundService.kt
           git commit -m "fix: corrige erros de compilacao Kotlin do APK"
           git push origin main
