@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../core/acessibilidade.dart';
+import '../core/acessibilidade_voz.dart';
 import '../core/tela_assistida.dart';
 import 'acessibilidade_store.dart';
 
@@ -190,6 +191,37 @@ class AcessibilidadeService {
           ok: false,
           acao: comando.resumo,
           mensagem: 'Não foi possível concluir a ação de tela.');
+    }
+  }
+
+  /// Executa um comando de acessibilidade vindo por voz.
+  Future<ResultadoTela> executarVoz(ComandoAcessibilidade comando) async {
+    switch (comando.acao) {
+      case AcaoAcessibilidade.ler:
+        return executar(const LerTela());
+      case AcaoAcessibilidade.clicar:
+        return executar(TocarNaTela(comando.alvo));
+      case AcaoAcessibilidade.rolar:
+        return executar(RolarTela(
+            paraCima: comando.direcao == DirecaoRolagem.cima));
+      case AcaoAcessibilidade.voltar:
+      case AcaoAcessibilidade.inicio:
+        return ResultadoTela(
+          ok: false,
+          acao: comando.acao.name,
+          mensagem:
+              'Voltar e ir para o início exigem a ponte nativa do Android. '
+              'Use os botões do aparelho por enquanto.',
+        );
+      case AcaoAcessibilidade.digitar:
+      case AcaoAcessibilidade.esperar:
+        return ResultadoTela(
+          ok: false,
+          acao: comando.acao.name,
+          mensagem:
+              'Digitar e esperar ainda não têm ponte nativa no Android. '
+              'Use a tela do app para isso.',
+        );
     }
   }
 

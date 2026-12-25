@@ -8,6 +8,7 @@ import '../core/agenda.dart';
 import '../core/arquivo_analise.dart';
 import '../core/reconhecimento_voz.dart';
 import '../core/cadastro_voz.dart';
+import '../core/acessibilidade_voz.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -702,6 +703,18 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: tarefa.ok,
         mensagemRecebida: tarefa.mensagem,
         acao: tarefa.acao,
+      );
+      return;
+    }
+    // Comandos de acessibilidade por voz: ler, clicar, rolar, voltar, início.
+    if (ehComandoAcessibilidade(texto)) {
+      final cmd = interpretarComandoAcessibilidade(texto)!;
+      final res = await _tela.executarVoz(cmd);
+      _concluirLocal(
+        texto,
+        ok: res.ok,
+        mensagemRecebida: res.mensagem,
+        acao: res.acao,
       );
       return;
     }
