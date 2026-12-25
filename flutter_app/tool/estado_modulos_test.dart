@@ -44,7 +44,6 @@ void main() {
   // Programação e Avatar 3D saíram do “não existe”: têm tela, mas continuam
   // parciais, porque não executam código nem reagem ao microfone.
   for (final parcial in [
-    'Avatar 3D',
   ]) {
     final situacao = situacaoDe(parcial);
     assert(situacao.estado == EstadoModulo.parcial,
@@ -56,6 +55,7 @@ void main() {
   // 5. O que o usuário pediu para terminar está como pronto.
   for (final pronto in [
     'Obsidian',
+    'Avatar 3D',
     'Modelos locais',
     'ESP32 e Home Assistant',
     'Modo palco',

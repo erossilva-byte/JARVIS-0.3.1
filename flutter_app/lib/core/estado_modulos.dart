@@ -222,7 +222,7 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Avatar 3D',
-    estado: EstadoModulo.parcial,
+    estado: EstadoModulo.pronto,
     titulo: 'Busto 3D desenhado no aparelho',
     detalhe: 'A tela gira um busto em 3D por projeção própria, com luz, olhos, '
         'boca e reator que mudam por estado. A boca também reage à amplitude '
