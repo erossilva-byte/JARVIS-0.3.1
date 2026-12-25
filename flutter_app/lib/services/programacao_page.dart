@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/execucao_codigo.dart';
 import '../core/programacao.dart';
 import '../ui_common.dart';
 import 'abrir_sandbox.dart';
 import 'arquivo_sandbox.dart';
+import 'execucao_codigo_service.dart';
 import 'provider_service.dart';
 
 /// Modo programação: criar, analisar, modificar e explicar código, montar um
@@ -41,6 +43,9 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
   bool salvando = false;
   ArquivoSandbox? sandbox;
   List<BlocoCodigo> blocos = const [];
+  final ExecucaoCodigoService _execucao = ExecucaoCodigoService();
+  ResultadoExecucaoCodigo? resultadoExecucao;
+  bool executando = false;
 
   @override
   void dispose() {
@@ -142,6 +147,35 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
     setState(() => status = rotulo);
   }
 
+  Future<void> _executarCodigo(String codigo) async {
+    if (executando) return;
+    final erro = validarCodigoParaExecucao(codigo);
+    if (erro != null) {
+      setState(() => status = erro);
+      return;
+    }
+    if (!linguagemExecutavel(linguagem.id)) {
+      setState(() => status =
+          'Esta linguagem não pode ser executada remotamente ainda.');
+      return;
+    }
+    setState(() {
+      executando = true;
+      resultadoExecucao = null;
+      status = '';
+    });
+    final r = await _execucao.executar(
+      linguagemId: linguagem.id,
+      codigo: codigo,
+    );
+    if (!mounted) return;
+    setState(() {
+      executando = false;
+      resultadoExecucao = r;
+      status = r.mensagem;
+    });
+  }
+
   Future<void> _colarNaArea() async {
     final dados = await Clipboard.getData(Clipboard.kTextPlain);
     final texto = dados?.text ?? '';
@@ -221,8 +255,8 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
           const SizedBox(height: 7),
           Text(
             'Criar, analisar, modificar e explicar erro, com uma área de código '
-            'para colar e conferir. O JARVIS devolve texto; nada roda neste '
-            'aparelho.',
+            'para colar e conferir. O JARVIS devolve texto e pode executar o '
+            'código num serviço público na internet, com confirmação.',
             style: TextStyle(color: muted, height: 1.5, fontSize: 12),
           ),
           const SizedBox(height: 16),
@@ -365,6 +399,42 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                 key: const ValueKey('programacao-status'),
                 style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
           ],
+          if (resultadoExecucao != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('programacao-execucao'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: panel,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: resultadoExecucao!.ok
+                      ? cyan.withValues(alpha: .25)
+                      : const Color(0xFFFFC66D).withValues(alpha: .4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    resultadoExecucao!.ok
+                        ? 'Execução concluída (${resultadoExecucao!.compilador})'
+                        : 'Execução falhou (${resultadoExecucao!.compilador})',
+                    style: TextStyle(
+                        color: resultadoExecucao!.ok ? cyan : const Color(0xFFFFC66D),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    resultadoExecucao!.textoCompleto,
+                    style: const TextStyle(
+                        fontFamily: 'monospace', fontSize: 11, height: 1.45),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           _limites(),
         ],
@@ -419,6 +489,16 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
               },
               icon: const Icon(Icons.backspace_outlined, size: 16),
               label: const Text('Limpar', style: TextStyle(fontSize: 10.5)),
+            ),
+            TextButton.icon(
+              key: const ValueKey('programacao-executar-area'),
+              onPressed: executando
+                  ? null
+                  : () => _executarCodigo(campoCodigo.text),
+              icon: const Icon(Icons.play_arrow_rounded, size: 16),
+              label: Text(
+                  executando ? 'Executando…' : 'Executar',
+                  style: const TextStyle(fontSize: 10.5)),
             ),
           ],
         ),
@@ -508,6 +588,16 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                         icon: const Icon(Icons.input_rounded, size: 15),
                         label: const Text('Usar na área',
                             style: TextStyle(fontSize: 10.5)),
+                      ),
+                      TextButton.icon(
+                        key: ValueKey('programacao-executar-$i'),
+                        onPressed: executando
+                            ? null
+                            : () => _executarCodigo(blocos[i].codigo),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                        label: Text(
+                            executando ? 'Executando…' : 'Executar',
+                            style: const TextStyle(fontSize: 10.5)),
                       ),
                     ],
                   ),

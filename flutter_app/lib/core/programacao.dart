@@ -313,8 +313,9 @@ String promptDeCodigo(
 
 /// O que este modo não faz. Fica escrito na tela, não só no relatório.
 const limitesProgramacao = <String>[
-  'Nada é executado, compilado ou testado aqui: não há sandbox, terminal nem '
-      'permissão para rodar programas neste APK.',
+  'A execução, quando pedida, acontece num serviço público na internet '
+      '(Wandbox): o código sai do aparelho e roda lá, com limite de tempo e '
+      'sem rede para o programa. Não é um sandbox local e não roda offline.',
   'O código vem do provedor de IA configurado. Ele pode estar errado, '
       'desatualizado ou usar biblioteca que você não tem — conferir é seu passo.',
   'Sem chave de provedor, a análise não acontece; a tela diz isso em vez de '
