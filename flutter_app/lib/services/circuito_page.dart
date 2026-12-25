@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -143,8 +144,7 @@ class TabuleiroCircuito extends StatelessWidget {
       aspectRatio: (circuito.colunas - 1) / (circuito.linhas - 1),
       child: LayoutBuilder(
         builder: (context, restricoes) {
-          final tamanho =
-              Size(restricoes.maxWidth, restricoes.maxHeight);
+          final tamanho = Size(restricoes.maxWidth, restricoes.maxHeight);
           final geometria =
               GeometriaCircuito(tamanho, circuito.colunas, circuito.linhas);
           return GestureDetector(
@@ -175,8 +175,11 @@ class TabuleiroCircuito extends StatelessWidget {
 
 /// Estado do contato 67/68 (NA ou NF) conforme o temporizador que o comanda e o
 /// atraso do próprio contato (0 s = ajuste base do temporizador).
-bool _contatoTemporizadoFechado(Elemento e, Circuito circuito,
-    ResultadoSimulacao resultado, Map<String, double> tempos,
+bool _contatoTemporizadoFechado(
+    Elemento e,
+    Circuito circuito,
+    ResultadoSimulacao resultado,
+    Map<String, double> tempos,
     Map<String, double> temposQueda,
     [Map<String, double> temposContato = const {},
     Map<String, double> temposQuedaContato = const {}]) {
@@ -189,8 +192,7 @@ bool _contatoTemporizadoFechado(Elemento e, Circuito circuito,
   final acionado = resultado.temporizadoresAtivos.contains(dono.id)
       ? subiu
       : subiu &&
-          circuito.relogioQuedaDoContato(
-                  e, temposQuedaContato, temposQueda) +
+          circuito.relogioQuedaDoContato(e, temposQuedaContato, temposQueda) +
                   1e-9 <
               circuito.atrasoQuedaDoContato(e);
   return e.tipo == TipoElemento.contatoTemporizado ? acionado : !acionado;
@@ -229,8 +231,7 @@ class _PintorCircuito extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final g = GeometriaCircuito(size, circuito.colunas, circuito.linhas);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-          Offset.zero & size, const Radius.circular(12)),
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
       Paint()..color = const Color(0xFF07111B),
     );
 
@@ -256,9 +257,8 @@ class _PintorCircuito extends CustomPainter {
     for (final elemento in circuito.elementos) {
       _desenhar(canvas, g, elemento);
       if (elemento.id == selecionado) {
-        final retangulo = Rect.fromPoints(
-                g.no(elemento.a), g.no(elemento.b))
-            .inflate(10);
+        final retangulo =
+            Rect.fromPoints(g.no(elemento.a), g.no(elemento.b)).inflate(10);
         canvas.drawRRect(
           RRect.fromRectAndRadius(retangulo, const Radius.circular(8)),
           Paint()
@@ -378,10 +378,10 @@ class _PintorCircuito extends CustomPainter {
             ..strokeWidth = 1.8
             ..color = cor,
         );
-        _texto(canvas, '+', m - dir * (raio + 9),
-            const Color(0xFFFFD27F), 11, FontWeight.w700);
-        _texto(canvas, '−', m + dir * (raio + 9),
-            const Color(0xFFFFD27F), 11, FontWeight.w700);
+        _texto(canvas, '+', m - dir * (raio + 9), const Color(0xFFFFD27F), 11,
+            FontWeight.w700);
+        _texto(canvas, '−', m + dir * (raio + 9), const Color(0xFFFFD27F), 11,
+            FontWeight.w700);
         break;
       case TipoElemento.botoeira:
         final dobradica = p + dir * (g.passo * 0.34);
@@ -432,10 +432,7 @@ class _PintorCircuito extends CustomPainter {
         canvas.restore();
         if (ligada) {
           canvas.drawCircle(
-              m,
-              alturaBobina,
-              Paint()
-                ..color = _aceso.withValues(alpha: .12));
+              m, alturaBobina, Paint()..color = _aceso.withValues(alpha: .12));
         }
         break;
       case TipoElemento.contatoPotencia:
@@ -470,9 +467,7 @@ class _PintorCircuito extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
               Rect.fromCenter(
-                  center: Offset.zero,
-                  width: larguraRele,
-                  height: alturaRele),
+                  center: Offset.zero, width: larguraRele, height: alturaRele),
               const Radius.circular(2.5)),
           Paint()
             ..style = PaintingStyle.stroke
@@ -480,18 +475,17 @@ class _PintorCircuito extends CustomPainter {
             ..color = corRele,
         );
         // Bimetal: duas lâminas cruzadas dentro do corpo.
-        canvas.drawLine(const Offset(-9, -3.5), const Offset(9, 3.5),
-            pincelRele);
-        canvas.drawLine(const Offset(-9, 3.5), const Offset(9, -3.5),
-            pincelRele);
+        canvas.drawLine(
+            const Offset(-9, -3.5), const Offset(9, 3.5), pincelRele);
+        canvas.drawLine(
+            const Offset(-9, 3.5), const Offset(9, -3.5), pincelRele);
         canvas.restore();
         break;
       case TipoElemento.temporizador:
         const larguraTimer = 24.0;
         const alturaTimer = 14.0;
-        final corTimer = resultado.temporizadoresAtivos.contains(e.id)
-            ? _aceso
-            : cor;
+        final corTimer =
+            resultado.temporizadoresAtivos.contains(e.id) ? _aceso : cor;
         linha(p, m - dir * (larguraTimer / 2));
         linha(m + dir * (larguraTimer / 2), q);
         canvas.save();
@@ -510,12 +504,20 @@ class _PintorCircuito extends CustomPainter {
             ..color = corTimer,
         );
         // Relogiozinho dentro do corpo do temporizador.
-        canvas.drawCircle(Offset.zero, 4.2,
-            Paint()..color = corTimer.withValues(alpha: .25));
-        canvas.drawLine(Offset.zero, const Offset(0, -2.6),
-            Paint()..color = corTimer..strokeWidth = 1.2);
-        canvas.drawLine(Offset.zero, const Offset(2.2, 0),
-            Paint()..color = corTimer..strokeWidth = 1.2);
+        canvas.drawCircle(
+            Offset.zero, 4.2, Paint()..color = corTimer.withValues(alpha: .25));
+        canvas.drawLine(
+            Offset.zero,
+            const Offset(0, -2.6),
+            Paint()
+              ..color = corTimer
+              ..strokeWidth = 1.2);
+        canvas.drawLine(
+            Offset.zero,
+            const Offset(2.2, 0),
+            Paint()
+              ..color = corTimer
+              ..strokeWidth = 1.2);
         canvas.restore();
         break;
       case TipoElemento.motor:
@@ -531,12 +533,7 @@ class _PintorCircuito extends CustomPainter {
             ..strokeWidth = 1.8
             ..color = potenciaMotor > 0.001 ? _aceso : cor,
         );
-        _texto(
-            canvas,
-            'M',
-            m,
-            potenciaMotor > 0.001 ? _aceso : cor,
-            10,
+        _texto(canvas, 'M', m, potenciaMotor > 0.001 ? _aceso : cor, 10,
             FontWeight.w700);
         break;
       case TipoElemento.contatoSelo:
@@ -593,16 +590,11 @@ class _PintorCircuito extends CustomPainter {
       final rotulo = rotulos[e.id];
       if (rotulo != null && rotulo != 'fio') {
         _texto(canvas, rotulo, m - normal * 14,
-            const Color(0xFFFFC66D).withValues(alpha: .75), 8,
-            FontWeight.w700);
+            const Color(0xFFFFC66D).withValues(alpha: .75), 8, FontWeight.w700);
       }
       if (medida != null && medida.corrente.abs() > 0.0005) {
-        _texto(
-            canvas,
-            '${formatarNumero(medida.corrente.abs(), casas: 3)} A',
-            m - normal * 25,
-            cyan,
-            8);
+        _texto(canvas, '${formatarNumero(medida.corrente.abs(), casas: 3)} A',
+            m - normal * 25, cyan, 8);
       }
     }
   }
@@ -613,9 +605,8 @@ class _PintorCircuito extends CustomPainter {
         TipoElemento.lampada =>
           '${formatarNumero(e.valor)} W · ${formatarNumero(e.tensaoNominal, casas: 0)} V',
         TipoElemento.interruptor => e.fechado ? 'fechado' : 'aberto',
-        TipoElemento.fusivel => e.queimado
-            ? 'queimado'
-            : '${formatarNumero(e.valor)} A',
+        TipoElemento.fusivel =>
+          e.queimado ? 'queimado' : '${formatarNumero(e.valor)} A',
         TipoElemento.botoeira => e.sensor
             ? (e.normalmenteFechado
                 ? (e.pressionada ? 'NF acionado' : 'NF em repouso')
@@ -625,29 +616,28 @@ class _PintorCircuito extends CustomPainter {
                 : (e.pressionada ? 'NA apertada' : 'NA solta')),
         TipoElemento.bobina =>
           '${formatarNumero(e.tensaoNominal, casas: 0)} V · ${formatarNumero(e.valor)} Ω',
-        TipoElemento.contatoSelo => e.contatoDe != null &&
-                resultado.bobinasLigadas.contains(e.contatoDe)
-            ? 'fechado'
-            : 'aberto',
+        TipoElemento.contatoSelo =>
+          e.contatoDe != null && resultado.bobinasLigadas.contains(e.contatoDe)
+              ? 'fechado'
+              : 'aberto',
         TipoElemento.contatoNf =>
           e.contatoDe != null && resultado.bobinasLigadas.contains(e.contatoDe)
               ? 'aberto'
               : 'fechado',
-        TipoElemento.contatoPotencia => e.contatoDe != null &&
-                resultado.bobinasLigadas.contains(e.contatoDe)
-            ? 'fechado'
-            : 'aberto',
+        TipoElemento.contatoPotencia =>
+          e.contatoDe != null && resultado.bobinasLigadas.contains(e.contatoDe)
+              ? 'fechado'
+              : 'aberto',
         TipoElemento.motor =>
           '${formatarNumero(e.valor)} W · ${formatarNumero(e.tensaoNominal, casas: 0)} V',
-        TipoElemento.releTermico => e.desarmado
-            ? 'desarmado'
-            : '${formatarNumero(e.valor)} A',
-        TipoElemento.contatoRele => e.contatoDe != null &&
-                resultado.relesDesarmados.contains(e.contatoDe)
-            ? 'aberto'
-            : 'fechado',
+        TipoElemento.releTermico =>
+          e.desarmado ? 'desarmado' : '${formatarNumero(e.valor)} A',
+        TipoElemento.contatoRele =>
+          e.contatoDe != null && resultado.relesDesarmados.contains(e.contatoDe)
+              ? 'aberto'
+              : 'fechado',
         TipoElemento.temporizador => '${formatarNumero(e.atraso, casas: 0)} s',
-                TipoElemento.contatoTemporizado ||
+        TipoElemento.contatoTemporizado ||
         TipoElemento.contatoTemporizadoNf =>
           _contatoTemporizadoFechado(e, circuito, resultado, tempos,
                   temposQueda, temposContato, temposQuedaContato)
@@ -656,17 +646,16 @@ class _PintorCircuito extends CustomPainter {
         TipoElemento.fio => '',
       };
 
-  void _texto(Canvas canvas, String texto, Offset centro, Color cor,
-      double tamanho, [FontWeight peso = FontWeight.w500]) {
+  void _texto(
+      Canvas canvas, String texto, Offset centro, Color cor, double tamanho,
+      [FontWeight peso = FontWeight.w500]) {
     final pintor = TextPainter(
       text: TextSpan(
           text: texto,
-          style: TextStyle(
-              color: cor, fontSize: tamanho, fontWeight: peso)),
+          style: TextStyle(color: cor, fontSize: tamanho, fontWeight: peso)),
       textDirection: TextDirection.ltr,
     )..layout();
-    pintor.paint(
-        canvas, centro - Offset(pintor.width / 2, pintor.height / 2));
+    pintor.paint(canvas, centro - Offset(pintor.width / 2, pintor.height / 2));
   }
 
   @override
@@ -707,6 +696,13 @@ class _CircuitoPageState extends State<CircuitoPage> {
   /// subida e o tempo de queda de cada contato, separados do temporizador.
   Map<String, double> temposContato = const {};
   Map<String, double> temposQuedaContato = const {};
+
+  /// Relógio da simulação automática: com [simulando] verdadeiro, um tique por
+  /// segundo avança os temporizadores, como se o circuito estivesse ligado.
+  Timer? _relogioSimulacao;
+  bool simulando = false;
+  int _segundos = 0;
+
   final campo = TextEditingController();
   final campoTensao = TextEditingController();
   final campoQueda = TextEditingController();
@@ -732,10 +728,81 @@ class _CircuitoPageState extends State<CircuitoPage> {
 
   @override
   void dispose() {
+    _relogioSimulacao?.cancel();
     campo.dispose();
     campoTensao.dispose();
     campoQueda.dispose();
+    campoAtrasoContato.dispose();
+    campoQuedaContato.dispose();
     super.dispose();
+  }
+
+  /// Liga o relógio da simulação: a cada segundo os temporizadores sobem ou
+  /// contam a queda, como num painel ligado de verdade.
+  void _iniciarSimulacao() {
+    if (simulando) return;
+    _relogioSimulacao?.cancel();
+    setState(() => simulando = true);
+    _relogioSimulacao = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      _avancarTempo();
+    });
+  }
+
+  void _pausarSimulacao() {
+    _relogioSimulacao?.cancel();
+    _relogioSimulacao = null;
+    if (mounted) setState(() => simulando = false);
+  }
+
+  /// Para o relógio e zera os tempos simulados, deixando o circuito calculado
+  /// de novo com todos os temporizadores em 0 s.
+  void _reiniciarSimulacao() {
+    _relogioSimulacao?.cancel();
+    _relogioSimulacao = null;
+    setState(() {
+      simulando = false;
+      _segundos = 0;
+      tempos = {for (final id in _temporizadores) id: 0};
+      temposQueda = {for (final id in _temporizadores) id: 0};
+      temposContato = {for (final id in _contatos) id: 0};
+      temposQuedaContato = {for (final id in _contatos) id: 0};
+    });
+    final calculo = circuito.simular(
+        bobinasLigadas: bobinas,
+        tempos: _subida,
+        temposQueda: _queda,
+        temposContato: _subidaContatos,
+        temposQuedaContato: _quedaContatos);
+    setState(() {
+      resultado = calculo;
+      bobinas = calculo.bobinasLigadas;
+    });
+  }
+
+  /// Aciona um interruptor ou uma botoeira direto na barra da simulação, sem
+  /// precisar selecionar o componente antes.
+  void _alternarElemento(Elemento e) {
+    if (e.tipo == TipoElemento.interruptor) {
+      _aplicar(circuito.atualizar(e.copiarCom(fechado: !e.fechado)));
+    } else if (e.tipo == TipoElemento.botoeira) {
+      _aplicar(circuito.atualizar(e.copiarCom(pressionada: !e.pressionada)));
+    } else {
+      return;
+    }
+    if (selecionado == e.id) _escolher(e.id);
+  }
+
+  /// Aumenta a grade para o circuito crescer sem perder o que já foi montado.
+  /// Só cresce: reduzir poderia apagar componentes que ficassem de fora.
+  void _redimensionarGrade(int colunas, int linhas) {
+    final novasColunas = math.max(colunas, circuito.colunas);
+    final novasLinhas = math.max(linhas, circuito.linhas);
+    if (novasColunas == circuito.colunas && novasLinhas == circuito.linhas) {
+      return;
+    }
+    _aplicar(circuito.redimensionar(novasColunas, novasLinhas));
+    _escolher(null);
   }
 
   Elemento? get _escolhido =>
@@ -789,8 +856,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
       circuito = base;
       resultado = calculo;
       bobinas = calculo.bobinasLigadas;
-      _fixarRelogios(calculo, anterior, subida, queda, subidaContatos,
-          quedaContatos);
+      _fixarRelogios(
+          calculo, anterior, subida, queda, subidaContatos, quedaContatos);
       erroCampo = null;
     });
     // Cada mudança na tela vira o circuito em uso, para o chat editar este.
@@ -820,8 +887,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
         // Ainda há contato atrasado? E algum deles ainda dentro da própria
         // queda? Vencidas todas as quedas, o temporizador zera.
         final atrasou = _algumContatoAtrasado(e, valor);
-        final segurandoAgora =
-            _algumContatoAtrasado(e, valor, quedaAgora);
+        final segurandoAgora = _algumContatoAtrasado(e, valor, quedaAgora);
         t[e.id] = segurandoAgora ? valor : 0;
         q[e.id] = atrasou ? quedaAgora : 0;
       }
@@ -844,10 +910,9 @@ class _CircuitoPageState extends State<CircuitoPage> {
         continue;
       }
       final quedaAgora = quedaContatos[c.id] ?? 0;
-      final fechado =
-          valor + 1e-9 >= circuito.atrasoDoContato(c);
-      final segurando = fechado &&
-          quedaAgora + 1e-9 < circuito.atrasoQuedaDoContato(c);
+      final fechado = valor + 1e-9 >= circuito.atrasoDoContato(c);
+      final segurando =
+          fechado && quedaAgora + 1e-9 < circuito.atrasoQuedaDoContato(c);
       tc[c.id] = segurando ? valor : 0;
       tq[c.id] = segurando ? quedaAgora : 0;
     }
@@ -858,6 +923,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
   /// Avança 1 s no relógio dos temporizadores: quem está energizado conta a
   /// subida; quem perdeu energia com o contato acionado conta o retardo na queda.
   void _avancarTempo() {
+    _segundos += 1;
     final ativos = resultado.temporizadoresAtivos;
     final subida = _subida;
     final queda = _queda;
@@ -898,7 +964,10 @@ class _CircuitoPageState extends State<CircuitoPage> {
         mudou = true;
       }
     }
-    if (!mudou) return;
+    if (!mudou) {
+      if (mounted) setState(() {});
+      return;
+    }
     final calculo = circuito.simular(
         bobinasLigadas: bobinas,
         tempos: subida,
@@ -908,8 +977,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
     setState(() {
       resultado = calculo;
       bobinas = calculo.bobinasLigadas;
-      _fixarRelogios(calculo, ativos, subida, queda, subidaContatos,
-          quedaContatos);
+      _fixarRelogios(
+          calculo, ativos, subida, queda, subidaContatos, quedaContatos);
     });
   }
 
@@ -926,8 +995,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
     }
     for (final c in contatos) {
       if (subida + 1e-9 < circuito.atrasoDoContato(c)) continue;
-      if (queda != null &&
-          queda + 1e-9 >= circuito.atrasoQuedaDoContato(c)) {
+      if (queda != null && queda + 1e-9 >= circuito.atrasoQuedaDoContato(c)) {
         continue;
       }
       return true;
@@ -949,8 +1017,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
     if (dono == null || dono.tipo != TipoElemento.temporizador) {
       return e.tipo == TipoElemento.contatoTemporizadoNf;
     }
-    final subiu = (temposContato[e.id] ?? 0) + 1e-9 >=
-        circuito.atrasoDoContato(e);
+    final subiu =
+        (temposContato[e.id] ?? 0) + 1e-9 >= circuito.atrasoDoContato(e);
     final acionado = resultado.temporizadoresAtivos.contains(dono.id)
         ? subiu
         : subiu &&
@@ -966,8 +1034,9 @@ class _CircuitoPageState extends State<CircuitoPage> {
       campo.text = elemento == null ? '' : formatarNumero(elemento.valor);
       campoTensao.text =
           elemento == null ? '' : formatarNumero(elemento.tensaoNominal);
-      campoQueda.text =
-          elemento == null ? '' : formatarNumero(elemento.atrasoQueda, casas: 0);
+      campoQueda.text = elemento == null
+          ? ''
+          : formatarNumero(elemento.atrasoQueda, casas: 0);
       campoAtrasoContato.text =
           elemento == null ? '' : formatarNumero(elemento.atraso, casas: 0);
       campoQuedaContato.text = elemento == null
@@ -1019,9 +1088,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
   Elemento? _criar(TipoElemento? tipo, int a, int b, {bool sensor = false}) {
     if (tipo == null) return null;
     final id = chaveTrecho(a, b);
-    final existeBobina = circuito.elementos
-        .where((e) => e.tipo == TipoElemento.bobina)
-        .toList();
+    final existeBobina =
+        circuito.elementos.where((e) => e.tipo == TipoElemento.bobina).toList();
     final existeRele = circuito.elementos
         .where((e) => e.tipo == TipoElemento.releTermico)
         .toList();
@@ -1040,17 +1108,18 @@ class _CircuitoPageState extends State<CircuitoPage> {
         Elemento(id: id, tipo: tipo, a: a, b: b, valor: 240, tensaoNominal: 24),
       TipoElemento.contatoSelo ||
       TipoElemento.contatoNf ||
-      TipoElemento.contatoPotencia => Elemento(
+      TipoElemento.contatoPotencia =>
+        Elemento(
           id: id,
           tipo: tipo,
           a: a,
           b: b,
           contatoDe: existeBobina.isEmpty ? null : existeBobina.first.id,
         ),
-      TipoElemento.motor => Elemento(
-          id: id, tipo: tipo, a: a, b: b, valor: 24, tensaoNominal: 24),
-      TipoElemento.releTermico => Elemento(
-          id: id, tipo: tipo, a: a, b: b, valor: 2),
+      TipoElemento.motor =>
+        Elemento(id: id, tipo: tipo, a: a, b: b, valor: 24, tensaoNominal: 24),
+      TipoElemento.releTermico =>
+        Elemento(id: id, tipo: tipo, a: a, b: b, valor: 2),
       TipoElemento.contatoRele => Elemento(
           id: id,
           tipo: tipo,
@@ -1076,12 +1145,11 @@ class _CircuitoPageState extends State<CircuitoPage> {
           b: b,
           contatoDe: existeTimer.isEmpty ? null : existeTimer.first.id,
         ),
-      TipoElemento.fonte =>
-        Elemento(id: id, tipo: tipo, a: a, b: b, valor: 12),
+      TipoElemento.fonte => Elemento(id: id, tipo: tipo, a: a, b: b, valor: 12),
       TipoElemento.resistor =>
         Elemento(id: id, tipo: tipo, a: a, b: b, valor: 100),
-      TipoElemento.lampada => Elemento(
-          id: id, tipo: tipo, a: a, b: b, valor: 5, tensaoNominal: 12),
+      TipoElemento.lampada =>
+        Elemento(id: id, tipo: tipo, a: a, b: b, valor: 5, tensaoNominal: 12),
       TipoElemento.interruptor => Elemento(id: id, tipo: tipo, a: a, b: b),
       TipoElemento.fusivel =>
         Elemento(id: id, tipo: tipo, a: a, b: b, valor: 2),
@@ -1094,8 +1162,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
     if (elemento == null) return;
     final valor = double.tryParse(campo.text.replaceAll(',', '.'));
     if (valor == null || valor <= 0) {
-      setState(() =>
-          erroCampo = 'Digite um número maior que zero (use vírgula ou ponto).');
+      setState(() => erroCampo =
+          'Digite um número maior que zero (use vírgula ou ponto).');
       return;
     }
     final tensao = double.tryParse(campoTensao.text.replaceAll(',', '.'));
@@ -1107,8 +1175,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
           'A tensão nominal precisa ser maior que zero (lâmpada ou bobina).');
       return;
     }
-    _aplicar(circuito.atualizar(
-        elemento.copiarCom(valor: valor, tensaoNominal: tensao)));
+    _aplicar(circuito
+        .atualizar(elemento.copiarCom(valor: valor, tensaoNominal: tensao)));
     _escolher(elemento.id);
   }
 
@@ -1155,8 +1223,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
         elemento.tipo != TipoElemento.contatoTemporizadoNf) {
       return;
     }
-    final queda =
-        double.tryParse(campoQuedaContato.text.replaceAll(',', '.'));
+    final queda = double.tryParse(campoQuedaContato.text.replaceAll(',', '.'));
     if (queda == null || queda < 0) {
       setState(() => erroCampo =
           'Digite uma queda igual ou maior que zero (use vírgula ou ponto).');
@@ -1179,16 +1246,16 @@ class _CircuitoPageState extends State<CircuitoPage> {
   void _apertarBotoeira() {
     final elemento = _escolhido;
     if (elemento == null || elemento.tipo != TipoElemento.botoeira) return;
-    _aplicar(circuito.atualizar(
-        elemento.copiarCom(pressionada: !elemento.pressionada)));
+    _aplicar(circuito
+        .atualizar(elemento.copiarCom(pressionada: !elemento.pressionada)));
     _escolher(elemento.id);
   }
 
   void _trocarTipoBotoeira() {
     final elemento = _escolhido;
     if (elemento == null || elemento.tipo != TipoElemento.botoeira) return;
-    _aplicar(circuito.atualizar(elemento
-        .copiarCom(normalmenteFechado: !elemento.normalmenteFechado)));
+    _aplicar(circuito.atualizar(
+        elemento.copiarCom(normalmenteFechado: !elemento.normalmenteFechado)));
     _escolher(elemento.id);
   }
 
@@ -1254,22 +1321,29 @@ class _CircuitoPageState extends State<CircuitoPage> {
               'Simulação DC calculada no aparelho: fonte, resistor, lâmpada, '
               'interruptor, fusível, botoeira, bobina de contator, contatos '
               'auxiliares, contato de potência, relé térmico e motor DC. O '
-              'resultado numérico é real, mas não é o CADeSIMU: corrente '
+              'resultado numérico é real, mas não é o CADeSIMU: '
               'corrente alternada, motor de indução nem CLP.',
         ),
         const SizedBox(height: 12),
-        TabuleiroCircuito(
-          key: const ValueKey('circuito-tabuleiro'),
-          circuito: circuito,
-          resultado: resultado,
-          selecionado: selecionado,
-          rotulos: rotulos,
-          tempos: tempos,
-          temposQueda: temposQueda,
-          temposContato: temposContato,
-          temposQuedaContato: temposQuedaContato,
-          onTrecho: _tocarTrecho,
+        InteractiveViewer(
+          key: const ValueKey('zoom-circuito'),
+          minScale: 1,
+          maxScale: 4,
+          child: TabuleiroCircuito(
+            key: const ValueKey('circuito-tabuleiro'),
+            circuito: circuito,
+            resultado: resultado,
+            selecionado: selecionado,
+            rotulos: rotulos,
+            tempos: tempos,
+            temposQueda: temposQueda,
+            temposContato: temposContato,
+            temposQuedaContato: temposQuedaContato,
+            onTrecho: _tocarTrecho,
+          ),
         ),
+        const SizedBox(height: 10),
+        _barraSimulacao(rotulos),
         const SizedBox(height: 10),
         Wrap(spacing: 7, runSpacing: 7, children: [
           for (final f in Ferramenta.values)
@@ -1304,8 +1378,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
           for (final exemplo in exemplosCircuito)
             ActionChip(
               key: ValueKey('exemplo-${exemplo.nome}'),
-              label:
-                  Text(exemplo.nome, style: const TextStyle(fontSize: 10)),
+              label: Text(exemplo.nome, style: const TextStyle(fontSize: 10)),
               backgroundColor: panel,
               side: const BorderSide(color: Colors.white12),
               onPressed: () {
@@ -1334,6 +1407,102 @@ class _CircuitoPageState extends State<CircuitoPage> {
           'circuito só é considerado funcional dentro destas condições.',
           style: TextStyle(color: muted, fontSize: 10, height: 1.5),
         ),
+      ]),
+    );
+  }
+
+  /// Barra colada no desenho: inicia e pausa o relógio da simulação, aciona
+  /// interruptores e botoeiras do circuito e aumenta a grade.
+  Widget _barraSimulacao(Map<String, String> rotulos) {
+    final acionaveis = circuito.elementos
+        .where((e) =>
+            e.tipo == TipoElemento.interruptor ||
+            e.tipo == TipoElemento.botoeira)
+        .toList();
+    return Container(
+      key: const ValueKey('barra-simulacao'),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(13),
+        border:
+            Border.all(color: const Color(0xFF65D49A).withValues(alpha: .28)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              key: ValueKey(
+                  simulando ? 'pausar-simulacao' : 'iniciar-simulacao'),
+              onPressed: simulando ? _pausarSimulacao : _iniciarSimulacao,
+              icon: Icon(
+                  simulando ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  size: 18),
+              label: Text(simulando ? 'Pausar simulação' : 'Iniciar simulação',
+                  style: const TextStyle(fontSize: 10)),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('reiniciar-simulacao'),
+              onPressed: _reiniciarSimulacao,
+              icon: const Icon(Icons.restart_alt_rounded, size: 16),
+              label: const Text('Reiniciar', style: TextStyle(fontSize: 10)),
+            ),
+            Text(
+              'Tempo simulado: $_segundos s${simulando ? ' · rodando' : ''}',
+              key: const ValueKey('tempo-simulacao'),
+              style: const TextStyle(fontSize: 10, color: muted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Com a simulação rodando, cada segundo soma 1 s nos temporizadores. '
+          'Acione interruptores e botoeiras aqui, ao lado do desenho:',
+          style: TextStyle(fontSize: 10, color: muted, height: 1.4),
+        ),
+        const SizedBox(height: 6),
+        if (acionaveis.isEmpty)
+          const Text(
+              'O circuito não tem interruptor nem botoeira para acionar.',
+              style: TextStyle(fontSize: 10, color: muted))
+        else
+          Wrap(spacing: 7, runSpacing: 7, children: [
+            for (final e in acionaveis)
+              ActionChip(
+                key: ValueKey('acionar-${e.id}'),
+                backgroundColor: bg,
+                side: const BorderSide(color: Colors.white12),
+                label: Text(
+                  e.tipo == TipoElemento.interruptor
+                      ? '${rotulos[e.id] ?? e.id} · ${e.fechado ? 'abrir' : 'fechar'}'
+                      : '${rotulos[e.id] ?? e.id} · ${e.pressionada ? 'soltar' : (e.sensor ? 'acionar' : 'apertar')}',
+                  style: const TextStyle(fontSize: 10),
+                ),
+                onPressed: () => _alternarElemento(e),
+              ),
+          ]),
+        const SizedBox(height: 8),
+        Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Grade ${circuito.colunas}×${circuito.linhas}',
+                  key: const ValueKey('tamanho-grade'),
+                  style: const TextStyle(fontSize: 10, color: muted)),
+              for (final (c, l) in const [(8, 6), (12, 8), (16, 10)])
+                ActionChip(
+                  key: ValueKey('grade-${c}x$l'),
+                  backgroundColor: bg,
+                  side: const BorderSide(color: Colors.white12),
+                  label:
+                      Text('Grade $c×$l', style: const TextStyle(fontSize: 10)),
+                  onPressed: () => _redimensionarGrade(c, l),
+                ),
+            ]),
       ]),
     );
   }
@@ -1380,16 +1549,14 @@ class _CircuitoPageState extends State<CircuitoPage> {
           ),
           ActionChip(
             key: const ValueKey('exportar-circuito'),
-            label: const Text('Exportar .circ',
-                style: TextStyle(fontSize: 10)),
+            label: const Text('Exportar .circ', style: TextStyle(fontSize: 10)),
             backgroundColor: bg,
             side: const BorderSide(color: Colors.white12),
             onPressed: _exportarCircuito,
           ),
           ActionChip(
             key: const ValueKey('importar-circuito'),
-            label: const Text('Importar .circ',
-                style: TextStyle(fontSize: 10)),
+            label: const Text('Importar .circ', style: TextStyle(fontSize: 10)),
             backgroundColor: bg,
             side: const BorderSide(color: Colors.white12),
             onPressed: _importarCircuito,
@@ -1507,10 +1674,10 @@ class _CircuitoPageState extends State<CircuitoPage> {
                 _escolhido!.tipo == TipoElemento.lampada)
         ? _escolhido
         : primeiraCarga;
-    final potencia = TextEditingController(
-        text: formatarNumero(carga?.valor ?? 1000));
-    final tensao =
-        TextEditingController(text: formatarNumero(carga?.tensaoNominal ?? 220));
+    final potencia =
+        TextEditingController(text: formatarNumero(carga?.valor ?? 1000));
+    final tensao = TextEditingController(
+        text: formatarNumero(carga?.tensaoNominal ?? 220));
     final comprimento = TextEditingController(text: '20');
     showDialog<void>(
       context: context,
@@ -1525,12 +1692,12 @@ class _CircuitoPageState extends State<CircuitoPage> {
             erro = 'Informe potência, tensão e comprimento válidos.';
           } else {
             r = carga?.tipo == TipoElemento.motor
-                ? dimensionarMotor(
-                    potenciaW: p, tensaoV: v, comprimentoM: d)
+                ? dimensionarMotor(potenciaW: p, tensaoV: v, comprimentoM: d)
                 : dimensionarCarga(potenciaW: p, tensaoV: v, comprimentoM: d);
           }
           return AlertDialog(
-            title: const Text('Dimensionamento', style: TextStyle(fontSize: 15)),
+            title:
+                const Text('Dimensionamento', style: TextStyle(fontSize: 15)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1539,8 +1706,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   TextField(
                     key: const ValueKey('dimensionar-potencia'),
                     controller: potencia,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                         labelText: 'Potência (W)',
                         labelStyle: TextStyle(fontSize: 11)),
@@ -1548,8 +1715,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   TextField(
                     key: const ValueKey('dimensionar-tensao'),
                     controller: tensao,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                         labelText: 'Tensão (V)',
                         labelStyle: TextStyle(fontSize: 11)),
@@ -1557,8 +1724,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   TextField(
                     key: const ValueKey('dimensionar-comprimento'),
                     controller: comprimento,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                         labelText: 'Distância (m)',
                         labelStyle: TextStyle(fontSize: 11)),
@@ -1584,8 +1751,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 3),
                         child: Text('• $linha',
-                            style: const TextStyle(
-                                fontSize: 11, height: 1.4)),
+                            style: const TextStyle(fontSize: 11, height: 1.4)),
                       ),
                   ],
                 ],
@@ -1616,7 +1782,9 @@ class _CircuitoPageState extends State<CircuitoPage> {
       context: context,
       builder: (contexto) => StatefulBuilder(
         builder: (contexto, mudar) {
-          final entradas = {for (final i in entradasDoClp(programa)) i: acionadas.contains(i)};
+          final entradas = {
+            for (final i in entradasDoClp(programa)) i: acionadas.contains(i)
+          };
           final r = programa.executar(entradas, saidasIniciais: saidas);
           saidas = r.saidas;
           final ligada = r.saidas['Q1'] ?? false;
@@ -1629,9 +1797,11 @@ class _CircuitoPageState extends State<CircuitoPage> {
                 children: [
                   const Text(
                     'Programa de partida direta com selo:\n'
-                    'I1 (partida) em paralelo com Q1 (selo), em série com I2 '''
+                    'I1 (partida) em paralelo com Q1 (selo), em série com I2 '
+                    ''
                     '(parada NF) → Q1.\n'
-                    'Isto é lógica ladder calculada por ciclos; não é um CLP '''
+                    'Isto é lógica ladder calculada por ciclos; não é um CLP '
+                    ''
                     'físico nem simulação elétrica.',
                     style: TextStyle(fontSize: 10, height: 1.4),
                   ),
@@ -1639,7 +1809,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
                     key: const ValueKey('clp-i1'),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('I1 — partida', style: TextStyle(fontSize: 11)),
+                    title: const Text('I1 — partida',
+                        style: TextStyle(fontSize: 11)),
                     value: acionadas.contains('I1'),
                     onChanged: (v) => mudar(() {
                       v ? acionadas.add('I1') : acionadas.remove('I1');
@@ -1649,7 +1820,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
                     key: const ValueKey('clp-i2'),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('I2 — parada (NF)', style: TextStyle(fontSize: 11)),
+                    title: const Text('I2 — parada (NF)',
+                        style: TextStyle(fontSize: 11)),
                     value: acionadas.contains('I2'),
                     onChanged: (v) => mudar(() {
                       v ? acionadas.add('I2') : acionadas.remove('I2');
@@ -1662,7 +1834,9 @@ class _CircuitoPageState extends State<CircuitoPage> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: ligada ? const Color(0xFF65D49A) : const Color(0xFFFF8A80),
+                      color: ligada
+                          ? const Color(0xFF65D49A)
+                          : const Color(0xFFFF8A80),
                     ),
                   ),
                   Text(
@@ -1711,8 +1885,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
           Expanded(
             child: Text(
               '$rotulo · ${_descricao(elemento)}',
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
           TextButton(
@@ -1796,9 +1969,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                       : Icons.toggle_off_rounded,
                   size: 18),
               label: Text(
-                  elemento.fechado
-                      ? 'Abrir interruptor'
-                      : 'Fechar interruptor',
+                  elemento.fechado ? 'Abrir interruptor' : 'Fechar interruptor',
                   style: const TextStyle(fontSize: 10)),
             ),
           ),
@@ -1894,7 +2065,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
               ),
             ),
         ],
-        if (elemento.tipo == TipoElemento.releTermico && elemento.desarmado) ...[
+        if (elemento.tipo == TipoElemento.releTermico &&
+            elemento.desarmado) ...[
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
@@ -1938,8 +2110,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
                         'sempre fechado.'
                     : 'Sem temporizador no circuito: o contato 67/68 fica sempre '
                         'aberto.',
-                style:
-                    const TextStyle(fontSize: 10, color: Color(0xFFFFC66D)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFFFFC66D)),
               ),
             ),
           const SizedBox(height: 6),
@@ -2092,8 +2263,7 @@ class _CircuitoPageState extends State<CircuitoPage> {
               key: const ValueKey('avancar-tempo'),
               onPressed: _avancarTempo,
               icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
-              label:
-                  const Text('Avançar 1 s', style: TextStyle(fontSize: 10)),
+              label: const Text('Avançar 1 s', style: TextStyle(fontSize: 10)),
             ),
           ),
         ],
@@ -2128,7 +2298,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
       decoration: BoxDecoration(
         color: const Color(0xFF0A1A16),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF65D49A).withValues(alpha: .22)),
+        border:
+            Border.all(color: const Color(0xFF65D49A).withValues(alpha: .22)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -2189,30 +2360,25 @@ class _CircuitoPageState extends State<CircuitoPage> {
       TipoElemento.botoeira => elemento.sensor
           ? (elemento.pressionada ? 'acionado' : 'em repouso')
           : (elemento.pressionada ? 'apertada' : 'solta'),
-      TipoElemento.bobina => resultado.bobinasLigadas.contains(elemento.id)
-          ? 'ligada'
-          : 'desligada',
-      TipoElemento.contatoSelo =>
-        elemento.contatoDe != null &&
-                resultado.bobinasLigadas.contains(elemento.contatoDe)
-            ? 'fechado'
-            : 'aberto',
-      TipoElemento.contatoNf =>
-        elemento.contatoDe != null &&
-                resultado.bobinasLigadas.contains(elemento.contatoDe)
-            ? 'aberto'
-            : 'fechado',
-      TipoElemento.contatoPotencia =>
-        elemento.contatoDe != null &&
-                resultado.bobinasLigadas.contains(elemento.contatoDe)
-            ? 'fechado'
-            : 'aberto',
+      TipoElemento.bobina =>
+        resultado.bobinasLigadas.contains(elemento.id) ? 'ligada' : 'desligada',
+      TipoElemento.contatoSelo => elemento.contatoDe != null &&
+              resultado.bobinasLigadas.contains(elemento.contatoDe)
+          ? 'fechado'
+          : 'aberto',
+      TipoElemento.contatoNf => elemento.contatoDe != null &&
+              resultado.bobinasLigadas.contains(elemento.contatoDe)
+          ? 'aberto'
+          : 'fechado',
+      TipoElemento.contatoPotencia => elemento.contatoDe != null &&
+              resultado.bobinasLigadas.contains(elemento.contatoDe)
+          ? 'fechado'
+          : 'aberto',
       TipoElemento.releTermico => elemento.desarmado ? 'desarmado' : 'armado',
-      TipoElemento.contatoRele =>
-        elemento.contatoDe != null &&
-                resultado.relesDesarmados.contains(elemento.contatoDe)
-            ? 'aberto'
-            : 'fechado',
+      TipoElemento.contatoRele => elemento.contatoDe != null &&
+              resultado.relesDesarmados.contains(elemento.contatoDe)
+          ? 'aberto'
+          : 'fechado',
       TipoElemento.temporizador => resultado.temporizadoresAtivos
               .contains(elemento.id)
           ? 'contando ${formatarNumero(tempos[elemento.id] ?? 0, casas: 0)} s '
@@ -2244,13 +2410,13 @@ class _CircuitoPageState extends State<CircuitoPage> {
                   fontSize: 10, color: cor, fontWeight: FontWeight.w700)),
         ),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
               '${_descricao(elemento)}${estado.isEmpty ? '' : ' · $estado'}',
               style: const TextStyle(fontSize: 10.5),
             ),
-            Text(texto,
-                style: const TextStyle(color: muted, fontSize: 10)),
+            Text(texto, style: const TextStyle(color: muted, fontSize: 10)),
           ]),
         ),
       ]),
@@ -2300,7 +2466,8 @@ class _CircuitoPageState extends State<CircuitoPage> {
           const SizedBox(width: 9),
           Expanded(
             child: Text(texto,
-                style: const TextStyle(color: muted, fontSize: 11, height: 1.45)),
+                style:
+                    const TextStyle(color: muted, fontSize: 11, height: 1.45)),
           ),
         ]),
       );
@@ -2337,10 +2504,9 @@ class _CircuitoPageState extends State<CircuitoPage> {
               '${e.atrasoQueda > 0 ? ' e ${formatarNumero(e.atrasoQueda, casas: 0)} s na queda' : ''}',
         TipoElemento.contatoTemporizado =>
           'contato 67/68 do temporizador${_ajustesDoContato(e)}',
-        TipoElemento.contatoTemporizadoNf =>
-          e.atraso > 0 || e.atrasoQueda > 0
-              ? 'contato 67/68 NF do temporizador${_ajustesDoContato(e)}'
-              : 'contato 67/68 NF do temporizador (abre no fim do atraso)',
+        TipoElemento.contatoTemporizadoNf => e.atraso > 0 || e.atrasoQueda > 0
+            ? 'contato 67/68 NF do temporizador${_ajustesDoContato(e)}'
+            : 'contato 67/68 NF do temporizador (abre no fim do atraso)',
         TipoElemento.fio => 'fio',
       };
 

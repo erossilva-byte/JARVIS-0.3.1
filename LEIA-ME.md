@@ -1,4 +1,17 @@
-# J.A.R.V.I.S. Nova 3.15.0
+# J.A.R.V.I.S. Nova 3.16.0
+
+## 3.16.0 — Simulador de circuitos: iniciar, pausar, acionar ao lado do desenho e grade maior
+
+- **Versão**: 3.16.0 com `versionCode 316000`, maior que o `315000` da 3.15.0.
+  O build 3.16.0 fica **pendente** até a esteira `APK de release assinado (Flutter)`
+  rodar com a tag `android-v3.16.0`.
+- **Escopo**: botão **Iniciar simulação** (relógio de 1 s por segundo nos
+  temporizadores) com **Pausar** e **Reiniciar**; barra ao lado do desenho para acionar
+  interruptores e botoeiras do circuito; desenho ampliável com dois dedos (até 4×);
+  grade que cresce para 8×6, 12×8 e 16×10 sem perder componentes; correção do aviso
+  "corrente corrente alternada".
+- **Limites**: sem aparelho físico; a simulação é de corrente contínua e não é o
+  CADeSIMU; o `.cad` nativo não é lido nem gerado. Detalhes no `CHANGELOG.md`.
 
 ## 3.15.0 — Fases 9 e 10 fechadas: arquivos de texto e estudo CADeSIMU
 

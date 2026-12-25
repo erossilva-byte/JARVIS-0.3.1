@@ -1,3 +1,42 @@
+## 3.16.0 — Simulador de circuitos: iniciar, pausar, acionar ao lado do desenho e grade maior
+
+### O que mudou
+
+- **Versão e Release alinhados**: a versão sobe para **3.16.0** (`versionCode 316000`),
+  maior que a `315000` da 3.15.0, para o Android continuar aceitando atualização por
+  cima. `VERSAO.json`, `pubspec.yaml`, `package.json`, `package-lock.json`, `app.js`,
+  `index.html`, `backup_service.dart`, `web_busca_service.dart` e este CHANGELOG dizem
+  3.16.0. O campo `build` fica `pendente`: nenhum APK 3.16.0 foi compilado localmente
+  nem testado em aparelho.
+
+- **Iniciar simulação**: a tela do simulador (`flutter_app/lib/services/circuito_page.dart`)
+  ganhou o botão **Iniciar simulação**, que corre o relógio dos temporizadores sozinho
+  (1 s por segundo), com **Pausar simulação** e **Reiniciar**. O botão "Avançar 1 s"
+  continua no editor do temporizador. A barra mostra "Tempo simulado: N s".
+
+- **Acionar sem sair do desenho**: a barra colada ao tabuleiro lista os interruptores e
+  as botoeiras do circuito (`S1 · abrir/fechar`, `SB1 · apertar/soltar`), para acionar
+  enquanto se vê o resultado. O mesmo acionamento continua disponível ao tocar no
+  componente.
+
+- **Mais espaço para circuitos maiores**: o desenho pode ser ampliado com dois dedos
+  (até 4×, com arraste) em `InteractiveViewer`, e a grade cresce para 8×6, 12×8 e 16×10
+  por `Circuito.redimensionar` sem perder componentes nem as referências de contato
+  para bobina, relé ou temporizador. A grade só cresce: não há redução que apague
+  partes do circuito.
+
+- **Texto de limite corrigido**: o aviso dizia "corrente corrente alternada"; agora diz
+  "corrente alternada". Os limites continuam declarados: corrente contínua, sem motor
+  de indução, sem CLP e sem leitura do `.cad` do CADeSIMU. O PDF do CADeSIMU (tutorial
+  de barras e símbolos) segue como referência de inventário, não como formato lido.
+
+- **Testes**: `test/circuito_page_test.dart` com 19 testes (3 novos: iniciar/pausar/
+  reiniciar com o relógio correndo, acionamento pela barra e aumento de grade que
+  preserva o cálculo). `flutter analyze` sem problemas nos arquivos alterados.
+
+- **Limites**: nada foi validado em aparelho físico; a simulação é de corrente contínua
+  e não substitui o CADeSIMU; a importação/exportação do `.cad` nativo continua fora.
+
 ## 3.15.0 — Fases 9 e 10 fechadas: arquivos de texto e estudo CADeSIMU
 
 ### O que mudou

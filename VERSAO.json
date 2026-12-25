@@ -1,13 +1,13 @@
 {
   "nome": "J.A.R.V.I.S. Nova",
-  "version": "3.15.0",
-  "versionCode": 315000,
+  "version": "3.16.0",
+  "versionCode": 316000,
   "androidAppId": "com.jarvis.nova",
   "base": "núcleo web compartilhado na raiz; camadas por plataforma em platforms/",
-  "gerado": "2026-12-24",
-  "status": "3.15.0: Fases 9 e 10 fechadas formalmente. Fase 9: arquivos de texto na pasta privada do app (criar, ler, editar, renomear, apagar .txt, caminho confinado, limites 200 arquivos/512 kB, aviso de texto não salvo); sandbox de execução de código não entregue (declarado); pasta externa via SAF/Downloads não entregue. Fase 10: estudo do formato .cad do CADeSIMU concluído; nada do app alterado para ler ou gerar .cad; importação somente leitura viável; exportação condicionada a tabela de pinos validada e teste no CADeSIMU oficial. Nenhum APK 3.15.0 foi compilado nem testado em aparelho físico. Backup e restauração completos (AES-256-GCM, PBKDF2) seguem disponíveis.",
+  "gerado": "2026-12-25",
+  "status": "3.16.0: simulador de circuitos com inicio/pausa/reinicio da simulacao, barra de acionamento de interruptores e botoeiras ao lado do desenho, ampliacao do desenho por dois dedos e grade que cresce para 8x6, 12x8 e 16x10 sem perder componentes. Backup e restauração completos (AES-256-GCM, PBKDF2) seguem disponíveis. Nenhum APK 3.16.0 foi compilado nem testado em aparelho fisico.",
   "identidade": "aplicativo independente; não substitui com.jarvis.app nem com.jarvis.assistente",
-  "notas": "Versão e Release: a versão sobe para 3.15.0 (versionCode 315000), maior que o 314000 da 3.14.0, para a instalação por cima continuar aceita pelo Android. VERSAO.json, pubspec.yaml, package.json, package-lock.json, app.js, index.html, LEIA-ME, MODO-OFFLINE, backup_service.dart e o CHANGELOG dizem 3.15.0. O campo build fica pendente: nenhum APK 3.15.0 foi compilado nem testado em aparelho físico.\n\nFase 9 (arquivos de texto): pasta isolada nos documentos do app via path_provider; criar, ler, editar, renomear e apagar .txt; nome seguro, caminho confinado, limites de 200 arquivos e 512 kB; sem rede; aviso de texto não salvo. Sandbox de execução de código não entregue (Dart não oferece isolamento de SO); pasta externa via SAF/Downloads não entregue; plugin de pasta não exercitado no aparelho.\n\nFase 10 (CADeSIMU): estudo concluído; .cad é texto ISO-8859-1; leitura ida e volta byte a byte; inventário de símbolos/fios/junções; netlist elétrica completa não reconstruível com segurança; exportação não entregue (exige biblioteca de símbolos e layout). Nada do app foi alterado.\n\nLIMITES: nada foi compilado nem testado em aparelho físico neste bloco; flutter analyze, flutter test e build de APK não rodaram neste ambiente. Nenhum APK 3.15.0 foi compilado. O modelo KWS pt-BR e o TTS pt-BR continuam pendentes (Fase 3 como infraestrutura).",
+  "notas": "Versao 3.16.0 (versionCode 316000), maior que a 3.15.0, para o Android aceitar a atualizacao por cima. Simulador de circuitos: botao \"Iniciar simulacao\" que corre o relogio (1 s por segundo) nos temporizadores, com \"Pausar simulacao\" e \"Reiniciar\"; barra colada ao desenho para acionar interruptores e botoeiras do circuito; desenho com ampliacao por dois dedos (ate 4x); grade que cresce para 8x6, 12x8 e 16x10 sem perder os componentes; correcao do texto de limite (nao diz mais \"corrente corrente alternada\"). Testes: flutter test test/circuito_page_test.dart 19/19 (3 novos) e contratos Python. LIMITES: nenhum APK 3.16.0 compilado nem testado em aparelho fisico neste ambiente; a simulacao continua em corrente continua e nao e o CADeSIMU. O APK 3.16.0 e gerado pela esteira \"APK de release assinado (Flutter)\" com a tag android-v3.16.0.",
   "arquivos_documentacao": [
     "GUIA-ACESSOS-ANDROID.md",
     "MODELOS-IA-LOCAL.md",
@@ -16,7 +16,7 @@
   ],
   "build": {
     "resultado": "pendente",
-    "observacao": "Nenhum APK 3.15.0 foi compilado. A esteira deve publicar o próximo APK com versionCode 315000, maior que o 314000 da 3.14.0."
+    "observacao": "Nenhum APK 3.16.0 foi compilado localmente. A esteira deve publicar o proximo APK com versionCode 316000, maior que o 315000 da 3.15.0."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
@@ -37,5 +37,5 @@
       "suite": "suíte completa em Node e Python executada localmente; CI não executado nesta versão"
     }
   },
-  "versao": "3.15.0"
+  "versao": "3.16.0"
 }

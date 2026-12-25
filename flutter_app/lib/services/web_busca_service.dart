@@ -32,7 +32,7 @@ class WebBuscaService {
   final http.Client _client;
 
   /// Identificação do app enviada no cabeçalho.
-  static const String agenteHttp = 'JARVIS-Nova/3.15.0 (app Android)';
+  static const String agenteHttp = 'JARVIS-Nova/3.16.0 (app Android)';
 
   /// Prazo de cada requisição (e da leitura do corpo).
   static const Duration prazo = Duration(seconds: 15);

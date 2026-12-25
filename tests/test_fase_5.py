@@ -273,14 +273,14 @@ exigir((RAIZ / "docs" / "relatorios" / "2026-12-24_fase-5-fechamento.md").is_fil
 
 # Versão de fechamento da Fase 5.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.15.0",
-       "versão precisa ser 3.15.0 (fechamento da Fase 5)")
-exigir(versao.get("versionCode") == 315000,
-       "versionCode precisa ser 315000 (fechamento da Fase 5)")
+exigir(versao.get("version") == "3.16.0",
+       "versão precisa ser 3.16.0 (fechamento da Fase 5)")
+exigir(versao.get("versionCode") == 316000,
+       "versionCode precisa ser 316000 (fechamento da Fase 5)")
 exigir(versao.get("build", {}).get("resultado") == "pendente",
-       "build 3.15.0 precisa ficar pendente sem APK compilado")
-exigir(ler(RAIZ / "CHANGELOG.md").lstrip().startswith("## 3.15.0"),
-       "CHANGELOG.md precisa abrir com a seção 3.15.0")
+       "build 3.16.0 precisa ficar pendente sem APK compilado")
+exigir(ler(RAIZ / "CHANGELOG.md").lstrip().startswith("## 3.16.0"),
+       "CHANGELOG.md precisa abrir com a seção 3.16.0")
 
 if falhas:
     for f in falhas:

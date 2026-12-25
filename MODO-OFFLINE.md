@@ -1,4 +1,4 @@
-# Modo Offline — J.A.R.V.I.S. Nova 3.15.0
+# Modo Offline — J.A.R.V.I.S. Nova 3.16.0
 
 > Este documento nasceu na versão 1.1.0 do legado web/Capacitor e foi mantido; o título foi atualizado na 3.15.0 (fechamento da Fase 5). O comportamento descrito continua sendo o esperado para o modo offline.
 

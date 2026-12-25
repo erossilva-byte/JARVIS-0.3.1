@@ -172,7 +172,7 @@ def contrato_dos_testes() -> None:
     exigir("python3 tests/test_bloco_205.py" in pacote,
            "package.json sem o contrato do bloco 205 no test:all")
     changelog = ler(RAIZ / "CHANGELOG.md")
-    exigir(changelog.startswith("## 3.15.0"),
+    exigir(changelog.startswith("## 3.16.0"),
            "CHANGELOG.md precisa continuar começando em 2.2.0")
 
 
