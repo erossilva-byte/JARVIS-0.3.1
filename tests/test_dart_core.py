@@ -88,6 +88,8 @@ CASOS = (
      "fundo com conversa: classificação, histórico, resposta curta e aliases"),
     ("tool/comando_whatsapp_test.dart",
      "comando WhatsApp: detecção, extração, link e aliases"),
+    ("tool/cadastro_voz_test.dart",
+     "cadastro de voz: amostras, validação, ativação, verificação e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",
