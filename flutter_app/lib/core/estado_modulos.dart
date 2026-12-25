@@ -29,6 +29,7 @@ enum TelaModulo {
   hermes,
   agentes,
   modelosLocais,
+  casaInteligente,
   habilidades,
   palco,
   kws,
@@ -313,6 +314,7 @@ const situacoesModulos = <SituacaoModulo>[
     detalhe: 'Configuração por URL e token do Home Assistant, com ligar, '
         'desligar, status e listagem por voz. ESP32 direto por HTTP simples. '
         'MQTT e descoberta automática ainda não existem.',
+    tela: TelaModulo.casaInteligente,
   ),
   SituacaoModulo(
     nome: 'Backup e restauração',

@@ -168,6 +168,12 @@ class ModulePage extends StatelessWidget {
           _botao(c, 'abrir-modelos-locais', Icons.memory_rounded,
               'O que roda sem internet', () => const ModelosLocaisPage()),
         ];
+      case TelaModulo.casaInteligente:
+        return [
+          _botao(c, 'abrir-casa-inteligente', Icons.home_rounded,
+              'Casa inteligente (Home Assistant / ESP32)',
+              () => const CasaInteligentePage()),
+        ];
       case TelaModulo.habilidades:
         return [
           _botao(c, 'abrir-habilidades', Icons.school_outlined,

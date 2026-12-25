@@ -37,12 +37,9 @@ void main() {
       .where((s) => s.estado == EstadoModulo.ausente)
       .map((s) => s.nome)
       .toList();
-  for (final esperado in [
-    'ESP32 e Home Assistant',
-    'Modelos locais',
-  ]) {
-    assert(ausentes.contains(esperado), '$esperado deveria estar como ausente');
-  }
+  // (ESP32/Home Assistant e Modelos locais saíram do ausente: têm tela e
+  // integração real por HTTP e GGUF.)
+  assert(true);
 
   // Programação e Avatar 3D saíram do “não existe”: têm tela, mas continuam
   // parciais, porque não executam código nem reagem ao microfone.
@@ -50,6 +47,7 @@ void main() {
     'Programação (sem execução)',
     'Avatar 3D',
     'Modo palco',
+    'ESP32 e Home Assistant',
   ]) {
     final situacao = situacaoDe(parcial);
     assert(situacao.estado == EstadoModulo.parcial,
@@ -60,6 +58,7 @@ void main() {
 
   // 5. O que o usuário pediu para terminar está como pronto.
   for (final pronto in [
+    'Modelos locais',
     'Hermes Agent',
     'Agentes especializados',
     'Tarefas e rotinas',
