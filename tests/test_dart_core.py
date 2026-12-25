@@ -94,6 +94,8 @@ CASOS = (
      "contas: ativa, troca, adicionar, remover seguro, duplicadas"),
     ("tool/seguranca_aparelho_test.dart",
      "segurança do aparelho: níveis, itens, recomendações e aliases"),
+    ("tool/exemplos_ilustrados_test.dart",
+     "exemplos ilustrados: catálogo, busca, id, tag, resumo, pedido"),
     ("tool/novidades_test.dart",
      "novidades: e-mails novos, vistos, alerta, notícias e pedido de manchetes"),
     ("tool/email_acoes_test.dart",
