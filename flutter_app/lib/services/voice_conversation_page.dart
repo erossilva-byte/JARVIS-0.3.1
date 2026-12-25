@@ -3664,6 +3664,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       case AcaoCasaInteligente.listar:
         resultado = await _casa.listar();
         break;
+      case AcaoCasaInteligente.descobrir:
+        resultado = await _casa.descobrirDispositivos();
+        break;
     }
     _concluirLocal(
       texto,

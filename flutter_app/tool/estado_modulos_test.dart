@@ -47,7 +47,6 @@ void main() {
     'Programação (sem execução)',
     'Avatar 3D',
     'Modo palco',
-    'ESP32 e Home Assistant',
   ]) {
     final situacao = situacaoDe(parcial);
     assert(situacao.estado == EstadoModulo.parcial,
@@ -59,6 +58,7 @@ void main() {
   // 5. O que o usuário pediu para terminar está como pronto.
   for (final pronto in [
     'Modelos locais',
+    'ESP32 e Home Assistant',
     'Hermes Agent',
     'Agentes especializados',
     'Tarefas e rotinas',

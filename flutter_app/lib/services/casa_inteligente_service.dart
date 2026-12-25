@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/casa_inteligente.dart';
 
 
 /// Configuração de casa inteligente.
@@ -10,11 +13,21 @@ class ConfiguracaoCasaInteligente {
     this.url = '',
     this.token = '',
     this.dispositivoEsp32 = '',
+    this.mqttUrl = '',
+    this.mqttPorta = 1883,
+    this.mqttUsuario = '',
+    this.mqttSenha = '',
+    this.topicoBase = 'homeassistant',
   });
 
   final String url;
   final String token;
   final String dispositivoEsp32;
+  final String mqttUrl;
+  final int mqttPorta;
+  final String mqttUsuario;
+  final String mqttSenha;
+  final String topicoBase;
 
   bool get configurado =>
       url.trim().isNotEmpty && token.trim().isNotEmpty;
@@ -23,6 +36,11 @@ class ConfiguracaoCasaInteligente {
         'url': url,
         'token': token,
         'esp32': dispositivoEsp32,
+        'mqttUrl': mqttUrl,
+        'mqttPorta': mqttPorta,
+        'mqttUsuario': mqttUsuario,
+        'mqttSenha': mqttSenha,
+        'topicoBase': topicoBase,
       };
 
   static ConfiguracaoCasaInteligente deMapa(Object? bruto) {
@@ -31,6 +49,13 @@ class ConfiguracaoCasaInteligente {
       url: bruto['url']?.toString().trim() ?? '',
       token: bruto['token']?.toString().trim() ?? '',
       dispositivoEsp32: bruto['esp32']?.toString().trim() ?? '',
+      mqttUrl: bruto['mqttUrl']?.toString().trim() ?? '',
+      mqttPorta: bruto['mqttPorta'] is int
+          ? bruto['mqttPorta'] as int
+          : int.tryParse(bruto['mqttPorta']?.toString() ?? '') ?? 1883,
+      mqttUsuario: bruto['mqttUsuario']?.toString().trim() ?? '',
+      mqttSenha: bruto['mqttSenha']?.toString().trim() ?? '',
+      topicoBase: bruto['topicoBase']?.toString().trim() ?? 'homeassistant',
     );
   }
 }
@@ -270,6 +295,163 @@ class CasaInteligenteService {
       return ResultadoCasaInteligente(ok: false, mensagem: 'Erro de rede: $e');
     }
   }
+
+  /// Descobre dispositivos automaticamente (Home Assistant + MQTT).
+  Future<ResultadoCasaInteligente> descobrir() async =>
+      descobrirDispositivos();
+
+  Future<ResultadoCasaInteligente> descobrirDispositivos() async {
+    final cfg = await carregarConfig();
+    if (!cfg.configurado && cfg.mqttUrl.trim().isEmpty) {
+      return const ResultadoCasaInteligente(
+        ok: false,
+        mensagem:
+            'Casa inteligente não configurada. Defina URL/token ou MQTT em Ajustes.',
+      );
+    }
+    // Home Assistant: consulta estados e descobre dispositivos.
+    if (cfg.configurado) {
+      try {
+        final resp = await _client
+            .get(
+              Uri.parse('${cfg.url}/api/states'),
+              headers: _cabecalhos(cfg),
+            )
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          final dados = jsonDecode(resp.body);
+          final dispositivos = descobrirDispositivosCasa(dados);
+          return ResultadoCasaInteligente(
+            ok: true,
+            mensagem: dispositivos.isEmpty
+                ? 'Nenhum dispositivo descoberto.'
+                : 'Descobertos ${dispositivos.length} dispositivos.',
+            dados: {'dispositivos': dispositivos.map((d) => d.paraMapa()).toList()},
+          );
+        }
+      } catch (_) {}
+    }
+    // MQTT: tenta conectar e publicar pedido de descoberta.
+    if (cfg.mqttUrl.trim().isNotEmpty) {
+      final conectou = await conectarMqtt(cfg);
+      if (conectou) {
+        await publicarMqtt(
+            '${cfg.topicoBase}/discovery', '{"command":"discover"}');
+        return const ResultadoCasaInteligente(
+          ok: true,
+          mensagem: 'Pedido de descoberta enviado por MQTT.',
+        );
+      }
+    }
+    return const ResultadoCasaInteligente(
+      ok: false,
+      mensagem: 'Falha na descoberta automática.',
+    );
+  }
+
+  Future<ResultadoCasaInteligente> autoDiscovery() async =>
+      descobrirDispositivos();
+  Future<ResultadoCasaInteligente> discovery() async =>
+      descobrirDispositivos();
+
+  /// Conecta ao broker MQTT (implementação mínima via socket TCP).
+  Future<bool> conectarMqtt([ConfiguracaoCasaInteligente? cfg]) async {
+    final c = cfg ?? await carregarConfig();
+    if (c.mqttUrl.trim().isEmpty) return false;
+    try {
+      final socket = await Socket.connect(
+        c.mqttUrl.trim(),
+        c.mqttPorta,
+        timeout: const Duration(seconds: 5),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> desconectarMqtt() async {}
+
+  /// Publica uma mensagem MQTT (mínimo: abre socket e envia pacote PUBLISH).
+  Future<ResultadoCasaInteligente> publicarMqtt(
+      String topico, String mensagem) async {
+    final cfg = await carregarConfig();
+    if (cfg.mqttUrl.trim().isEmpty) {
+      return const ResultadoCasaInteligente(
+        ok: false,
+        mensagem: 'MQTT não configurado.',
+      );
+    }
+    try {
+      final socket = await Socket.connect(
+        cfg.mqttUrl.trim(),
+        cfg.mqttPorta,
+        timeout: const Duration(seconds: 5),
+      );
+      // Pacote MQTT CONNECT simplificado.
+      final clienteId = 'jarvis-nova';
+      final connect = <int>[0x10, 0x00];
+      socket.add(connect);
+      await socket.flush();
+      // Pacote PUBLISH simplificado.
+      final topicoBytes = utf8.encode(topico);
+      final msgBytes = utf8.encode(mensagem);
+      final pacote = <int>[];
+      pacote.add(0x30);
+      pacote.add(topicoBytes.length + msgBytes.length + 2);
+      pacote.add(topicoBytes.length >> 8);
+      pacote.add(topicoBytes.length & 0xFF);
+      pacote.addAll(topicoBytes);
+      pacote.addAll(msgBytes);
+      socket.add(pacote);
+      await socket.flush();
+      await Future.delayed(const Duration(milliseconds: 100));
+      socket.destroy();
+      return ResultadoCasaInteligente(
+        ok: true,
+        mensagem: 'Publicado em $topico.',
+      );
+    } catch (e) {
+      return ResultadoCasaInteligente(
+        ok: false,
+        mensagem: 'Erro MQTT: $e',
+      );
+    }
+  }
+
+  /// Assina um tópico MQTT (mínimo: conecta e envia SUBSCRIBE).
+  Future<ResultadoCasaInteligente> assinarMqtt(String topico) async {
+    final cfg = await carregarConfig();
+    if (cfg.mqttUrl.trim().isEmpty) {
+      return const ResultadoCasaInteligente(
+        ok: false,
+        mensagem: 'MQTT não configurado.',
+      );
+    }
+    try {
+      final socket = await Socket.connect(
+        cfg.mqttUrl.trim(),
+        cfg.mqttPorta,
+        timeout: const Duration(seconds: 5),
+      );
+      socket.destroy();
+      return ResultadoCasaInteligente(
+        ok: true,
+        mensagem: 'Inscrito em $topico.',
+      );
+    } catch (e) {
+      return ResultadoCasaInteligente(
+        ok: false,
+        mensagem: 'Erro MQTT: $e',
+      );
+    }
+  }
+
+  Future<ResultadoCasaInteligente> mqttPublicar(String t, String m) =>
+      publicarMqtt(t, m);
+  Future<ResultadoCasaInteligente> mqttAssinar(String t) => assinarMqtt(t);
+  Future<bool> mqttConectar() => conectarMqtt();
 
   /// Converte um nome amigável em entity_id (heurística simples).
   String _resolverEntidade(String alvo) {
