@@ -3381,7 +3381,70 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   Future<bool> _tratarFerramentasIa(String texto) async {
     final provider = await service.firstConfiguredProvider();
     if (provider == null) return false;
-    final ferramentas = FerramentasIaService();
+    final agendaStore = _agendaStore ?? await AgendaStore.abrir();
+    _agendaStore = agendaStore;
+    final ferramentas = FerramentasIaService(
+      agenda: (acao, args) async {
+        if (acao != 'criar') return 'Ação de agenda não suportada.';
+        final titulo = args['titulo']?.toString().trim() ?? '';
+        if (titulo.isEmpty) return 'Faltou o título do compromisso.';
+        final data = args['data']?.toString().trim() ?? '';
+        final hora = args['hora']?.toString().trim() ?? '';
+        // Confirmação do usuário.
+        final ok = await _confirmarAcao(
+          'Criar compromisso "$titulo" ($data $hora)?',
+        );
+        if (!ok) return 'Usuário cancelou a criação do compromisso.';
+        DateTime inicio;
+        try {
+          inicio = DateTime.parse(data.isNotEmpty ? data : DateTime.now().toIso8601String());
+        } catch (_) {
+          inicio = DateTime.now();
+        }
+        if (hora.isNotEmpty) {
+          final partes = hora.split(':');
+          if (partes.length >= 2) {
+            inicio = DateTime(
+              inicio.year,
+              inicio.month,
+              inicio.day,
+              int.tryParse(partes[0]) ?? 9,
+              int.tryParse(partes[1]) ?? 0,
+            );
+          }
+        }
+        final agora = DateTime.now();
+        final compromisso = Compromisso(
+          id: '',
+          titulo: titulo,
+          inicio: inicio,
+          criadoEm: agora,
+          atualizadoEm: agora,
+        );
+        final resultado = await agendaStore.salvarCompromisso(compromisso);
+        if (resultado.ok) {
+          return 'Compromisso "$titulo" criado com sucesso.';
+        }
+        return 'Falha ao criar compromisso: ${resultado.erro}';
+      },
+      email: (acao, args) async {
+        if (acao != 'enviar') return 'Ação de e-mail não suportada.';
+        final para = args['para']?.toString().trim() ?? '';
+        final assunto = args['assunto']?.toString().trim() ?? '';
+        if (para.isEmpty || assunto.isEmpty) {
+          return 'Faltou destinatário ou assunto.';
+        }
+        final ok = await _confirmarAcao(
+          'Enviar e-mail para $para com assunto "$assunto"?',
+        );
+        if (!ok) return 'Usuário cancelou o envio do e-mail.';
+        // O app envia e-mail via intent do Android; aqui apenas preparamos.
+        return 'Rascunho preparado para $para (assunto: $assunto). Abra a tela de e-mail para enviar.';
+      },
+      documentos: (acao, args) async {
+        return 'Resumo de documentos: use o comando normal de documentos no chat.';
+      },
+    );
     final messages = <Map<String, String>>[
       {
         'role': 'system',
@@ -3432,6 +3495,28 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     } catch (_) {
       return false;
     }
+  }
+
+  Future<bool> _confirmarAcao(String mensagem) async {
+    if (!mounted) return false;
+    final resultado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmar ação'),
+        content: Text(mensagem),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Não'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sim'),
+          ),
+        ],
+      ),
+    );
+    return resultado ?? false;
   }
 
   Future<bool> _tratarOcr(String texto) async {
