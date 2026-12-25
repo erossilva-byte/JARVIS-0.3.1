@@ -55,6 +55,7 @@ import 'apelido.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
+import 'atualizacao_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -109,6 +110,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.historico,
       this.habilidadesServico,
       this.tela,
+      this.atualizacao,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -148,6 +150,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// Automação de tela; nulo usa a ponte Android com o consentimento do app.
   final AcessibilidadeService? tela;
+
+  /// Atualização OTA; nulo usa a ponte Android. Injetável para teste.
+  final AtualizacaoService? atualizacao;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -224,6 +229,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   final ExecutorComandosAndroid _comandos = ExecutorComandosAndroid();
   late final AcessibilidadeService _tela =
       widget.tela ?? AcessibilidadeService();
+  late final AtualizacaoService _atualizacao =
+      widget.atualizacao ?? AtualizacaoService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -706,6 +713,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Atualização OTA por voz: checa, baixa e instala (confirmação do Android).
+    if (await _tratarAtualizacao(texto)) return;
     // Comandos de acessibilidade por voz: ler, clicar, rolar, voltar, início.
     if (ehComandoAcessibilidade(texto)) {
       final cmd = interpretarComandoAcessibilidade(texto)!;
@@ -3289,6 +3298,45 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         mensagemRecebida: comando.mensagem,
         acao: comando.acao,
       );
+
+  Future<bool> _tratarAtualizacao(String texto) async {
+    final limpo = texto.trim().toLowerCase();
+    if (!RegExp(r'\b(atualiza|atualização|atualizacao|update)\b').hasMatch(limpo)) {
+      return false;
+    }
+    try {
+      final release = await _atualizacao.verificar();
+      if (!release.disponivel) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: mensagemDoMotivo(release.motivo),
+          acao: 'atualizacao',
+        );
+        return true;
+      }
+      // Baixa e instala em sequência (confirmação final é do Android).
+      final baixado = await _atualizacao.baixar();
+      final instalacao = await _atualizacao.instalar();
+      _concluirLocal(
+        texto,
+        ok: instalacao.ok,
+        mensagemRecebida: instalacao.ok
+            ? 'Atualização ${release.versao} baixada e instalada: ${instalacao.mensagem}'
+            : 'Baixado (${baixado.bytes} bytes), mas a instalação falhou: ${instalacao.mensagem}',
+        acao: 'atualizacao',
+      );
+      return true;
+    } catch (e) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Não foi possível atualizar: $e',
+        acao: 'atualizacao',
+      );
+      return true;
+    }
+  }
 
   void _concluirLocal(
     String texto, {
