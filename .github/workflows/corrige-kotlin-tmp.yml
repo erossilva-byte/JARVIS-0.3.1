@@ -64,10 +64,11 @@ jobs:
           lf = base / "LocutorFase3.kt"
           rep(lf, 'limiar: Double = JarvisLocutor.LIMIAR_PADRAO)', 'limiar: Double = JarvisLocutor.LIMIAR_PADRAO.toDouble())', 1)
           kws = base / "KwsForegroundService.kt"
-          rep(kws, '            val motor = motor\n            motor = null', '            val motor = this.motor\n            this.motor = null', 2)
+          rep(kws, '                        val motor = motor\n                        motor = null', '                        val motor = this.motor\n                        this.motor = null', 1)
+          rep(kws, '            val motor = motor\n            motor = null', '            val motor = this.motor\n            this.motor = null', 1)
           rep(kws, '        val motor = motor\n        motor = null', '        val motor = this.motor\n        this.motor = null', 1)
-          rep(kws, 'motor?.isRunning != true', 'motor?.isRunning() != true', 2)
-          rep(kws, 'motor?.isRunning == true', 'motor?.isRunning() == true', 2)
+          rep(kws, 'motor?.isRunning != true', 'motor?.isRunning() != true', 3)
+          rep(kws, 'motor?.isRunning == true', 'motor?.isRunning() == true', 1)
           rep(kws, 'engine?.isRunning != true', 'engine?.isRunning() != true', 1)
           print("correcoes aplicadas")
           PY
