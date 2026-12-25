@@ -3434,12 +3434,21 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         if (para.isEmpty || assunto.isEmpty) {
           return 'Faltou destinatário ou assunto.';
         }
-        final ok = await _confirmarAcao(
-          'Enviar e-mail para $para com assunto "$assunto"?',
+        final corpo = args['corpo']?.toString().trim() ?? '';
+        final pedido = PedidoEmail(
+          destinatario: para,
+          assunto: assunto,
+          corpo: corpo,
+          email: '',
+          textoOriginal: 'enviar e-mail para $para',
         );
-        if (!ok) return 'Usuário cancelou o envio do e-mail.';
-        // O app envia e-mail via intent do Android; aqui apenas preparamos.
-        return 'Rascunho preparado para $para (assunto: $assunto). Abra a tela de e-mail para enviar.';
+        await _executarPedidoEmail(
+          'enviar e-mail para $para',
+          pedido,
+          enviar: true,
+        );
+        return 'E-mail preparado para $para (assunto: $assunto). '
+            'Aguardando confirmação do usuário (digite “sim” para enviar).';
       },
       documentos: (acao, args) async {
         return 'Resumo de documentos: use o comando normal de documentos no chat.';
