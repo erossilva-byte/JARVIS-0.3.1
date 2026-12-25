@@ -10,6 +10,7 @@ import 'services/avatar_page.dart';
 import 'services/backup_page.dart';
 import 'services/cadesimu_page.dart';
 import 'services/cadastro_voz_page.dart';
+import 'services/casa_inteligente_page.dart';
 import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
 import 'services/controle_pc_page.dart';
@@ -265,6 +266,12 @@ class ModulePage extends StatelessWidget {
               Icons.accessibility_new_rounded,
               'Acessibilidade de tela (ler e tocar)',
               () => const AcessibilidadePage()),
+          _botao(
+              c,
+              'abrir-casa-inteligente',
+              Icons.home_rounded,
+              'Casa inteligente (Home Assistant / ESP32)',
+              () => const CasaInteligentePage()),
           _botao(
               c,
               'abrir-central-dispositivo',

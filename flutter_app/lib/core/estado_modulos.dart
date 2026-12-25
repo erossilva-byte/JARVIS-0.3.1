@@ -306,10 +306,11 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'ESP32 e Home Assistant',
-    estado: EstadoModulo.ausente,
-    titulo: 'Sem ponte HTTP/MQTT',
-    detalhe: 'Não há cliente HTTP nem MQTT para automação residencial neste '
-        'build, e nenhum dispositivo é anunciado como conectado.',
+    estado: EstadoModulo.parcial,
+    titulo: 'Cliente HTTP para Home Assistant e ESP32',
+    detalhe: 'Configuração por URL e token do Home Assistant, com ligar, '
+        'desligar, status e listagem por voz. ESP32 direto por HTTP simples. '
+        'MQTT e descoberta automática ainda não existem.',
   ),
   SituacaoModulo(
     nome: 'Backup e restauração',

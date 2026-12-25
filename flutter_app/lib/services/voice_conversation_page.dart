@@ -8,6 +8,7 @@ import '../core/agenda.dart';
 import '../core/arquivo_analise.dart';
 import '../core/reconhecimento_voz.dart';
 import '../core/cadastro_voz.dart';
+import '../core/casa_inteligente.dart';
 import '../core/acessibilidade_voz.dart';
 import '../core/ocr_local.dart';
 import '../core/instalacao_habilidade_remota.dart';
@@ -108,6 +109,7 @@ import 'visao_page.dart';
 import 'visao_service.dart';
 import 'reconhecimento_voz_service.dart';
 import 'cadastro_voz_service.dart';
+import 'casa_inteligente_service.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -263,6 +265,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       widget.tela ?? AcessibilidadeService();
   late final AtualizacaoService _atualizacao =
       widget.atualizacao ?? AtualizacaoService();
+  late final CasaInteligenteService _casa = CasaInteligenteService();
   late final OcrService _ocr = widget.ocr ?? OcrService();
   late final InstalacaoHabilidadeService _habilidadesRemotas =
       widget.habilidadesRemotas ?? InstalacaoHabilidadeService();
@@ -768,6 +771,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     if (await _tratarOcr(texto)) return;
     // Atualização OTA por voz: checa, baixa e instala (confirmação do Android).
     if (await _tratarAtualizacao(texto)) return;
+    // Casa inteligente (ESP32/Home Assistant): ligar, desligar, status, listar.
+    if (await _tratarCasaInteligente(texto)) return;
     // Documentos locais: pergunta, resumo ou comparação respondidos com os
     // trechos extraídos e citados (página, aba ou bloco). Vem antes do provedor
     // geral para o pedido não virar conversa sem fonte.
@@ -3637,6 +3642,34 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       ok: resultado.ok,
       mensagemRecebida: resultado.mensagem,
       acao: resultado.acao.isEmpty ? 'acessibilidade' : resultado.acao,
+    );
+    return true;
+  }
+
+  /// Casa inteligente (ESP32/Home Assistant) por voz.
+  Future<bool> _tratarCasaInteligente(String texto) async {
+    final comando = interpretarComandoCasaInteligente(texto);
+    if (comando == null) return false;
+    ResultadoCasaInteligente resultado;
+    switch (comando.acao) {
+      case AcaoCasaInteligente.ligar:
+        resultado = await _casa.ligar(comando.alvo);
+        break;
+      case AcaoCasaInteligente.desligar:
+        resultado = await _casa.desligar(comando.alvo);
+        break;
+      case AcaoCasaInteligente.status:
+        resultado = await _casa.status();
+        break;
+      case AcaoCasaInteligente.listar:
+        resultado = await _casa.listar();
+        break;
+    }
+    _concluirLocal(
+      texto,
+      ok: resultado.ok,
+      mensagemRecebida: resultado.mensagem,
+      acao: 'casa inteligente',
     );
     return true;
   }
