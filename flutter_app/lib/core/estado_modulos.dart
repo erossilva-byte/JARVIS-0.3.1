@@ -114,12 +114,13 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Modelos locais',
-    estado: EstadoModulo.ausente,
-    titulo: 'Sem motor de modelo local neste APK',
+    estado: EstadoModulo.parcial,
+    titulo: 'Importação e execução offline de GGUF',
     detalhe:
-        'Não há llama.cpp, GGUF nem pesos empacotados: este build responde '
-        'pelo provedor configurado. A tela mostra o que o aparelho tem e o que '
-        'falta para operar offline; nada é baixado sem você mandar.',
+        'Importa ou baixa modelos GGUF e roda a inferência no aparelho com '
+        'llama.cpp (quando o suporte nativo estiver disponível). A tela lista, '
+        'importa, baixa e apaga modelos. Modelos grandes exigem memória e '
+        'podem não rodar em aparelhos fracos.',
     tela: TelaModulo.modelosLocais,
   ),
   SituacaoModulo(

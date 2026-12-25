@@ -16,6 +16,7 @@ dependencies:
   gal: ^3.0.1
   http: ^1.2.2
   flutter_js: ^0.8.0
+  llamadart: ^0.6.17
   image: ^4.13.1
   image_picker: ^1.2.4
   material_ui: ^1.11.0
