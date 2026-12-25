@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/cadastro_voz.dart';
@@ -13,33 +15,18 @@ class CadastroVozService {
   Future<SharedPreferences> _instancia() async =>
       _prefs ?? await SharedPreferences.getInstance();
 
+  /// Carrega os perfis salvos. Devolve lista vazia em caso de falha.
   Future<List<PerfilVoz>> carregar() async {
     try {
       final prefs = await _instancia();
       final bruto = prefs.getString(chavePerfis);
       if (bruto == null || bruto.trim().isEmpty) return const [];
-      // Formato simples: perfis separados por linha, cada um em JSON.
+      final dados = jsonDecode(bruto);
+      if (dados is! List) return const [];
       final saida = <PerfilVoz>[];
-      for (final linha in bruto.split('\n')) {
-        if (linha.trim().isEmpty) continue;
-        try {
-          final dados = Uri.splitQueryString(linha); // not ideal but safe
-          // Fallback: tenta parse direto via deMapa com json não disponível aqui.
-          // Usamos um formato minimal: id|nome|ativo|amostras (vírgula)
-          final partes = linha.split('|');
-          if (partes.length < 3) continue;
-          final amostras = partes.length >= 4 && partes[3].trim().isNotEmpty
-              ? partes[3].split(',')
-              : const <String>[];
-          saida.add(PerfilVoz(
-            id: partes[0].trim(),
-            nome: partes[1].trim(),
-            ativo: partes[2].trim() == '1',
-            amostras: List.unmodifiable(amostras.map((a) => a.trim()).where((a) => a.isNotEmpty)),
-          ));
-        } catch (_) {
-          // ignora linha inválida
-        }
+      for (final item in dados) {
+        final perfil = PerfilVoz.deMapa(item);
+        if (perfil != null) saida.add(perfil);
       }
       return saida;
     } catch (_) {
@@ -47,19 +34,38 @@ class CadastroVozService {
     }
   }
 
+  /// Salva a lista de perfis. Devolve `true` quando persistiu.
   Future<bool> salvar(List<PerfilVoz> perfis) async {
     try {
       final prefs = await _instancia();
-      final linhas = perfis.map((p) =>
-          '${p.id}|${p.nome}|${p.ativo ? 1 : 0}|${p.amostras.join(',')}').join('\n');
-      return await prefs.setString(chavePerfis, linhas);
+      final json = jsonEncode(perfis.map((p) => p.paraMapa()).toList());
+      return await prefs.setString(chavePerfis, json);
     } catch (_) {
       return false;
     }
   }
 
+  /// Atalho: carrega e devolve o perfil ativo (ou null).
   Future<PerfilVoz?> perfilAtivo() async {
     final perfis = await carregar();
     return perfilVozAtivo(perfis);
   }
+
+  /// Adiciona ou atualiza um perfil e persiste.
+  Future<bool> salvarPerfil(PerfilVoz perfil) async {
+    final perfis = await carregar();
+    final novos = adicionarPerfilVoz(perfis, perfil);
+    // Se já existia, substitui.
+    final idx = novos.indexWhere((p) => p.id == perfil.id);
+    if (idx >= 0) {
+      final copia = List<PerfilVoz>.of(novos);
+      copia[idx] = perfil;
+      return salvar(copia);
+    }
+    return salvar(novos);
+  }
 }
+
+/// Alias da classe.
+typedef CadastroDeVozService = CadastroVozService;
+typedef VoiceProfileService = CadastroVozService;

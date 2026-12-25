@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/cadastro_voz.dart';
+import './cadastro_voz_service.dart';
 import '../ui_common.dart';
 
 /// Tela de cadastro de voz do usuário.
@@ -12,9 +13,11 @@ class CadastroVozPage extends StatefulWidget {
 }
 
 class _CadastroVozPageState extends State<CadastroVozPage> {
+  final CadastroVozService _servico = CadastroVozService();
   final List<PerfilVoz> _perfis = [];
   PerfilVoz? _emCadastro;
   int _amostraAtual = 0;
+  bool _carregando = true;
   final List<String> _frasesGuiadas = const [
     'Olá JARVIS, bom dia',
     'Como está o tempo hoje',
@@ -22,6 +25,25 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
     'Qual é a minha agenda',
     'Obrigado, até mais',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  Future<void> _carregar() async {
+    final perfis = await _servico.carregar();
+    if (!mounted) return;
+    setState(() {
+      _perfis..clear()..addAll(perfis);
+      _carregando = false;
+    });
+  }
+
+  Future<void> _salvar() async {
+    await _servico.salvar(_perfis);
+  }
 
   void _iniciarCadastro() {
     final novo = PerfilVoz(id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -51,6 +73,7 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
       _emCadastro = null;
       _amostraAtual = 0;
     });
+    _salvar();
   }
 
   void _ativar(String id) {
@@ -60,11 +83,27 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
         ..clear()
         ..addAll(nova);
     });
+    _salvar();
+  }
+
+  void _remover(String id) {
+    setState(() {
+      final nova = removerPerfilVoz(_perfis, id);
+      _perfis
+        ..clear()
+        ..addAll(nova);
+    });
+    _salvar();
   }
 
   @override
   Widget build(BuildContext context) {
     final perfilAtivo = perfilVozAtivo(_perfis);
+    if (_carregando) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Cadastro de voz')),
       body: ListView(
@@ -119,9 +158,18 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
               subtitle: Text('${p.totalAmostras} amostras'),
               trailing: p.ativo
                   ? const Icon(Icons.check_circle, color: Colors.green)
-                  : TextButton(
-                      onPressed: () => _ativar(p.id),
-                      child: const Text('Ativar'),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () => _ativar(p.id),
+                          child: const Text('Ativar'),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _remover(p.id),
+                        ),
+                      ],
                     ),
             ),
           if (perfilAtivo != null) ...[

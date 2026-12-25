@@ -370,6 +370,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   /// Reconhecimento de voz no chat principal: ouvindo agora.
   bool _ouvindoVoz = false;
 
+  /// Nome do locutor identificado pelo cadastro de voz (null se não identificado).
+  String? _locutorIdentificado;
+
   /// Muda a cada resposta; fala enfileirada de uma resposta antiga é descartada.
   int _geracaoFala = 0;
 
@@ -921,20 +924,33 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     } catch (_) {
       licoes = '';
     }
+    final mensagens = montarMensagens(
+      historico,
+      contextoMemoria,
+      pessoas: contextoPessoa.bloco,
+      personalidade: estilo.prompt,
+      habilidades: blocoHabilidades(habilidadesUsadas),
+      especialidade: especialidade,
+      contextoLocal: contextoLocal,
+      memoriaSessao: memoriaSessao,
+      licoes: licoes,
+    );
+    if (_locutorIdentificado != null &&
+        _locutorIdentificado!.trim().isNotEmpty) {
+      mensagens.insert(
+        0,
+        {
+          'role': 'system',
+          'content':
+              'O locutor identificado por voz é "${_locutorIdentificado!}". '
+              'Trate-o pelo nome quando apropriado e personalize a resposta.',
+        },
+      );
+    }
     _assinatura = service
         .streamComplete(
       escolhido.id,
-      montarMensagens(
-        historico,
-        contextoMemoria,
-        pessoas: contextoPessoa.bloco,
-        personalidade: estilo.prompt,
-        habilidades: blocoHabilidades(habilidadesUsadas),
-        especialidade: especialidade,
-        contextoLocal: contextoLocal,
-        memoriaSessao: memoriaSessao,
-        licoes: licoes,
-      ),
+      mensagens,
     )
         .listen(
       buffer.adicionar,
@@ -2913,17 +2929,23 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         final perfil = await cadastro.perfilAtivo();
         if (perfil != null && mounted) {
           if (vozVerificada(perfil, texto, limiar: 0.3)) {
+            _locutorIdentificado = perfil.nome;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Olá, ${perfil.nome}. Voz reconhecida.')),
             );
           } else {
+            _locutorIdentificado = null;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                   content: Text('Voz não reconhecida. Usando transcrição.')),
             );
           }
+        } else if (mounted) {
+          _locutorIdentificado = null;
         }
-      } catch (_) {}
+      } catch (_) {
+        _locutorIdentificado = null;
+      }
       if (!mounted) return;
       if (!transcricaoValida(texto)) {
         ScaffoldMessenger.of(context).showSnackBar(
