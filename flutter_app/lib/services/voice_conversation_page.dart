@@ -3498,12 +3498,43 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           // Se nenhuma ferramenta foi usada, deixa o fluxo normal responder
           // com streaming e prompt completo.
           if (!usouFerramenta) return false;
-          final textoFinal = resp.texto ?? '';
-          if (textoFinal.trim().isEmpty) return false;
+          // Faz a resposta final também passar pelo fluxo de streaming do chat,
+          // para o texto aparecer (e ser falado) de forma incremental.
+          if (!mounted) return true;
+          setState(() {
+            enviando = true;
+            erro = null;
+            aviso = null;
+            parcial = '';
+          });
+          final buffer = StreamBuffer(
+            aoAtualizar: (atual) {
+              if (!mounted) return;
+              setState(() => parcial = atual);
+            },
+          );
+          _buffer = buffer;
+          var recebido = resp.texto ?? '';
+          try {
+            await for (final chunk in service.streamComplete(
+              provider.id,
+              messages,
+            )) {
+              if (!mounted) break;
+              buffer.adicionar(chunk);
+            }
+            buffer.concluir();
+            if (buffer.texto.trim().isNotEmpty) {
+              recebido = buffer.texto;
+            }
+          } catch (_) {
+            // Mantém o texto já obtido na chamada não-streaming.
+          }
+          if (recebido.trim().isEmpty) return false;
           _concluirLocal(
             texto,
             ok: true,
-            mensagemRecebida: textoFinal,
+            mensagemRecebida: recebido,
             acao: 'ia-ferramentas',
           );
           return true;
