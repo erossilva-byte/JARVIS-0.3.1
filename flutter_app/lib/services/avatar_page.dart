@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../avatar3d.dart';
 import '../core/avatar_facial.dart';
 import '../core/visema_tempo.dart';
+import 'avatar_fala_controller.dart';
 import '../nucleo/nucleo_page.dart';
 import '../ui_common.dart';
 
@@ -43,15 +44,43 @@ class _AvatarPageState extends State<AvatarPage>
   @override
   void initState() {
     super.initState();
+    _textoFalado = widget.textoFalado;
     _prepararLinhaVisema();
     _definirEstado(widget.estadoInicial, iniciarTimer: false);
+    avatarTextoFalado.addListener(_onAvatarTexto);
+    _onAvatarTexto();
+  }
+
+  void _onAvatarTexto() {
+    _atualizarTextoFalado(avatarTextoFalado.value);
+  }
+
+  @override
+  void dispose() {
+    avatarTextoFalado.removeListener(_onAvatarTexto);
+    _timerVisema?.cancel();
+    motion.dispose();
+    super.dispose();
   }
 
   void _prepararLinhaVisema() {
-    final texto = widget.textoFalado;
+    final texto = _textoFalado;
     if (texto != null && texto.trim().isNotEmpty) {
       _linhaVisema = linhaDoTempoDeTexto(texto);
+    } else {
+      _linhaVisema = null;
     }
+  }
+
+  void _atualizarTextoFalado(String? texto) {
+    _textoFalado = texto;
+    _prepararLinhaVisema();
+    if (estado == AvatarEstado.falando && _linhaVisema != null) {
+      _definirEstado(AvatarEstado.falando);
+    } else if (estado == AvatarEstado.falando) {
+      _visemaAtual = Visema.silencio;
+    }
+    if (mounted) setState(() {});
   }
 
   void _definirEstado(AvatarEstado novo, {bool iniciarTimer = true}) {
@@ -89,6 +118,7 @@ class _AvatarPageState extends State<AvatarPage>
   LinhaDoTempoVisema? _linhaVisema;
   Timer? _timerVisema;
   DateTime? _inicioFala;
+  String? _textoFalado;
 
   @override
   void didChangeDependencies() {
@@ -100,13 +130,6 @@ class _AvatarPageState extends State<AvatarPage>
     } else if (!motion.isAnimating) {
       motion.repeat();
     }
-  }
-
-  @override
-  void dispose() {
-    _timerVisema?.cancel();
-    motion.dispose();
-    super.dispose();
   }
 
   void _arrastar(DragUpdateDetails detalhe) {

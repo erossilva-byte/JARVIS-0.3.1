@@ -59,6 +59,7 @@ import 'autopilot_store.dart';
 import 'apelido.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
+import 'avatar_fala_controller.dart';
 import 'acessibilidade_service.dart';
 import 'atualizacao_service.dart';
 import 'ocr_service.dart';
@@ -3751,6 +3752,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       {bool avisar = false, Persona? persona}) async {
     if (!vozAtiva || !mounted) return;
     HumorNucleoControle.iniciarFala();
+    avatarIniciarFala(texto);
     try {
       final falou = await _fala.falar(texto, persona: persona);
       if (!falou && avisar && mounted) {
@@ -3763,6 +3765,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       }
     } finally {
       HumorNucleoControle.terminarFala();
+      avatarPararFala();
     }
   }
 
@@ -3805,12 +3808,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   Future<void> _falarFrase(String texto) async {
     if (!vozAtiva || !mounted) return;
     HumorNucleoControle.iniciarFala();
+    avatarIniciarFala(texto);
     try {
       // O prazo é o do FalaJarvis (configurável, 6 s por padrão): antes a
       // primeira frase tinha 2,5 s e caía para a voz do aparelho quase sempre.
       await _fala.falarEmFluxo(texto);
     } finally {
       HumorNucleoControle.terminarFala();
+      avatarPararFala();
     }
   }
 
