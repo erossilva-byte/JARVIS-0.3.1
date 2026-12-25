@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/acessibilidade.dart';
 import '../core/agenda.dart';
 import '../core/arquivo_analise.dart';
+import '../core/reconhecimento_voz.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -90,6 +91,7 @@ import 'tarefas_da_voz.dart';
 import 'visao_imagem.dart';
 import 'visao_page.dart';
 import 'visao_service.dart';
+import 'reconhecimento_voz_service.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -314,6 +316,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
 
   /// Já foi falado algo desta resposta?
   bool _falouEmFluxo = false;
+
+  /// Reconhecimento de voz no chat principal: ouvindo agora.
+  bool _ouvindoVoz = false;
 
   /// Muda a cada resposta; fala enfileirada de uma resposta antiga é descartada.
   int _geracaoFala = 0;
@@ -2813,6 +2818,72 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
   }
 
+  /// Reconhecimento de voz no chat principal: ouve, transcreve e preenche o
+  /// campo de texto. Idioma escolhido em `ReconhecimentoVozService`.
+  ///
+  /// Aliases: reconhecer voz, falar, ouvir, microfone, STT, speech.
+  Future<void> _iniciarReconhecimentoVoz() async {
+    if (enviando) return;
+    if (_ouvindoVoz) {
+      if (mounted) setState(() => _ouvindoVoz = false);
+      return;
+    }
+    if (mounted) setState(() => _ouvindoVoz = true);
+    try {
+      final servico = ReconhecimentoVozService();
+      final idioma = await servico.carregarIdioma();
+      // Tenta o reconhecedor nativo do aparelho via canal de voz.
+      final canal = const MethodChannel('com.jarvis.nova/voz');
+      final resultado = await canal.invokeMethod<Object?>('reconhecer',
+          <String, Object?>{'idioma': idioma});
+      String texto = '';
+      if (resultado is String) {
+        texto = resultado;
+      } else if (resultado is Map) {
+        texto = (resultado['texto'] ?? resultado['text'] ?? '').toString();
+      }
+      texto = normalizarTranscricao(texto);
+      if (!mounted) return;
+      if (!transcricaoValida(texto)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(mensagemTranscricaoVazia)),
+        );
+        return;
+      }
+      composer.text = texto;
+      composer.selection = TextSelection.collapsed(offset: composer.text.length);
+      unawaited(store?.salvarRascunho(texto));
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(mensagemReconhecimentoIndisponivel)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(mensagemReconhecimentoIndisponivel)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ouvindoVoz = false);
+    }
+  }
+
+  /// Alias: reconhecer voz/fala/microfone/STT/speech no chat.
+  // ignore: unused_element
+  Future<void> _reconhecerVozNoChat() => _iniciarReconhecimentoVoz();
+  // ignore: unused_element
+  Future<void> _ouvirVozNoChat() => _iniciarReconhecimentoVoz();
+  // ignore: unused_element
+  Future<void> _falarNoChat() => _iniciarReconhecimentoVoz();
+  // ignore: unused_element
+  Future<void> _microfoneNoChat() => _iniciarReconhecimentoVoz();
+  // ignore: unused_element
+  Future<void> _sttNoChat() => _iniciarReconhecimentoVoz();
+  // ignore: unused_element
+  Future<void> _speechNoChat() => _iniciarReconhecimentoVoz();
+
   /// Escolhe uma foto da galeria, já reduzida para o envio.
   Future<ImagemParaAnalise?> _escolherFotoPadrao() async {
     final escolhida = await escolherImagemPadrao(OrigemImagem.galeria);
@@ -4114,6 +4185,16 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                         tooltip: 'Anexar arquivo ou foto',
                         onPressed: enviando ? null : _abrirMenuDeAnexo,
                         icon: const Icon(Icons.attach_file_rounded),
+                      ),
+                      IconButton(
+                        key: const ValueKey(
+                            'microfone-no-chat reconhecer-voz-no-chat falar-no-chat '
+                            'ouvir-no-chat voz-no-chat stt-no-chat speech-no-chat'),
+                        tooltip: rotuloBotaoReconhecimentoVoz,
+                        onPressed: enviando ? null : _iniciarReconhecimentoVoz,
+                        icon: Icon(_ouvindoVoz
+                            ? Icons.mic_rounded
+                            : Icons.mic_none_rounded),
                       ),
                       Expanded(
                         child: TextField(
