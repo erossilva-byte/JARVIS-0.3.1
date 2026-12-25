@@ -20,7 +20,8 @@ Offset pontoDoTrecho(WidgetTester tester, int a, int b,
 }
 
 void main() {
-  testWidgets('abre com o exemplo calculado e declara o limite', (tester) async {
+  testWidgets('abre com o exemplo calculado e declara o limite',
+      (tester) async {
     await abrir(tester);
 
     expect(find.byKey(const ValueKey('circuito-tabuleiro')), findsOneWidget);
@@ -63,8 +64,8 @@ void main() {
   testWidgets('exemplo de curto queima o fusível e desliga tudo',
       (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Curto protegido por fusível')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Curto protegido por fusível')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('FU1 queimou'), findsOneWidget);
@@ -74,8 +75,8 @@ void main() {
   testWidgets('partida direta com selo segura o contator depois de soltar',
       (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Partida direta com selo')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Partida direta com selo')));
     await tester.pumpAndSettle();
 
     // Com a partida solta a bobina está desligada.
@@ -126,11 +127,10 @@ void main() {
     expect(find.textContaining('intertravamento agindo'), findsOneWidget);
   });
 
-  testWidgets('partida liga o motor pelo contato de potência',
-      (tester) async {
+  testWidgets('partida liga o motor pelo contato de potência', (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Partida direta de motor DC')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Partida direta de motor DC')));
     await tester.pumpAndSettle();
 
     // Grade 6x5: partida entre os nós 7 e 8.
@@ -186,8 +186,8 @@ void main() {
   testWidgets('temporizador conta os segundos e fecha o contato',
       (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Sequência com temporizador')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Sequência com temporizador')));
     await tester.pumpAndSettle();
 
     // Partida entre os nós 7 e 8 da grade 6x5.
@@ -212,8 +212,8 @@ void main() {
   testWidgets('desligamento em sequência para o motor no fim do atraso',
       (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Desligamento em sequência')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Desligamento em sequência')));
     await tester.pumpAndSettle();
 
     // Partida entre os nós 7 e 8 da grade 6x5.
@@ -246,8 +246,8 @@ void main() {
   testWidgets('desligamento temporizado segura o motor no retardo da queda',
       (tester) async {
     await abrir(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('exemplo-Desligamento temporizado')));
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Desligamento temporizado')));
     await tester.pumpAndSettle();
 
     // A leitura do motor fica na própria linha dele (id 3_4 na grade 7x5).
@@ -342,15 +342,16 @@ void main() {
     expect(find.textContaining('contato 67/68 do temporizador'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('contato-tipo-nf')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('contato 67/68 NF do temporizador'), findsWidgets);
+    expect(
+        find.textContaining('contato 67/68 NF do temporizador'), findsWidgets);
     expect(find.byKey(const ValueKey('contato-tipo-nf')), findsOneWidget);
   });
 
   testWidgets('cada contato usa o próprio atraso no mesmo temporizador',
       (tester) async {
     await abrir(tester);
-    await tester.tap(find.byKey(
-        const ValueKey('exemplo-Contatos com tempos diferentes')));
+    await tester.tap(
+        find.byKey(const ValueKey('exemplo-Contatos com tempos diferentes')));
     await tester.pumpAndSettle();
 
     Finder leitura(String id, String texto) => find.descendant(
@@ -399,8 +400,8 @@ void main() {
   testWidgets('cada contato segura pela própria queda depois da parada',
       (tester) async {
     await abrir(tester);
-    await tester.tap(find.byKey(
-        const ValueKey('exemplo-Quedas diferentes no temporizador')));
+    await tester.tap(find
+        .byKey(const ValueKey('exemplo-Quedas diferentes no temporizador')));
     await tester.pumpAndSettle();
 
     Finder leitura(String id, String texto) => find.descendant(
@@ -457,7 +458,8 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('cada contato conta o próprio relógio, sem esperar o temporizador',
+  testWidgets(
+      'cada contato conta o próprio relógio, sem esperar o temporizador',
       (tester) async {
     await abrir(tester);
     await tester.tap(find.byKey(
@@ -507,5 +509,76 @@ void main() {
 
     expect(find.byKey(const ValueKey('editor-elemento')), findsNothing);
     expect(find.textContaining('Circuito aberto'), findsOneWidget);
+  });
+
+  testWidgets('iniciar simulação corre o relógio e pausar para',
+      (tester) async {
+    await abrir(tester);
+    await tester
+        .tap(find.byKey(const ValueKey('exemplo-Sequência com temporizador')));
+    await tester.pumpAndSettle();
+
+    // Partida entre os nós 7 e 8 da grade 6x5, pela barra da simulação.
+    await tester.tap(find.byKey(const ValueKey('acionar-7_8')));
+    await tester.pumpAndSettle();
+
+    // KT1 entre os nós 10 e 16: mostra o relógio do temporizador.
+    await tester.tapAt(pontoDoTrecho(tester, 10, 16, colunas: 6, linhas: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Relógio: 0 s de 3 s'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('iniciar-simulacao')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('pausar-simulacao')), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('Tempo simulado: 3 s'), findsOneWidget);
+    expect(find.textContaining('Relógio: 3 s de 3 s'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pausar-simulacao')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('iniciar-simulacao')), findsOneWidget);
+    expect(find.textContaining('· rodando'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('reiniciar-simulacao')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tempo simulado: 0 s'), findsOneWidget);
+    expect(find.textContaining('Relógio: 0 s de 3 s'), findsOneWidget);
+  });
+
+  testWidgets('barra da simulação aciona o interruptor sem selecionar antes',
+      (tester) async {
+    await abrir(tester);
+
+    // O interruptor do exemplo inicial fica entre os nós 2 e 3 da grade 6x4.
+    await tester.tap(find.byKey(const ValueKey('acionar-2_3')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Circuito aberto'), findsOneWidget);
+    expect(find.text('S1 · fechar'), findsOneWidget);
+  });
+
+  testWidgets('aumentar a grade mantém o circuito e o cálculo', (tester) async {
+    await abrir(tester);
+    await tester.tap(find.byKey(const ValueKey('exemplo-Divisor de tensão')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('12 V · 0,004 A'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('grade-12x8')));
+    await tester.pumpAndSettle();
+
+    expect(
+        tester.widget<Text>(find.byKey(const ValueKey('tamanho-grade'))).data,
+        'Grade 12×8');
+    expect(find.textContaining('12 V · 0,004 A'), findsOneWidget);
+    expect(find.textContaining('Circuito aberto'), findsNothing);
+
+    // A grade só cresce: pedir uma menor depois não apaga componentes.
+    await tester.tap(find.byKey(const ValueKey('grade-8x6')));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<Text>(find.byKey(const ValueKey('tamanho-grade'))).data,
+        'Grade 12×8');
   });
 }

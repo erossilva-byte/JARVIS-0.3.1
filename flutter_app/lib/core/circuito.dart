@@ -306,8 +306,8 @@ class ResultadoSimulacao {
   /// Temporizadores energizados neste instante (o relógio deles corre).
   final Set<String> temporizadoresAtivos;
 
-  bool get curto => avisos.any((a) =>
-      a.gravidade == GravidadeAviso.erro && a.texto.startsWith('Curto'));
+  bool get curto => avisos.any(
+      (a) => a.gravidade == GravidadeAviso.erro && a.texto.startsWith('Curto'));
 
   bool get temLampadaAcesa => medidas.entries.any((m) => m.value.potencia > 0);
 }
@@ -375,10 +375,8 @@ class Circuito {
   }
 
   /// Relógio de queda próprio de um contato, com a mesma compatibilidade.
-  double relogioQuedaDoContato(
-      Elemento contato,
-      Map<String, double> temposQuedaContato,
-      Map<String, double> temposQueda) {
+  double relogioQuedaDoContato(Elemento contato,
+      Map<String, double> temposQuedaContato, Map<String, double> temposQueda) {
     final proprio = temposQuedaContato[contato.id];
     if (proprio != null) return proprio;
     final dono = contato.contatoDe == null ? null : porId(contato.contatoDe!);
@@ -449,6 +447,41 @@ class Circuito {
       );
 
   Circuito limpar() => Circuito(colunas: colunas, linhas: linhas);
+
+  /// Muda o tamanho da grade para caber circuitos maiores. Cada elemento
+  /// mantém a coluna e a linha que já tinha; quem ficaria fora da nova grade
+  /// é descartado. As referências de contato para bobina, relé ou temporizador
+  /// são reescritas para o novo id do trecho.
+  Circuito redimensionar(int novasColunas, int novasLinhas) {
+    if (novasColunas == colunas && novasLinhas == linhas) return this;
+    int converter(int no) {
+      final x = no % colunas;
+      final y = no ~/ colunas;
+      if (x >= novasColunas || y >= novasLinhas) return -1;
+      return y * novasColunas + x;
+    }
+
+    final mapa = <String, String>{};
+    final convertidos = <Elemento>[];
+    for (final e in elementos) {
+      final a = converter(e.a);
+      final b = converter(e.b);
+      if (a < 0 || b < 0) continue;
+      mapa[e.id] = chaveTrecho(a, b);
+      convertidos.add(e.copiarCom(a: a, b: b));
+    }
+    final outros = <Elemento>[
+      for (final e in convertidos)
+        e.contatoDe != null && mapa.containsKey(e.contatoDe)
+            ? e.copiarCom(contatoDe: mapa[e.contatoDe])
+            : e,
+    ]..sort((x, y) => x.id.compareTo(y.id));
+    return Circuito(
+      colunas: novasColunas,
+      linhas: novasLinhas,
+      elementos: outros,
+    );
+  }
 
   /// Nomes curtos estáveis por tipo: F1, R1, L1, S1, FU1, SB1, K1 e K1-13/14.
   Map<String, String> rotulos() {
@@ -556,8 +589,8 @@ class Circuito {
         temposContato: temposContato,
         temposQuedaContato: temposQuedaContato);
     for (var tentativa = 0; tentativa < 6; tentativa++) {
-      final parcial =
-          atual._comandar(ligadas, tempos, temposQueda, temposContato, temposQuedaContato);
+      final parcial = atual._comandar(
+          ligadas, tempos, temposQueda, temposContato, temposQuedaContato);
       ultimo = parcial;
       if (!parcial.calculado) return parcial;
       ligadas = parcial.bobinasLigadas;
@@ -608,8 +641,11 @@ class Circuito {
   /// (70% da nominal) ou soltam (abaixo de 50%) e quais temporizadores estão
   /// energizados, reajusta os contatos auxiliares e resolve de novo até o
   /// estado não mudar mais.
-  ResultadoSimulacao _comandar(Set<String> anteriores, Map<String, double> tempos,
-      Map<String, double> temposQueda, Map<String, double> temposContato,
+  ResultadoSimulacao _comandar(
+      Set<String> anteriores,
+      Map<String, double> tempos,
+      Map<String, double> temposQueda,
+      Map<String, double> temposContato,
       Map<String, double> temposQuedaContato) {
     final bobinas =
         elementos.where((e) => e.tipo == TipoElemento.bobina).toList();
@@ -748,7 +784,8 @@ class Circuito {
     bool ativa(Elemento e) => e.ativaEm(bobinasLigadas,
         relesDesarmados: relesDesarmados,
         contatosTemporizados: contatosTemporizados);
-    final fontes = elementos.where((e) => e.tipo == TipoElemento.fonte).toList();
+    final fontes =
+        elementos.where((e) => e.tipo == TipoElemento.fonte).toList();
     final passivos = elementos
         .where((e) => e.tipo != TipoElemento.fonte && ativa(e))
         .toList();
@@ -1080,8 +1117,9 @@ class Circuito {
                 'enquanto ela estiver pressionada.'
             : '${nomes[e.id]} está solta (NA): aperte a botoeira para fechar o '
                 'comando.',
-        TipoElemento.contatoSelo => '${nomes[e.id]} está aberto porque a bobina '
-            'dele está desligada.',
+        TipoElemento.contatoSelo =>
+          '${nomes[e.id]} está aberto porque a bobina '
+              'dele está desligada.',
         TipoElemento.contatoNf => '${nomes[e.id]} está aberto porque a bobina '
             'dele está ligada: é o intertravamento agindo.',
         TipoElemento.contatoPotencia =>
@@ -1120,7 +1158,8 @@ class Circuito {
     );
   }
 
-  static List<double>? _resolver(List<List<double>> matriz, List<double> vetor) {
+  static List<double>? _resolver(
+      List<List<double>> matriz, List<double> vetor) {
     final n = vetor.length;
     final a = [
       for (final linha in matriz) List<double>.of(linha),
@@ -1201,25 +1240,27 @@ Elemento _fio(int a, int b) =>
 Elemento _fonte(int a, int b, double volts) => Elemento(
     id: chaveTrecho(a, b), tipo: TipoElemento.fonte, a: a, b: b, valor: volts);
 
-Elemento _lampada(int a, int b, double watts, double volts) =>
-    Elemento(
-        id: chaveTrecho(a, b),
-        tipo: TipoElemento.lampada,
-        a: a,
-        b: b,
-        valor: watts,
-        tensaoNominal: volts);
+Elemento _lampada(int a, int b, double watts, double volts) => Elemento(
+    id: chaveTrecho(a, b),
+    tipo: TipoElemento.lampada,
+    a: a,
+    b: b,
+    valor: watts,
+    tensaoNominal: volts);
 
-Elemento _interruptor(int a, int b, {bool fechado = true}) =>
-    Elemento(
-        id: chaveTrecho(a, b),
-        tipo: TipoElemento.interruptor,
-        a: a,
-        b: b,
-        fechado: fechado);
+Elemento _interruptor(int a, int b, {bool fechado = true}) => Elemento(
+    id: chaveTrecho(a, b),
+    tipo: TipoElemento.interruptor,
+    a: a,
+    b: b,
+    fechado: fechado);
 
 Elemento _fusivel(int a, int b, double amperes) => Elemento(
-    id: chaveTrecho(a, b), tipo: TipoElemento.fusivel, a: a, b: b, valor: amperes);
+    id: chaveTrecho(a, b),
+    tipo: TipoElemento.fusivel,
+    a: a,
+    b: b,
+    valor: amperes);
 
 Elemento _resistor(int a, int b, double ohms) => Elemento(
     id: chaveTrecho(a, b),
@@ -1228,13 +1269,12 @@ Elemento _resistor(int a, int b, double ohms) => Elemento(
     b: b,
     valor: ohms);
 
-Elemento _botoeira(int a, int b, {bool normalmenteFechado = false}) =>
-    Elemento(
-        id: chaveTrecho(a, b),
-        tipo: TipoElemento.botoeira,
-        a: a,
-        b: b,
-        normalmenteFechado: normalmenteFechado);
+Elemento _botoeira(int a, int b, {bool normalmenteFechado = false}) => Elemento(
+    id: chaveTrecho(a, b),
+    tipo: TipoElemento.botoeira,
+    a: a,
+    b: b,
+    normalmenteFechado: normalmenteFechado);
 
 Elemento _sensor(int a, int b,
         {bool normalmenteFechado = true, bool acionado = false}) =>
@@ -1465,8 +1505,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 1), no(3, 2));
           final k2 = chaveTrecho(no(6, 1), no(6, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             // Fonte e botoeira de parada comum aos dois sentidos.
             _fonte(no(0, 0), no(0, 1), 24),
             _botoeira(no(0, 0), no(1, 0), normalmenteFechado: true),
@@ -1517,8 +1556,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           const linhas = 5;
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 1), no(3, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Comando: parada NF, partida NA e selo de K1.
             _botoeira(no(0, 0), no(1, 0), normalmenteFechado: true),
@@ -1563,8 +1601,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 1), no(3, 2));
           final kt1 = chaveTrecho(no(4, 1), no(4, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Comando: parada NF, partida NA e selo de K1.
             _botoeira(no(0, 0), no(1, 0), normalmenteFechado: true),
@@ -1616,8 +1653,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 1), no(3, 2));
           final kt1 = chaveTrecho(no(4, 1), no(4, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Comando: parada NF, partida NA e selo de K1.
             _botoeira(no(0, 0), no(1, 0), normalmenteFechado: true),
@@ -1671,8 +1707,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 2), no(4, 2));
           final kt1 = chaveTrecho(no(3, 3), no(4, 3));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             _fio(no(0, 0), no(1, 0)),
             _fio(no(1, 0), no(1, 2)),
@@ -1729,8 +1764,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(4, 1), no(4, 2));
           final kt1 = chaveTrecho(no(5, 1), no(5, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Barramento positivo no topo, da fonte até a coluna do NF.
             _fio(no(0, 0), no(1, 0)),
@@ -1793,8 +1827,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(4, 1), no(4, 2));
           final kt1 = chaveTrecho(no(5, 1), no(5, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Barramento positivo no topo, da fonte até a coluna do NF.
             _fio(no(0, 0), no(1, 0)),
@@ -1857,8 +1890,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(4, 1), no(4, 2));
           final kt1 = chaveTrecho(no(5, 1), no(5, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Barramento positivo no topo, da fonte até a coluna do NF.
             _fio(no(0, 0), no(1, 0)),
@@ -1919,8 +1951,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(4, 1), no(4, 2));
           final kt1 = chaveTrecho(no(5, 1), no(5, 2));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Barramento positivo no topo, da fonte até a coluna do NF.
             _fio(no(0, 0), no(1, 0)),
@@ -1979,8 +2010,7 @@ List<ExemploCircuito> get exemplosCircuito => [
           int no(int x, int y) => y * colunas + x;
           final k1 = chaveTrecho(no(3, 1), no(3, 2));
           final ft1 = chaveTrecho(no(4, 0), no(5, 0));
-          return Circuito(
-              colunas: colunas, linhas: linhas, elementos: [
+          return Circuito(colunas: colunas, linhas: linhas, elementos: [
             _fonte(no(0, 0), no(0, 1), 24),
             // Comando: parada NF, partida NA, selo e o 95/96 do relé.
             _botoeira(no(0, 0), no(1, 0), normalmenteFechado: true),
