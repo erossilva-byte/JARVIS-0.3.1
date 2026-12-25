@@ -86,6 +86,8 @@ CASOS = (
      "reconhecimento de voz: idiomas, seleção, transcrição e aliases"),
     ("tool/fundo_conversa_test.dart",
      "fundo com conversa: classificação, histórico, resposta curta e aliases"),
+    ("tool/comando_whatsapp_test.dart",
+     "comando WhatsApp: detecção, extração, link e aliases"),
     ("tool/novidades_test.dart",
      "novidades: e-mails novos, vistos, alerta, notícias e pedido de manchetes"),
     ("tool/email_acoes_test.dart",
