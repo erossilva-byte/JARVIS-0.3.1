@@ -114,7 +114,7 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Modelos locais',
-    estado: EstadoModulo.parcial,
+    estado: EstadoModulo.pronto,
     titulo: 'Importação e execução offline de GGUF',
     detalhe:
         'Importa ou baixa modelos GGUF e roda a inferência no aparelho com '
