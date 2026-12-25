@@ -40,6 +40,8 @@ CASOS = (
     ("tool/memoria_test.dart", "memória: Markdown, busca, citação e orçamento"),
     ("tool/documentos_test.dart",
      "documentos locais: PDF, DOCX, XLSX, CSV, TXT, busca e citações"),
+    ("tool/arquivo_analise_test.dart",
+     "anexos do chat: foto ou arquivo, pedido e resposta legível"),
     ("tool/agenda_test.dart",
      "agenda local: datas em português, aprovação e rascunho de e-mail"),
     ("tool/conta_google_test.dart",

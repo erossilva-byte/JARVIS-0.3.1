@@ -111,8 +111,6 @@ SEM_VOZ = [
     ("responder notificação", "a triagem por voz só lê e classifica; responder "
      "pela notificação continua exclusivo da tela central do aparelho",
      ["responderNotificacao("]),
-    ("visão de imagem", "a câmera e o modelo ficam na tela de visão",
-     ["VisaoService("]),
     ("tarefas e rotinas", "criação de tarefa é formulário da tela",
      ["TarefasStore"]),
     ("compartilhar arquivo", "o compartilhamento é gesto do painel",
@@ -150,6 +148,19 @@ for nome, motivo, proibidos in SEM_VOZ:
         exigir(proibido not in voz,
                f"{nome} entrou no caminho de voz ({proibido}); "
                f"a tabela diz que ainda não tem voz porque {motivo}")
+
+# 3b. Foto anexada no chat principal (base 3.7.0): a análise usa o mesmo
+# consentimento do Modo Visão, nunca abre a câmera e não guarda a foto.
+exigir("VisaoService(" in voz,
+       "o chat principal precisa analisar a foto anexada (VisaoService)")
+exigir("ConsentimentoVisao.ler()" in voz,
+       "a foto do chat precisa de autorização antes de sair do aparelho")
+exigir("prepararImagemParaEnvio(" in voz,
+       "a foto do chat precisa ser reduzida antes do envio")
+exigir("mimeDeImagemNoChat(" in voz,
+       "imagem escolhida como arquivo precisa cair na análise de foto")
+exigir("CameraAoVivo" not in voz and "CameraVisao" not in voz,
+       "o chat não abre a câmera: a foto vem da galeria ou do seletor")
 
 # 4. Verbos idênticos nos dois lados.
 def verbos_da_linha(linha: str) -> set[str]:

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/acessibilidade.dart';
 import '../core/agenda.dart';
+import '../core/arquivo_analise.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -40,6 +41,7 @@ import '../core/proatividade.dart';
 import '../core/sequencia_ultron.dart';
 import '../core/stream_buffer.dart';
 import '../core/tela_assistida.dart';
+import '../core/visao.dart';
 import '../nucleo/humor_nucleo.dart';
 import '../nucleo/nucleo_controle.dart';
 import '../ui_common.dart';
@@ -54,6 +56,8 @@ import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
 import 'comandos_android_service.dart';
+import 'consentimento_visao.dart';
+import 'documentos_android.dart';
 import 'documentos_page.dart';
 import 'documentos_store.dart';
 import 'localizacao_service.dart';
@@ -83,6 +87,9 @@ import 'provider_service.dart';
 import 'sistema_android.dart';
 import 'ultron_cena.dart';
 import 'tarefas_da_voz.dart';
+import 'visao_imagem.dart';
+import 'visao_page.dart';
+import 'visao_service.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -108,7 +115,10 @@ class VoiceConversationPage extends StatefulWidget {
       this.anexos,
       this.agora,
       this.google,
-      this.provedor});
+      this.provedor,
+      this.escolherFoto,
+      this.escolherArquivo,
+      this.analisadorVisao});
 
   final String initialCommand;
 
@@ -186,6 +196,18 @@ class VoiceConversationPage extends StatefulWidget {
   /// Provedor de IA; nulo usa o do aparelho. Injetável para teste.
   final ProviderService? provedor;
 
+  /// Escolhe e prepara uma foto da galeria para analisar no chat; nulo usa o
+  /// seletor do aparelho. Injetável para teste.
+  final Future<ImagemParaAnalise?> Function()? escolherFoto;
+
+  /// Escolhe um arquivo (PDF, DOCX, planilha, texto ou imagem) para analisar
+  /// no chat; nulo usa o seletor Android. Injetável para teste.
+  final Future<ResultadoEscolhaDocumento> Function()? escolherArquivo;
+
+  /// Visão de imagem; nulo usa o provedor configurado no cofre. Injetável para
+  /// teste — a foto só sai depois da autorização.
+  final AnalisadorVisao? analisadorVisao;
+
   @override
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
@@ -231,6 +253,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   MemoriaStore? memoria;
   DocumentosStore? _documentos;
   AgendaStore? _agendaStore;
+
+  /// Análise de fotos anexadas no chat; mesma regra de consentimento do Modo Visão.
+  late final AnalisadorVisao _visao =
+      widget.analisadorVisao ?? VisaoService(secrets: PlatformSecretStore());
 
   /// Conexão opcional com Gmail e Google Agenda (tokens no cofre seguro).
   late final GoogleService _google =
@@ -2633,10 +2659,6 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     List<DocumentoLocal> lista,
     PedidoDocumento pedido,
   ) async {
-    unawaited(_fala.parar());
-    _registrarPedido(texto);
-    composer.clear();
-    unawaited(store?.limparRascunho());
     final escolhidos =
         selecionarDocumentos(pedido.textoOriginal, lista, tipo: pedido.tipo);
     if (escolhidos.isEmpty) {
@@ -2660,6 +2682,19 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    await _responderComEscolhidos(texto, pedido, escolhidos);
+  }
+
+  /// Responde com os trechos dos documentos escolhidos e registra as citações.
+  Future<void> _responderComEscolhidos(
+    String texto,
+    PedidoDocumento pedido,
+    List<DocumentoLocal> escolhidos,
+  ) async {
+    unawaited(_fala.parar());
+    _registrarPedido(texto);
+    composer.clear();
+    unawaited(store?.limparRascunho());
     final contexto = montarContextoDocumentos(escolhidos, pedido.textoOriginal,
         tipo: pedido.tipo);
     if (contexto.vazio) {
@@ -2741,6 +2776,248 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       builder: (_) =>
           DocumentosPage(store: docsStore, inicialId: citacao.documentoId),
     ));
+  }
+
+  /// Menu de anexo do chat principal: foto ou arquivo.
+  Future<void> _abrirMenuDeAnexo() async {
+    if (enviando) return;
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('anexar-foto'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Foto'),
+              subtitle: const Text('Escolher da galeria e analisar'),
+              onTap: () => Navigator.of(ctx).pop('foto'),
+            ),
+            ListTile(
+              key: const ValueKey('anexar-documento'),
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Arquivo'),
+              subtitle: const Text('PDF, DOCX, planilha, texto ou imagem'),
+              onTap: () => Navigator.of(ctx).pop('arquivo'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || escolha == null) return;
+    if (escolha == 'foto') {
+      await _anexarFoto();
+    } else {
+      await _anexarArquivo();
+    }
+  }
+
+  /// Escolhe uma foto da galeria, já reduzida para o envio.
+  Future<ImagemParaAnalise?> _escolherFotoPadrao() async {
+    final escolhida = await escolherImagemPadrao(OrigemImagem.galeria);
+    if (escolhida == null) return null;
+    return prepararImagemParaEnvio(escolhida.bytes,
+        nome: escolhida.nome, mime: escolhida.mime);
+  }
+
+  /// Anexa uma foto: analisa e responde no chat principal, com autorização.
+  Future<void> _anexarFoto() async {
+    if (enviando) return;
+    final pergunta = composer.text.trim();
+    ImagemParaAnalise? imagem;
+    String? falha;
+    try {
+      imagem = await (widget.escolherFoto ?? _escolherFotoPadrao)();
+    } catch (erro) {
+      falha = erro is StateError
+          ? erro.message
+          : 'Não consegui abrir a foto escolhida. Escolha outra.';
+    }
+    if (!mounted) return;
+    if (falha != null) {
+      _concluirLocal(
+        pedidoDeFotoNoChat('foto', pergunta),
+        ok: false,
+        mensagemRecebida: falha,
+        acao: 'análise de foto',
+      );
+      return;
+    }
+    if (imagem == null) return;
+    await _analisarFotoNoChat(imagem, pergunta);
+  }
+
+  /// Pede a autorização de envio de imagem, como no Modo Visão.
+  Future<bool> _garantirConsentimentoFoto() async {
+    if (await ConsentimentoVisao.ler()) return true;
+    if (!mounted) return false;
+    final autorizou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enviar foto para análise?'),
+        content: const Text(
+            'A foto escolhida sai deste aparelho e vai para o provedor de '
+            'imagem configurado (Gemini, Groq, Mistral ou OpenRouter). O '
+            'JARVIS não guarda a foto e não identifica pessoas, placas nem '
+            'documentos com dados pessoais.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const ValueKey('autorizar-foto'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Autorizar e analisar'),
+          ),
+        ],
+      ),
+    );
+    if (autorizou != true) return false;
+    await ConsentimentoVisao.salvar(true);
+    return true;
+  }
+
+  /// Analisa a foto escolhida e responde no chat, sem guardar a imagem.
+  Future<void> _analisarFotoNoChat(
+      ImagemParaAnalise imagem, String pergunta) async {
+    final texto = pedidoDeFotoNoChat(imagem.nome, pergunta);
+    final recusa = validarImagemVisao(imagem.bytes, imagem.mime);
+    if (recusa != null) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: recusa,
+        acao: 'análise de foto',
+      );
+      return;
+    }
+    if (!await _garantirConsentimentoFoto()) return;
+    if (!mounted) return;
+    final arquivo = imagem.nome.trim().isEmpty ? 'foto' : imagem.nome.trim();
+    unawaited(_fala.parar());
+    _registrarPedido(texto);
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+      parcial = '';
+    });
+    String resposta;
+    var ok = false;
+    try {
+      final bruto = await _visao.analisar(imagem: imagem, pergunta: pergunta);
+      final lida = respostaDeAnaliseDeFoto(bruto);
+      if (lida == null) {
+        resposta =
+            'O provedor não devolveu uma descrição da foto “$arquivo”. Tente de novo.';
+      } else {
+        ok = true;
+        resposta = 'Foto “$arquivo”:\n\n$lida';
+      }
+    } catch (erro) {
+      resposta = erro is StateError
+          ? erro.message
+          : 'Não consegui analisar a foto “$arquivo” agora. Tente de novo em instantes.';
+    }
+    if (!mounted) return;
+    _sequenciaComandos = 0;
+    setState(() {
+      conversa.adicionar(MensagemConversa(autor: 'assistant', texto: resposta));
+      enviando = false;
+      erro = null;
+      parcial = '';
+    });
+    unawaited(_falar(resposta));
+    unawaited(_persistir());
+    unawaited(_guardarNaMemoria(texto, resposta));
+    unawaited(_historico.registrar(
+      pedido: texto,
+      acao: 'análise de foto',
+      ok: ok,
+      mensagem: resposta,
+      origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
+    ));
+    unawaited(AprendizadoService.registrarResultado(
+        acao: 'análise de foto', ok: ok, mensagem: resposta));
+  }
+
+  /// Anexa um arquivo: imagem vira foto analisada; documento é lido e citado.
+  Future<void> _anexarArquivo() async {
+    if (enviando) return;
+    final pergunta = composer.text.trim();
+    ResultadoEscolhaDocumento escolha;
+    try {
+      escolha = await (widget.escolherArquivo ?? DocumentosAndroid.escolher)();
+    } catch (_) {
+      escolha = const ResultadoEscolhaDocumento.falha(
+          'Não consegui abrir o seletor de arquivos.');
+    }
+    if (!mounted) return;
+    if (escolha.cancelado) return;
+    final arquivo = escolha.arquivo;
+    if (!escolha.ok || arquivo == null) {
+      _concluirLocal(
+        pedidoDoArquivoNoChat('arquivo', pergunta),
+        ok: false,
+        mensagemRecebida: escolha.erro ??
+            'Nada foi importado: o seletor não informou o arquivo.',
+        acao: 'analisar arquivo',
+      );
+      return;
+    }
+    final mime = mimeDeImagemNoChat(nome: arquivo.nome, bytes: arquivo.bytes);
+    if (mime != null) {
+      try {
+        final imagem = await prepararImagemParaEnvio(
+          Uint8List.fromList(arquivo.bytes),
+          nome: arquivo.nome,
+          mime: mime,
+        );
+        await _analisarFotoNoChat(imagem, pergunta);
+      } catch (erro) {
+        _concluirLocal(
+          pedidoDeFotoNoChat(arquivo.nome, pergunta),
+          ok: false,
+          mensagemRecebida: erro is StateError
+              ? erro.message
+              : 'Não consegui ler esta imagem. Escolha outra.',
+          acao: 'análise de foto',
+        );
+      }
+      return;
+    }
+    final docsStore = await _abrirDocumentos();
+    if (!mounted) return;
+    if (docsStore == null) {
+      _concluirLocal(
+        pedidoDoArquivoNoChat(arquivo.nome, pergunta),
+        ok: false,
+        mensagemRecebida:
+            'O armazenamento local de documentos não está disponível.',
+        acao: 'analisar arquivo',
+      );
+      return;
+    }
+    final resultado =
+        await docsStore.importar(nome: arquivo.nome, bytes: arquivo.bytes);
+    if (!mounted) return;
+    if (!resultado.ok) {
+      _concluirLocal(
+        pedidoDoArquivoNoChat(arquivo.nome, pergunta),
+        ok: false,
+        mensagemRecebida: resultado.erro ?? 'Não consegui ler este arquivo.',
+        acao: 'analisar arquivo',
+      );
+      return;
+    }
+    final doc = resultado.documento!;
+    final pedido =
+        pedidoDeAnaliseDoArquivo(nome: arquivo.nome, pergunta: pergunta);
+    await _responderComEscolhidos(pedido.textoOriginal, pedido, [doc]);
   }
 
   /// Pesquisa na internet, lê as páginas e responde com as fontes.
@@ -3560,6 +3837,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     unawaited(_fala.parar());
     composer.dispose();
     service.close();
+    if (widget.analisadorVisao == null) _visao.fechar();
     super.dispose();
   }
 
@@ -3831,6 +4109,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                   child: Row(
                     children: [
+                      IconButton(
+                        key: const ValueKey('anexar-no-chat'),
+                        tooltip: 'Anexar arquivo ou foto',
+                        onPressed: enviando ? null : _abrirMenuDeAnexo,
+                        icon: const Icon(Icons.attach_file_rounded),
+                      ),
                       Expanded(
                         child: TextField(
                           controller: composer,
