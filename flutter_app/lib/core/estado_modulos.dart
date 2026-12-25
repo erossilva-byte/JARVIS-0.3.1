@@ -200,8 +200,8 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Programação (sem execução)',
-    estado: EstadoModulo.parcial,
-    titulo: 'Assistência de código; execução local e remota',
+    estado: EstadoModulo.pronto,
+    titulo: 'Assistência de código; sandbox e terminal',
     detalhe:
         'Criar, analisar, modificar e explicar código, com área de código e '
         'prompt de pedido pronto. A execução pode ser local (Python, Node, GCC, '

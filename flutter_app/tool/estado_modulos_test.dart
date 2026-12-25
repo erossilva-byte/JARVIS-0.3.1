@@ -44,7 +44,6 @@ void main() {
   // Programação e Avatar 3D saíram do “não existe”: têm tela, mas continuam
   // parciais, porque não executam código nem reagem ao microfone.
   for (final parcial in [
-    'Programação (sem execução)',
     'Avatar 3D',
   ]) {
     final situacao = situacaoDe(parcial);
@@ -59,6 +58,7 @@ void main() {
     'Modelos locais',
     'ESP32 e Home Assistant',
     'Modo palco',
+    'Programação (sem execução)',
     'Hermes Agent',
     'Agentes especializados',
     'Tarefas e rotinas',
