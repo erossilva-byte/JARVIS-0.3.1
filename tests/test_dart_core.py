@@ -100,6 +100,8 @@ CASOS = (
      "execução sandbox: detecção, validação, timeout e aliases"),
     ("tool/rag_vetorial_test.dart",
      "RAG vetorial: indexação, busca, cosseno e aliases"),
+    ("tool/mcp_remoto_test.dart",
+     "MCP remoto: servidores, ferramentas, JSON-RPC e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",

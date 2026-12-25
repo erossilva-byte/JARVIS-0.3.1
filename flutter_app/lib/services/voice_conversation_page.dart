@@ -13,6 +13,7 @@ import '../core/ocr_local.dart';
 import '../core/instalacao_habilidade_remota.dart';
 import '../core/execucao_sandbox.dart';
 import '../core/rag_vetorial.dart';
+import '../core/mcp_remoto.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -64,6 +65,7 @@ import 'ocr_service.dart';
 import 'instalacao_habilidade_service.dart';
 import 'execucao_sandbox_service.dart';
 import 'rag_vetorial_service.dart';
+import 'mcp_remoto_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -123,6 +125,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.habilidadesRemotas,
       this.sandbox,
       this.rag,
+      this.mcp,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -177,6 +180,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// RAG vetorial sobre a memória. Injetável para teste.
   final RagVetorialService? rag;
+
+  /// MCP remoto. Injetável para teste.
+  final McpRemotoService? mcp;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -261,6 +267,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   late final ExecucaoSandboxService _sandbox =
       widget.sandbox ?? ExecucaoSandboxService();
   late final RagVetorialService _rag = widget.rag ?? RagVetorialService();
+  late final McpRemotoService _mcp = widget.mcp ?? McpRemotoService();
+  final List<ServidorMcp> _servidoresMcp = [];
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -743,6 +751,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // MCP remoto: conectar e listar ferramentas.
+    if (await _tratarMcpRemoto(texto)) return;
     // Busca semântica na memória (RAG vetorial).
     if (await _tratarBuscaSemanticaMemoria(texto)) return;
     // Execução de código em sandbox.
@@ -3498,6 +3508,47 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return true;
     }
+  }
+
+  Future<bool> _tratarMcpRemoto(String texto) async {
+    if (pedidoDeConexaoMcp(texto)) {
+      final url = extrairUrlMcp(texto);
+      if (url == null) {
+        _concluirLocal(texto, ok: false, mensagemRecebida: mensagemMcpSemUrl, acao: 'mcp');
+        return true;
+      }
+      try {
+        final srv = await _mcp.conectar(url);
+        _servidoresMcp.add(srv);
+        final tools = _mcp.ferramentasDe(srv.id);
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida:
+              'Servidor MCP conectado: ${srv.url}. '
+              'Ferramentas disponíveis: ${tools.length}.',
+          acao: 'mcp',
+        );
+        return true;
+      } catch (e) {
+        _concluirLocal(texto, ok: false, mensagemRecebida: e.toString(), acao: 'mcp');
+        return true;
+      }
+    }
+    if (pedidoDeListarFerramentasMcp(texto)) {
+      if (_servidoresMcp.isEmpty) {
+        _concluirLocal(texto, ok: false, mensagemRecebida: 'Nenhum servidor MCP conectado.', acao: 'mcp');
+        return true;
+      }
+      final linhas = <String>['Servidores MCP e ferramentas:'];
+      for (final s in _servidoresMcp) {
+        final tools = _mcp.ferramentasDe(s.id);
+        linhas.add('• ${s.url}: ${tools.map((t) => t.nome).join(', ')}');
+      }
+      _concluirLocal(texto, ok: true, mensagemRecebida: linhas.join('\n'), acao: 'mcp');
+      return true;
+    }
+    return false;
   }
 
   void _concluirLocal(
