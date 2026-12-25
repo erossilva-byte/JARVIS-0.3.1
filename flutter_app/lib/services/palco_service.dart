@@ -88,7 +88,7 @@ class PalcoService {
         Uri.parse(urlNoticiasRecentes),
         headers: const {
           'Accept': 'application/rss+xml, text/xml, */*',
-          'User-Agent': 'JARVIS-Nova/3.7.0 (app Android)',
+          'User-Agent': 'JARVIS-Nova/4.0.0 (app Android)',
         },
       ).timeout(const Duration(seconds: 12));
     } on TimeoutException {
