@@ -15,6 +15,7 @@ import '../core/clima.dart';
 import '../core/confirmacao_tela.dart';
 import '../core/documentos.dart';
 import '../core/email_acoes.dart';
+import '../core/novidades.dart';
 import '../core/sugestao_resposta.dart';
 import '../core/edicao_circuito.dart';
 import '../core/conversa.dart';
@@ -63,7 +64,9 @@ import 'executor_app.dart';
 import 'fala_jarvis.dart';
 import 'google_service.dart';
 import 'aprendizado_service.dart';
+import 'abertura_service.dart';
 import 'habilidades_service.dart';
+import 'palco_service.dart';
 import 'historico_page.dart';
 import 'kws_bridge.dart';
 import 'kws_controller.dart';
@@ -98,6 +101,8 @@ class VoiceConversationPage extends StatefulWidget {
       this.pesquisa,
       this.documentos,
       this.agenda,
+      this.noticias,
+      this.abertura,
       this.comporEmail,
       this.comporEmailComAnexo,
       this.anexos,
@@ -136,6 +141,12 @@ class VoiceConversationPage extends StatefulWidget {
   /// Pesquisa na internet; nulo usa a busca real (Bing RSS + leitura das
   /// páginas + provedor configurado). Injetável para teste.
   final PesquisaWebService? pesquisa;
+
+  /// Notícias recentes (manchetes do Google Notícias); nulo usa a rede.
+  final Future<List<ItemPalco>> Function()? noticias;
+
+  /// Texto da abertura do app (e-mails novos e notícias); injetável em teste.
+  final Future<String> Function()? abertura;
 
   /// Documentos locais; nulo usa o armazenamento do aparelho. Injetável para teste.
   final DocumentosStore? documentos;
@@ -313,6 +324,88 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         .addPostFrameCallback((_) => _enviarInicialSeConfigurado());
   }
 
+  /// Abertura do app: mostra “você tem N e-mails novos” e as notícias
+  /// recentes, uma vez por abertura. Sem rede, conta ou novidade, fica calado:
+  /// falha aqui nunca atrapalha a conversa.
+  Future<void> _mostrarNovidadesAoAbrir() async {
+    if (_aberturaJaAnunciada || widget.conversa != null) return;
+    _aberturaJaAnunciada = true;
+    try {
+      final texto = widget.abertura != null
+          ? await widget.abertura!()
+          : await _montarAbertura();
+      final limpo = texto.trim();
+      if (!mounted || limpo.isEmpty) return;
+      _concluirLocal(
+        '',
+        ok: true,
+        mensagemRecebida: limpo,
+        acao: 'abertura do app',
+        registrarPedido: false,
+      );
+    } catch (_) {
+      // Sem armazenamento, rede ou conta: a abertura segue sem alerta.
+    }
+  }
+
+  Future<String> _montarAbertura() async {
+    final google = await _googleSeConectado();
+    Future<String> conta() async {
+      try {
+        return (await google?.conexao())?.email ?? '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    return AberturaService(
+      emails: google == null
+          ? null
+          : () => google.emailsImportantes(agora: _agora()),
+      conta: google == null ? null : conta,
+      noticias: widget.noticias ?? () => PalcoService().noticiasRecentes(),
+      agora: _agora,
+    ).boasVindas();
+  }
+
+  /// “Quais as notícias de hoje?”, “notícias recentes”: manchetes do Google
+  /// Notícias, sem tema. Pedido com assunto continua indo para o palco.
+  Future<bool> _tratarNoticias(String texto) async {
+    if (!pedidoDeNoticiasRecentes(texto)) return false;
+    try {
+      final itens = widget.noticias != null
+          ? await widget.noticias!()
+          : await PalcoService().noticiasRecentes();
+      final resposta = textoNoticiasRecentes(itens,
+          cabecalho: 'Notícias recentes (Google Notícias):');
+      _concluirLocal(
+        texto,
+        ok: resposta.isNotEmpty,
+        mensagemRecebida: resposta.isEmpty
+            ? 'O Google Notícias respondeu, mas não trouxe manchetes agora. '
+                'Tente de novo em alguns minutos.'
+            : resposta,
+        acao: 'notícias recentes',
+      );
+    } on PalcoException catch (falha) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: falha.message,
+        acao: 'notícias recentes',
+      );
+    } catch (_) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Não consegui buscar as notícias agora. Confira a '
+            'conexão e tente de novo.',
+        acao: 'notícias recentes',
+      );
+    }
+    return true;
+  }
+
   Future<void> _preparar() async {
     try {
       store = await ConversaStore.abrir();
@@ -351,10 +444,17 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     await atual.salvar(conversa);
   }
 
+  /// O alerta de abertura (e-mail novo e notícias recentes) aparece uma vez
+  /// por processo: fechar e abrir o JARVIS de novo, ele volta.
+  static bool _aberturaJaAnunciada = false;
+
   Future<void> _enviarInicialSeConfigurado() async {
     if (enviouInicial || !mounted) return;
     enviouInicial = true;
-    if (widget.initialCommand.trim().isEmpty) return;
+    if (widget.initialCommand.trim().isEmpty) {
+      unawaited(_mostrarNovidadesAoAbrir());
+      return;
+    }
     // Comandos locais não precisam de provedor; _enviar decide isso antes de pedir a chave.
     await _enviar();
   }
@@ -442,6 +542,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       await _responderPesquisa(texto);
       return;
     }
+    // Notícias recentes sem tema: “quais as notícias de hoje?”. Vem antes do
+    // palco para manchete geral não abrir a tela de busca.
+    if (await _tratarNoticias(texto)) return;
     // Modo palco: “mostra fotos de…”, “me mostra um vídeo sobre…” ou “traz as
     // últimas notícias de…” abrem a tela já pesquisando. Vem antes do provedor
     // porque a pesquisa do palco não usa chave e não depende da conversa.

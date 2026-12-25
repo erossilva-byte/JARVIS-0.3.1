@@ -80,6 +80,8 @@ CASOS = (
     ("tool/habilidades_test.dart", "habilidades: caminho, frontmatter, casamento, bloco e registro"),
     ("tool/aprender_tarefa_test.dart",
      "aprender tarefa: pedido, passos, arquivo seguro, Markdown e gatilhos"),
+    ("tool/novidades_test.dart",
+     "novidades: e-mails novos, vistos, alerta, notícias e pedido de manchetes"),
     ("tool/email_acoes_test.dart",
      "ações de e-mail: enviar, apagar, achar, ambiguidade e lixeira"),
     ("tool/aprendizado_erros_test.dart",

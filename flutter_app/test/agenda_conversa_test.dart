@@ -5,6 +5,7 @@ import 'package:jarvis_nova/core/agenda.dart';
 import 'package:jarvis_nova/core/aparelho.dart';
 import 'package:jarvis_nova/core/conta_google.dart';
 import 'package:jarvis_nova/core/historico_voz.dart';
+import 'package:jarvis_nova/core/palco.dart';
 import 'package:jarvis_nova/core/persona.dart';
 import 'package:jarvis_nova/core/documentos.dart';
 import 'package:jarvis_nova/services/agenda_store.dart';
@@ -315,6 +316,8 @@ void main() {
     DocumentosStore? documentos,
     _AnexoArquivoFalso? anexos,
     _ProvedorFalso? provedor,
+    Future<List<ItemPalco>> Function()? noticias,
+    Future<String> Function()? abertura,
   }) async {
     chamadas.clear();
     chamadasAnexo.clear();
@@ -368,6 +371,8 @@ void main() {
         anexos: anexos ?? _AnexoArquivoFalso(),
         documentos: documentos,
         google: servicoGoogle,
+        noticias: noticias,
+        abertura: abertura,
         provedor: provedor ?? _ProvedorFalso(resposta: resposta),
       ),
     ));
@@ -708,6 +713,54 @@ void main() {
     expect(google.apagados, ['m1']);
     expect(find.textContaining('movido para a lixeira do Gmail'), findsWidgets);
     expect(store.acoes().first.situacao, situacaoExecutada);
+  });
+
+  testWidgets('abrir o chat mostra o alerta de abertura uma vez',
+      (tester) async {
+    final store = await abrirStore();
+    await abrirConversa(tester, store, '',
+        abertura: () async =>
+            'Você tem 1 e-mail novo desde a última vez que abriu o JARVIS:\n'
+            '• Maria <maria@exemplo.com> — Proposta\n\n'
+            'Notícias recentes agora:\n• Manchete de teste — Portal');
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('Você tem 1 e-mail novo'), findsWidgets);
+    expect(find.textContaining('Manchete de teste'), findsWidgets);
+    expect(chamadas, isEmpty, reason: 'abertura não abre app de e-mail');
+  });
+
+  testWidgets('“quais as notícias de hoje?” responde com as manchetes recentes',
+      (tester) async {
+    final store = await abrirStore();
+    await abrirConversa(tester, store, 'quais as notícias de hoje?',
+        noticias: () async => [
+              const ItemPalco(
+                  tipo: TipoPalco.noticia,
+                  titulo: 'Manchete recente de teste',
+                  url: 'https://exemplo.com/n',
+                  fonte: 'Portal de teste',
+                  detalhe: 'há 1 hora'),
+            ]);
+
+    expect(find.textContaining('Notícias recentes'), findsWidgets);
+    expect(find.textContaining('Manchete recente de teste'), findsWidgets);
+    expect(find.textContaining('Portal de teste'), findsWidgets);
+  });
+
+  testWidgets('pedido de notícias com tema não é roubado pelo resumo geral',
+      (tester) async {
+    final store = await abrirStore();
+    await abrirConversa(tester, store, 'quais as notícias sobre a inflação?',
+        noticias: () async => [
+              const ItemPalco(
+                  tipo: TipoPalco.noticia,
+                  titulo: 'Manchete que não devia aparecer',
+                  url: 'https://exemplo.com/x'),
+            ]);
+    // A frase não é pedido geral: segue para o palco (não responde o resumo).
+    expect(
+        find.textContaining('Manchete que não devia aparecer'), findsNothing);
   });
 
   testWidgets(

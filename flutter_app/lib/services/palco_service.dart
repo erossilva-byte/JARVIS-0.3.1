@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
+import '../core/novidades.dart';
 import '../core/palco.dart';
 
 /// Falha da pesquisa do palco, já traduzida para a tela.
@@ -77,19 +78,50 @@ class PalcoService {
         'palavras.');
   }
 
+  /// Manchetes recentes do Google Notícias, sem tema: o RSS público de
+  /// manchetes. Usado na abertura do app e em “quais as notícias de hoje?”.
+  Future<List<ItemPalco>> noticiasRecentes(
+      {int maximo = limiteNoticiasAbertura}) async {
+    late http.Response resposta;
+    try {
+      resposta = await _client.get(
+        Uri.parse(urlNoticiasRecentes),
+        headers: const {
+          'Accept': 'application/rss+xml, text/xml, */*',
+          'User-Agent': 'JARVIS-Nova/3.7.0 (app Android)',
+        },
+      ).timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      throw const PalcoException(
+          'O Google Notícias demorou mais de 12 segundos para responder. '
+          'Verifique a conexão e tente de novo.');
+    } on http.ClientException {
+      throw const PalcoException(
+          'Não foi possível alcançar o Google Notícias. Confira o Wi-Fi/5G e '
+          'tente de novo.');
+    } on ArgumentError {
+      throw const PalcoException(
+          'O endereço de notícias ficou inválido. Tente de novo.');
+    }
+    if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
+      throw PalcoException(
+          _mensagemHttp(TipoPalco.noticia, resposta.statusCode));
+    }
+    return lerNoticiasDoRss(resposta.body).take(maximo).toList(growable: false);
+  }
+
   /// Reserva sem chave: arquivos da Wikimedia Commons.
   Future<List<ItemPalco>> _buscarCommons(PedidoPalco pedido) async {
     try {
-      final resposta = await _client
-          .get(
-            Uri.parse(urlDeBuscaImagensCommons(pedido.consulta)),
-            headers: const {
-              'Accept': 'application/json',
-              'User-Agent': 'JARVIS-Nova/2.1.0 (app Android)',
-            },
-          )
-          .timeout(const Duration(seconds: 12));
-      if (resposta.statusCode < 200 || resposta.statusCode >= 300) return const [];
+      final resposta = await _client.get(
+        Uri.parse(urlDeBuscaImagensCommons(pedido.consulta)),
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'JARVIS-Nova/2.1.0 (app Android)',
+        },
+      ).timeout(const Duration(seconds: 12));
+      if (resposta.statusCode < 200 || resposta.statusCode >= 300)
+        return const [];
       return lerImagensDoCommons(resposta.body);
     } on Object {
       return const [];
