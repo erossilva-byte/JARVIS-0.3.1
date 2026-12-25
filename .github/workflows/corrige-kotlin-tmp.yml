@@ -1,0 +1,79 @@
+name: Corrige Kotlin temporario
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Aplicar correcoes e remover este workflow
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base = Path("flutter_app/android")
+          def rep(p, old, new, n):
+              t = p.read_text(encoding="utf-8")
+              c = t.count(old)
+              assert c == n, f"{p.name}: esperado {n}, achou {c}"
+              p.write_text(t.replace(old, new), encoding="utf-8")
+          cg = base / "JarvisContaGoogle.kt"
+          rep(cg, '"ok" to false, "dados" to null, "erro" to mensagem, "codigo" to codigo',
+                  '"ok" to false, "dados" to JSONObject.NULL, "erro" to mensagem, "codigo" to codigo', 1)
+          old = "\n".join([
+              '        var token = accessToken(contexto)',
+              '            ?: return RespostaApi(401, "")',
+              '        var resposta = http(',
+              '            metodo, url, corpo, contentType,',
+              '            headers = mapOf("Authorization" to "Bearer $token")',
+              '        )',
+              '        if (resposta.status == 401 && renovar(contexto)) {',
+              '            token = accessToken(contexto)',
+              '            if (!token.isNullOrEmpty()) {',
+              '                resposta = http(',
+              '                    metodo, url, corpo, contentType,',
+              '                    headers = mapOf("Authorization" to "Bearer $token")',
+              '                )',
+              '            }',
+              '        }',
+          ])
+          new = "\n".join([
+              '        val token = accessToken(contexto)',
+              '            ?: return RespostaApi(401, "")',
+              '        var resposta = http(',
+              '            metodo, url, corpo, contentType,',
+              '            headers = mapOf("Authorization" to "Bearer $token")',
+              '        )',
+              '        if (resposta.status == 401 && renovar(contexto)) {',
+              '            val novo = accessToken(contexto)',
+              '            if (!novo.isNullOrEmpty()) {',
+              '                resposta = http(',
+              '                    metodo, url, corpo, contentType,',
+              '                    headers = mapOf("Authorization" to "Bearer $novo")',
+              '                )',
+              '            }',
+              '        }',
+          ])
+          rep(cg, old, new, 1)
+          lf = base / "LocutorFase3.kt"
+          rep(lf, 'limiar: Double = JarvisLocutor.LIMIAR_PADRAO)', 'limiar: Double = JarvisLocutor.LIMIAR_PADRAO.toDouble())', 1)
+          kws = base / "KwsForegroundService.kt"
+          rep(kws, '            val motor = motor\n            motor = null', '            val motor = this.motor\n            this.motor = null', 2)
+          rep(kws, '        val motor = motor\n        motor = null', '        val motor = this.motor\n        this.motor = null', 1)
+          rep(kws, 'motor?.isRunning != true', 'motor?.isRunning() != true', 2)
+          rep(kws, 'motor?.isRunning == true', 'motor?.isRunning() == true', 2)
+          rep(kws, 'engine?.isRunning != true', 'engine?.isRunning() != true', 1)
+          print("correcoes aplicadas")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/corrige-kotlin-tmp.yml
+          git add flutter_app/android/JarvisContaGoogle.kt flutter_app/android/LocutorFase3.kt flutter_app/android/KwsForegroundService.kt
+          git commit -m "fix: corrige erros de compilacao Kotlin do APK"
+          git push origin main
