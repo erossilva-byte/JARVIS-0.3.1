@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'core/avatar3d_geo.dart';
+import 'core/avatar_facial.dart';
 import 'ui_common.dart';
 
 /// Estados que o avatar sabe mostrar. São os mesmos da conversa: espera,
@@ -40,6 +41,7 @@ class Avatar3DPainter extends CustomPainter {
     this.giro = 0,
     this.inclinacao = 0,
     this.autoGiro = true,
+    this.visema,
   });
 
   /// Fase da animação, de 0 a 1, repetida pelo controlador da tela.
@@ -50,6 +52,9 @@ class Avatar3DPainter extends CustomPainter {
   final double giro;
   final double inclinacao;
   final bool autoGiro;
+
+  /// Visema atual da fala (opcional). Quando presente, a boca segue o fonema.
+  final Visema? visema;
 
   static final Malha _malha = malhaDoBusto();
   static final V3 _luz = const V3(-0.42, 0.55, 0.72).normalizado;
@@ -134,7 +139,7 @@ class Avatar3DPainter extends CustomPainter {
     }
 
     _olhos(canvas, projetar, escala, giroTotal);
-    _boca(canvas, projetar, giroTotal);
+    _boca(canvas, projetar, giroTotal, visema);
     _reator(canvas, projetar, escala, cor, giroTotal);
     _orbitas(canvas, projetar, cor);
     _particulas(canvas, projetar, cor);
@@ -245,13 +250,16 @@ class Avatar3DPainter extends CustomPainter {
     Canvas canvas,
     PontoProjetado Function(V3) projetar,
     double giroTotal,
+    Visema? visema,
   ) {
     final centroBoca = girarPonto(const V3(0, 0.52, 0.352), giro: giroTotal);
     if (centroBoca.z < 0.10) return;
-    final abertura = aberturaDaBoca(
-      t * 12,
-      falando: estado == AvatarEstado.falando,
-    );
+    final abertura = visema != null
+        ? aberturaDeVisema(visema)
+        : aberturaDaBoca(
+            t * 12,
+            falando: estado == AvatarEstado.falando,
+          );
     final curvas = pontosDaBoca(abertura);
     final caminho = Path();
     var primeiro = true;
@@ -455,5 +463,6 @@ class Avatar3DPainter extends CustomPainter {
       old.estado != estado ||
       old.giro != giro ||
       old.inclinacao != inclinacao ||
-      old.autoGiro != autoGiro;
+      old.autoGiro != autoGiro ||
+      old.visema != visema;
 }

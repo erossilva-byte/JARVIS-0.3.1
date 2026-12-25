@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../avatar3d.dart';
+import '../core/avatar_facial.dart';
+import '../core/visema_tempo.dart';
 import '../nucleo/nucleo_page.dart';
 import '../ui_common.dart';
 
@@ -11,9 +15,17 @@ import '../ui_common.dart';
 /// modelo importado. As expressões são prévia — este avatar ainda não sabe se
 /// você está falando de verdade; os estados são os mesmos que a conversa usa.
 class AvatarPage extends StatefulWidget {
-  const AvatarPage({super.key, this.estadoInicial = AvatarEstado.espera});
+  const AvatarPage({
+    super.key,
+    this.estadoInicial = AvatarEstado.espera,
+    this.textoFalado,
+  });
 
   final AvatarEstado estadoInicial;
+
+  /// Texto que o avatar está falando. Quando presente e o estado é “falando”,
+  /// a boca anima com os visemas desse texto.
+  final String? textoFalado;
 
   @override
   State<AvatarPage> createState() => _AvatarPageState();
@@ -27,8 +39,56 @@ class _AvatarPageState extends State<AvatarPage>
   )..repeat();
 
   late AvatarEstado estado = widget.estadoInicial;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepararLinhaVisema();
+    _definirEstado(widget.estadoInicial, iniciarTimer: false);
+  }
+
+  void _prepararLinhaVisema() {
+    final texto = widget.textoFalado;
+    if (texto != null && texto.trim().isNotEmpty) {
+      _linhaVisema = linhaDoTempoDeTexto(texto);
+    }
+  }
+
+  void _definirEstado(AvatarEstado novo, {bool iniciarTimer = true}) {
+    estado = novo;
+    _timerVisema?.cancel();
+    _timerVisema = null;
+    if (novo == AvatarEstado.falando &&
+        _linhaVisema != null &&
+        iniciarTimer) {
+      _inicioFala = DateTime.now();
+      _visemaAtual = Visema.silencio;
+      _timerVisema = Timer.periodic(const Duration(milliseconds: 80), (_) {
+        final inicio = _inicioFala;
+        final linha = _linhaVisema;
+        if (inicio == null || linha == null) return;
+        final t = DateTime.now().difference(inicio).inMilliseconds / 1000.0;
+        if (t >= linha.duracaoTotal) {
+          _timerVisema?.cancel();
+          _timerVisema = null;
+          if (mounted) setState(() => _visemaAtual = Visema.silencio);
+          return;
+        }
+        final novoVisema = linha.visemaNoTempo(t);
+        if (novoVisema != _visemaAtual && mounted) {
+          setState(() => _visemaAtual = novoVisema);
+        }
+      });
+    } else {
+      _visemaAtual = Visema.silencio;
+    }
+  }
   double giro = 0;
   bool girarSozinho = true;
+  Visema _visemaAtual = Visema.silencio;
+  LinhaDoTempoVisema? _linhaVisema;
+  Timer? _timerVisema;
+  DateTime? _inicioFala;
 
   @override
   void didChangeDependencies() {
@@ -44,6 +104,7 @@ class _AvatarPageState extends State<AvatarPage>
 
   @override
   void dispose() {
+    _timerVisema?.cancel();
     motion.dispose();
     super.dispose();
   }
@@ -106,6 +167,9 @@ class _AvatarPageState extends State<AvatarPage>
                         estado: estado,
                         giro: giro,
                         autoGiro: girarSozinho,
+                        visema: estado == AvatarEstado.falando
+                            ? _visemaAtual
+                            : null,
                       ),
                       child: const SizedBox.expand(),
                     ),
@@ -155,7 +219,7 @@ class _AvatarPageState extends State<AvatarPage>
                     label: Text(valor.rotulo,
                         style: const TextStyle(fontSize: 11)),
                     selected: estado == valor,
-                    onSelected: (_) => setState(() => estado = valor),
+                    onSelected: (_) => setState(() => _definirEstado(valor)),
                     selectedColor: _corDoEstado(valor).withValues(alpha: .22),
                     labelStyle: TextStyle(
                       color: estado == valor ? _corDoEstado(valor) : muted,
@@ -241,8 +305,8 @@ Color _corDoEstado(AvatarEstado estado) => switch (estado) {
 const _limitesDoAvatar = <String>[
   'Não há modelo importado (glTF, OBJ) nem motor 3D de terceiros: a malha é '
       'gerada por revolução do perfil e pintada no próprio Flutter.',
-  'As expressões são prévia: boca, olhos e anéis reagem ao estado escolhido, '
-      'não à sua voz. Ligar o avatar ao áudio do microfone é o próximo passo.',
+  'A boca agora segue os visemas do texto falado, quando a tela recebe o '
+      'texto. Sem texto, a boca segue o ritmo do estado “falando”.',
   'O avatar não fala, não ouve e não grava nada; nenhum quadro sai do aparelho.',
   'É um busto estilizado, não um rosto com semelhança de pessoa real.',
 ];

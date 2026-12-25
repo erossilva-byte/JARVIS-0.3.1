@@ -106,6 +106,8 @@ CASOS = (
      "gerenciador download voz neural: fila, progresso e aliases"),
     ("tool/avatar_facial_test.dart",
      "avatar facial: visemas, blend shapes, rig e aliases"),
+    ("tool/visema_tempo_test.dart",
+     "visema tempo: linha do tempo, visema e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",
