@@ -9,6 +9,7 @@ import 'services/atualizacao_page.dart';
 import 'services/avatar_page.dart';
 import 'services/backup_page.dart';
 import 'services/cadesimu_page.dart';
+import 'services/cadastro_voz_page.dart';
 import 'services/circuito_page.dart';
 import 'services/comandos_android_page.dart';
 import 'services/controle_pc_page.dart';
@@ -184,6 +185,8 @@ class ModulePage extends StatelessWidget {
               'Perfis de timbre', () => const TimbrePage()),
           _botao(c, 'abrir-voz-externa', Icons.record_voice_over_rounded,
               'Voz externa (ID)', () => const VozExternaPage()),
+          _botao(c, 'abrir-cadastro-voz', Icons.person_add_alt_1_rounded,
+              'Cadastro de voz do usuário', () => const CadastroVozPage()),
         ];
       case TelaModulo.visao:
         return [
