@@ -772,6 +772,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     // trechos extraídos e citados (página, aba ou bloco). Vem antes do provedor
     // geral para o pedido não virar conversa sem fonte.
     if (await _tratarPedidoDeDocumento(texto)) return;
+    // Comandos de acessibilidade por voz (ler a tela, rolar, digitar, esperar,
+    // voltar, início) ligados ao serviço de acessibilidade existente. O clique
+    // por texto segue o fluxo seguro de confirmação da tela.
+    if (await _tratarComandoAcessibilidadeVoz(texto)) return;
     // Pedido de tela: ler e rolar executam direto. O toque depende do nível do
     // Autopilot: no “Perguntar” espera o “sim”; no “Executar e contar” e no
     // “Silencioso” sai na hora e o resultado é dito pelo _concluirLocal.
@@ -3579,6 +3583,34 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     } catch (_) {
       return false;
     }
+  }
+
+  /// Comandos de acessibilidade por voz ligados ao serviço existente.
+  ///
+  /// Interpreta o texto com o módulo `acessibilidade_voz` e executa pelo
+  /// `AcessibilidadeService.executarVoz`. O clique por texto é deixado para o
+  /// fluxo seguro de confirmação da tela (ConversaDeTela).
+  Future<bool> _tratarComandoAcessibilidadeVoz(String texto) async {
+    final comando = interpretarComandoAcessibilidade(texto);
+    if (comando == null) return false;
+    if (comando.acao == AcaoAcessibilidade.clicar) return false;
+    if (!await _tela.consentido()) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: AcessibilidadeService.desligadoPeloApp,
+        acao: 'acessibilidade',
+      );
+      return true;
+    }
+    final resultado = await _tela.executarVoz(comando);
+    _concluirLocal(
+      texto,
+      ok: resultado.ok,
+      mensagemRecebida: resultado.mensagem,
+      acao: resultado.acao.isEmpty ? 'acessibilidade' : resultado.acao,
+    );
+    return true;
   }
 
   Future<bool> _confirmarAcao(String mensagem) async {
