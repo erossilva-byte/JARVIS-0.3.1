@@ -92,6 +92,8 @@ CASOS = (
      "cadastro de voz: amostras, validação, ativação, verificação e aliases"),
     ("tool/acessibilidade_voz_test.dart",
      "acessibilidade por voz: comandos e aliases"),
+    ("tool/ocr_local_test.dart",
+     "OCR local: resultado, blocos, limpeza, resumo e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",

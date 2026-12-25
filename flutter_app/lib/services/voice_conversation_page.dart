@@ -9,6 +9,7 @@ import '../core/arquivo_analise.dart';
 import '../core/reconhecimento_voz.dart';
 import '../core/cadastro_voz.dart';
 import '../core/acessibilidade_voz.dart';
+import '../core/ocr_local.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -56,6 +57,7 @@ import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'acessibilidade_service.dart';
 import 'atualizacao_service.dart';
+import 'ocr_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -111,6 +113,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.habilidadesServico,
       this.tela,
       this.atualizacao,
+      this.ocr,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -153,6 +156,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// Atualização OTA; nulo usa a ponte Android. Injetável para teste.
   final AtualizacaoService? atualizacao;
+
+  /// OCR local; nulo usa a ponte Android. Injetável para teste.
+  final OcrService? ocr;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -231,6 +237,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       widget.tela ?? AcessibilidadeService();
   late final AtualizacaoService _atualizacao =
       widget.atualizacao ?? AtualizacaoService();
+  late final OcrService _ocr = widget.ocr ?? OcrService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -713,6 +720,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // OCR local: lê textos da tela ou de imagem.
+    if (await _tratarOcr(texto)) return;
     // Atualização OTA por voz: checa, baixa e instala (confirmação do Android).
     if (await _tratarAtualizacao(texto)) return;
     // Comandos de acessibilidade por voz: ler, clicar, rolar, voltar, início.
@@ -3333,6 +3342,41 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: false,
         mensagemRecebida: 'Não foi possível atualizar: $e',
         acao: 'atualizacao',
+      );
+      return true;
+    }
+  }
+
+  Future<bool> _tratarOcr(String texto) async {
+    if (!pedidoDeOcr(texto)) return false;
+    try {
+      if (pedidoDeOcrDeTela(texto)) {
+        final r = await _ocr.lerTela();
+        _concluirLocal(
+          texto,
+          ok: r.temTexto,
+          mensagemRecebida: r.temTexto ? resumoOcr(r) : 'Nenhum texto reconhecido na tela.',
+          acao: 'ocr',
+        );
+        return true;
+      }
+      // OCR de imagem exige um caminho de arquivo; sem ele, orienta o usuário.
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida:
+            'Para ler o texto de uma imagem, anexe a foto no chat (clipe) '
+            'ou informe o caminho do arquivo. O OCR da tela funciona dizendo '
+            '“ler a tela”.',
+        acao: 'ocr',
+      );
+      return true;
+    } catch (e) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: e.toString(),
+        acao: 'ocr',
       );
       return true;
     }
