@@ -3451,7 +3451,29 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
             'Aguardando confirmação do usuário (digite “sim” para enviar).';
       },
       documentos: (acao, args) async {
-        return 'Resumo de documentos: use o comando normal de documentos no chat.';
+        final docsStore = await _abrirDocumentos();
+        final lista = docsStore?.listar() ?? const <DocumentoLocal>[];
+        if (lista.isEmpty) {
+          return 'Nenhum documento local guardado. Importe um em Documentos (Arquivos).';
+        }
+        final nome = args['caminho']?.toString().trim() ?? '';
+        DocumentoLocal? escolhido;
+        if (nome.isNotEmpty) {
+          for (final d in lista) {
+            if (d.nome.toLowerCase().contains(nome.toLowerCase())) {
+              escolhido = d;
+              break;
+            }
+          }
+        }
+        escolhido ??= lista.first;
+        final texto = escolhido.textoCompleto;
+        if (texto.trim().isEmpty) {
+          return 'O documento “${escolhido.nome}” não tem texto legível.';
+        }
+        // Limita para não estourar o contexto.
+        final limite = texto.length > 4000 ? texto.substring(0, 4000) : texto;
+        return 'Documento “${escolhido.nome}”:\n$limite';
       },
     );
     final messages = <Map<String, String>>[
