@@ -60,6 +60,7 @@ import 'apelido.dart';
 import 'aparelho_service.dart';
 import 'abrir_tela.dart';
 import 'avatar_fala_controller.dart';
+import 'ferramentas_ia_service.dart';
 import 'acessibilidade_service.dart';
 import 'atualizacao_service.dart';
 import 'ocr_service.dart';
@@ -798,6 +799,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _pedidoPendente = '';
     }
     _sequenciaComandos = 0;
+    // Ferramentas do app via provedor de IA: agenda, e-mail, documentos.
+    if (await _tratarFerramentasIa(texto)) return;
     AiProvider? selecionado = provedor ?? provedorAtivo;
     if (selecionado == null) {
       try {
@@ -3372,6 +3375,62 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         acao: 'atualizacao',
       );
       return true;
+    }
+  }
+
+  Future<bool> _tratarFerramentasIa(String texto) async {
+    final provider = await service.firstConfiguredProvider();
+    if (provider == null) return false;
+    final ferramentas = FerramentasIaService();
+    final messages = <Map<String, String>>[
+      {
+        'role': 'system',
+        'content':
+            'Você é o JARVIS NOVA. Use as ferramentas quando precisar agir no aparelho. Responda em português.',
+      },
+      {'role': 'user', 'content': texto},
+    ];
+    try {
+      var iteracoes = 0;
+      var usouFerramenta = false;
+      while (iteracoes < 3) {
+        iteracoes++;
+        final resp = await service.completeComFerramentas(
+          provider.id,
+          messages,
+          tools: ferramentas.paraOpenAi(),
+        );
+        if (!resp.temChamadas) {
+          // Se nenhuma ferramenta foi usada, deixa o fluxo normal responder
+          // com streaming e prompt completo.
+          if (!usouFerramenta) return false;
+          final textoFinal = resp.texto ?? '';
+          if (textoFinal.trim().isEmpty) return false;
+          _concluirLocal(
+            texto,
+            ok: true,
+            mensagemRecebida: textoFinal,
+            acao: 'ia-ferramentas',
+          );
+          return true;
+        }
+        usouFerramenta = true;
+        // Executa cada ferramenta e devolve o resultado ao modelo.
+        messages.add({
+          'role': 'assistant',
+          'content': '',
+        });
+        for (final c in resp.chamadas) {
+          final resultado = await ferramentas.executar(c.nome, c.argumentos);
+          messages.add({
+            'role': 'tool',
+            'content': resultado,
+          });
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import '../core/sse.dart';
+import 'ferramentas_ia_service.dart';
 import 'modelo_store.dart';
 import 'zero_key_store.dart';
 
@@ -185,6 +186,32 @@ class RespostaIA {
   const RespostaIA({required this.texto, required this.provedor});
   final String texto;
   final AiProvider provedor;
+}
+
+/// Uma chamada de ferramenta pedida pelo provedor.
+class ChamadaFerramentaIa {
+  const ChamadaFerramentaIa({
+    required this.id,
+    required this.nome,
+    required this.argumentos,
+  });
+  final String id;
+  final String nome;
+  final Map<String, dynamic> argumentos;
+}
+
+/// Resposta do provedor quando ferramentas estão disponíveis.
+class RespostaIaFerramentas {
+  const RespostaIaFerramentas({
+    required this.provedor,
+    this.texto,
+    this.chamadas = const [],
+  });
+  final AiProvider provedor;
+  final String? texto;
+  final List<ChamadaFerramentaIa> chamadas;
+
+  bool get temChamadas => chamadas.isNotEmpty;
 }
 
 const _zerokeyDesligado =
@@ -500,6 +527,89 @@ class ProviderService {
           'O provedor ${provider.name} retornou uma resposta vazia.');
     }
     return content.trim();
+  }
+
+  /// Resposta com ferramentas: envia a lista de ferramentas e devolve texto ou
+  /// chamadas de ferramenta. Não faz streaming.
+  Future<RespostaIaFerramentas> completeComFerramentas(
+    String providerId,
+    List<Map<String, String>> messages, {
+    required List<Map<String, Object?>> tools,
+  }) async {
+    final provider = _provider(providerId);
+    final key = await _chaveDe(provider);
+    final modelos = await _modelosPara(provider);
+    late http.Response response;
+    var modelo = provider.model;
+    for (var i = 0; i < modelos.length; i++) {
+      modelo = modelos[i];
+      try {
+        response = await _client
+            .post(
+              Uri.parse(provider.endpoint),
+              headers: _cabecalhos(key),
+              body: jsonEncode({
+                'model': modelo,
+                'messages': messages,
+                'tools': tools,
+                'tool_choice': 'auto',
+                'temperature': 0.4,
+              }),
+            )
+            .timeout(const Duration(seconds: 45));
+      } on TimeoutException {
+        throw ProviderException(
+            'O provedor ${provider.name} demorou mais de 45 segundos.');
+      } on http.ClientException {
+        throw ProviderException(
+            'Não foi possível alcançar ${provider.name}. Verifique o Wi-Fi/5G.');
+      }
+      if (response.statusCode != 404 || i == modelos.length - 1) break;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ProviderException(
+          _mensagemHttp(provider, response.statusCode, modelo));
+    }
+    final data = jsonDecode(response.body);
+    final choices = data is Map ? data['choices'] : null;
+    final firstChoice =
+        choices is List && choices.isNotEmpty ? choices.first : null;
+    final message = firstChoice is Map ? firstChoice['message'] : null;
+    if (message is! Map) {
+      throw ProviderException(
+          'O provedor ${provider.name} retornou uma resposta inválida.');
+    }
+    final content = message['content'];
+    final toolCalls = message['tool_calls'];
+    final chamadas = <ChamadaFerramentaIa>[];
+    if (toolCalls is List) {
+      for (final tc in toolCalls) {
+        if (tc is! Map) continue;
+        final fn = tc['function'];
+        if (fn is! Map) continue;
+        final nome = fn['name']?.toString() ?? '';
+        final argsRaw = fn['arguments'];
+        Map<String, dynamic> args = <String, dynamic>{};
+        if (argsRaw is String) {
+          args = FerramentasIaService.decodificarArgs(argsRaw);
+        } else if (argsRaw is Map) {
+          args = Map<String, dynamic>.from(argsRaw);
+        }
+        chamadas.add(ChamadaFerramentaIa(
+          id: tc['id']?.toString() ?? '',
+          nome: nome,
+          argumentos: args,
+        ));
+      }
+    }
+    if (chamadas.isNotEmpty) {
+      return RespostaIaFerramentas(provedor: provider, chamadas: chamadas);
+    }
+    if (content is String && content.trim().isNotEmpty) {
+      return RespostaIaFerramentas(provedor: provider, texto: content.trim());
+    }
+    throw ProviderException(
+        'O provedor ${provider.name} retornou uma resposta vazia.');
   }
 
   /// Responde tentando primeiro o provedor preferido e depois os demais
