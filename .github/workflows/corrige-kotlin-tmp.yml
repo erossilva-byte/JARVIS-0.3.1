@@ -1,0 +1,34 @@
+name: Corrige Kotlin temporario 2
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Corrigir referencia do motor e remover este workflow
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("flutter_app/android/KwsForegroundService.kt")
+          t = p.read_text(encoding="utf-8")
+          old = "                        val motor = this.motor\n                        this.motor = null"
+          new = "                        val motor = this@KwsForegroundService.motor\n                        this@KwsForegroundService.motor = null"
+          c = t.count(old)
+          assert c == 1, f"esperado 1, achou {c}"
+          p.write_text(t.replace(old, new), encoding="utf-8")
+          print("correcao aplicada")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/corrige-kotlin-tmp.yml
+          git add -f flutter_app/android/KwsForegroundService.kt
+          git commit -m "fix: qualifica motor do servico dentro do listener anonimo"
+          git push origin main
