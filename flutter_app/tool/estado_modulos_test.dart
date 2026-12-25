@@ -46,7 +46,6 @@ void main() {
   for (final parcial in [
     'Programação (sem execução)',
     'Avatar 3D',
-    'Modo palco',
   ]) {
     final situacao = situacaoDe(parcial);
     assert(situacao.estado == EstadoModulo.parcial,
@@ -59,6 +58,7 @@ void main() {
   for (final pronto in [
     'Modelos locais',
     'ESP32 e Home Assistant',
+    'Modo palco',
     'Hermes Agent',
     'Agentes especializados',
     'Tarefas e rotinas',

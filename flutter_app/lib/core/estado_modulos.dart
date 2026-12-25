@@ -162,7 +162,7 @@ const situacoesModulos = <SituacaoModulo>[
   ),
   SituacaoModulo(
     nome: 'Modo palco',
-    estado: EstadoModulo.parcial,
+    estado: EstadoModulo.pronto,
     titulo: 'Imagem, capa de vídeo e notícia na tela',
     detalhe: 'Pesquisa em três fontes públicas sem chave — Wikimedia '
         'Commons (imagens), Google Notícias (RSS) e Dailymotion (vídeos) — e '
