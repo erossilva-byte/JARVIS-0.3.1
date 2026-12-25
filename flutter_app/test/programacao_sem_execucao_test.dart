@@ -40,9 +40,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        find.textContaining('Assistência de código; execução remota opcional'),
+        find.textContaining('Assistência de código; execução local e remota'),
         findsOneWidget);
-    expect(find.textContaining('sandbox nem terminal'), findsOneWidget);
+    expect(find.textContaining('sandbox completo'), findsOneWidget);
     expect(find.textContaining('Funciona em parte'), findsOneWidget);
     expect(find.byKey(const ValueKey('abrir-programacao')), findsOneWidget);
     expect(find.text('Integração em auditoria'), findsNothing);

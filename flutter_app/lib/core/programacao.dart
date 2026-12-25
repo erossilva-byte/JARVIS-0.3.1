@@ -313,9 +313,10 @@ String promptDeCodigo(
 
 /// O que este modo não faz. Fica escrito na tela, não só no relatório.
 const limitesProgramacao = <String>[
-  'A execução, quando pedida, acontece num serviço público na internet '
-      '(Wandbox): o código sai do aparelho e roda lá, com limite de tempo e '
-      'sem rede para o programa. Não é um sandbox local e não roda offline.',
+  'A execução pode ser local (Python, Node, GCC, Bash, Perl, quando '
+      'instalados no aparelho) ou remota (serviço público na internet). A '
+      'execução local não envia o código para fora; a remota envia. Nenhuma '
+      'das duas é um sandbox completo.',
   'O código vem do provedor de IA configurado. Ele pode estar errado, '
       'desatualizado ou usar biblioteca que você não tem — conferir é seu passo.',
   'Sem chave de provedor, a análise não acontece; a tela diz isso em vez de '

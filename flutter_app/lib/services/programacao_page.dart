@@ -7,6 +7,7 @@ import '../ui_common.dart';
 import 'abrir_sandbox.dart';
 import 'arquivo_sandbox.dart';
 import 'execucao_codigo_service.dart';
+import 'sandbox_local_service.dart';
 import 'provider_service.dart';
 
 /// Modo programação: criar, analisar, modificar e explicar código, montar um
@@ -44,6 +45,7 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
   ArquivoSandbox? sandbox;
   List<BlocoCodigo> blocos = const [];
   final ExecucaoCodigoService _execucao = ExecucaoCodigoService();
+  final SandboxLocalService _sandboxLocal = SandboxLocalService();
   ResultadoExecucaoCodigo? resultadoExecucao;
   bool executando = false;
 
@@ -165,6 +167,35 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
       status = '';
     });
     final r = await _execucao.executar(
+      linguagemId: linguagem.id,
+      codigo: codigo,
+    );
+    if (!mounted) return;
+    setState(() {
+      executando = false;
+      resultadoExecucao = r;
+      status = r.mensagem;
+    });
+  }
+
+  Future<void> _executarCodigoLocal(String codigo) async {
+    if (executando) return;
+    final erro = validarCodigoParaExecucao(codigo);
+    if (erro != null) {
+      setState(() => status = erro);
+      return;
+    }
+    if (!_sandboxLocal.suportado(linguagem.id)) {
+      setState(() => status =
+          'Esta linguagem não roda localmente. Use “Executar” (serviço público).');
+      return;
+    }
+    setState(() {
+      executando = true;
+      resultadoExecucao = null;
+      status = '';
+    });
+    final r = await _sandboxLocal.executar(
       linguagemId: linguagem.id,
       codigo: codigo,
     );
@@ -497,7 +528,17 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                   : () => _executarCodigo(campoCodigo.text),
               icon: const Icon(Icons.play_arrow_rounded, size: 16),
               label: Text(
-                  executando ? 'Executando…' : 'Executar',
+                  executando ? 'Executando…' : 'Executar (remoto)',
+                  style: const TextStyle(fontSize: 10.5)),
+            ),
+            TextButton.icon(
+              key: const ValueKey('programacao-executar-local-area'),
+              onPressed: executando
+                  ? null
+                  : () => _executarCodigoLocal(campoCodigo.text),
+              icon: const Icon(Icons.memory_rounded, size: 16),
+              label: Text(
+                  executando ? 'Executando…' : 'Executar (local)',
                   style: const TextStyle(fontSize: 10.5)),
             ),
           ],
@@ -596,7 +637,17 @@ class _ProgramacaoPageState extends State<ProgramacaoPage> {
                             : () => _executarCodigo(blocos[i].codigo),
                         icon: const Icon(Icons.play_arrow_rounded, size: 15),
                         label: Text(
-                            executando ? 'Executando…' : 'Executar',
+                            executando ? 'Executando…' : 'Executar (remoto)',
+                            style: const TextStyle(fontSize: 10.5)),
+                      ),
+                      TextButton.icon(
+                        key: ValueKey('programacao-executar-local-$i'),
+                        onPressed: executando
+                            ? null
+                            : () => _executarCodigoLocal(blocos[i].codigo),
+                        icon: const Icon(Icons.memory_rounded, size: 15),
+                        label: Text(
+                            executando ? 'Executando…' : 'Executar (local)',
                             style: const TextStyle(fontSize: 10.5)),
                       ),
                     ],
