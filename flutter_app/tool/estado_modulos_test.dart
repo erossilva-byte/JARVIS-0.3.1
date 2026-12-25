@@ -33,13 +33,8 @@ void main() {
   }
 
   // 4. O que não existe está declarado com motivo, não escondido.
-  final ausentes = situacoesModulos
-      .where((s) => s.estado == EstadoModulo.ausente)
-      .map((s) => s.nome)
-      .toList();
-  // (ESP32/Home Assistant e Modelos locais saíram do ausente: têm tela e
-  // integração real por HTTP e GGUF.)
-  assert(true);
+  assert(situacoesModulos.where((s) => s.estado == EstadoModulo.ausente).isEmpty,
+      'ainda há módulo ausente');
 
   // Programação e Avatar 3D saíram do “não existe”: têm tela, mas continuam
   // parciais, porque não executam código nem reagem ao microfone.

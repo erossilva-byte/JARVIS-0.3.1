@@ -120,8 +120,9 @@ class PalcoService {
           'User-Agent': 'JARVIS-Nova/2.1.0 (app Android)',
         },
       ).timeout(const Duration(seconds: 12));
-      if (resposta.statusCode < 200 || resposta.statusCode >= 300)
+      if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
         return const [];
+      }
       return lerImagensDoCommons(resposta.body);
     } on Object {
       return const [];

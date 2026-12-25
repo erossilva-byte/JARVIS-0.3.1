@@ -390,7 +390,6 @@ class CasaInteligenteService {
         timeout: const Duration(seconds: 5),
       );
       // Pacote MQTT CONNECT simplificado.
-      final clienteId = 'jarvis-nova';
       final connect = <int>[0x10, 0x00];
       socket.add(connect);
       await socket.flush();

@@ -23,7 +23,7 @@ void main() {
   // Roundtrip mapa.
   final m = exemplo!.paraMapa();
   final r = ExemploIlustrado.deMapa(m);
-  assert(r != null && r.id == exemplo!.id, 'roundtrip');
+  assert(r != null && r.id == exemplo.id, 'roundtrip');
 
   // Alias.
   assert(exemplosCircuito().isNotEmpty, 'alias circuitos');

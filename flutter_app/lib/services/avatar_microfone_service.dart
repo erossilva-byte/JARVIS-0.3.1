@@ -24,12 +24,19 @@ class AvatarMicrofoneService {
     Stream<double>? amplitudeSource,
   }) {
     // Fonte por função.
-    if (fonte != null) _fonte = fonte;
-    else if (fonteAmplitude != null) _fonte = fonteAmplitude;
-    else if (fonteDeAmplitude != null) _fonte = fonteDeAmplitude;
-    else if (captura != null) _fonte = captura;
-    else if (capturaAmplitude != null) _fonte = capturaAmplitude;
-    else if (source != null) _fonte = source;
+    if (fonte != null) {
+      _fonte = fonte;
+    } else if (fonteAmplitude != null) {
+      _fonte = fonteAmplitude;
+    } else if (fonteDeAmplitude != null) {
+      _fonte = fonteDeAmplitude;
+    } else if (captura != null) {
+      _fonte = captura;
+    } else if (capturaAmplitude != null) {
+      _fonte = capturaAmplitude;
+    } else if (source != null) {
+      _fonte = source;
+    }
 
     // Fonte por stream direto.
     final candidatosStream = <Stream<double>?>[
