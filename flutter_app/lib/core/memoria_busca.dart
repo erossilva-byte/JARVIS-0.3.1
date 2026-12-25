@@ -356,6 +356,7 @@ List<Map<String, String>> montarMensagens(
   String? especialidade,
   String? contextoLocal,
   String? memoriaSessao,
+  String? licoes,
 }) =>
     [
       if (personalidade != null && personalidade.trim().isNotEmpty)
@@ -372,6 +373,10 @@ List<Map<String, String>> montarMensagens(
         {'role': 'system', 'content': memoriaSessao},
       if (pessoas != null && pessoas.trim().isNotEmpty)
         {'role': 'system', 'content': pessoas},
+      // Aprendizado com erros: lições de falhas anteriores e regras ensinadas
+      // pelo usuário. Só entra quando o caderno tem conteúdo.
+      if (licoes != null && licoes.trim().isNotEmpty)
+        {'role': 'system', 'content': licoes.trim()},
       // Procedimentos escritos pelo usuário, só quando a pergunta casa com os
       // gatilhos da habilidade.
       if (habilidades != null && habilidades.trim().isNotEmpty)

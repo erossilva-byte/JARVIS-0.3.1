@@ -21,6 +21,8 @@ import '../core/especialidades.dart';
 import '../core/identidade_do_assistente.dart';
 import '../core/estado_voz.dart';
 import '../core/fala_em_fluxo.dart';
+import '../core/aprendizado_erros.dart'
+    show CorrecaoAprendida, correcaoExplicita, mensagemCorrecaoAprendida;
 import '../core/habilidades.dart';
 import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
@@ -59,6 +61,7 @@ import 'anexo_arquivo.dart';
 import 'executor_app.dart';
 import 'fala_jarvis.dart';
 import 'google_service.dart';
+import 'aprendizado_service.dart';
 import 'habilidades_service.dart';
 import 'historico_page.dart';
 import 'kws_bridge.dart';
@@ -195,9 +198,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   ConfirmacaoDeToque? _confirmacaoTela;
 
   /// O comando pendente, para a conversa separar “sim”, “não” e assunto novo.
-  TocarNaTela? get _telaPendente => _confirmacaoTela == null
-      ? null
-      : TocarNaTela(_confirmacaoTela!.alvo);
+  TocarNaTela? get _telaPendente =>
+      _confirmacaoTela == null ? null : TocarNaTela(_confirmacaoTela!.alvo);
 
   /// Circuito montado ou editado nesta conversa, à espera do atalho do
   /// simulador.
@@ -382,6 +384,35 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: apelido.ok,
         mensagemRecebida: apelido.mensagem,
         acao: apelido.acao,
+      );
+      return;
+    }
+    // Aprender tarefa pelo chat: “aprenda a tarefa X: passo 1; passo 2”
+    // grava uma habilidade em Markdown na pasta local do app; “quais tarefas
+    // você aprendeu” lista e “esqueça a tarefa X” apaga só o que foi aprendido.
+    final aprender = await AprenderTarefaService.executar(texto);
+    if (aprender != null) {
+      _concluirLocal(
+        texto,
+        ok: aprender.ok,
+        mensagemRecebida: aprender.mensagem,
+        acao: aprender.acao,
+      );
+      return;
+    }
+    // Correção explícita vira regra no caderno de erros: “quando eu pedir X,
+    // faça Y” e “se X falhar, tente Y”. Só com o par completo.
+    final correcao = correcaoExplicita(texto);
+    if (correcao != null) {
+      final guardada = await AprendizadoService.registrarCorrecao(correcao);
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: mensagemCorrecaoAprendida(
+            CorrecaoAprendida(
+                gatilho: correcao.gatilho, correcao: correcao.correcao),
+            guardada.caderno.regras.length),
+        acao: 'correção aprendida',
       );
       return;
     }
@@ -681,6 +712,15 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     } catch (_) {
       memoriaSessao = '';
     }
+    // Caderno de erros do aparelho: lições de falhas anteriores e regras que
+    // o usuário ensinou. Só entra quando há algo registrado; falha de leitura
+    // não impede a conversa.
+    var licoes = '';
+    try {
+      licoes = await AprendizadoService.blocoParaPrompt();
+    } catch (_) {
+      licoes = '';
+    }
     _assinatura = service
         .streamComplete(
       escolhido.id,
@@ -693,6 +733,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         especialidade: especialidade,
         contextoLocal: contextoLocal,
         memoriaSessao: memoriaSessao,
+        licoes: licoes,
       ),
     )
         .listen(
@@ -763,8 +804,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   /// posição, devolve `null` — nada de cidade inventada.
   Future<String?> _contextoDoLugar() async {
     try {
-      final local =
-          await LocalizacaoService().ultima(exigirValidade: false);
+      final local = await LocalizacaoService().ultima(exigirValidade: false);
       if (local == null || !local.valida) return null;
       final lugar = local.endereco.trim().isEmpty
           ? 'coordenadas ${local.coordenadas}'
@@ -893,8 +933,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       final limpo = limparSugestaoResposta(retorno.texto);
       return (texto: limpo, semProvedor: false);
     } on ProviderException catch (falha) {
-      final semProvedor = falha.message
-          .startsWith('Nenhum provedor de IA está configurado');
+      final semProvedor =
+          falha.message.startsWith('Nenhum provedor de IA está configurado');
       return (texto: null, semProvedor: semProvedor);
     } catch (_) {
       return (texto: null, semProvedor: false);
@@ -1053,7 +1093,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         }
         final triadas = triarNotificacoes([
           for (final n in lista)
-            (titulo: n.titulo.trim().isEmpty ? n.app : n.titulo, texto: n.texto),
+            (
+              titulo: n.titulo.trim().isEmpty ? n.app : n.titulo,
+              texto: n.texto
+            ),
         ]);
         final importantes = triadas.where((n) => n.importante).toList();
         final ruido = triadas.length - importantes.length;
@@ -1172,8 +1215,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       try {
         final emails = await google.emailsImportantes(agora: _agora());
         final sugestoes = await _sugestoesDeResposta(emails);
-        final resumo = resumoDeEmails(
-            emails, agora: _agora(), sugestoes: sugestoes);
+        final resumo =
+            resumoDeEmails(emails, agora: _agora(), sugestoes: sugestoes);
         await _registrarAcao(
           tipo: 'e-mail',
           descricao: 'Leitura dos e-mails importantes de hoje: '
@@ -1277,8 +1320,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     final agora = _agora();
     switch (pedido.tipo) {
       case TipoPedidoAgenda.consultar:
-        final inicio = pedido.quando ??
-            DateTime(agora.year, agora.month, agora.day);
+        final inicio =
+            pedido.quando ?? DateTime(agora.year, agora.month, agora.day);
         final fim = pedido.ate ?? inicio.add(const Duration(days: 7));
         try {
           final lista = await google.eventos(inicio, fim);
@@ -1492,7 +1535,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           return true;
         }
         final quandoAlvo = descreverQuando(alvo.inicio, referencia: agora);
-        final resumo = 'Cancelar no Google Agenda “${alvo.titulo}” ($quandoAlvo)'
+        final resumo =
+            'Cancelar no Google Agenda “${alvo.titulo}” ($quandoAlvo)'
             '${alvo.participantes.isEmpty ? '' : ' com ${alvo.participantes.join(', ')}'}';
         _pendenteAcao = _AcaoPendenteAgenda(
           tipo: 'compromisso',
@@ -1580,8 +1624,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     // Com um rascunho de e-mail esperando o “sim”, “anexe o contrato.pdf”
     // acrescenta (ou troca) o anexo e mantém a aprovação pendente.
     if (pendente.tipo == 'e-mail' && _rascunhoPendente != null) {
-      final lista = (await _abrirDocumentos())?.listar() ??
-          const <DocumentoLocal>[];
+      final lista =
+          (await _abrirDocumentos())?.listar() ?? const <DocumentoLocal>[];
       final anexo = pedidoDeAnexo(texto, lista);
       if (anexo != null) {
         await _anexarAoRascunhoPendente(texto, anexo);
@@ -1882,8 +1926,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         executar: () async {
           try {
             await google.criarRascunho(pronto, anexoBytes: bytesAnexo);
-            final comAnexo =
-                anexo == null ? '' : ' Anexo: ${anexo.nome}.';
+            final comAnexo = anexo == null ? '' : ' Anexo: ${anexo.nome}.';
             return (
               ok: true,
               mensagem: 'Rascunho criado no Gmail para ${pronto.destinatario} '
@@ -1939,8 +1982,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
 
   /// Reconhece “responda ao João dizendo que aceito…” e prepara o rascunho.
   Future<bool> _tratarPedidoDeEmail(String texto) async {
-    final listaDocs = (await _abrirDocumentos())?.listar() ??
-        const <DocumentoLocal>[];
+    final listaDocs =
+        (await _abrirDocumentos())?.listar() ?? const <DocumentoLocal>[];
     final combinado = interpretarPedidoEmailComAnexo(texto, listaDocs);
     final pedido = combinado.email;
     if (pedido == null) {
@@ -1948,7 +1991,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         _concluirLocal(
           texto,
           ok: false,
-          mensagemRecebida: 'Para anexar um documento, primeiro prepare o e-mail: '
+          mensagemRecebida:
+              'Para anexar um documento, primeiro prepare o e-mail: '
               'por exemplo, “responda ao João dizendo que segue a '
               'proposta, anexe a proposta.pdf”. Nada foi enviado.',
           acao: 'anexar documento',
@@ -1978,9 +2022,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                 .listar()
                 .timeout(const Duration(milliseconds: 800));
         email = emailDoDestinatario(pedido.destinatario, [
-          for (final p in lista)
-            (nome: p.nome, apelido: p.apelido, contatos: p.contatos),
-        ]) ??
+              for (final p in lista)
+                (nome: p.nome, apelido: p.apelido, contatos: p.contatos),
+            ]) ??
             '';
       } catch (_) {
         email = '';
@@ -2050,8 +2094,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
     switch (pedido.tipo) {
       case TipoPedidoAgenda.consultar:
-        final inicio = pedido.quando ??
-            DateTime(agora.year, agora.month, agora.day);
+        final inicio =
+            pedido.quando ?? DateTime(agora.year, agora.month, agora.day);
         final fim = pedido.ate ?? inicio.add(const Duration(days: 7));
         final lista = loja.entre(inicio, fim);
         final resposta = listarCompromissos(lista,
@@ -2095,8 +2139,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
             if (!resultado.ok) {
               return (
                 ok: false,
-                mensagem: resultado.erro ??
-                    'Não foi possível salvar o compromisso.'
+                mensagem:
+                    resultado.erro ?? 'Não foi possível salvar o compromisso.'
               );
             }
             final salvo = resultado.valor!;
@@ -2149,8 +2193,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
             if (!resultado.ok) {
               return (
                 ok: false,
-                mensagem: resultado.erro ??
-                    'Não foi possível remarcar o compromisso.'
+                mensagem:
+                    resultado.erro ?? 'Não foi possível remarcar o compromisso.'
               );
             }
             return (
@@ -2272,7 +2316,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirLocal(
         texto,
         ok: false,
-        mensagemRecebida: 'Nenhum documento guardado corresponde a esse pedido.',
+        mensagemRecebida:
+            'Nenhum documento guardado corresponde a esse pedido.',
         acao: 'documentos locais',
       );
       return;
@@ -2281,14 +2326,14 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirLocal(
         texto,
         ok: false,
-        mensagemRecebida: 'Para comparar, preciso de dois documentos guardados e '
+        mensagemRecebida:
+            'Para comparar, preciso de dois documentos guardados e '
             'citados na frase. Importe o segundo em Documentos e diga os nomes.',
         acao: 'comparar documentos',
       );
       return;
     }
-    final contexto = montarContextoDocumentos(
-        escolhidos, pedido.textoOriginal,
+    final contexto = montarContextoDocumentos(escolhidos, pedido.textoOriginal,
         tipo: pedido.tipo);
     if (contexto.vazio) {
       _concluirLocal(
@@ -2315,8 +2360,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       if (resposta.isEmpty) throw StateError('resposta vazia');
       usouIA = true;
     } on ProviderException catch (falha) {
-      final semProvedor = falha.message
-          .startsWith('Nenhum provedor de IA está configurado');
+      final semProvedor =
+          falha.message.startsWith('Nenhum provedor de IA está configurado');
       avisoResposta = semProvedor
           ? 'Sem provedor de IA configurado; mostro os trechos que li dos documentos.'
           : 'Não foi possível resumir com IA agora; mostro os trechos que li dos documentos.';
@@ -2325,8 +2370,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           'Não foi possível resumir com IA agora; mostro os trechos que li dos documentos.';
     }
     if (!usouIA) {
-      resposta = respostaLocalDeDocumentos(pedido, contexto,
-          aviso: avisoResposta);
+      resposta =
+          respostaLocalDeDocumentos(pedido, contexto, aviso: avisoResposta);
     }
     if (!mounted) return;
     _sequenciaComandos = 0;
@@ -2350,9 +2395,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     unawaited(_guardarNaMemoria(texto, resposta));
     unawaited(_historico.registrar(
       pedido: texto,
-      acao: usouIA
-          ? 'documentos locais com IA'
-          : 'documentos locais (trechos)',
+      acao: usouIA ? 'documentos locais com IA' : 'documentos locais (trechos)',
       ok: true,
       mensagem: resposta,
       origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
@@ -2368,8 +2411,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => DocumentosPage(
-          store: docsStore, inicialId: citacao.documentoId),
+      builder: (_) =>
+          DocumentosPage(store: docsStore, inicialId: citacao.documentoId),
     ));
   }
 
@@ -2575,6 +2618,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       mensagem: mensagem,
       origem: widget.fromVoice ? OrigemExecucao.voz : OrigemExecucao.digitado,
     ));
+    // Aprende com o resultado: falha vira lição no caderno de erros e o
+    // sucesso seguinte da mesma ação marca a lição como superada.
+    unawaited(AprendizadoService.registrarResultado(
+        acao: acao, ok: ok && !bloqueado, mensagem: mensagem));
   }
 
   void _registrarPedido(String texto) {
@@ -2604,7 +2651,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirLocal(
         texto,
         ok: false,
-        mensagemRecebida: 'Preciso ler a tela antes de pedir seu “sim”, e agora '
+        mensagemRecebida:
+            'Preciso ler a tela antes de pedir seu “sim”, e agora '
             'não consegui. $motivo',
         acao: comando.resumo,
       );
@@ -2823,8 +2871,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     final abriu = await SistemaAndroid.abrirUrl(fonte.url);
     if (!mounted) return;
     if (!abriu) {
-      setState(() =>
-          aviso = 'Não foi possível abrir o link: ${fonte.url}');
+      setState(() => aviso = 'Não foi possível abrir o link: ${fonte.url}');
     }
   }
 
@@ -2893,8 +2940,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       return false;
     }
     if (!ehUltron &&
-        (evento == EventoUltron.irritado ||
-            evento == EventoUltron.irritar)) {
+        (evento == EventoUltron.irritado || evento == EventoUltron.irritar)) {
       return false;
     }
     _sequenciaComandos = 0;
@@ -2937,8 +2983,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         _concluirLocal(
           texto,
           ok: true,
-          mensagemRecebida: frasesIrritacaoJarvis[mencoes] ??
-              frasesIrritacaoJarvis[2]!,
+          mensagemRecebida:
+              frasesIrritacaoJarvis[mencoes] ?? frasesIrritacaoJarvis[2]!,
           acao: 'ULTRON se irritou com o nome JARVIS',
           persona: Persona.ultron,
         );
@@ -2998,7 +3044,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     _timerReparoUltron?.cancel();
     _timerReparoUltron = null;
     if (_reparoUltronAberto || !mounted) return;
-    final nivel = _nivelGlitch > 0 ? _nivelGlitch : _sequenciaUltron.nivelGlitch;
+    final nivel =
+        _nivelGlitch > 0 ? _nivelGlitch : _sequenciaUltron.nivelGlitch;
     setState(() {
       _reparoUltronAberto = true;
       _msReparoUltron = 0;
@@ -3088,8 +3135,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   Future<void> _concluirIrritacaoUltron() async {
     _tiqueIrritacao?.cancel();
     _tiqueIrritacao = null;
-    final recuperou = _sequenciaUltron.mencoesJarvis >= mencoesJarvisParaIrritar ||
-        _sequenciaUltron.fase == FaseUltron.irritado;
+    final recuperou =
+        _sequenciaUltron.mencoesJarvis >= mencoesJarvisParaIrritar ||
+            _sequenciaUltron.fase == FaseUltron.irritado;
     _sequenciaUltron.concluirIrritacao();
     // O estado global precisa fechar mesmo se a tela já saiu.
     ultronGlitch.concluirIrritacao();
@@ -3229,259 +3277,270 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       body: Stack(
         children: [
           Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (widget.initialCommand.trim().isNotEmpty) _origem(colors),
-                if (provedorNome != null &&
-                    (parcial.isNotEmpty ||
-                        conversa.mensagens.any((m) => !m.doUsuario)))
-                  Text('Resposta via $provedorNome',
-                      style: const TextStyle(
-                          color: Color(0xFF55DFFF), fontSize: 10)),
-                if (conversa.mensagens.isEmpty &&
-                    !enviando &&
-                    erro == null &&
-                    parcial.isEmpty)
-                  _vazio(colors),
-                for (final mensagem in conversa.mensagens)
-                  _bolha(mensagem, colors),
-                if (enviando && parcial.isNotEmpty)
-                  _bolha(const MensagemConversa(autor: 'assistant', texto: ''),
-                      colors,
-                      textoEmCurso: parcial),
-                if (_pendenteAcao != null) ...[
-                  Container(
-                    key: const ValueKey('aprovacao-pendente'),
-                    margin: const EdgeInsets.only(top: 10),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF55DFFF).withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: const Color(0xFF55DFFF).withValues(alpha: .35)),
-                    ),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Aguardando sua confirmação',
-                              style: TextStyle(
-                                  color: Color(0xFF55DFFF),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 5),
-                          Text(_pendenteAcao!.descricao,
-                              key: const ValueKey('aprovacao-descricao'),
-                              style: const TextStyle(
-                                  fontSize: 11.5, height: 1.45)),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Nada é salvo nem enviado antes do seu “sim”. '
-                            'Diga “sim”, “não” ou “cancelar”.',
-                            style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 10,
-                                height: 1.4),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(children: [
-                            FilledButton(
-                              key: const ValueKey('confirmar-acao-pendente'),
-                              onPressed: () => unawaited(_executarPendencia(
-                                  'sim',
-                                  registrarPedido: false)),
-                              child: const Text('Confirmar'),
-                            ),
-                            const SizedBox(width: 8),
-                            TextButton(
-                              key: const ValueKey('cancelar-acao-pendente'),
-                              onPressed: () => unawaited(_cancelarPendencia(
-                                  'cancelar',
-                                  registrarPedido: false)),
-                              child: const Text('Cancelar'),
-                            ),
-                          ]),
-                        ]),
-                  ),
-                ],
-                if (_telaPendente != null) ...[
-                  Container(
-                    key: const ValueKey('confirmacao-toque-tela'),
-                    margin: const EdgeInsets.only(top: 10),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFC66D).withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color:
-                              const Color(0xFFFFC66D).withValues(alpha: .35)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Tocar em "${_telaPendente!.alvo}" na tela atual?',
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Nada é tocado antes do seu “sim”, e ele vale por 90 '
-                          'segundos nesta tela: se ela mudar, eu não toco. Diga '
-                          '“cancelar” para desistir.',
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (widget.initialCommand.trim().isNotEmpty)
+                      _origem(colors),
+                    if (provedorNome != null &&
+                        (parcial.isNotEmpty ||
+                            conversa.mensagens.any((m) => !m.doUsuario)))
+                      Text('Resposta via $provedorNome',
                           style: const TextStyle(
-                              color: Colors.grey, fontSize: 10, height: 1.4),
+                              color: Color(0xFF55DFFF), fontSize: 10)),
+                    if (conversa.mensagens.isEmpty &&
+                        !enviando &&
+                        erro == null &&
+                        parcial.isEmpty)
+                      _vazio(colors),
+                    for (final mensagem in conversa.mensagens)
+                      _bolha(mensagem, colors),
+                    if (enviando && parcial.isNotEmpty)
+                      _bolha(
+                          const MensagemConversa(autor: 'assistant', texto: ''),
+                          colors,
+                          textoEmCurso: parcial),
+                    if (_pendenteAcao != null) ...[
+                      Container(
+                        key: const ValueKey('aprovacao-pendente'),
+                        margin: const EdgeInsets.only(top: 10),
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF55DFFF).withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: const Color(0xFF55DFFF)
+                                  .withValues(alpha: .35)),
                         ),
-                        if (_confirmacaoTela != null &&
-                            riscoDaAcao(_confirmacaoTela!.alvo).isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            riscoDaAcao(_confirmacaoTela!.alvo),
-                            key: const ValueKey('aviso-toque-arriscado'),
-                            style: const TextStyle(
-                                color: Color(0xFFFFB86B),
-                                fontSize: 10,
-                                height: 1.4),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        Row(children: [
-                          FilledButton(
-                            key: const ValueKey('confirmar-toque-tela'),
-                            onPressed: () => unawaited(_executarNaTela(
-                                _pedidoPendente, _telaPendente!,
-                                registrarPedido: false)),
-                            child: const Text('Tocar'),
-                          ),
-                          const SizedBox(width: 8),
-                          TextButton(
-                            key: const ValueKey('cancelar-toque-tela'),
-                            onPressed: _cancelarToque,
-                            child: const Text('Cancelar'),
-                          ),
-                        ]),
-                      ],
-                    ),
-                  ),
-                ],
-                if (_telaPendente == null &&
-                    _pendenteAcao == null &&
-                    !enviando &&
-                    conversa.mensagens.isNotEmpty &&
-                    !conversa.mensagens.last.doUsuario)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _regenerar,
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: const Text('Regenerar resposta',
-                          style: TextStyle(fontSize: 11)),
-                    ),
-                  ),
-                if (enviando)
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(children: [
-                      SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 10),
-                      Text('${nomeDoAssistente()} está processando…',
-                          style: TextStyle(fontSize: 11)),
-                    ]),
-                  ),
-                if (aviso != null) ...[
-                  const SizedBox(height: 10),
-                  Text(aviso!,
-                      style: const TextStyle(
-                          color: Color(0xFFFFC66D), fontSize: 11, height: 1.4)),
-                ],
-                if (erro != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: colors.errorContainer.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                          color: colors.error.withValues(alpha: .35)),
-                    ),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Icon(Icons.cloud_off_rounded,
-                                color: colors.error, size: 18),
-                            const SizedBox(width: 8),
-                            Text('Não foi possível responder',
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Aguardando sua confirmação',
+                                  style: TextStyle(
+                                      color: Color(0xFF55DFFF),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 5),
+                              Text(_pendenteAcao!.descricao,
+                                  key: const ValueKey('aprovacao-descricao'),
+                                  style: const TextStyle(
+                                      fontSize: 11.5, height: 1.45)),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Nada é salvo nem enviado antes do seu “sim”. '
+                                'Diga “sim”, “não” ou “cancelar”.',
                                 style: TextStyle(
-                                    color: colors.error,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700)),
-                          ]),
-                          const SizedBox(height: 6),
-                          Text(erro!,
-                              style: const TextStyle(
-                                  fontSize: 11.5, height: 1.45)),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: enviando ? null : () => _enviar(),
-                              icon: const Icon(Icons.refresh_rounded, size: 17),
-                              label: const Text('Tentar de novo'),
-                            ),
-                          ),
-                        ]),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (_circuitoPronto != null) _cartaoCircuito(),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: composer,
-                      minLines: 1,
-                      maxLines: 4,
-                      enabled: !enviando,
-                      onChanged: (valor) =>
-                          unawaited(store?.salvarRascunho(valor)),
-                      decoration: InputDecoration(
-                        hintText: 'Digite uma mensagem…',
-                        filled: true,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none),
+                                    color: Colors.grey,
+                                    fontSize: 10,
+                                    height: 1.4),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(children: [
+                                FilledButton(
+                                  key:
+                                      const ValueKey('confirmar-acao-pendente'),
+                                  onPressed: () => unawaited(_executarPendencia(
+                                      'sim',
+                                      registrarPedido: false)),
+                                  child: const Text('Confirmar'),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton(
+                                  key: const ValueKey('cancelar-acao-pendente'),
+                                  onPressed: () => unawaited(_cancelarPendencia(
+                                      'cancelar',
+                                      registrarPedido: false)),
+                                  child: const Text('Cancelar'),
+                                ),
+                              ]),
+                            ]),
                       ),
-                      onSubmitted: (_) => _enviar(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (enviando)
-                    IconButton.filledTonal(
-                      tooltip: 'Parar geração',
-                      onPressed: _parar,
-                      icon: const Icon(Icons.stop_rounded),
-                    )
-                  else
-                    IconButton.filled(
-                      tooltip: 'Enviar mensagem',
-                      onPressed: () => _enviar(),
-                      icon: const Icon(Icons.send_rounded),
-                    ),
-                ],
+                    ],
+                    if (_telaPendente != null) ...[
+                      Container(
+                        key: const ValueKey('confirmacao-toque-tela'),
+                        margin: const EdgeInsets.only(top: 10),
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFC66D).withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: const Color(0xFFFFC66D)
+                                  .withValues(alpha: .35)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                'Tocar em "${_telaPendente!.alvo}" na tela atual?',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Nada é tocado antes do seu “sim”, e ele vale por 90 '
+                              'segundos nesta tela: se ela mudar, eu não toco. Diga '
+                              '“cancelar” para desistir.',
+                              style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 10,
+                                  height: 1.4),
+                            ),
+                            if (_confirmacaoTela != null &&
+                                riscoDaAcao(_confirmacaoTela!.alvo)
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                riscoDaAcao(_confirmacaoTela!.alvo),
+                                key: const ValueKey('aviso-toque-arriscado'),
+                                style: const TextStyle(
+                                    color: Color(0xFFFFB86B),
+                                    fontSize: 10,
+                                    height: 1.4),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              FilledButton(
+                                key: const ValueKey('confirmar-toque-tela'),
+                                onPressed: () => unawaited(_executarNaTela(
+                                    _pedidoPendente, _telaPendente!,
+                                    registrarPedido: false)),
+                                child: const Text('Tocar'),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                key: const ValueKey('cancelar-toque-tela'),
+                                onPressed: _cancelarToque,
+                                child: const Text('Cancelar'),
+                              ),
+                            ]),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_telaPendente == null &&
+                        _pendenteAcao == null &&
+                        !enviando &&
+                        conversa.mensagens.isNotEmpty &&
+                        !conversa.mensagens.last.doUsuario)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _regenerar,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Regenerar resposta',
+                              style: TextStyle(fontSize: 11)),
+                        ),
+                      ),
+                    if (enviando)
+                      Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Row(children: [
+                          SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          SizedBox(width: 10),
+                          Text('${nomeDoAssistente()} está processando…',
+                              style: TextStyle(fontSize: 11)),
+                        ]),
+                      ),
+                    if (aviso != null) ...[
+                      const SizedBox(height: 10),
+                      Text(aviso!,
+                          style: const TextStyle(
+                              color: Color(0xFFFFC66D),
+                              fontSize: 11,
+                              height: 1.4)),
+                    ],
+                    if (erro != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: colors.errorContainer.withValues(alpha: .18),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                              color: colors.error.withValues(alpha: .35)),
+                        ),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Icon(Icons.cloud_off_rounded,
+                                    color: colors.error, size: 18),
+                                const SizedBox(width: 8),
+                                Text('Não foi possível responder',
+                                    style: TextStyle(
+                                        color: colors.error,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700)),
+                              ]),
+                              const SizedBox(height: 6),
+                              Text(erro!,
+                                  style: const TextStyle(
+                                      fontSize: 11.5, height: 1.45)),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: enviando ? null : () => _enviar(),
+                                  icon: const Icon(Icons.refresh_rounded,
+                                      size: 17),
+                                  label: const Text('Tentar de novo'),
+                                ),
+                              ),
+                            ]),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
+              if (_circuitoPronto != null) _cartaoCircuito(),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: composer,
+                          minLines: 1,
+                          maxLines: 4,
+                          enabled: !enviando,
+                          onChanged: (valor) =>
+                              unawaited(store?.salvarRascunho(valor)),
+                          decoration: InputDecoration(
+                            hintText: 'Digite uma mensagem…',
+                            filled: true,
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide.none),
+                          ),
+                          onSubmitted: (_) => _enviar(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (enviando)
+                        IconButton.filledTonal(
+                          tooltip: 'Parar geração',
+                          onPressed: _parar,
+                          icon: const Icon(Icons.stop_rounded),
+                        )
+                      else
+                        IconButton.filled(
+                          tooltip: 'Enviar mensagem',
+                          onPressed: () => _enviar(),
+                          icon: const Icon(Icons.send_rounded),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
           if (_nivelGlitch > 0 || _reparoUltronAberto || _irritacaoAberta)
             Positioned.fill(
               child: CenaUltronOverlay(

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/aprender_tarefa.dart' show prefixoArquivoAprendida;
 import '../core/habilidades.dart';
 import 'cofre_saf.dart';
 
@@ -89,7 +90,8 @@ class HabilidadesService {
       final raiz = Directory(
           '${(await getApplicationDocumentsDirectory()).path}/$pastaLocal');
       if (!await raiz.exists()) return lidos;
-      await for (final entidade in raiz.list(recursive: true, followLinks: false)) {
+      await for (final entidade
+          in raiz.list(recursive: true, followLinks: false)) {
         if (entidade is! File) continue;
         if (!entidade.path.toLowerCase().endsWith('.md')) continue;
         if (lidos.length >= limiteHabilidades) break;
@@ -130,7 +132,10 @@ class HabilidadesService {
                 'e toque em “Ler de novo”.',
           );
         }
-        return (ok: false, mensagem: gravado.erro ?? 'A pasta não confirmou a gravação.');
+        return (
+          ok: false,
+          mensagem: gravado.erro ?? 'A pasta não confirmou a gravação.'
+        );
       }
       return (
         ok: false,
@@ -155,6 +160,85 @@ class HabilidadesService {
       return (
         ok: false,
         mensagem: 'Não foi possível gravar o exemplo neste aparelho.',
+      );
+    }
+  }
+
+  /// Tarefas aprendidas pelo chat: arquivos `aprendida-*.md` da pasta local.
+  Future<List<Habilidade>> aprendidas() async {
+    final lidas = <Habilidade>[];
+    for (final arquivo in await _lerPastaLocal()) {
+      final nome = arquivo.caminho.split('/').last.toLowerCase();
+      if (!nome.startsWith(prefixoArquivoAprendida)) continue;
+      final habilidade =
+          lerHabilidade(arquivo.conteudo, origem: arquivo.caminho);
+      if (habilidade != null) lidas.add(habilidade);
+    }
+    return lidas;
+  }
+
+  /// Grava uma tarefa ensinada no chat na pasta local do app
+  /// (`habilidades/<arquivo>.md`). Grava só com nome seguro, sem caminho.
+  Future<({bool ok, String mensagem})> salvarAprendida(
+      String arquivo, String markdown) async {
+    final seguro = arquivo.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '');
+    if (seguro.isEmpty ||
+        seguro.contains('..') ||
+        !seguro.startsWith(prefixoArquivoAprendida)) {
+      return (ok: false, mensagem: 'Nome de arquivo de tarefa inválido.');
+    }
+    if (markdown.trim().isEmpty) {
+      return (ok: false, mensagem: 'A tarefa veio sem passos para gravar.');
+    }
+    try {
+      final raiz = Directory(
+          '${(await getApplicationDocumentsDirectory()).path}/$pastaLocal');
+      await raiz.create(recursive: true);
+      final arquivoFinal = File('${raiz.path}/$seguro.md');
+      await arquivoFinal.writeAsString(markdown);
+      return (
+        ok: true,
+        mensagem:
+            'Guardada em $pastaLocal/$seguro.md, na pasta privada do app.',
+      );
+    } catch (_) {
+      return (
+        ok: false,
+        mensagem: 'Não foi possível gravar a tarefa neste aparelho.',
+      );
+    }
+  }
+
+  /// Apaga uma tarefa aprendida pelo chat. Só toca em arquivo
+  /// `aprendida-*.md` da pasta local: habilidade escrita pelo usuário no cofre
+  /// ou na pasta não é apagada por aqui.
+  Future<({bool ok, String mensagem})> removerAprendida(String arquivo) async {
+    final seguro = arquivo.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '');
+    if (seguro.isEmpty ||
+        seguro.contains('..') ||
+        !seguro.startsWith(prefixoArquivoAprendida)) {
+      return (ok: false, mensagem: 'Nome de arquivo de tarefa inválido.');
+    }
+    try {
+      final raiz = Directory(
+          '${(await getApplicationDocumentsDirectory()).path}/$pastaLocal');
+      final alvo = File('${raiz.path}/$seguro.md');
+      if (!await alvo.exists()) {
+        return (
+          ok: false,
+          mensagem: 'Nenhuma tarefa aprendida com esse nome. Diga “quais '
+              'tarefas você aprendeu” para ver a lista.',
+        );
+      }
+      await alvo.delete();
+      return (
+        ok: true,
+        mensagem: 'O arquivo $pastaLocal/$seguro.md foi apagado.'
+      );
+    } catch (_) {
+      return (
+        ok: false,
+        mensagem: 'Não foi possível apagar a tarefa neste aparelho.',
       );
     }
   }
