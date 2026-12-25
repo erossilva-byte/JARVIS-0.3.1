@@ -83,7 +83,7 @@ object JarvisContaGoogle {
         if (configurado(contexto)) "" else AVISO_SEM_CLIENTE
 
     fun erro(codigo: String, mensagem: String): Map<String, Any> = mapOf(
-        "ok" to false, "dados" to null, "erro" to mensagem, "codigo" to codigo
+        "ok" to false, "dados" to JSONObject.NULL, "erro" to mensagem, "codigo" to codigo
     )
 
     fun ok(dados: Any?): Map<String, Any> = mapOf(
@@ -353,18 +353,18 @@ object JarvisContaGoogle {
         corpo: String? = null,
         contentType: String? = "application/json",
     ): RespostaApi {
-        var token = accessToken(contexto)
+        val token = accessToken(contexto)
             ?: return RespostaApi(401, "")
         var resposta = http(
             metodo, url, corpo, contentType,
             headers = mapOf("Authorization" to "Bearer $token")
         )
         if (resposta.status == 401 && renovar(contexto)) {
-            token = accessToken(contexto)
-            if (!token.isNullOrEmpty()) {
+            val novo = accessToken(contexto)
+            if (!novo.isNullOrEmpty()) {
                 resposta = http(
                     metodo, url, corpo, contentType,
-                    headers = mapOf("Authorization" to "Bearer $token")
+                    headers = mapOf("Authorization" to "Bearer $novo")
                 )
             }
         }

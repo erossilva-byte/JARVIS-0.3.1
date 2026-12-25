@@ -45,7 +45,7 @@ object LocutorFase3 {
     }
 
     /** Decisão final com qualidade e fallback para PIN. */
-    fun decidir(audioOk: Boolean, similaridade: Double?, limiar: Double = JarvisLocutor.LIMIAR_PADRAO): ResultadoLocutorFinal {
+    fun decidir(audioOk: Boolean, similaridade: Double?, limiar: Double = JarvisLocutor.LIMIAR_PADRAO.toDouble()): ResultadoLocutorFinal {
         if (!audioOk) return ResultadoLocutorFinal.INCONCLUSIVO_PEDIR_PIN
         val seguro = limiarFinal(limiar)
         val sim = similaridade

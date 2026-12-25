@@ -539,8 +539,8 @@ class KwsForegroundService : Service() {
         if (intent?.action == ACTION_REINICIAR) {
             cancelarRearme()
             hibridoEmFalha = false
-            val motor = motor
-            motor = null
+            val motor = this.motor
+            this.motor = null
             Thread {
                 motor?.pararEAguardar(LIBERAR_MICROFONE_MS)
                 handler.post {
@@ -551,7 +551,7 @@ class KwsForegroundService : Service() {
         }
         if (intent?.action == ACTION_REARM) {
             cancelarRearme()
-            if (motor?.isRunning != true) iniciarMotor(0)
+            if (motor?.isRunning() != true) iniciarMotor(0)
             return START_STICKY
         }
         // Comando por voz a caminho: solta o microfone e fica quieto até o rearme.
@@ -589,7 +589,7 @@ class KwsForegroundService : Service() {
 
         // Um pedido "Ativar" recebido durante o teste deve transformar a sessão
         // temporária em escuta contínua, não ser ignorado e deixar o timer desligá-la.
-        if (motor?.isRunning == true) {
+        if (motor?.isRunning() == true) {
             testStop?.let(handler::removeCallbacks)
             testStop = null
             if (testSeconds > 0) scheduleTestStop(testSeconds)
@@ -799,8 +799,8 @@ class KwsForegroundService : Service() {
                         ultimaDeteccao = SystemClock.uptimeMillis()
                         // Solta o AudioRecord fora da thread principal e só abre o
                         // ouvinte depois de confirmar que o microfone está livre.
-                        val motor = motor
-                        motor = null
+                        val motor = this.motor
+                        this.motor = null
                         Thread {
                             val livre = motor?.pararEAguardar(LIBERAR_MICROFONE_MS) ?: true
                             val espera =
@@ -911,7 +911,7 @@ class KwsForegroundService : Service() {
                 agendarReciclagem(15_000L)
                 return@Runnable
             }
-            if (motor?.isRunning != true) {
+            if (motor?.isRunning() != true) {
                 agendarReciclagem(15_000L)
                 return@Runnable
             }
@@ -943,8 +943,8 @@ class KwsForegroundService : Service() {
             agendarReciclagem(2_000L)
             return
         }
-        val motor = motor
-        motor = null
+        val motor = this.motor
+        this.motor = null
         listening = false
         reciclagens++
         ultimaReciclagem = SystemClock.uptimeMillis()
@@ -1708,7 +1708,7 @@ class KwsForegroundService : Service() {
                 // `engine` é o motor armado agora (KWS ou híbrido do bloco 2D).
                 val engine = motor
                 if (!ocupado && !ativacaoRecente && rearmeForcado == null &&
-                    engine?.isRunning != true
+                    engine?.isRunning() != true
                 ) {
                     falhasMotor = 0
                     iniciarMotor(0)
@@ -1729,7 +1729,7 @@ class KwsForegroundService : Service() {
         cancelarRearme()
         val rearme = Runnable {
             rearmeForcado = null
-            if (motor?.isRunning != true) iniciarMotor(0)
+            if (motor?.isRunning() != true) iniciarMotor(0)
         }
         rearmeForcado = rearme
         handler.postDelayed(rearme, delayMs)
