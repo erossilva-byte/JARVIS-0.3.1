@@ -44,8 +44,12 @@ void main() {
   assert(checarSeguranca({'pinAtivo': true}).nivel == NivelSegurancaAparelho.seguro ||
       checarSeguranca({'pinAtivo': true}).nivel == NivelSegurancaAparelho.atencao,
       'alias checar');
-  assert(verificar({'pinAtivo': true}) != null, 'alias verificar');
-  assert(avaliarSeguranca({'pinAtivo': true}) != null, 'alias avaliar');
+  assert(verificar({'pinAtivo': true}).nivel == NivelSegurancaAparelho.seguro ||
+      verificar({'pinAtivo': true}).nivel == NivelSegurancaAparelho.atencao,
+      'alias verificar');
+  assert(avaliarSeguranca({'pinAtivo': true}).nivel == NivelSegurancaAparelho.seguro ||
+      avaliarSeguranca({'pinAtivo': true}).nivel == NivelSegurancaAparelho.atencao,
+      'alias avaliar');
   assert(rotulo(NivelSegurancaAparelho.seguro) == 'Seguro', 'alias rotulo');
   assert(recomendacoes(risco).isNotEmpty, 'alias recomendacoes');
 

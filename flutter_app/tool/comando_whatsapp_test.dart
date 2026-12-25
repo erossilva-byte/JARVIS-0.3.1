@@ -13,10 +13,11 @@ void main() {
   // Interpretação.
   final c1 = interpretarComandoWhatsApp('JARVIS, mande mensagem para Kelin no WhatsApp dizendo que chego às 9');
   assert(c1 != null, 'c1 null');
-  assert(c1!.destino == 'Kelin', 'destino c1: ${c1!.destino}');
-  assert(c1!.texto.contains('chego'), 'texto c1: ${c1!.texto}');
+  assert(c1!.destino == 'Kelin', 'destino c1');
+  assert(c1!.texto.contains('chego'), 'texto c1');
   assert(c1!.pronto, 'c1 não pronto');
   assert(c1!.temTexto, 'c1 sem texto');
+  assert(c1!.link.startsWith('https://wa.me/'), 'link base');
 
   final c2 = interpretarComandoWhatsApp('manda WhatsApp para Ana');
   // Sem texto, mas tem destino: pronto.
