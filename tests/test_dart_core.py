@@ -98,6 +98,8 @@ CASOS = (
      "instalação remota de habilidade: verificação, registro e aliases"),
     ("tool/execucao_sandbox_test.dart",
      "execução sandbox: detecção, validação, timeout e aliases"),
+    ("tool/rag_vetorial_test.dart",
+     "RAG vetorial: indexação, busca, cosseno e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",

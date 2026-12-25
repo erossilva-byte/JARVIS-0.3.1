@@ -12,6 +12,7 @@ import '../core/acessibilidade_voz.dart';
 import '../core/ocr_local.dart';
 import '../core/instalacao_habilidade_remota.dart';
 import '../core/execucao_sandbox.dart';
+import '../core/rag_vetorial.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -62,6 +63,7 @@ import 'atualizacao_service.dart';
 import 'ocr_service.dart';
 import 'instalacao_habilidade_service.dart';
 import 'execucao_sandbox_service.dart';
+import 'rag_vetorial_service.dart';
 import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
@@ -120,6 +122,7 @@ class VoiceConversationPage extends StatefulWidget {
       this.ocr,
       this.habilidadesRemotas,
       this.sandbox,
+      this.rag,
       this.tarefas,
       this.pesquisa,
       this.documentos,
@@ -171,6 +174,9 @@ class VoiceConversationPage extends StatefulWidget {
 
   /// Execução de código em sandbox. Injetável para teste.
   final ExecucaoSandboxService? sandbox;
+
+  /// RAG vetorial sobre a memória. Injetável para teste.
+  final RagVetorialService? rag;
 
   /// Tarefas do aparelho pedidas por voz (música, mensagem, ligação, núcleo);
   /// nulo usa a ponte Android real. Injetável para teste.
@@ -254,6 +260,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       widget.habilidadesRemotas ?? InstalacaoHabilidadeService();
   late final ExecucaoSandboxService _sandbox =
       widget.sandbox ?? ExecucaoSandboxService();
+  late final RagVetorialService _rag = widget.rag ?? RagVetorialService();
   late final TarefasDaVoz _tarefas = widget.tarefas ?? TarefasDaVoz();
   late final PesquisaWebService _pesquisa =
       widget.pesquisa ?? PesquisaWebService();
@@ -736,6 +743,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       );
       return;
     }
+    // Busca semântica na memória (RAG vetorial).
+    if (await _tratarBuscaSemanticaMemoria(texto)) return;
     // Execução de código em sandbox.
     if (await _tratarExecucaoSandbox(texto)) return;
     // Instalação remota de habilidade em Markdown.
@@ -3454,6 +3463,38 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ok: false,
         mensagemRecebida: e.toString(),
         acao: 'sandbox',
+      );
+      return true;
+    }
+  }
+
+  Future<bool> _tratarBuscaSemanticaMemoria(String texto) async {
+    if (!pedidoDeBuscaSemanticaRag(texto)) return false;
+    try {
+      if (_rag.indice.isEmpty) {
+        final notas = memoria?.listar() ?? const [];
+        final entradas = <({String id, String texto, String origem})>[];
+        for (final n in notas) {
+          entradas.add((id: n.id, texto: '${n.titulo}\n${n.texto}', origem: 'memoria'));
+        }
+        _rag.indexar(entradas);
+        await _rag.salvar();
+      }
+      final consulta = extrairConsultaRag(texto);
+      final res = _rag.buscar(consulta, topK: 5);
+      _concluirLocal(
+        texto,
+        ok: res.isNotEmpty,
+        mensagemRecebida: resumoBuscaSemanticaRag(res),
+        acao: 'rag',
+      );
+      return true;
+    } catch (e) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: e.toString(),
+        acao: 'rag',
       );
       return true;
     }
