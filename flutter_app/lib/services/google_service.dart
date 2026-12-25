@@ -71,7 +71,8 @@ class GoogleService {
     return atual.podeUsar(agora) ? atual : null;
   }
 
-  Future<http.Response> _postForm(String url, Map<String, String> campos) async {
+  Future<http.Response> _postForm(
+      String url, Map<String, String> campos) async {
     try {
       return await _client
           .post(
@@ -190,8 +191,8 @@ class GoogleService {
         case EstadoToken.pendente:
           continue;
         case EstadoToken.lento:
-          intervalo = resposta.intervalo ??
-              intervalo + const Duration(seconds: 5);
+          intervalo =
+              resposta.intervalo ?? intervalo + const Duration(seconds: 5);
           continue;
         case EstadoToken.negado:
         case EstadoToken.expirado:
@@ -265,8 +266,9 @@ class GoogleService {
     }
     final nova = ConexaoGoogle(
       accessToken: renovada.accessToken,
-      refreshToken:
-          renovada.refreshToken.isEmpty ? atual.refreshToken : renovada.refreshToken,
+      refreshToken: renovada.refreshToken.isEmpty
+          ? atual.refreshToken
+          : renovada.refreshToken,
       expiraEm: renovada.expiraEm,
       escopos: renovada.escopos.isEmpty ? atual.escopos : renovada.escopos,
       email: atual.email,
@@ -301,7 +303,9 @@ class GoogleService {
               .patch(uri, headers: headers, body: texto)
               .timeout(esperaHttp);
         case 'DELETE':
-          return await _client.delete(uri, headers: headers).timeout(esperaHttp);
+          return await _client
+              .delete(uri, headers: headers)
+              .timeout(esperaHttp);
         default:
           throw StateError('Método HTTP não suportado: $metodo');
       }
@@ -400,7 +404,7 @@ class GoogleService {
           'metadataHeaders': ['From', 'Subject'],
         },
       );
-      final email = emailDeMensagemGmail(dados);
+      final email = emailDeMensagemGmail(dados, id: id);
       if (email != null) emails.add(email);
     }
     return ordenarEmailsImportantes(emails);
@@ -414,10 +418,10 @@ class GoogleService {
   Future<String> criarRascunho(RascunhoEmail rascunho,
       {List<int>? anexoBytes}) async {
     if (extrairEmail(rascunho.email) == null) {
-      throw const GoogleErro('O endereço de e-mail do destinatário não parece válido.');
+      throw const GoogleErro(
+          'O endereço de e-mail do destinatário não parece válido.');
     }
-    if (rascunho.anexo != null &&
-        (anexoBytes == null || anexoBytes.isEmpty)) {
+    if (rascunho.anexo != null && (anexoBytes == null || anexoBytes.isEmpty)) {
       throw const GoogleErro('O anexo está sem conteúdo. Nada foi salvo.');
     }
     final dados = await _apiJson(
@@ -431,6 +435,52 @@ class GoogleService {
           'O Gmail não confirmou a criação do rascunho. Nada foi salvo.');
     }
     return id;
+  }
+
+  /// Envia um e-mail pelo Gmail. Só é chamado depois que a pessoa responde
+  /// “sim” na tela: o JARVIS nunca manda sozinho. Usa o escopo `gmail.compose`.
+  Future<String> enviarEmail(RascunhoEmail rascunho,
+      {List<int>? anexoBytes}) async {
+    if (extrairEmail(rascunho.email) == null) {
+      throw const GoogleErro(
+          'O endereço de e-mail do destinatário não parece válido. Nada foi enviado.');
+    }
+    if (rascunho.anexo != null && (anexoBytes == null || anexoBytes.isEmpty)) {
+      throw const GoogleErro('O anexo está sem conteúdo. Nada foi enviado.');
+    }
+    final dados = await _apiJson(
+      'POST',
+      '$urlApiGmail/users/me/messages/send',
+      corpo: corpoDeEnvioGmail(rascunho, anexoBytes: anexoBytes),
+    );
+    final id = dados['id']?.toString().trim() ?? '';
+    if (id.isEmpty) {
+      throw const GoogleErro(
+          'O Gmail não confirmou o envio. Confira em Enviados antes de repetir.');
+    }
+    return id;
+  }
+
+  /// Move um e-mail para a lixeira do Gmail. Não apaga de vez: a pessoa pode
+  /// recuperar na lixeira. Usa o escopo `gmail.modify`.
+  Future<void> apagarEmail(String id) async {
+    final limpo = id.trim();
+    if (limpo.isEmpty) {
+      throw const GoogleErro(
+          'Não identifiquei o e-mail no Gmail. Nada foi apagado.');
+    }
+    try {
+      await _apiJson('POST',
+          '$urlApiGmail/users/me/messages/${Uri.encodeComponent(limpo)}/trash');
+    } on GoogleErro catch (falha) {
+      if (falha.mensagem.contains('recusou este acesso')) {
+        throw const GoogleErro(
+            'O Gmail recusou mover para a lixeira. Conecte a conta Google de '
+            'novo em Tarefas → Agenda de compromissos → Conectar Google para '
+            'aceitar a permissão de lixeira. Nada foi apagado.');
+      }
+      rethrow;
+    }
   }
 
   // --------------------------------------------------------------- Agenda
@@ -517,15 +567,13 @@ class GoogleService {
           : atual.accessToken.trim();
       if (token.isNotEmpty) {
         try {
-          final r = await _client
-              .post(
-                Uri.parse(urlRevogarGoogle),
-                headers: const {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: {'token': token},
-              )
-              .timeout(esperaHttp);
+          final r = await _client.post(
+            Uri.parse(urlRevogarGoogle),
+            headers: const {
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: {'token': token},
+          ).timeout(esperaHttp);
           // 400 = token já inválido ou já revogado: para o app, está revogado.
           avisou = r.statusCode < 400 || r.statusCode == 400;
         } catch (_) {

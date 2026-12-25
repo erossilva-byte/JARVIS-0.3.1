@@ -153,8 +153,7 @@ class _DialogoCompromissoState extends State<_DialogoCompromisso> {
               Text(
                 _erro!,
                 key: const ValueKey('agenda-form-erro'),
-                style:
-                    const TextStyle(color: Color(0xFFFF8A80), fontSize: 11),
+                style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 11),
               ),
             ],
           ]),
@@ -296,7 +295,8 @@ class _DialogoLoginGoogleState extends State<_DialogoLoginGoogle> {
               Text(
                 _avisoAbertura!,
                 key: const ValueKey('google-aviso-abrir'),
-                style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 10.5),
+                style:
+                    const TextStyle(color: Color(0xFFFF8A80), fontSize: 10.5),
               ),
             ],
             const SizedBox(height: 8),
@@ -558,15 +558,16 @@ class _AgendaPageState extends State<AgendaPage> {
     final agora = _agora();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Agenda e aprovação',
-            style: TextStyle(fontSize: 15)),
+        title: const Text('Agenda e aprovação', style: TextStyle(fontSize: 15)),
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(
           'Os compromissos ficam só neste aparelho. Pela conversa, o JARVIS '
           'prepara e só cria, remarca ou cancela depois do seu “sim”. '
           'E-mails abrem no app de e-mail com o rascunho pronto para você '
-          'revisar e enviar — o JARVIS não envia sozinho.',
+          'revisar e enviar — o JARVIS não envia sozinho. Com a conta Google '
+          'conectada, ele só envia ou move um e-mail para a lixeira depois do '
+          'seu “sim”.',
           key: const ValueKey('agenda-explicacao'),
           style: TextStyle(color: muted, fontSize: 11, height: 1.5),
         ),
@@ -598,7 +599,8 @@ class _AgendaPageState extends State<AgendaPage> {
               Container(
                 key: ValueKey('compromisso-${c.id}'),
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: panel,
                   borderRadius: BorderRadius.circular(12),
@@ -711,8 +713,9 @@ class _AgendaPageState extends State<AgendaPage> {
                   Text(
                     'Conectar é opcional e grátis: o login é feito no navegador '
                     'do aparelho. Com a conta, o JARVIS lê e resume e-mails, cria '
-                    'rascunhos no Gmail (nunca envia) e vê e muda eventos do '
-                    'Google Agenda. Permissões mínimas: $descricaoEscoposGoogle',
+                    'rascunhos no Gmail, envia ou move para a lixeira só depois '
+                    'do seu “sim” e vê e muda eventos do Google Agenda. '
+                    'Permissões mínimas: $descricaoEscoposGoogle',
                     style: TextStyle(fontSize: 10.5, color: muted, height: 1.4),
                   ),
                   if (!_google.temClienteId) ...[

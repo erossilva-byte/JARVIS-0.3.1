@@ -235,7 +235,7 @@ void main() {
     expect(find.textContaining('opcional e grátis'), findsOneWidget);
     expect(
         find.textContaining(
-            'Permissões mínimas: Ler e-mails, criar rascunhos (nunca enviar)'),
+            'Permissões mínimas: Ler e responder e-mails, criar rascunhos, enviar só depois do seu sim'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('google-cliente-id')), findsOneWidget);
 

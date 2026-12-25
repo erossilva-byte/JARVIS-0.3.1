@@ -6,16 +6,23 @@ import 'package:jarvis_nova/core/conta_google.dart';
 void main() {
   final agora = DateTime(2026, 12, 16, 10, 0);
 
-  // 1. Escopos mínimos: só três, nenhum de envio nem de exclusão.
-  assert(escoposGoogle.length == 3, 'quantidade de escopos mudou');
+  // 1. Escopos mínimos: quatro. Envio usa gmail.compose; gmail.modify só para
+  // a lixeira (não pede gmail.send nem exclusão definitiva).
+  assert(escoposGoogle.length == 4, 'quantidade de escopos mudou');
   assert(escoposGoogle.contains(escopoGmailLeitura), 'falta gmail.readonly');
   assert(escoposGoogle.contains(escopoGmailRascunho), 'falta gmail.compose');
+  assert(escoposGoogle.contains(escopoGmailLixeira), 'falta gmail.modify');
   assert(escoposGoogle.contains(escopoAgendaGoogle), 'falta calendar.events');
-  assert(!escoposGoogleTexto.contains('gmail.send'), 'escopo de envio proibido');
-  assert(!escoposGoogleTexto.contains('gmail.modify'), 'escopo amplo demais');
+  assert(
+      !escoposGoogleTexto.contains('gmail.send'), 'escopo de envio proibido');
+  assert(
+      !escoposGoogleTexto.contains('mail.google.com'), 'escopo amplo demais');
   assert(!escoposGoogleTexto.contains('auth/calendar '), 'agenda ampla demais');
-  assert(escoposGoogleTexto.split(' ').length == 3, 'escopos separados por espaço');
-  assert(descricaoEscoposGoogle.contains('nunca enviar'), 'descrição sem guarda');
+  assert(escoposGoogleTexto.split(' ').length == 4,
+      'escopos separados por espaço');
+  assert(descricaoEscoposGoogle.contains('só depois do seu sim'),
+      'descrição sem guarda');
+  assert(descricaoEscoposGoogle.contains('lixeira'), 'descrição sem a lixeira');
 
   // 2. Login por dispositivo: código, endereço, intervalo e prazo.
   final sol = interpretarSolicitacaoDispositivo({
@@ -41,31 +48,41 @@ void main() {
   assert(semUrl.solicitacao!.urlVerificacao == urlVerificacaoGoogle,
       'sem url deveria usar a padrão');
   final recusado = interpretarSolicitacaoDispositivo(
-      {'error': 'unauthorized_client'}, agora: agora);
-  assert(recusado.solicitacao == null &&
+      {'error': 'unauthorized_client'},
+      agora: agora);
+  assert(
+      recusado.solicitacao == null &&
           recusado.erro!.contains('TVs e dispositivos'),
       'erro de cliente não explicado');
   final lixo = interpretarSolicitacaoDispositivo('nada', agora: agora);
   assert(lixo.solicitacao == null && lixo.erro != null, 'lixo aceito');
 
   // 3. Respostas de token: pendente, lento, negado, expirado, ok e erro.
-  assert(interpretarRespostaToken({'error': 'authorization_pending'},
-          agora: agora).estado ==
-      EstadoToken.pendente, 'pendente errado');
-  final lento = interpretarRespostaToken(
-      {'error': 'slow_down', 'interval': 10}, agora: agora);
-  assert(lento.estado == EstadoToken.lento &&
+  assert(
+      interpretarRespostaToken({'error': 'authorization_pending'}, agora: agora)
+              .estado ==
+          EstadoToken.pendente,
+      'pendente errado');
+  final lento = interpretarRespostaToken({'error': 'slow_down', 'interval': 10},
+      agora: agora);
+  assert(
+      lento.estado == EstadoToken.lento &&
           lento.intervalo == const Duration(seconds: 10),
       'slow_down errado');
-  assert(interpretarRespostaToken({'error': 'access_denied'}, agora: agora)
-          .estado ==
-      EstadoToken.negado, 'negado errado');
-  assert(interpretarRespostaToken({'error': 'expired_token'}, agora: agora)
-          .estado ==
-      EstadoToken.expirado, 'expirado errado');
-  final erro = interpretarRespostaToken({'error': 'invalid_client'}, agora: agora);
-  assert(erro.estado == EstadoToken.erro &&
-          erro.erro!.contains('ID do cliente'),
+  assert(
+      interpretarRespostaToken({'error': 'access_denied'}, agora: agora)
+              .estado ==
+          EstadoToken.negado,
+      'negado errado');
+  assert(
+      interpretarRespostaToken({'error': 'expired_token'}, agora: agora)
+              .estado ==
+          EstadoToken.expirado,
+      'expirado errado');
+  final erro =
+      interpretarRespostaToken({'error': 'invalid_client'}, agora: agora);
+  assert(
+      erro.estado == EstadoToken.erro && erro.erro!.contains('ID do cliente'),
       'erro genérico errado: ${erro.erro}');
   final ok = interpretarRespostaToken({
     'access_token': 'tok-1',
@@ -79,12 +96,13 @@ void main() {
       'tokens errados');
   assert(conexao.expiraEm == agora.add(const Duration(seconds: 3600)),
       'expiração errada');
-  assert(conexao.escopos.length == 3, 'escopos do token não lidos');
+  assert(conexao.escopos.length == 4, 'escopos do token não lidos');
   assert(conexao.podeUsar(agora), 'conexão nova deveria servir');
   assert(!conexao.expirando(agora), 'conexão nova não deveria expirar');
   assert(conexao.expirando(agora.add(const Duration(minutes: 59))),
       'margem de expiração não aplicada');
-  assert(!conexao.toString().contains('tok-1') &&
+  assert(
+      !conexao.toString().contains('tok-1') &&
           !conexao.toString().contains('ref-1'),
       'toString não pode vazar token');
 
@@ -100,16 +118,19 @@ void main() {
   assert(comRefresh.podeUsar(agora), 'com refresh deveria poder renovar');
 
   // 4. Ida e volta do JSON da conexão; lixo vira null.
-  final json = jsonEncode(conexao.copiarCom(email: 'maria@gmail.com').paraJson());
+  final json =
+      jsonEncode(conexao.copiarCom(email: 'maria@gmail.com').paraJson());
   final lida = ConexaoGoogle.deJson(json);
-  assert(lida != null &&
+  assert(
+      lida != null &&
           lida.accessToken == 'tok-1' &&
           lida.refreshToken == 'ref-1' &&
           lida.email == 'maria@gmail.com' &&
-          lida.escopos.length == 3,
+          lida.escopos.length == 4,
       'ida e volta da conexão falhou');
   assert(ConexaoGoogle.deJson(null) == null, 'null deveria virar null');
-  assert(ConexaoGoogle.deJson('{quebrado') == null, 'json quebrado deveria virar null');
+  assert(ConexaoGoogle.deJson('{quebrado') == null,
+      'json quebrado deveria virar null');
   assert(ConexaoGoogle.deJson('{"accessToken":""}') == null,
       'conexão sem token deveria virar null');
 
@@ -128,7 +149,8 @@ void main() {
   assert(rem.nome == 'Maria Silva' && rem.email == 'maria@exemplo.com',
       'separação de remetente errada: $rem');
   final semNome = separarRemetente('<joao@exemplo.com>');
-  assert(semNome.nome == 'joao@exemplo.com' && semNome.email == 'joao@exemplo.com',
+  assert(
+      semNome.nome == 'joao@exemplo.com' && semNome.email == 'joao@exemplo.com',
       'remetente só com endereço errado');
   final msg = emailDeMensagemGmail({
     'snippet': 'Oi! Você pode confirmar a reunião de quinta? &amp; obrigado',
@@ -141,7 +163,8 @@ void main() {
   });
   assert(msg != null, 'mensagem não lida');
   final lidaEmail = msg!;
-  assert(lidaEmail.remetente == 'Maria Silva' &&
+  assert(
+      lidaEmail.remetente == 'Maria Silva' &&
           lidaEmail.emailRemetente == 'maria@exemplo.com',
       'remetente da mensagem errado');
   assert(lidaEmail.assunto == 'Reunião de quinta', 'assunto errado');
@@ -159,17 +182,22 @@ void main() {
     const EmailImportante(
         remetente: 'News', assunto: 'Novidades', resumo: 'Só avisos'),
     const EmailImportante(
-        remetente: 'João', emailRemetente: 'joao@exemplo.com',
-        assunto: 'Proposta', resumo: 'Pode confirmar?', pedeResposta: true),
+        remetente: 'João',
+        emailRemetente: 'joao@exemplo.com',
+        assunto: 'Proposta',
+        resumo: 'Pode confirmar?',
+        pedeResposta: true),
   ]);
-  assert(lista.first.remetente == 'João', 'quem pede resposta deveria vir primeiro');
+  assert(lista.first.remetente == 'João',
+      'quem pede resposta deveria vir primeiro');
   final resumo = resumoDeEmails(lista, agora: agora);
   assert(resumo.contains('E-mails importantes hoje (16/12) (2):'),
       'cabeçalho do resumo errado: $resumo');
   assert(resumo.contains('João <joao@exemplo.com> — Proposta'),
       'resumo sem remetente e assunto');
   assert(resumo.contains('pede resposta'), 'resumo sem a marca de resposta');
-  assert(resumo.contains('Pedem resposta: João.'), 'rodapé sem quem pede resposta');
+  assert(resumo.contains('Pedem resposta: João.'),
+      'rodapé sem quem pede resposta');
   final vazio = resumoDeEmails(const [], agora: agora);
   assert(vazio == 'Nenhum e-mail importante hoje (16/12).',
       'resumo vazio errado: $vazio');
@@ -199,9 +227,7 @@ void main() {
   final decodificado = utf8.decode(base64Url.decode(mensagem['raw'] as String));
   assert(decodificado == mime, 'base64url do rascunho não bate com o MIME');
   final assuntoMime = utf8.decode(base64.decode(
-      RegExp(r'Subject: =\?UTF-8\?B\?([^?]+)\?=')
-          .firstMatch(mime)!
-          .group(1)!));
+      RegExp(r'Subject: =\?UTF-8\?B\?([^?]+)\?=').firstMatch(mime)!.group(1)!));
   assert(assuntoMime.contains('Bcc'), 'assunto codificado não volta');
 
   // 8. Agenda do Google: fuso, ida, volta e participantes sem convite.
@@ -227,7 +253,10 @@ void main() {
   );
   final corpoEvento = corpoEventoGoogle(reuniao);
   assert(corpoEvento['summary'] == 'Reunião', 'summary errado');
-  assert((corpoEvento['start'] as Map)['dateTime'].toString().startsWith('2026-12-22T15:00:00'),
+  assert(
+      (corpoEvento['start'] as Map)['dateTime']
+          .toString()
+          .startsWith('2026-12-22T15:00:00'),
       'início do evento errado');
   assert(!corpoEvento.containsKey('attendees'),
       'participante sem convite: não pode mandar e-mail pelo Google');
@@ -248,7 +277,10 @@ void main() {
     'location': 'Clínica',
     'description': 'Levar exames',
   }, agora: agora);
-  assert(evento != null && evento.id == 'ev-1' && evento.titulo == 'Consulta médica',
+  assert(
+      evento != null &&
+          evento.id == 'ev-1' &&
+          evento.titulo == 'Consulta médica',
       'evento não lido');
   final lidoEvento = evento!;
   assert(lidoEvento.duracaoMinutos == 60, 'duração do evento errada');
@@ -265,14 +297,19 @@ void main() {
   }, agora: agora);
   assert(diaInteiro != null, 'evento de dia inteiro não lido');
   final lidoDia = diaInteiro!;
-  assert(lidoDia.inicio == DateTime(2026, 12, 25) &&
+  assert(
+      lidoDia.inicio == DateTime(2026, 12, 25) &&
           lidoDia.duracaoMinutos == 24 * 60,
       'evento de dia inteiro errado');
   assert(eventoDeGoogle({'id': '', 'summary': 'x'}) == null,
       'evento sem id deveria virar null');
   final eventos = eventosDeGoogle({
     'items': [
-      {'id': 'ev-1', 'summary': 'A', 'start': {'date': '2026-12-25'}},
+      {
+        'id': 'ev-1',
+        'summary': 'A',
+        'start': {'date': '2026-12-25'}
+      },
       {'id': '', 'summary': 'ruim'},
       'lixo',
     ],
@@ -285,13 +322,18 @@ void main() {
       'resumo de e-mails não reconhecido');
   assert(ehPedidoDeResumoDeEmails('quais e-mails importantes eu tenho hoje'),
       'consulta de e-mails não reconhecida');
-  assert(!ehPedidoDeResumoDeEmails('responda ao João dizendo que aceito a reunião'),
+  assert(
+      !ehPedidoDeResumoDeEmails(
+          'responda ao João dizendo que aceito a reunião'),
       'rascunho não pode virar resumo');
-  assert(!ehPedidoDeResumoDeEmails('escreva um e-mail para Maria dizendo que sim'),
+  assert(
+      !ehPedidoDeResumoDeEmails('escreva um e-mail para Maria dizendo que sim'),
       'rascunho com palavra e-mail não pode virar resumo');
-  assert(!ehPedidoDeResumoDeEmails('resuma o documento'), 'documento não é e-mail');
+  assert(!ehPedidoDeResumoDeEmails('resuma o documento'),
+      'documento não é e-mail');
   assert(!ehPedidoDeResumoDeEmails('abre o Gmail'), 'abrir app não é resumo');
-  assert(!ehPedidoDeResumoDeEmails('mostra os e-mails'), 'mostrar app não é resumo');
+  assert(!ehPedidoDeResumoDeEmails('mostra os e-mails'),
+      'mostrar app não é resumo');
 
   assert(ehPedidoDeRevogarGoogle('desconecte o Gmail'),
       'desconectar Gmail não reconhecido');
@@ -307,5 +349,6 @@ void main() {
       'rascunho não é revogar');
 
   // ignore: avoid_print
-  print('ok — conta Google: escopos mínimos, login, e-mails, rascunho e agenda');
+  print(
+      'ok — conta Google: escopos mínimos, login, e-mails, rascunho e agenda');
 }

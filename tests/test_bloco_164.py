@@ -90,7 +90,7 @@ for termo in (
     "anexoBytes: anexoBytes",
 ):
     exigir(termo in google, f"conta_google.dart sem {termo!r}")
-for proibido in ("messages/send", "drafts/send", "gmail.send"):
+for proibido in ("drafts/send", "gmail.send"):
     exigir(proibido not in google, f"conta_google.dart tem envio proibido: {proibido}")
 
 servico_google = ler(LIB / "services" / "google_service.dart")
@@ -99,7 +99,7 @@ exigir("Future<String> criarRascunho(RascunhoEmail rascunho," in servico_google
        "google_service.dart sem criarRascunho com anexoBytes")
 exigir("corpoDeRascunhoGmail(rascunho, anexoBytes: anexoBytes)" in servico_google,
        "serviço não passa os bytes do anexo ao MIME")
-for proibido in ("messages/send", "drafts/send", "gmail.send", "client_secret"):
+for proibido in ("drafts/send", "gmail.send", "client_secret"):
     exigir(proibido not in servico_google,
            f"google_service.dart tem envio/segredo proibido: {proibido}")
 exigir("'$urlApiGmail/users/me/drafts'" in servico_google,

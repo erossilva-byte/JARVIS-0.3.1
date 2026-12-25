@@ -81,23 +81,23 @@ for termo in (
     "List<Compromisso> eventosDeGoogle",
     "bool ehPedidoDeResumoDeEmails",
     "bool ehPedidoDeRevogarGoogle",
-    "nunca enviar",
+    "só depois do seu sim",
 ):
     exigir(termo in nucleo, f"núcleo Google sem {termo!r}")
 for proibido in ("package:flutter", "package:http", "dart:io"):
     exigir(proibido not in nucleo,
            f"núcleo Google deveria ser Dart puro, mas importa {proibido!r}")
-for amplo in ("gmail.send", "gmail.modify", "mail.google.com",
+for amplo in ("gmail.send", "mail.google.com",
               "auth/calendar'", "auth/calendar\"", "userinfo.email",
               "auth/drive", "auth/contacts"):
     exigir(amplo not in nucleo, f"escopo amplo proibido no núcleo: {amplo!r}")
 bloco_escopos = nucleo.split("const escoposGoogle = <String>[")[1].split("];")[0]
 lista_escopos = [x.strip() for x in bloco_escopos.replace("\n", " ").split(",")
                  if x.strip()]
-exigir(len(lista_escopos) == 3,
-       f"devem ser exatamente 3 escopos mínimos, achei {lista_escopos}")
+exigir(len(lista_escopos) == 4,
+       f"devem ser exatamente 4 escopos mínimos, achei {lista_escopos}")
 exigir(set(lista_escopos) == {"escopoGmailLeitura", "escopoGmailRascunho",
-                              "escopoAgendaGoogle"},
+                              "escopoGmailLixeira", "escopoAgendaGoogle"},
        f"escopos diferentes do mínimo: {lista_escopos}")
 exigir("GOCSPX-" in nucleo,
        "núcleo não avisa que o segredo do cliente não deve ser colado")
@@ -130,10 +130,12 @@ for termo in (
     "calendars/primary/events",
     "urlRevogarGoogle",
     "error",
+    "Future<String> enviarEmail(", "Future<void> apagarEmail(", 
+    "/messages/send", "/trash",
 ):
     exigir(termo in servico, f"serviço Google sem {termo!r}")
-for proibido in ("messages/send", "drafts/send", "/send", "gmail.send",
-                 "upload/gmail", "importar", "client_secret"):
+for proibido in ("drafts/send", "gmail.send", "messages/delete",
+                 "batchDelete", "upload/gmail", "importar", "client_secret"):
     exigir(proibido not in servico,
            f"serviço Google não pode usar {proibido!r}")
 exigir("WebView" not in servico,

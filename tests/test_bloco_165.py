@@ -85,11 +85,11 @@ exigir("pedeResposta" in google and "Pedem resposta:" in google,
        "resumo perdeu a marcação de quem pede resposta")
 exigir("Resposta sugerida" in google,
        "resumo não mostra a sugestão de resposta")
-for proibido in ("messages/send", "drafts/send", "gmail.send"):
+for proibido in ("drafts/send", "gmail.send"):
     exigir(proibido not in google, f"conta_google.dart tem envio proibido: {proibido}")
 
 servico_google = ler(LIB / "services" / "google_service.dart")
-for proibido in ("messages/send", "drafts/send", "gmail.send", "client_secret"):
+for proibido in ("drafts/send", "gmail.send", "client_secret"):
     exigir(proibido not in servico_google,
            f"google_service.dart tem envio/segredo proibido: {proibido}")
 

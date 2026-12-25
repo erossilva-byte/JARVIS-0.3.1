@@ -64,6 +64,8 @@ class _GoogleFalso extends GoogleService {
   final emails = <EmailImportante>[];
   final criados = <RascunhoEmail>[];
   final anexosCriados = <List<int>?>[];
+  final enviados = <RascunhoEmail>[];
+  final apagados = <String>[];
   final eventosLista = <Compromisso>[];
   final eventosCriados = <Compromisso>[];
   final eventosAtualizados = <Compromisso>[];
@@ -92,6 +94,20 @@ class _GoogleFalso extends GoogleService {
     criados.add(rascunho);
     anexosCriados.add(anexoBytes);
     return 'draft-${criados.length}';
+  }
+
+  @override
+  Future<String> enviarEmail(RascunhoEmail rascunho,
+      {List<int>? anexoBytes}) async {
+    _talvezFalhar();
+    enviados.add(rascunho);
+    return 'sent-${enviados.length}';
+  }
+
+  @override
+  Future<void> apagarEmail(String id) async {
+    _talvezFalhar();
+    apagados.add(id);
   }
 
   @override
@@ -439,8 +455,8 @@ void main() {
 
   testWidgets('assunto novo descarta a pendência sem salvar', (tester) async {
     final store = await abrirStore();
-    await abrirConversa(tester, store,
-        'marque reunião com Maria na sexta às 10h');
+    await abrirConversa(
+        tester, store, 'marque reunião com Maria na sexta às 10h');
 
     await enviar(tester, 'qual é a capital da França?');
 
@@ -544,8 +560,7 @@ void main() {
     expect(chamadas, isEmpty);
 
     await enviar(tester, 'joao@exemplo.com');
-    expect(
-        find.textContaining('Para: João <joao@exemplo.com>'), findsWidgets);
+    expect(find.textContaining('Para: João <joao@exemplo.com>'), findsWidgets);
     expect(chamadas, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('confirmar-acao-pendente')));
@@ -586,14 +601,14 @@ void main() {
         resumo: 'Ofertas da semana',
       ),
     ]);
-    await abrirConversa(
-        tester, store, 'resuma os e-mails importantes de hoje',
+    await abrirConversa(tester, store, 'resuma os e-mails importantes de hoje',
         google: google);
 
     expect(find.textContaining('E-mails importantes hoje (16/12) (2):'),
         findsOneWidget);
     expect(
-        find.textContaining('Maria Silva <maria@exemplo.com> — Reunião de quinta'),
+        find.textContaining(
+            'Maria Silva <maria@exemplo.com> — Reunião de quinta'),
         findsOneWidget);
     expect(find.textContaining('Você pode confirmar?'), findsOneWidget);
     expect(find.textContaining('Pedem resposta: Maria Silva.'), findsOneWidget);
@@ -605,17 +620,18 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final google = _GoogleFalso(cofre: _CofreGoogleFalso());
-    await abrirConversa(
-        tester, store, 'resuma os e-mails importantes de hoje',
+    await abrirConversa(tester, store, 'resuma os e-mails importantes de hoje',
         google: google);
 
     expect(find.textContaining('não está conectada'), findsOneWidget);
     expect(find.textContaining('opcional e gratuita'), findsOneWidget);
-    expect(find.textContaining('responda ao João dizendo que…'), findsOneWidget);
+    expect(
+        find.textContaining('responda ao João dizendo que…'), findsOneWidget);
     expect(find.textContaining('E-mails importantes hoje'), findsNothing);
   });
 
-  testWidgets('com conta conectada, e-mail vira rascunho no Gmail só após “sim”',
+  testWidgets(
+      'com conta conectada, e-mail vira rascunho no Gmail só após “sim”',
       (tester) async {
     final store = await abrirStore();
     final google = await googleConectado();
@@ -627,7 +643,8 @@ void main() {
     expect(find.textContaining('Assunto: Resposta'), findsWidgets);
     expect(find.textContaining('rascunho é criado no Gmail'), findsWidgets);
     expect(google.criados, isEmpty);
-    expect(chamadas, isEmpty, reason: 'app de e-mail não abre com conta Google');
+    expect(chamadas, isEmpty,
+        reason: 'app de e-mail não abre com conta Google');
 
     await enviar(tester, 'sim');
 
@@ -636,13 +653,65 @@ void main() {
     expect(google.criados.single.assunto, 'Resposta');
     expect(google.criados.single.corpo, 'Aceito a reunião.');
     expect(chamadas, isEmpty);
-    expect(find.textContaining('Rascunho criado no Gmail para maria@exemplo.com'),
+    expect(
+        find.textContaining('Rascunho criado no Gmail para maria@exemplo.com'),
         findsWidgets);
     expect(find.textContaining('o JARVIS não enviou nada'), findsWidgets);
     expect(store.acoes().first.situacao, situacaoExecutada);
   });
 
-  testWidgets('com conta conectada, marcar reunião cria no Google só após “sim”',
+  testWidgets('com conta conectada, enviar e-mail só manda depois do “sim”',
+      (tester) async {
+    final store = await abrirStore();
+    final google = await googleConectado();
+    await abrirConversa(tester, store,
+        'envie um e-mail para maria@exemplo.com dizendo que aceito a reunião',
+        google: google);
+
+    expect(find.textContaining('Para: maria@exemplo.com'), findsWidgets);
+    expect(find.textContaining('é enviado agora pelo Gmail'), findsWidgets);
+    expect(google.enviados, isEmpty, reason: 'não pode enviar antes do sim');
+    expect(google.criados, isEmpty);
+
+    await enviar(tester, 'sim');
+
+    expect(google.enviados, hasLength(1));
+    expect(google.enviados.single.email, 'maria@exemplo.com');
+    expect(google.enviados.single.corpo, 'Aceito a reunião.');
+    expect(google.criados, isEmpty);
+    expect(chamadas, isEmpty);
+    expect(find.textContaining('E-mail enviado para maria@exemplo.com'),
+        findsWidgets);
+    expect(store.acoes().first.situacao, situacaoExecutada);
+  });
+
+  testWidgets(
+      'com conta conectada, apagar e-mail move para a lixeira só após “sim”',
+      (tester) async {
+    final store = await abrirStore();
+    final google = await googleConectado();
+    google.emails.add(const EmailImportante(
+      id: 'm1',
+      remetente: 'Maria Silva',
+      emailRemetente: 'maria@exemplo.com',
+      assunto: 'Proposta de contrato',
+    ));
+    await abrirConversa(tester, store, 'apague o e-mail da Maria',
+        google: google);
+
+    expect(find.textContaining('mover para a lixeira'), findsWidgets);
+    expect(find.textContaining('Proposta de contrato'), findsWidgets);
+    expect(google.apagados, isEmpty, reason: 'não pode apagar antes do sim');
+
+    await enviar(tester, 'sim');
+
+    expect(google.apagados, ['m1']);
+    expect(find.textContaining('movido para a lixeira do Gmail'), findsWidgets);
+    expect(store.acoes().first.situacao, situacaoExecutada);
+  });
+
+  testWidgets(
+      'com conta conectada, marcar reunião cria no Google só após “sim”',
       (tester) async {
     final store = await abrirStore();
     final google = await googleConectado();
@@ -720,10 +789,10 @@ void main() {
 
     expect(google.eventosAtualizados, hasLength(1));
     expect(google.eventosAtualizados.single.id, 'ev-1');
-    expect(google.eventosAtualizados.single.inicio,
-        DateTime(2026, 12, 17, 10, 0));
-    expect(find.textContaining('Evento remarcado no Google Agenda'),
-        findsWidgets);
+    expect(
+        google.eventosAtualizados.single.inicio, DateTime(2026, 12, 17, 10, 0));
+    expect(
+        find.textContaining('Evento remarcado no Google Agenda'), findsWidgets);
   });
 
   testWidgets('com conta conectada, “não” cancela o cancelamento do evento',
@@ -769,8 +838,8 @@ void main() {
     await enviar(tester, 'sim');
 
     expect(google.eventosCancelados, ['ev-1']);
-    expect(find.textContaining('Evento cancelado no Google Agenda'),
-        findsWidgets);
+    expect(
+        find.textContaining('Evento cancelado no Google Agenda'), findsWidgets);
   });
 
   testWidgets('desconectar o Google pede confirmação e apaga os tokens',
@@ -807,17 +876,20 @@ void main() {
   testWidgets('falha ao ler e-mails do Google é mostrada sem inventar resumo',
       (tester) async {
     final store = await abrirStore();
-    final google = await googleConectado()..falhar = true;
+    final google = await googleConectado()
+      ..falhar = true;
     await abrirConversa(tester, store, 'resuma os e-mails importantes de hoje',
         google: google);
-    expect(find.textContaining('O Google não respondeu a tempo'), findsOneWidget);
+    expect(
+        find.textContaining('O Google não respondeu a tempo'), findsOneWidget);
     expect(find.textContaining('E-mails importantes hoje'), findsNothing);
   });
 
   testWidgets('falha ao criar evento no Google não salva nem finge sucesso',
       (tester) async {
     final store = await abrirStore();
-    final google = await googleConectado()..falhar = true;
+    final google = await googleConectado()
+      ..falhar = true;
     await abrirConversa(
         tester, store, 'marque reunião com Maria na terça às 15h',
         google: google);
@@ -835,7 +907,10 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final docs = await documentosCom([
-      (nome: 'proposta.txt', texto: 'Proposta comercial com valor de 100 reais.'),
+      (
+        nome: 'proposta.txt',
+        texto: 'Proposta comercial com valor de 100 reais.'
+      ),
     ]);
     final anexos = _AnexoArquivoFalso();
     await abrirConversa(tester, store,
@@ -870,7 +945,10 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final docs = await documentosCom([
-      (nome: 'proposta.txt', texto: 'Proposta comercial com valor de 100 reais.'),
+      (
+        nome: 'proposta.txt',
+        texto: 'Proposta comercial com valor de 100 reais.'
+      ),
     ]);
     await abrirConversa(tester, store,
         'responda para maria@exemplo.com dizendo que aceito a reunião',
@@ -901,7 +979,10 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final docs = await documentosCom([
-      (nome: 'proposta.txt', texto: 'Proposta comercial com valor de 100 reais.'),
+      (
+        nome: 'proposta.txt',
+        texto: 'Proposta comercial com valor de 100 reais.'
+      ),
     ]);
     final google = await googleConectado();
     await abrirConversa(tester, store,
@@ -948,7 +1029,8 @@ void main() {
         'responda para maria@exemplo.com dizendo que segue o resumo, anexe o antigo.txt',
         documentos: docs);
 
-    expect(find.textContaining('não está guardado neste aparelho'), findsWidgets);
+    expect(
+        find.textContaining('não está guardado neste aparelho'), findsWidgets);
     expect(find.textContaining('Anexo: '), findsNothing);
     expect(find.byKey(const ValueKey('aprovacao-pendente')), findsOneWidget);
 
@@ -963,7 +1045,8 @@ void main() {
     await abrirConversa(tester, store, 'anexe o contrato.pdf',
         documentos: await documentosCom(const []));
     expect(
-        find.textContaining('Para anexar um documento, primeiro prepare o e-mail'),
+        find.textContaining(
+            'Para anexar um documento, primeiro prepare o e-mail'),
         findsWidgets);
     expect(find.byKey(const ValueKey('aprovacao-pendente')), findsNothing);
     expect(chamadas, isEmpty);
@@ -974,7 +1057,10 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final docs = await documentosCom([
-      (nome: 'proposta.txt', texto: 'Proposta comercial com valor de 100 reais.'),
+      (
+        nome: 'proposta.txt',
+        texto: 'Proposta comercial com valor de 100 reais.'
+      ),
       (nome: 'contrato.txt', texto: 'Contrato de prestação de serviços.'),
     ]);
     await abrirConversa(tester, store,
@@ -1031,8 +1117,7 @@ void main() {
       ),
     ]);
     final provedor = _ProvedorFalso();
-    await abrirConversa(
-        tester, store, 'resuma os e-mails importantes de hoje',
+    await abrirConversa(tester, store, 'resuma os e-mails importantes de hoje',
         google: google, provedor: provedor);
 
     expect(
@@ -1059,8 +1144,7 @@ void main() {
       ));
     }
     final provedor = _ProvedorFalso(resposta: 'Olá! Sugestão da IA.');
-    await abrirConversa(
-        tester, store, 'resuma os e-mails importantes de hoje',
+    await abrirConversa(tester, store, 'resuma os e-mails importantes de hoje',
         google: google, provedor: provedor);
 
     expect(provedor.chamadas, 3,
@@ -1081,8 +1165,7 @@ void main() {
         google: _GoogleFalso(cofre: _CofreGoogleFalso()));
 
     expect(
-        find.textContaining(
-            'Para sugerir uma resposta, preciso ler o e-mail'),
+        find.textContaining('Para sugerir uma resposta, preciso ler o e-mail'),
         findsOneWidget);
     expect(find.textContaining('responda ao João dizendo que'), findsWidgets);
     expect(find.byKey(const ValueKey('aprovacao-pendente')), findsNothing);
@@ -1133,7 +1216,8 @@ void main() {
     final google = await googleConectado();
     google.emails.add(emailJoao);
     final provedor = _ProvedorFalso(
-        resposta: 'Resposta sugerida: Olá, João! Vou verificar a proposta e respondo em breve.');
+        resposta:
+            'Resposta sugerida: Olá, João! Vou verificar a proposta e respondo em breve.');
     await abrirConversa(tester, store, 'responda ao João com a sugestão',
         google: google, provedor: provedor);
 
@@ -1157,12 +1241,15 @@ void main() {
       (tester) async {
     final store = await abrirStore();
     final docs = await documentosCom([
-      (nome: 'proposta.txt', texto: 'Proposta comercial com valor de 100 reais.'),
+      (
+        nome: 'proposta.txt',
+        texto: 'Proposta comercial com valor de 100 reais.'
+      ),
     ]);
     final google = await googleConectado();
     google.emails.add(emailJoao);
-    await abrirConversa(tester, store,
-        'responda ao João com a sugestão, anexe a proposta.txt',
+    await abrirConversa(
+        tester, store, 'responda ao João com a sugestão, anexe a proposta.txt',
         google: google, documentos: docs);
 
     expect(find.textContaining('Assunto: Re: Proposta'), findsWidgets);

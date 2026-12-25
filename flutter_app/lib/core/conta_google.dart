@@ -18,22 +18,28 @@ import 'agenda.dart';
 
 const escopoGmailLeitura = 'https://www.googleapis.com/auth/gmail.readonly';
 const escopoGmailRascunho = 'https://www.googleapis.com/auth/gmail.compose';
+
+/// Mover e-mail para a lixeira. Não apaga de vez: a pessoa recupera no Gmail.
+const escopoGmailLixeira = 'https://www.googleapis.com/auth/gmail.modify';
 const escopoAgendaGoogle = 'https://www.googleapis.com/auth/calendar.events';
 
-/// Os únicos escopos pedidos ao Google.
+/// Os únicos escopos pedidos ao Google. Envio usa `gmail.compose` e só acontece
+/// depois do “sim”; `gmail.modify` serve só para a lixeira (nada é apagado de vez).
 const escoposGoogle = <String>[
   escopoGmailLeitura,
   escopoGmailRascunho,
+  escopoGmailLixeira,
   escopoAgendaGoogle,
 ];
 
 /// Escopos separados por espaço, como o OAuth pede.
 const escoposGoogleTexto =
-    '$escopoGmailLeitura $escopoGmailRascunho $escopoAgendaGoogle';
+    '$escopoGmailLeitura $escopoGmailRascunho $escopoGmailLixeira $escopoAgendaGoogle';
 
 /// Texto curto das permissões para explicar antes de conectar.
 const descricaoEscoposGoogle =
-    'Ler e-mails, criar rascunhos (nunca enviar) e ver e mudar eventos da agenda.';
+    'Ler e responder e-mails, criar rascunhos, enviar só depois do seu sim, '
+    'mover e-mails para a lixeira e ver e mudar eventos da agenda.';
 
 const urlDispositivoGoogle = 'https://oauth2.googleapis.com/device/code';
 const urlTokenGoogle = 'https://oauth2.googleapis.com/token';
@@ -42,8 +48,7 @@ const urlApiGmail = 'https://gmail.googleapis.com/gmail/v1';
 const urlApiAgenda = 'https://www.googleapis.com/calendar/v3';
 const urlVerificacaoGoogle = 'https://www.google.com/device';
 const urlConsoleGoogle = 'https://console.cloud.google.com/apis/credentials';
-const tipoDispositivoGoogle =
-    'urn:ietf:params:oauth:grant-type:device_code';
+const tipoDispositivoGoogle = 'urn:ietf:params:oauth:grant-type:device_code';
 
 /// Quantos e-mails entram no resumo do dia.
 const limiteEmailsImportantes = 8;
@@ -148,9 +153,9 @@ class ConexaoGoogle {
               .where((e) => e.isNotEmpty)
               .toList()
           : const <String>[];
-      final conectada = DateTime.tryParse(
-              dados['conectadaEm'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0);
+      final conectada =
+          DateTime.tryParse(dados['conectadaEm'] as String? ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
       return ConexaoGoogle(
         accessToken: access.trim(),
         refreshToken: dados['refreshToken'] is String
@@ -158,7 +163,8 @@ class ConexaoGoogle {
             : '',
         expiraEm: expira,
         escopos: escopos,
-        email: dados['email'] is String ? (dados['email'] as String).trim() : '',
+        email:
+            dados['email'] is String ? (dados['email'] as String).trim() : '',
         conectadaEm: conectada,
       );
     } catch (_) {
@@ -244,12 +250,10 @@ RespostaDispositivo interpretarSolicitacaoDispositivo(
       .toString()
       .trim();
   final url = urlBruta.isEmpty ? urlVerificacaoGoogle : urlBruta;
-  final expiraSeg = json['expires_in'] is num
-      ? (json['expires_in'] as num).toInt()
-      : 1800;
-  final intervaloSeg = json['interval'] is num
-      ? (json['interval'] as num).toInt()
-      : 5;
+  final expiraSeg =
+      json['expires_in'] is num ? (json['expires_in'] as num).toInt() : 1800;
+  final intervaloSeg =
+      json['interval'] is num ? (json['interval'] as num).toInt() : 5;
   return RespostaDispositivo(
     solicitacao: SolicitacaoDispositivo(
       deviceCode: deviceCode,
@@ -266,8 +270,7 @@ enum EstadoToken { ok, pendente, lento, negado, expirado, erro }
 class RespostaToken {
   const RespostaToken._(this.estado, {this.conexao, this.erro, this.intervalo});
 
-  const RespostaToken.pendente()
-      : this._(EstadoToken.pendente);
+  const RespostaToken.pendente() : this._(EstadoToken.pendente);
   const RespostaToken.negado(String mensagem)
       : this._(EstadoToken.negado, erro: mensagem);
   const RespostaToken.expirado(String mensagem)
@@ -288,7 +291,8 @@ class RespostaToken {
 }
 
 /// Lê a resposta de `token` (login por dispositivo ou renovação).
-RespostaToken interpretarRespostaToken(Object? json, {required DateTime agora}) {
+RespostaToken interpretarRespostaToken(Object? json,
+    {required DateTime agora}) {
   if (json is! Map) {
     return const RespostaToken.erro('O Google respondeu de forma inesperada.');
   }
@@ -298,9 +302,8 @@ RespostaToken interpretarRespostaToken(Object? json, {required DateTime agora}) 
       case 'authorization_pending':
         return const RespostaToken.pendente();
       case 'slow_down':
-        final seg = json['interval'] is num
-            ? (json['interval'] as num).toInt()
-            : 10;
+        final seg =
+            json['interval'] is num ? (json['interval'] as num).toInt() : 10;
         return RespostaToken.lento(Duration(seconds: seg < 1 ? 1 : seg));
       case 'access_denied':
         return RespostaToken.negado(mensagemDeErroGoogle(erro));
@@ -314,9 +317,8 @@ RespostaToken interpretarRespostaToken(Object? json, {required DateTime agora}) 
   if (access.isEmpty) {
     return const RespostaToken.erro('O Google não devolveu o acesso.');
   }
-  final expiraSeg = json['expires_in'] is num
-      ? (json['expires_in'] as num).toInt()
-      : 3600;
+  final expiraSeg =
+      json['expires_in'] is num ? (json['expires_in'] as num).toInt() : 3600;
   final escopos = (json['scope']?.toString() ?? '')
       .split(RegExp(r'\s+'))
       .map((e) => e.trim())
@@ -353,6 +355,7 @@ String? erroDeClienteId(String bruto) {
 /// Um e-mail do dia, já resumido para leitura em voz alta ou em texto.
 class EmailImportante {
   const EmailImportante({
+    this.id = '',
     required this.remetente,
     this.emailRemetente = '',
     required this.assunto,
@@ -360,6 +363,8 @@ class EmailImportante {
     this.pedeResposta = false,
   });
 
+  /// Identificador do Gmail; vazio quando o e-mail veio de teste ou resumo.
+  final String id;
   final String remetente;
   final String emailRemetente;
   final String assunto;
@@ -377,10 +382,8 @@ class EmailImportante {
   if (entreAspas != null) {
     nome = entreAspas.group(1)!.trim();
   } else if (email.isNotEmpty) {
-    nome = texto
-        .replaceAll(email, '')
-        .replaceAll(RegExp(r'[<>"\s]+'), ' ')
-        .trim();
+    nome =
+        texto.replaceAll(email, '').replaceAll(RegExp(r'[<>"\s]+'), ' ').trim();
   }
   if (nome.isEmpty) nome = email;
   return (nome: nome, email: email);
@@ -408,16 +411,33 @@ bool parecePedirResposta(String assunto, String resumo) {
   final texto = _semAcento('$assunto $resumo');
   if (texto.contains('?')) return true;
   const gatilhos = <String>[
-    'confirma', 'confirmar', 'confirmacao', 'responda', 'responder',
-    'aguardo', 'preciso', 'precisamos', 'urgente', 'prazo', 'me avise',
-    'retorno', 'aprova', 'aprovacao', 'qual a sua', 'qual o seu',
-    'quando pode', 'voce pode', 'favor responder', 'duvida', 'pendente',
+    'confirma',
+    'confirmar',
+    'confirmacao',
+    'responda',
+    'responder',
+    'aguardo',
+    'preciso',
+    'precisamos',
+    'urgente',
+    'prazo',
+    'me avise',
+    'retorno',
+    'aprova',
+    'aprovacao',
+    'qual a sua',
+    'qual o seu',
+    'quando pode',
+    'voce pode',
+    'favor responder',
+    'duvida',
+    'pendente',
   ];
   return gatilhos.any(texto.contains);
 }
 
 /// Lê uma mensagem do Gmail no formato `metadata` (From/Subject e trecho).
-EmailImportante? emailDeMensagemGmail(Object? json) {
+EmailImportante? emailDeMensagemGmail(Object? json, {String id = ''}) {
   if (json is! Map) return null;
   var de = '';
   var assunto = '';
@@ -441,6 +461,7 @@ EmailImportante? emailDeMensagemGmail(Object? json) {
     return null;
   }
   return EmailImportante(
+    id: id.trim(),
     remetente:
         remetente.nome.isEmpty ? 'Remetente desconhecido' : remetente.nome,
     emailRemetente: remetente.email,
@@ -474,9 +495,9 @@ String chaveEmailImportante(EmailImportante e) =>
 /// houver, a resposta sugerida (mapa por [chaveEmailImportante]).
 String resumoDeEmails(
   List<EmailImportante> emails, {
-    required DateTime agora,
-    String periodo = 'hoje',
-    Map<String, String> sugestoes = const {},
+  required DateTime agora,
+  String periodo = 'hoje',
+  Map<String, String> sugestoes = const {},
 }) {
   final dia = '${_dois(agora.day)}/${_dois(agora.month)}';
   final lista = ordenarEmailsImportantes(emails);
@@ -500,7 +521,8 @@ String resumoDeEmails(
       linhas.add('  Resposta sugerida: $curta');
     }
   }
-  final pedem = lista.where((e) => e.pedeResposta).map((e) => e.remetente).toList();
+  final pedem =
+      lista.where((e) => e.pedeResposta).map((e) => e.remetente).toList();
   linhas.add('');
   linhas.add(pedem.isEmpty
       ? 'Nenhum parece pedir resposta.'
@@ -629,6 +651,16 @@ Map<String, Object?> corpoDeRascunhoGmail(
       },
     };
 
+/// Corpo da chamada `users/me/messages/send`: mensagem pronta em base64url.
+Map<String, Object?> corpoDeEnvioGmail(
+  RascunhoEmail rascunho, {
+  List<int>? anexoBytes,
+}) =>
+    <String, Object?>{
+      'raw': base64Url.encode(
+          utf8.encode(mimeDeRascunho(rascunho, anexoBytes: anexoBytes))),
+    };
+
 // --------------------------------------------------------------- agenda
 
 /// Data e hora em RFC 3339 com fuso, como o Google Calendar pede.
@@ -689,8 +721,8 @@ DateTime? _tempoDoEvento(Object? bruto) {
 Compromisso? eventoDeGoogle(Object? json, {DateTime? agora}) {
   if (json is! Map) return null;
   final id = json['id']?.toString().trim() ?? '';
-  final titulo = json['summary']?.toString().replaceAll(RegExp(r'\s+'), ' ').trim() ??
-      '';
+  final titulo =
+      json['summary']?.toString().replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
   if (id.isEmpty || titulo.isEmpty) return null;
   final inicio = _tempoDoEvento(json['start']);
   if (inicio == null) return null;
@@ -719,7 +751,8 @@ Compromisso? eventoDeGoogle(Object? json, {DateTime? agora}) {
     inicio: inicio,
     duracaoMinutos: duracao,
     participantes: participantes,
-    local: json['location'] is String ? (json['location'] as String).trim() : '',
+    local:
+        json['location'] is String ? (json['location'] as String).trim() : '',
     notas: json['description'] is String
         ? (json['description'] as String).trim()
         : '',
@@ -751,13 +784,14 @@ bool ehPedidoDeResumoDeEmails(String texto) {
       .hasMatch(limpo)) {
     return false;
   }
-  if (RegExp(r'\b(responda|responder|responde|escreva|escrever|escreve|redija|redigir|redige|prepare|preparar|prepara|envie|enviar|manda|mandar)\b')
+  if (RegExp(
+          r'\b(responda|responder|responde|escreva|escrever|escreve|redija|redigir|redige|prepare|preparar|prepara|envie|enviar|manda|mandar)\b')
       .hasMatch(limpo)) {
     return false;
   }
-  final falaEmail = RegExp(
-          r'\b(e-?mails?|emails?|gmail|correio|caixa de entrada)\b')
-      .hasMatch(limpo);
+  final falaEmail =
+      RegExp(r'\b(e-?mails?|emails?|gmail|correio|caixa de entrada)\b')
+          .hasMatch(limpo);
   if (!falaEmail) return false;
   return RegExp(
           r'\b(resuma|resumir|resume|resumo|quais|lista|listar|liste|leia|ler|le|o que tem|o que ha|tenho|chegou|chegaram)\b')
@@ -775,9 +809,11 @@ bool ehPedidoDeRevogarGoogle(String texto) {
           r'\b(desconecte|desconectar|desconecta|revogue|revogar|revoga|desvincule|desvincular|desvincula)\b')
       .hasMatch(limpo);
   if (desconectar) return true;
-  if (RegExp(r'\b(sair|saia)\s+da\s+conta\s+(do\s+)?google\b').hasMatch(limpo)) {
+  if (RegExp(r'\b(sair|saia)\s+da\s+conta\s+(do\s+)?google\b')
+      .hasMatch(limpo)) {
     return true;
   }
-  return RegExp(r'\b(remova|remover|remove|apague|apagar|apaga)\s+(a\s+)?conexao\b')
+  return RegExp(
+          r'\b(remova|remover|remove|apague|apagar|apaga)\s+(a\s+)?conexao\b')
       .hasMatch(limpo);
 }

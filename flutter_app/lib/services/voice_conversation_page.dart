@@ -14,6 +14,7 @@ import '../core/circuito_no_chat.dart';
 import '../core/clima.dart';
 import '../core/confirmacao_tela.dart';
 import '../core/documentos.dart';
+import '../core/email_acoes.dart';
 import '../core/sugestao_resposta.dart';
 import '../core/edicao_circuito.dart';
 import '../core/conversa.dart';
@@ -556,6 +557,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     if (await _tratarPedidoDeAgenda(texto)) return;
     if (await _tratarSugestaoResposta(texto)) return;
     if (await _tratarPedidoDeEmail(texto)) return;
+    if (await _tratarAcaoEmail(texto)) return;
     // Tarefas do aparelho que já existiam em telas: música, mensagem, ligação.
     final tarefa = await _tarefas.executar(texto);
     if (tarefa != null) {
@@ -1030,6 +1032,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         ),
         anexoBytes: anexoBytes,
         avisoAnexo: avisoAnexo,
+        enviar: frasePedeEnvioAgora(texto),
       );
       return true;
     } on GoogleErro catch (falha) {
@@ -1216,7 +1219,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         final emails = await google.emailsImportantes(agora: _agora());
         final sugestoes = await _sugestoesDeResposta(emails);
         final resumo =
-            resumoDeEmails(emails, agora: _agora(), sugestoes: sugestoes);
+            resumoDeEmails(
+            emails, agora: _agora(), sugestoes: sugestoes);
         await _registrarAcao(
           tipo: 'e-mail',
           descricao: 'Leitura dos e-mails importantes de hoje: '
@@ -1886,6 +1890,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     List<int>? anexoBytes,
     String avisoAnexo = '',
     String cabecalho = '',
+    bool enviar = false,
   }) async {
     var pronto = rascunho;
     var bytes = anexoBytes;
@@ -1918,6 +1923,51 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     // envia), com o anexo quando há. Sem conta, o “sim” abre o app de e-mail
     // do aparelho com o rascunho e o anexo, como antes.
     final google = pronto.temEmail ? await _googleSeConectado() : null;
+    if (google != null && enviar) {
+      // Envio de verdade: só no “sim”. O JARVIS nunca envia sozinho.
+      final bytesAnexo = bytes;
+      _pendenteAcao = _AcaoPendenteAgenda(
+        tipo: 'e-mail',
+        descricao: 'ENVIAR e-mail para ${pronto.destinatario} '
+            '<${pronto.email}> — ${pronto.assunto}$sufixoAnexo',
+        executar: () async {
+          try {
+            await google.enviarEmail(pronto, anexoBytes: bytesAnexo);
+            final comAnexo = anexo == null ? '' : ' Anexo: ${anexo.nome}.';
+            return (
+              ok: true,
+              mensagem: 'E-mail enviado para ${pronto.destinatario} '
+                  '<${pronto.email}> (${pronto.assunto}).$comAnexo Confira em '
+                  'Enviados no Gmail.'
+            );
+          } on GoogleErro catch (falha) {
+            return (ok: false, mensagem: falha.mensagem);
+          } catch (_) {
+            return (
+              ok: false,
+              mensagem: 'Não consegui enviar o e-mail agora. Confira em '
+                  'Enviados no Gmail antes de repetir.'
+            );
+          }
+        },
+      );
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'Envio preparado para ${pronto.destinatario} '
+            '<${pronto.email}> — ${pronto.assunto}$sufixoAnexo',
+        situacao: situacaoPreparada,
+        detalhe: 'Gmail (conta conectada), envio só depois do sim',
+      );
+      _concluirLocal(
+        texto,
+        ok: aviso.trim().isEmpty,
+        mensagemRecebida: '$prefixo$descricao$sufixoAviso\n\nConfirma? '
+            'Responda sim ou não. O JARVIS não envia sozinho: no sim, o e-mail '
+            'é enviado agora pelo Gmail para ${pronto.email}.',
+        acao: 'preparar envio de e-mail',
+      );
+      return;
+    }
     if (google != null) {
       final bytesAnexo = bytes;
       _pendenteAcao = _AcaoPendenteAgenda(
@@ -1975,7 +2025,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       ok: aviso.trim().isEmpty,
       mensagemRecebida: '$prefixo$descricao$sufixoAviso\n\nConfirma? '
           'Responda sim ou não. O JARVIS não envia sozinho: no sim, o app de e-mail abre com o '
-          'rascunho para você revisar e tocar em Enviar.',
+          'rascunho para você revisar e tocar em Enviar.'
+          '${enviar ? ' (Sem conta Google conectada, o envio direto pelo Gmail '
+              'não está disponível: quem toca em Enviar é você no app.)' : ''}',
       acao: 'preparar e-mail',
     );
   }
@@ -2011,6 +2063,26 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       anexoBytes = resolvido.bytes;
       avisoAnexo = resolvido.aviso;
     }
+    return _executarPedidoEmail(
+      texto,
+      pedido,
+      anexoPronto: anexoPronto,
+      anexoBytes: anexoBytes,
+      avisoAnexo: avisoAnexo,
+      enviar: frasePedeEnvioAgora(texto),
+    );
+  }
+
+  /// Resolve o endereço (pelo cofre de fichas, quando falta) e prepara a
+  /// pendência do e-mail: rascunho por padrão, ou envio com [enviar].
+  Future<bool> _executarPedidoEmail(
+    String texto,
+    PedidoEmail pedido, {
+    AnexoRascunho? anexoPronto,
+    List<int>? anexoBytes,
+    String avisoAnexo = '',
+    required bool enviar,
+  }) async {
     var email = pedido.email;
     if (email.isEmpty) {
       try {
@@ -2030,18 +2102,31 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         email = '';
       }
     }
+    final corpo = enviar ? corpoSemPedidoDeEnvio(pedido.corpo) : pedido.corpo;
     if (email.isNotEmpty) {
+      if (corpo.isEmpty) {
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: 'A mensagem ficou vazia: diga o texto do e-mail '
+              'junto com o pedido (ex.: “envie um e-mail para o João dizendo '
+              'que…”). Nada foi enviado.',
+          acao: 'preparar e-mail',
+        );
+        return true;
+      }
       await _prepararPendenciaEmail(
         texto,
         RascunhoEmail(
           destinatario: pedido.destinatario,
           email: email,
           assunto: pedido.assunto,
-          corpo: pedido.corpo,
+          corpo: corpo,
           anexo: anexoPronto,
         ),
         anexoBytes: anexoBytes,
         avisoAnexo: avisoAnexo,
+        enviar: enviar,
       );
       return true;
     }
@@ -2068,6 +2153,145 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       acao: 'preparar e-mail',
     );
     return true;
+  }
+
+  /// Enviar e apagar e-mail. Prepara a pendência e só executa depois do “sim”.
+  Future<bool> _tratarAcaoEmail(String texto) async {
+    if (await _tratarApagarEmail(texto)) return true;
+    final listaDocs =
+        (await _abrirDocumentos())?.listar() ?? const <DocumentoLocal>[];
+    final combinado = interpretarPedidoEmailComAnexo(texto, listaDocs);
+    final envio = pedidoDeEnvioEmail(combinado.textoParaEmail) ??
+        pedidoDeEnvioEmail(texto);
+    if (envio == null) return false;
+    AnexoRascunho? anexoPronto;
+    List<int>? anexoBytes;
+    var avisoAnexo = '';
+    final pedidoAnexo = combinado.anexo;
+    if (pedidoAnexo != null) {
+      final resolvido = await _resolverAnexoDoPedido(pedidoAnexo);
+      anexoPronto = resolvido.anexo;
+      anexoBytes = resolvido.bytes;
+      avisoAnexo = resolvido.aviso;
+    }
+    return _executarPedidoEmail(
+      texto,
+      envio,
+      anexoPronto: anexoPronto,
+      anexoBytes: anexoBytes,
+      avisoAnexo: avisoAnexo,
+      enviar: true,
+    );
+  }
+
+  /// “Apague o e-mail do João” / “apague o e-mail sobre a proposta”: acha o
+  /// e-mail entre os importantes de hoje e prepara a lixeira para o “sim”.
+  Future<bool> _tratarApagarEmail(String texto) async {
+    final pedido = pedidoDeApagarEmail(texto);
+    if (pedido == null) return false;
+    final google = await _googleSeConectado();
+    if (google == null) {
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'Apagar e-mail pedido sem conta Google conectada.',
+        situacao: situacaoLida,
+      );
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: mensagemApagarSemConta,
+        acao: 'apagar e-mail',
+      );
+      return true;
+    }
+    setState(() {
+      enviando = true;
+      erro = null;
+      aviso = null;
+    });
+    try {
+      final emails = await google.emailsImportantes(agora: _agora());
+      final achado = emailParaApagar(emails, pedido.alvo);
+      final email = achado.email;
+      if (email == null || email.id.isEmpty) {
+        final lista = emails.isEmpty
+            ? 'Nenhum e-mail importante foi encontrado hoje no Gmail.'
+            : 'Hoje os e-mails importantes são de: '
+                '${emails.map((e) => e.remetente).toSet().join(', ')}.';
+        await _registrarAcao(
+          tipo: 'e-mail',
+          descricao: 'Apagar e-mail pedido para “${pedido.alvo}”, sem e-mail '
+              'encontrado${achado.ambiguo ? ' (mais de um)' : ''}.',
+          situacao: situacaoLida,
+        );
+        _concluirLocal(
+          texto,
+          ok: false,
+          mensagemRecebida: achado.ambiguo
+              ? 'Achei mais de um e-mail para “${pedido.alvo}”. Diga o nome '
+                  'completo ou um trecho do assunto (ex.: “apague o e-mail '
+                  'sobre a proposta”). Nada foi apagado.'
+              : 'Não achei um e-mail de “${pedido.alvo}” entre os importantes '
+                  'de hoje. $lista Nada foi apagado.',
+          acao: 'apagar e-mail',
+        );
+        return true;
+      }
+      final alvo = email;
+      _rascunhoPendente = null;
+      _pendenteAcao = _AcaoPendenteAgenda(
+        tipo: 'e-mail',
+        descricao: 'Mover para a lixeira do Gmail o e-mail de '
+            '${rotuloEmail(alvo)} — ${alvo.assunto}',
+        executar: () async {
+          try {
+            await google.apagarEmail(alvo.id);
+            return (ok: true, mensagem: mensagemEmailNaLixeira(alvo));
+          } on GoogleErro catch (falha) {
+            return (ok: false, mensagem: falha.mensagem);
+          } catch (_) {
+            return (
+              ok: false,
+              mensagem: 'Não consegui mover o e-mail para a lixeira agora. '
+                  'Nada foi apagado.'
+            );
+          }
+        },
+      );
+      await _registrarAcao(
+        tipo: 'e-mail',
+        descricao: 'Apagar preparado: ${rotuloEmail(alvo)} — ${alvo.assunto} '
+            '(vai para a lixeira)',
+        situacao: situacaoPreparada,
+        detalhe: 'Gmail (conta conectada), lixeira só depois do sim',
+      );
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: confirmacaoApagarEmail(alvo),
+        acao: 'apagar e-mail',
+      );
+      return true;
+    } on GoogleErro catch (falha) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: falha.mensagem,
+        acao: 'apagar e-mail',
+      );
+      return true;
+    } catch (_) {
+      _concluirLocal(
+        texto,
+        ok: false,
+        mensagemRecebida: 'Não consegui consultar os e-mails agora. Nada foi '
+            'apagado.',
+        acao: 'apagar e-mail',
+      );
+      return true;
+    } finally {
+      if (mounted) setState(() => enviando = false);
+    }
   }
 
   /// Reconhece consulta, criação, remarcação e cancelamento de compromisso.
