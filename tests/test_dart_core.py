@@ -102,6 +102,8 @@ CASOS = (
      "RAG vetorial: indexação, busca, cosseno e aliases"),
     ("tool/mcp_remoto_test.dart",
      "MCP remoto: servidores, ferramentas, JSON-RPC e aliases"),
+    ("tool/gerenciador_download_voz_neural_test.dart",
+     "gerenciador download voz neural: fila, progresso e aliases"),
     ("tool/permissoes_test.dart",
      "permissões: lista, explicação, negação, faltantes e aliases"),
     ("tool/contas_test.dart",
