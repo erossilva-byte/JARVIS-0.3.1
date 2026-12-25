@@ -7,6 +7,7 @@ import '../core/acessibilidade.dart';
 import '../core/agenda.dart';
 import '../core/arquivo_analise.dart';
 import '../core/reconhecimento_voz.dart';
+import '../core/cadastro_voz.dart';
 import '../core/anexo_email.dart';
 import '../core/aparelho.dart';
 import '../core/conta_google.dart';
@@ -92,6 +93,7 @@ import 'visao_imagem.dart';
 import 'visao_page.dart';
 import 'visao_service.dart';
 import 'reconhecimento_voz_service.dart';
+import 'cadastro_voz_service.dart';
 import 'voz_jarvis.dart';
 import 'voz_tela_cheia_page.dart';
 
@@ -2843,6 +2845,23 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         texto = (resultado['texto'] ?? resultado['text'] ?? '').toString();
       }
       texto = normalizarTranscricao(texto);
+      // Verificação de locutor e personalização (cadastro de voz).
+      try {
+        final cadastro = CadastroVozService();
+        final perfil = await cadastro.perfilAtivo();
+        if (perfil != null && mounted) {
+          if (vozVerificada(perfil, texto, limiar: 0.3)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Olá, ${perfil.nome}. Voz reconhecida.')),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('Voz não reconhecida. Usando transcrição.')),
+            );
+          }
+        }
+      } catch (_) {}
       if (!mounted) return;
       if (!transcricaoValida(texto)) {
         ScaffoldMessenger.of(context).showSnackBar(
