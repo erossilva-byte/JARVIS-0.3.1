@@ -763,18 +763,6 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     if (await _tratarOcr(texto)) return;
     // Atualização OTA por voz: checa, baixa e instala (confirmação do Android).
     if (await _tratarAtualizacao(texto)) return;
-    // Comandos de acessibilidade por voz: ler, clicar, rolar, voltar, início.
-    if (ehComandoAcessibilidade(texto)) {
-      final cmd = interpretarComandoAcessibilidade(texto)!;
-      final res = await _tela.executarVoz(cmd);
-      _concluirLocal(
-        texto,
-        ok: res.ok,
-        mensagemRecebida: res.mensagem,
-        acao: res.acao,
-      );
-      return;
-    }
     // Documentos locais: pergunta, resumo ou comparação respondidos com os
     // trechos extraídos e citados (página, aba ou bloco). Vem antes do provedor
     // geral para o pedido não virar conversa sem fonte.

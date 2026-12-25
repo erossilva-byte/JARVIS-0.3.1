@@ -139,7 +139,7 @@ double confiancaMediaOcr(List<BlocoOcr> blocos) {
 bool pedidoDeOcr(String texto) {
   final limpo = texto.trim().toLowerCase();
   if (limpo.isEmpty) return false;
-  return RegExp(r'\b(ocr|ler texto|ler a tela|o que está escrito|ler imagem|ler foto|ler o texto)\b')
+  return RegExp(r'\b(ocr|ler texto|o que está escrito|ler imagem|ler foto|ler o texto)\b')
       .hasMatch(limpo);
 }
 
