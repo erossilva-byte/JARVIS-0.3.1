@@ -224,9 +224,9 @@ const situacoesModulos = <SituacaoModulo>[
     estado: EstadoModulo.parcial,
     titulo: 'Busto 3D desenhado no aparelho',
     detalhe: 'A tela gira um busto em 3D por projeção própria, com luz, olhos, '
-        'boca e reator que mudam por estado. Não há modelo importado nem motor '
-        '3D de terceiros, e as expressões são prévia: o avatar ainda não reage '
-        'ao microfone.',
+        'boca e reator que mudam por estado. A boca também reage à amplitude '
+        'do microfone em tempo real. Não há modelo importado nem motor 3D de '
+        'terceiros.',
     tela: TelaModulo.avatar,
   ),
   SituacaoModulo(

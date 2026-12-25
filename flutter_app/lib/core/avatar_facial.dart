@@ -178,6 +178,7 @@ class RigMuscular {
 
 /// Blend shapes do rosto (0..1).
 class BlendShapesFacial {
+  static const BlendShapesFacial neutro = BlendShapesFacial();
   const BlendShapesFacial({
     this.jawOpen = 0.0,
     this.mouthSmile = 0.0,
@@ -326,6 +327,25 @@ RigMuscular rigDeBlendShapes(BlendShapesFacial bs) {
   return RigMuscular(pesos: pesos);
 }
 
+/// Blend shapes derivados da amplitude do microfone (0..1).
+///
+/// A boca abre conforme o volume da fala capturada; não identifica fonemas,
+/// apenas anima a mandíbula e as bochechas de forma suave.
+BlendShapesFacial blendShapesDeAmplitude(double amplitude) {
+  final a = amplitude.clamp(0.0, 1.0);
+  return BlendShapesFacial(
+    jawOpen: a * 0.85,
+    cheekPuff: a * 0.25,
+    mouthSmile: a * 0.05,
+  );
+}
+
+/// Suaviza a amplitude com passa-baixa (0..1).
+double suavizarAmplitude(double anterior, double novo, double fator) {
+  final f = fator.clamp(0.0, 1.0);
+  return anterior + (novo - anterior) * f;
+}
+
 /// Detecta pedido de fala/visema no avatar.
 bool pedidoDeVisemaAvatar(String texto) {
   final limpo = texto.trim().toLowerCase();
@@ -342,3 +362,6 @@ RigMuscular rig(BlendShapesFacial bs) => rigDeBlendShapes(bs);
 double abertura(Visema v) => aberturaDeVisema(v);
 List<BlendShapesFacial> blends(String t) => blendShapesDeTexto(t);
 bool pedido(String t) => pedidoDeVisemaAvatar(t);
+BlendShapesFacial blendAmplitude(double a) => blendShapesDeAmplitude(a);
+double suavizar(double ant, double novo, double f) =>
+    suavizarAmplitude(ant, novo, f);

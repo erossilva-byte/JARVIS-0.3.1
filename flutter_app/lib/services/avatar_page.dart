@@ -6,6 +6,7 @@ import '../avatar3d.dart';
 import '../core/avatar_facial.dart';
 import '../core/visema_tempo.dart';
 import 'avatar_fala_controller.dart';
+import 'avatar_microfone_service.dart';
 import '../nucleo/nucleo_page.dart';
 import '../ui_common.dart';
 
@@ -55,10 +56,15 @@ class _AvatarPageState extends State<AvatarPage>
     _atualizarTextoFalado(avatarTextoFalado.value);
   }
 
+  void _onBlendMicrofone() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     avatarTextoFalado.removeListener(_onAvatarTexto);
     _timerVisema?.cancel();
+    _microfoneService?.dispose();
     motion.dispose();
     super.dispose();
   }
@@ -114,6 +120,8 @@ class _AvatarPageState extends State<AvatarPage>
   }
   double giro = 0;
   bool girarSozinho = true;
+  bool reagirMicrofone = false;
+  AvatarMicrofoneService? _microfoneService;
   Visema _visemaAtual = Visema.silencio;
   LinhaDoTempoVisema? _linhaVisema;
   Timer? _timerVisema;
@@ -193,6 +201,9 @@ class _AvatarPageState extends State<AvatarPage>
                         visema: estado == AvatarEstado.falando
                             ? _visemaAtual
                             : null,
+                        blendShapes: reagirMicrofone
+                            ? _microfoneService?.blendShapes.value
+                            : null,
                       ),
                       child: const SizedBox.expand(),
                     ),
@@ -268,6 +279,56 @@ class _AvatarPageState extends State<AvatarPage>
               subtitle: Text(
                 'Um balanço lento em volta do busto. Desligado, o avatar só '
                 'gira com o dedo.',
+                style: TextStyle(color: muted, fontSize: 10.5),
+              ),
+            ),
+            SwitchListTile(
+              key: const ValueKey('avatar-reagir-microfone'),
+              value: reagirMicrofone,
+              onChanged: (valor) async {
+                setState(() => reagirMicrofone = valor);
+                if (valor) {
+                  _microfoneService ??= AvatarMicrofoneService();
+                  _microfoneService!.blendShapes.removeListener(_onBlendMicrofone);
+                  _microfoneService!.blendShapes.addListener(_onBlendMicrofone);
+                  await _microfoneService!.iniciar();
+                } else {
+                  _microfoneService?.blendShapes.removeListener(_onBlendMicrofone);
+                  await _microfoneService?.parar();
+                }
+                if (mounted) setState(() {});
+              },
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Reagir ao microfone',
+                  style: TextStyle(fontSize: 12.5)),
+              subtitle: Text(
+                'A boca acompanha a amplitude da fala capturada pelo '
+                'microfone.',
+                style: TextStyle(color: muted, fontSize: 10.5),
+              ),
+            ),
+            SwitchListTile(
+              key: const ValueKey('avatar-microfone'),
+              value: reagirMicrofone,
+              onChanged: (valor) async {
+                setState(() => reagirMicrofone = valor);
+                if (valor) {
+                  _microfoneService ??= AvatarMicrofoneService();
+                  _microfoneService!.blendShapes.removeListener(_onBlendMicrofone);
+                  _microfoneService!.blendShapes.addListener(_onBlendMicrofone);
+                  await _microfoneService!.iniciar();
+                } else {
+                  _microfoneService?.blendShapes.removeListener(_onBlendMicrofone);
+                  await _microfoneService?.parar();
+                }
+                if (mounted) setState(() {});
+              },
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Reagir ao microfone',
+                  style: TextStyle(fontSize: 12.5)),
+              subtitle: Text(
+                'A boca acompanha a amplitude da fala capturada pelo '
+                'microfone.',
                 style: TextStyle(color: muted, fontSize: 10.5),
               ),
             ),

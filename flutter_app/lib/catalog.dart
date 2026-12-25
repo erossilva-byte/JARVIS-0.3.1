@@ -40,7 +40,7 @@ const modules = <JarvisModule>[
       Icons.electrical_services_rounded,
       'Projetos, circuitos e validação elétrica.'),
   JarvisModule('Avatar 3D', 'Interface', Icons.view_in_ar_rounded,
-      'Busto em 3D que gira e muda de expressão com o estado.'),
+      'Busto em 3D que gira, muda de expressão com o estado e reage ao microfone.'),
   JarvisModule('Perfis de timbre', 'Interface', Icons.record_voice_over_rounded,
       'Voz grave, natural ou ágil, gravada no aparelho.'),
   JarvisModule(
