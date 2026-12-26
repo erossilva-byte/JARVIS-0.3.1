@@ -196,17 +196,30 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
             ),
           ] else ...[
             Text(
-              'Amostra ${_amostraAtual + 1} de ${_frasesGuiadas.length}',
+              'Passo ${_amostraAtual + 1} de ${_frasesGuiadas.length}',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 8),
-            if (_amostraAtual < _frasesGuiadas.length)
-              Text('Diga: "${_frasesGuiadas[_amostraAtual]}"',
-                  style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: _amostraAtual / _frasesGuiadas.length,
+            ),
+            const SizedBox(height: 10),
+            if (_amostraAtual < _frasesGuiadas.length) ...[
+              Text('Diga em voz alta:',
+                  style: TextStyle(color: muted, fontSize: 11)),
+              const SizedBox(height: 4),
+              Text('“${_frasesGuiadas[_amostraAtual]}”',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+            ] else ...[
+              const Text('Todas as amostras foram gravadas.',
+                  style: TextStyle(fontWeight: FontWeight.w500)),
+            ],
             const SizedBox(height: 12),
             FilledButton.icon(
               key: const ValueKey('cadastro-voz-gravar'),
-              onPressed: _gravando ? null : _gravarAmostra,
+              onPressed: (_gravando || _amostraAtual >= _frasesGuiadas.length)
+                  ? null
+                  : _gravarAmostra,
               icon: Icon(_gravando
                   ? Icons.fiber_manual_record_rounded
                   : Icons.mic_rounded),
@@ -222,7 +235,7 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
             const SizedBox(height: 12),
             FilledButton(
               key: const ValueKey('cadastro-voz-concluir'),
-              onPressed: _concluir,
+              onPressed: (_amostraAtual >= _frasesGuiadas.length) ? _concluir : null,
               child: const Text('Concluir cadastro'),
             ),
           ],
