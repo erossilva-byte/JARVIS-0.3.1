@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:record/record.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/acessibilidade.dart';
@@ -8,6 +10,7 @@ import '../core/agenda.dart';
 import '../core/arquivo_analise.dart';
 import '../core/reconhecimento_voz.dart';
 import '../core/cadastro_voz.dart';
+import '../core/voz_motor.dart';
 import '../core/casa_inteligente.dart';
 import '../core/acessibilidade_voz.dart';
 import '../core/ocr_local.dart';
@@ -2907,6 +2910,71 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
   }
 
+  /// Captura uma amostra curta de áudio e identifica o locutor pelo perfil ativo
+  /// (biometria). Define [_locutorIdentificado] quando reconhece.
+  Future<void> _identificarLocutorBiometrico() async {
+    try {
+      final cadastro = CadastroVozService();
+      final perfil = await cadastro.perfilAtivo();
+      if (perfil == null || !perfil.biometrico || perfil.vetor == null) {
+        return;
+      }
+      final gravador = AudioRecorder();
+      final temPermissao = await gravador.hasPermission();
+      if (!temPermissao) {
+        await gravador.dispose();
+        return;
+      }
+      final chunks = <int>[];
+      StreamSubscription<Uint8List>? sub;
+      try {
+        final stream = await gravador.startStream(const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+        ));
+        sub = stream.listen((data) => chunks.addAll(data));
+        await Future.delayed(const Duration(seconds: 3));
+        await gravador.stop();
+        await sub.cancel();
+      } catch (_) {
+        await gravador.stop();
+        await sub?.cancel();
+        await gravador.dispose();
+        return;
+      }
+      await gravador.dispose();
+      final bytes = Uint8List.fromList(chunks);
+      final samples = <double>[];
+      final bd = ByteData.sublistView(bytes);
+      for (var i = 0; i + 1 < bytes.length; i += 2) {
+        final v = bd.getInt16(i, Endian.little);
+        samples.add(v / 32768.0);
+      }
+      final analise = analisarVoz(samples, 16000);
+      final vetor = (analise['v'] as List?)?.cast<double>();
+      if (vetor == null || vetor.isEmpty) return;
+      final perfis = await cadastro.carregar();
+      final resultado = identificarLocutor(perfis, vetor);
+      if (resultado != null && mounted) {
+        final nome = resultado['nome']?.toString();
+        if (nome != null && nome.isNotEmpty) {
+          _locutorIdentificado = nome;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Olá, $nome. Voz reconhecida.')),
+          );
+        }
+      } else if (mounted) {
+        _locutorIdentificado = null;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Voz não reconhecida. Usando transcrição.')),
+        );
+      }
+    } catch (_) {
+      _locutorIdentificado = null;
+    }
+  }
+
   /// Reconhecimento de voz no chat principal: ouve, transcreve e preenche o
   /// campo de texto. Idioma escolhido em `ReconhecimentoVozService`.
   ///
@@ -2921,6 +2989,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     try {
       final servico = ReconhecimentoVozService();
       final idioma = await servico.carregarIdioma();
+      // Identificação biométrica do locutor (perfil ativo), antes de responder.
+      await _identificarLocutorBiometrico();
       // Tenta o reconhecedor nativo do aparelho via canal de voz.
       final canal = const MethodChannel('com.jarvis.nova/voz');
       final resultado = await canal.invokeMethod<Object?>('reconhecer',
@@ -2937,7 +3007,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
         final cadastro = CadastroVozService();
         final perfil = await cadastro.perfilAtivo();
         if (perfil != null && mounted) {
-          if (vozVerificada(perfil, texto, limiar: 0.3)) {
+          // Se já identificou por biometria, não sobrescreve com verificação por texto.
+          if (perfil.biometrico && _locutorIdentificado != null) {
+            // mantém identificação biométrica
+          } else if (vozVerificada(perfil, texto, limiar: 0.3)) {
             _locutorIdentificado = perfil.nome;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Olá, ${perfil.nome}. Voz reconhecida.')),
