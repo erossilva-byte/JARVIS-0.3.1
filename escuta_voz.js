@@ -134,10 +134,94 @@
     return { processar: processar, estado: estado };
   }
 
+  /** Wake word com variantes fonéticas (tolerância a erros de STT). Referência: adewaskar WAKE. */
+  var WAKE_VARIANTES_PADRAO = ['jarvis', 'travis', 'jervis', 'jarvys', 'java'];
+  function wakeWordDetectado(texto, variantes) {
+    var lista = Array.isArray(variantes) && variantes.length ? variantes : WAKE_VARIANTES_PADRAO;
+    var norm = normalizarTexto(texto);
+    if (!norm) return false;
+    return lista.some(function (w) {
+      var v = normalizarTexto(w);
+      return v && norm.indexOf(v) >= 0;
+    });
+  }
+
+  /** Eco filtrado em texto: quando não há cancelador acústico, o reconhecedor
+   *  transcreve a própria fala do assistente. Compara o texto ouvido com a
+   *  última frase falada e descarta se for eco. (referência: adewaskar isEcho) */
+  function normalizarTexto(t) {
+    return String(t || '').toLowerCase()
+      .normalize ? String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : String(t || '').toLowerCase();
+  }
+  function isEcho(texto, ultimaFala) {
+    var a = normalizarTexto(texto).trim();
+    var b = normalizarTexto(ultimaFala).trim();
+    if (!a || !b) return false;
+    if (a === b) return true;
+    // Eco parcial: a fala ouvida contém a frase do assistente ou vice-versa.
+    if (a.length >= 6 && (b.indexOf(a) >= 0 || a.indexOf(b) >= 0)) return true;
+    return false;
+  }
+
   /** Barge-in: só interrompe com fala sustentada, nunca com um estalo. */
   function deveInterromper(estado, desdeFalaMs, minimoMs) {
     var minimo = Number(minimoMs) > 0 ? Number(minimoMs) : 300;
     return estado === 'fala' && Number(desdeFalaMs) >= minimo;
+  }
+
+  /** Gravação até silêncio: devolve o trecho [inicio, fim] de um buffer de amostras.
+   *  Referência: OpenUltron record_until_silence. */
+  function gravarAteSilencio(amostras, opcoes) {
+    var o = opcoes || {};
+    var sr = Number(o.sampleRate) > 0 ? Number(o.sampleRate) : 16000;
+    var janelaMs = Number(o.janelaMs) > 0 ? Number(o.janelaMs) : 30;
+    var janela = Math.max(1, Math.round(sr * janelaMs / 1000));
+    var silencioSeg = (Number(o.silenceSeconds) > 0 ? Number(o.silenceSeconds) : 1.5) * 1000;
+    var inicioMax = (Number(o.startupSilenceSeconds) > 0 ? Number(o.startupSilenceSeconds) : 5) * 1000;
+    var maxMs = (Number(o.maxSeconds) > 0 ? Number(o.maxSeconds) : 30) * 1000;
+    var limiar = Number(o.silenceThreshold);
+    if (!isFinite(limiar)) limiar = 0.01;
+    var x = amostras || [];
+    var totalMs = (x.length / sr) * 1000;
+    var limite = Math.min(totalMs, maxMs);
+    // Calcula RMS por janela.
+    var janelas = [];
+    for (var i = 0; i + janela <= x.length; i += janela) {
+      var soma = 0;
+      for (var k = 0; k < janela; k++) { var v = x[i + k]; soma += v * v; }
+      janelas.push({ ini: i, ms: (i / sr) * 1000, rms: Math.sqrt(soma / janela) });
+    }
+    var inicio = -1, fim = -1, silencioAcum = 0, falou = false, abortou = true;
+    var msAcumulado = 0;
+    for (var j = 0; j < janelas.length; j++) {
+      var jl = janelas[j];
+      if (jl.ms > limite) break;
+      if (jl.rms >= limiar) {
+        if (inicio < 0) inicio = jl.ini;
+        fim = jl.ini + janela;
+        silencioAcum = 0;
+        falou = true;
+        abortou = false;
+      } else {
+        if (falou) {
+          silencioAcum += janelaMs;
+          if (silencioAcum >= silencioSeg) { break; }
+          fim = jl.ini + janela;
+        } else {
+          msAcumulado += janelaMs;
+          if (msAcumulado >= inicioMax) { abortou = true; break; }
+        }
+      }
+    }
+    if (!falou) return { inicio: -1, fim: -1, duracaoMs: 0, abortou: true, amostras: [] };
+    if (fim < 0) fim = inicio;
+    return {
+      inicio: inicio,
+      fim: fim,
+      duracaoMs: Math.round(((fim - inicio) / sr) * 1000),
+      abortou: abortou,
+      amostras: Array.prototype.slice.call(x, inicio, fim)
+    };
   }
 
   /** Resumo de uma sessão de medição: quanto tempo de fala, ruído, pico e classe dominante. */
@@ -169,13 +253,34 @@
     };
   }
 
+  /* Modos de voz explícitos (referência: adewaskar voice.ts). */
+  var MODOS_VOZ = ['wake', 'command', 'guard', 'deaf'];
+  function modoValido(modo) { return MODOS_VOZ.indexOf(modo) >= 0; }
+  function nomeModo(modo) {
+    switch (modo) {
+      case 'wake': return 'ativacao';
+      case 'command': return 'comando';
+      case 'guard': return 'guarda';
+      case 'deaf': return 'surdo';
+      default: return 'desconhecido';
+    }
+  }
+
   var api = {
     DB_MIN: DB_MIN,
+    MODOS_VOZ: MODOS_VOZ,
+    modoValido: modoValido,
+    nomeModo: nomeModo,
     nivel: nivel,
     classificar: classificar,
     criarDetector: criarDetector,
     deveInterromper: deveInterromper,
-    resumir: resumir
+    resumir: resumir,
+    isEcho: isEcho,
+    normalizarTexto: normalizarTexto,
+    gravarAteSilencio: gravarAteSilencio,
+    wakeWordDetectado: wakeWordDetectado,
+    WAKE_VARIANTES_PADRAO: WAKE_VARIANTES_PADRAO
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

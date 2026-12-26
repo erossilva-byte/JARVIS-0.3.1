@@ -216,6 +216,9 @@
     var temAtivo = false;
     for (i = 0; i < ativos.length; i++) if (ativos[i]) { temAtivo = true; break; }
     var qualForcada = false;
+    // Passthrough para clipes curtos (< 0,8 s de fala): não julgar, deixar passar.
+    // Comandos de confirmação ("sim", "pare", "JARVIS") não podem ser rejeitados.
+    var passthroughCurto = falaSeg > 0 && falaSeg < 0.8;
     if (!temAtivo) {
       var ordem = quadros.map(function (q, i) { return { i: i, r: q.rms }; }).sort(function (a, b) { return b.r - a.r; });
       ordem.slice(0, Math.max(8, Math.round(quadros.length * 0.25))).forEach(function (o) { ativos[o.i] = true; });
@@ -323,14 +326,15 @@
       .concat(l2(prosodia).map(function (v) { return v * 0.40; }))
       .concat(formNorm);
     var qualidade = {
-      ok: !qualForcada && falaSeg >= 1.2 && falaQuadros >= 40 && clipping / Math.max(1, samples.length) < 0.02 && snrDb >= 6,
+      ok: passthroughCurto || (!qualForcada && falaSeg >= 1.2 && falaQuadros >= 40 && clipping / Math.max(1, samples.length) < 0.02 && snrDb >= 6),
       falaSeg: +falaSeg.toFixed(2),
       snrDb: +snrDb.toFixed(1),
       clipping: +(100 * clipping / Math.max(1, samples.length)).toFixed(2),
       pausaRatio: +(silencio / quadros.length).toFixed(2),
-      problemas: []
+      problemas: [],
+      passthrough: passthroughCurto
     };
-    if (falaSeg < 1.2) qualidade.problemas.push('Fale por pelo menos 1,5 s (captei ' + falaSeg.toFixed(1) + ' s).');
+    if (!passthroughCurto && falaSeg < 1.2) qualidade.problemas.push('Fale por pelo menos 1,5 s (captei ' + falaSeg.toFixed(1) + ' s).');
     if (clipping / Math.max(1, samples.length) >= 0.02) qualidade.problemas.push('Áudio saturado: afaste-se um pouco do microfone.');
     if (snrDb < 12) qualidade.problemas.push('Ruído alto em relação à voz (SNR ' + snrDb.toFixed(0) + ' dB). Aproxime-se ou reduza o ruído.');
     if (falaQuadros < 40) qualidade.problemas.push('Poucos quadros de fala; grave uma frase mais longa.');

@@ -43,6 +43,7 @@ import 'services/sistema_android.dart';
 import 'services/timbre_page.dart';
 import 'services/tutorial_page.dart';
 import 'services/voice_conversation_page.dart';
+import 'services/cadastro_voz_page.dart';
 import 'services/visao_page.dart';
 import 'services/voz_externa_page.dart';
 import 'services/voz_jarvis.dart';
@@ -721,6 +722,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         onProviders: _openProviderSettings,
         onKws: _openKwsSettings,
         onVozExterna: _openVozExterna,
+        onCadastroVoz: _openCadastroVoz,
         onNucleo: _openNucleo,
         onModule: _openModule,
         onSettings: _openSettings,
@@ -852,6 +854,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   /// Voz por ID e chave do serviço externo, a partir da gaveta.
   void _openVozExterna() => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => const VozExternaPage()));
+
+  /// Cadastro de voz biométrico do usuário, a partir da gaveta.
+  void _openCadastroVoz() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const CadastroVozPage()));
 
   /// Núcleo flutuante: a tela existia só dentro do avatar, fora da gaveta.
   void _openNucleo() => Navigator.of(context)

@@ -11,6 +11,7 @@ class JarvisDrawer extends StatelessWidget {
     required this.onProviders,
     required this.onKws,
     required this.onVozExterna,
+    this.onCadastroVoz,
     required this.onNucleo,
     required this.onModule,
     required this.onSettings,
@@ -25,6 +26,7 @@ class JarvisDrawer extends StatelessWidget {
   final VoidCallback onProviders;
   final VoidCallback onKws;
   final VoidCallback onVozExterna;
+  final VoidCallback? onCadastroVoz;
   final VoidCallback onNucleo;
   final VoidCallback onSettings;
   final VoidCallback onTutorial;
@@ -100,6 +102,10 @@ class JarvisDrawer extends StatelessWidget {
             _item(Icons.graphic_eq_rounded, 'Voz', () {
               Navigator.pop(context);
               onKws();
+            }),
+            _item(Icons.person_add_alt_1_rounded, 'Cadastro de voz', () {
+              Navigator.pop(context);
+              onCadastroVoz?.call();
             }),
             _item(Icons.key_rounded, 'Voz externa', () {
               Navigator.pop(context);

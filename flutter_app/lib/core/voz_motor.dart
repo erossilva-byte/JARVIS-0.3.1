@@ -163,6 +163,8 @@ Map<String, dynamic> analisarVoz(List<double> samples, int sampleRate) {
   final bandas = [0.0, 0.0, 0.0];
   var totalBanda = 0.0;
   var qualForcada = false;
+  // Passthrough para clipes curtos (< 0,8 s de fala): não julgar, deixar passar.
+  final passthroughCurto = falaSeg > 0 && falaSeg < 0.8;
   final espectroMedio = List<double>.filled(nfftVoz ~/ 2 + 1, 0.0);
 
   // Se nenhum quadro passou do limiar, usa os mais energéticos (qualidade reprovada).
@@ -321,19 +323,21 @@ Map<String, dynamic> analisarVoz(List<double> samples, int sampleRate) {
       formNorm;
 
   final qualidade = <String, dynamic>{
-    'ok': !qualForcada &&
-        falaSeg >= 1.2 &&
-        falaQuadros >= 40 &&
-        (clipping / math.max(1, samples.length)) < 0.02 &&
-        snrDb >= 6,
+    'ok': passthroughCurto ||
+        (!qualForcada &&
+            falaSeg >= 1.2 &&
+            falaQuadros >= 40 &&
+            (clipping / math.max(1, samples.length)) < 0.02 &&
+            snrDb >= 6),
     'falaSeg': double.parse(falaSeg.toStringAsFixed(2)),
     'snrDb': double.parse(snrDb.toStringAsFixed(1)),
     'clipping': double.parse((100 * clipping / math.max(1, samples.length)).toStringAsFixed(2)),
     'pausaRatio': double.parse((silencio / quadros.length).toStringAsFixed(2)),
     'problemas': <String>[],
+    'passthrough': passthroughCurto,
   };
   final problemas = qualidade['problemas'] as List<String>;
-  if (falaSeg < 1.2) problemas.add('Fale por pelo menos 1,5 s (captei ${falaSeg.toStringAsFixed(1)} s).');
+  if (!passthroughCurto && falaSeg < 1.2) problemas.add('Fale por pelo menos 1,5 s (captei ${falaSeg.toStringAsFixed(1)} s).');
   if (clipping / math.max(1, samples.length) >= 0.02) problemas.add('Áudio saturado: afaste-se um pouco do microfone.');
   if (snrDb < 12) problemas.add('Ruído alto em relação à voz (SNR ${snrDb.toStringAsFixed(0)} dB). Aproxime-se ou reduza o ruído.');
   if (falaQuadros < 40) problemas.add('Poucos quadros de fala; grave uma frase mais longa.');
@@ -546,3 +550,64 @@ Map<String, dynamic> pistaReplayVoz(Map<String, dynamic> analise) {
     'motivo': suspeita ? 'Sinal muito limpo e pitch quase sem variação: pode ser reprodução, mas isso não é prova.' : '',
   };
 }
+
+/// Número mínimo de amostras para considerar um cadastro de voz válido.
+const int minAmostrasEnrolamentoVoz = 3;
+const int minAmostrasEnrolamento = minAmostrasEnrolamentoVoz;
+
+/// Mescla várias análises do mesmo locutor em um único perfil médio, ponderando
+/// pela qualidade da captura (SNR e duração). Permite cadastro incremental.
+Map<String, dynamic>? mesclarAmostrasVoz(List<dynamic> analises) {
+  final lista = analises.where((a) {
+    if (a is! Map) return false;
+    final v = a['v'];
+    return v is List && v.length == dimVoz;
+  }).toList();
+  if (lista.isEmpty) return null;
+  final pesos = lista.map((a) {
+    final q = (a is Map && a['qualidade'] is Map) ? a['qualidade'] as Map : <String, dynamic>{};
+    final snr = (q['snrDb'] is num) ? (q['snrDb'] as num).toDouble() : 0.0;
+    final fala = (q['falaSeg'] is num) ? (q['falaSeg'] as num).toDouble() : 0.0;
+    return math.max(0.25, math.min(3.0, 1 + snr / 30 + fala / 4));
+  }).toList();
+  final somaPeso = pesos.fold<double>(0.0, (a, b) => a + b);
+  final denom = somaPeso == 0 ? 1.0 : somaPeso;
+  final media = List<double>.filled(dimVoz, 0.0);
+  for (var idx = 0; idx < lista.length; idx++) {
+    final v = (lista[idx] as Map)['v'] as List;
+    for (var i = 0; i < dimVoz; i++) {
+      media[i] += ((v[i] as num).toDouble()) * pesos[idx] / denom;
+    }
+  }
+  final melhorQualidade = lista.reduce((a, b) {
+    final qa = (a is Map && a['qualidade'] is Map) ? a['qualidade'] as Map : <String, dynamic>{};
+    final qb = (b is Map && b['qualidade'] is Map) ? b['qualidade'] as Map : <String, dynamic>{};
+    final sa = (qa['snrDb'] is num) ? (qa['snrDb'] as num).toDouble() : 0.0;
+    final sb = (qb['snrDb'] is num) ? (qb['snrDb'] as num).toDouble() : 0.0;
+    return sa >= sb ? a : b;
+  });
+  return {
+    'v': media.map((x) => double.parse(x.toStringAsFixed(6))).toList(),
+    'dim': dimVoz,
+    'versao': versaoVozMotor,
+    'amostras': lista.length,
+    'qualidade': (melhorQualidade is Map && melhorQualidade['qualidade'] is Map)
+        ? melhorQualidade['qualidade']
+        : <String, dynamic>{},
+    'metricas': {'mescladoDe': lista.length},
+  };
+}
+
+Map<String, dynamic>? mesclarAmostras(List<dynamic> analises) =>
+    mesclarAmostrasVoz(analises);
+
+bool enrolamentoValidoVoz(List<dynamic> analises) {
+  if (analises.length < minAmostrasEnrolamentoVoz) return false;
+  return analises.every((a) {
+    if (a is! Map) return false;
+    final q = a['qualidade'];
+    return q is Map && q['ok'] == true;
+  });
+}
+
+bool enrolamentoValido(List<dynamic> analises) => enrolamentoValidoVoz(analises);
