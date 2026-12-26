@@ -165,6 +165,18 @@ Map<String, dynamic> analisarVoz(List<double> samples, int sampleRate) {
   var qualForcada = false;
   final espectroMedio = List<double>.filled(nfftVoz ~/ 2 + 1, 0.0);
 
+  // Se nenhum quadro passou do limiar, usa os mais energéticos (qualidade reprovada).
+  if (!ativos.any((a) => a)) {
+    final ordem = List<Map<String, dynamic>>.from(quadros)
+      ..sort((a, b) => (b['rms'] as double).compareTo(a['rms'] as double));
+    final quantos = math.max(8, (quadros.length * 0.25).round());
+    for (var i = 0; i < quantos && i < ordem.length; i++) {
+      final idx = quadros.indexOf(ordem[i]);
+      if (idx >= 0) ativos[idx] = true;
+    }
+    qualForcada = true;
+  }
+
   final janela = List<double>.filled(nfftVoz, 0.0);
   for (var i = 0; i < nfftVoz; i++) {
     janela[i] = 0.54 - 0.46 * math.cos(2 * math.pi * i / (nfftVoz - 1));
@@ -226,84 +238,6 @@ Map<String, dynamic> analisarVoz(List<double> samples, int sampleRate) {
     if (tom > 0) pitches.add(tom.toDouble());
   }
 
-  if (logMels.isEmpty) {
-    // Sem quadros acima do limiar: usa os mais energéticos.
-    final ordem = List<Map<String, dynamic>>.from(quadros)
-      ..sort((a, b) => (b['rms'] as double).compareTo(a['rms'] as double));
-    final quantos = math.max(8, (quadros.length * 0.25).round());
-    for (var i = 0; i < quantos && i < ordem.length; i++) {
-      final idx = quadros.indexOf(ordem[i]);
-      if (idx >= 0) ativos[idx] = true;
-    }
-    for (var i = 0; i < quadros.length; i++) {
-      if (ativos[i]) quadros[i]['fala'] = true;
-    }
-    qualForcada = true;
-    // Recomputa características com os quadros forçados.
-    for (var idx = 0; idx < quadros.length; idx++) {
-      if (!ativos[idx]) continue;
-      // Evita duplicar: só se não foi processado antes. Como logMels vazio,
-      // todos os ativos precisam ser processados. Reexecuta o bloco.
-    }
-    // Reprocessa todos os ativos.
-    logMels.clear();
-    pitches.clear();
-    centros.clear();
-    planicidades.clear();
-    zcrs.clear();
-    bandas[0] = 0;
-    bandas[1] = 0;
-    bandas[2] = 0;
-    totalBanda = 0;
-    for (var bi = 0; bi <= nfftVoz ~/ 2; bi++) { espectroMedio[bi] = 0; }
-    for (var idx = 0; idx < quadros.length; idx++) {
-      if (!ativos[idx]) continue;
-      final q = quadros[idx];
-      final re = List<double>.filled(nfftVoz, 0.0);
-      final im = List<double>.filled(nfftVoz, 0.0);
-      for (var k = 0; k < janelaVoz; k++) {
-        re[k] = (y[(q['ini'] as int) + k]) * janela[k];
-      }
-      _fft(re, im);
-      final pot = List<double>.filled(nfftVoz ~/ 2 + 1, 0.0);
-      var soma = 0.0;
-      var centro = 0.0;
-      var logSoma = 0.0;
-      for (var k = 0; k <= nfftVoz ~/ 2; k++) {
-        pot[k] = re[k] * re[k] + im[k] * im[k] + 1e-12;
-        soma += pot[k];
-        final hz = k * srAlvoVoz / nfftVoz;
-        centro += hz * pot[k];
-        logSoma += math.log(pot[k]);
-      }
-      final planicidade = math.exp(logSoma / (nfftVoz ~/ 2 + 1)) / (soma / (nfftVoz ~/ 2 + 1));
-      for (var bi = 0; bi <= nfftVoz ~/ 2; bi++) { espectroMedio[bi] += pot[bi]; }
-        final melEnergias = <double>[];
-      for (final pesos in filtros) {
-        var e = 0.0;
-        for (var kk = 0; kk <= nfftVoz ~/ 2; kk++) { e += pesos[kk] * pot[kk]; }
-        melEnergias.add(math.log(e + 1e-10));
-      }
-      final mediaMel = melEnergias.reduce((a, b) => a + b) / melEnergias.length;
-      logMels.add(melEnergias.map((v) => v - mediaMel).toList());
-      centros.add(centro / soma);
-      planicidades.add(planicidade);
-      zcrs.add(q['zcr'] as double);
-      for (var k = 0; k <= nfftVoz ~/ 2; k++) {
-        final hz2 = k * srAlvoVoz / nfftVoz;
-        if (hz2 < 500) {
-          bandas[0] += pot[k];
-        } else if (hz2 < 2000) {
-          bandas[1] += pot[k];
-        } else {
-          bandas[2] += pot[k];
-        }
-      }
-      totalBanda += soma;
-      final tom = _pitchHps(pot, srAlvoVoz);
-      if (tom > 0) pitches.add(tom.toDouble());
-    }
-  }
 
   // Formantes: picos do espectro médio suavizado.
   final suave = List<double>.filled(espectroMedio.length, 0.0);

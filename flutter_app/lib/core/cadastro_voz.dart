@@ -43,19 +43,17 @@ class PerfilVoz {
     List<String>? amostras,
     List<List<double>>? vetores,
     List<double>? vetor,
-    bool limparVetor = false,
     bool? ativo,
     DateTime? cadastradoEm,
-    bool limparCadastro = false,
   }) =>
       PerfilVoz(
         id: id ?? this.id,
         nome: nome ?? this.nome,
         amostras: amostras ?? this.amostras,
         vetores: vetores ?? this.vetores,
-        vetor: limparVetor ? null : (vetor ?? this.vetor),
+        vetor: vetor ?? this.vetor,
         ativo: ativo ?? this.ativo,
-        cadastradoEm: limparCadastro ? null : (cadastradoEm ?? this.cadastradoEm),
+        cadastradoEm: cadastradoEm ?? this.cadastradoEm,
       );
 
   Map<String, Object?> paraMapa() => <String, Object?>{
@@ -154,29 +152,10 @@ List<double>? _mesclarVetores(List<List<double>> vetores) {
   return List.unmodifiable(media);
 }
 
-/// Remove uma amostra pelo índice (texto).
-PerfilVoz removerAmostra(PerfilVoz perfil, int indice) {
-  if (indice < 0 || indice >= perfil.amostras.length) return perfil;
-  final nova = [...perfil.amostras]..removeAt(indice);
-  return perfil.copiarCom(amostras: nova);
-}
-
-/// Remove uma amostra biométrica pelo índice.
-PerfilVoz removerAmostraVetor(PerfilVoz perfil, int indice) {
-  if (indice < 0 || indice >= perfil.vetores.length) return perfil;
-  final nova = [...perfil.vetores]..removeAt(indice);
-  final mesclado = _mesclarVetores(nova);
-  return perfil.copiarCom(vetores: nova, vetor: mesclado, limparVetor: nova.isEmpty);
-}
-
 /// Se o cadastro tem amostras suficientes.
 bool cadastroVozValido(PerfilVoz perfil) =>
     perfil.vetores.length >= minimoAmostrasCadastroVoz ||
     perfil.amostras.length >= minimoAmostrasCadastroVoz;
-
-/// Se o cadastro biométrico é válido.
-bool cadastroVozBiometricoValido(PerfilVoz perfil) =>
-    perfil.vetores.length >= minimoAmostrasCadastroVoz && perfil.vetor != null;
 
 /// Marca o perfil como cadastrado (define data).
 PerfilVoz concluirCadastro(PerfilVoz perfil, {DateTime? agora}) {
@@ -231,15 +210,6 @@ double confiancaVoz(PerfilVoz perfil, String capturado) {
 
 bool vozVerificada(PerfilVoz perfil, String capturado, {double limiar = 0.6}) =>
     confiancaVoz(perfil, capturado) >= limiar;
-
-/// Verificação biométrica: similaridade entre o vetor capturado e o do perfil.
-double confiancaVetor(PerfilVoz perfil, List<double> capturado) {
-  if (perfil.vetor == null || capturado.isEmpty) return 0.0;
-  return similaridadeVoz(perfil.vetor, capturado);
-}
-
-bool vetorVerificado(PerfilVoz perfil, List<double> capturado, {double limiar = 0.72}) =>
-    confiancaVetor(perfil, capturado) >= limiar;
 
 /// Identifica o locutor entre vários perfis a partir de um vetor capturado.
 Map<String, dynamic>? identificarLocutor(List<PerfilVoz> perfis, List<double> capturado,
@@ -297,7 +267,6 @@ typedef VoiceProfile = PerfilVoz;
 // Aliases de função.
 PerfilVoz addAmostra(PerfilVoz p, String a) => adicionarAmostra(p, a);
 PerfilVoz addAmostraVetor(PerfilVoz p, List<double> v) => adicionarAmostraVetor(p, v);
-PerfilVoz removeAmostra(PerfilVoz p, int i) => removerAmostra(p, i);
 bool valido(PerfilVoz p) => cadastroVozValido(p);
 PerfilVoz concluir(PerfilVoz p, {DateTime? agora}) => concluirCadastro(p, agora: agora);
 List<PerfilVoz> ativar(List<PerfilVoz> ps, String id) => ativarPerfilVoz(ps, id);

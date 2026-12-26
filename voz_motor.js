@@ -213,14 +213,22 @@
     var clipping = 0;
     for (i = 0; i < samples.length; i++) if (Math.abs(samples[i]) >= 0.995) clipping++;
     var snrDb = piso > 1e-9 ? 20 * Math.log10(pico / piso) : 60;
+    var temAtivo = false;
+    for (i = 0; i < ativos.length; i++) if (ativos[i]) { temAtivo = true; break; }
+    var qualForcada = false;
+    if (!temAtivo) {
+      var ordem = quadros.map(function (q, i) { return { i: i, r: q.rms }; }).sort(function (a, b) { return b.r - a.r; });
+      ordem.slice(0, Math.max(8, Math.round(quadros.length * 0.25))).forEach(function (o) { ativos[o.i] = true; });
+      qualForcada = true;
+    }
 
     // Características espectrais apenas nos quadros de fala.
-    var logMels = [], pitches = [], centros = [], planicidades = [], zcrs = [], bandas = [0, 0, 0], totalBanda = 0, qualForcada = false;
-    var espectroMedio = new Float64Array(NFFT / 2 + 1), quadrosEspectro = 0;
+    var logMels = [], pitches = [], centros = [], planicidades = [], zcrs = [], bandas = [0, 0, 0], totalBanda = 0;
+    var espectroMedio = new Float64Array(NFFT / 2 + 1);
     var janela = new Float32Array(NFFT);
     for (i = 0; i < NFFT; i++) janela[i] = 0.54 - 0.46 * Math.cos(2 * Math.PI * i / (NFFT - 1));
     quadros.forEach(function (q, indice) {
-      if (!ativos[indice] && !q.fala) return;
+      if (!ativos[indice]) return;
       var re = new Float64Array(NFFT), im = new Float64Array(NFFT);
       for (var k = 0; k < JANELA; k++) re[k] = (y[q.ini + k] || 0) * janela[k];
       fft(re, im);
@@ -234,7 +242,6 @@
       }
       var planicidade = Math.exp(logSoma / (NFFT / 2 + 1)) / (soma / (NFFT / 2 + 1));
       for (var bi = 0; bi <= NFFT / 2; bi++) espectroMedio[bi] += pot[bi];
-      quadrosEspectro++;
       var melEnergias = [];
       FILTROS.forEach(function (pesos) {
         var e = 0;
@@ -257,14 +264,6 @@
       var tom = pitchHps(pot, SR_ALVO);
       if (tom) pitches.push(tom);
     });
-    if (!logMels.length) {
-      // Sem quadros acima do limiar: usa os mais energéticos para devolver um
-      // perfil com qualidade reprovada (a comparação recusa), em vez de sumir.
-      var ordem = quadros.map(function (q, i) { return { i: i, r: q.rms }; }).sort(function (a, b) { return b.r - a.r; });
-      ordem.slice(0, Math.max(8, Math.round(quadros.length * 0.25))).forEach(function (o) { ativos[o.i] = true; });
-      quadros.forEach(function (q, indice) { if (ativos[indice]) { q.fala = true; } });
-      qualForcada = true;
-    }
 
     // Formantes: picos do espectro médio suavizado. Duas vozes podem ter o mesmo
     // pitch e timbre parecido, mas os picos de ressonância denunciam quem fala.
