@@ -127,10 +127,6 @@ class JarvisDrawer extends StatelessWidget {
               Navigator.pop(context);
               onModule('Programação (sem execução)');
             }),
-            _item(Icons.bolt_rounded, 'Rotinas', () {
-              Navigator.pop(context);
-              onModule('Tarefas e rotinas');
-            }),
             _item(Icons.phone_android_rounded, 'Celular', () {
               Navigator.pop(context);
               onModule('Android e dispositivos');

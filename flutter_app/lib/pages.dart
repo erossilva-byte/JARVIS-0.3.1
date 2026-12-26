@@ -188,10 +188,6 @@ class ModulePage extends StatelessWidget {
         return [
           _botao(c, 'abrir-kws', Icons.graphic_eq_rounded,
               'Palavra de ativação e voz', () => const KwsSettingsPage()),
-          _botao(c, 'abrir-timbre', Icons.record_voice_over_rounded,
-              'Perfis de timbre', () => const TimbrePage()),
-          _botao(c, 'abrir-voz-externa', Icons.record_voice_over_rounded,
-              'Voz externa (ID)', () => const VozExternaPage()),
           _botao(c, 'abrir-cadastro-voz', Icons.person_add_alt_1_rounded,
               'Cadastro de voz do usuário', () => const CadastroVozPage()),
         ];
