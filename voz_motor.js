@@ -440,9 +440,45 @@
     };
   }
 
+  /* Mescla várias análises do mesmo locutor em um único perfil médio, ponderando
+     pela qualidade da captura (SNR e duração). Permite cadastro incremental ao
+     longo de várias sessões, em vez de exigir todas as amostras de uma vez. */
+  function mesclarAmostras(analises) {
+    var lista = (analises || []).filter(function (a) { return a && Array.isArray(a.v) && a.v.length === (DIM_ESPECTRAL + DIM_PROSDIA + DIM_FORMANTES); });
+    if (!lista.length) return null;
+    var pesos = lista.map(function (a) {
+      var q = a.qualidade || {};
+      return Math.max(0.25, Math.min(3, 1 + (Number(q.snrDb) || 0) / 30 + (Number(q.falaSeg) || 0) / 4));
+    });
+    var somaPeso = pesos.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var dim = lista[0].v.length;
+    var media = new Array(dim).fill(0);
+    lista.forEach(function (a, idx) {
+      a.v.forEach(function (x, i) { media[i] += (Number(x) || 0) * pesos[idx] / somaPeso; });
+    });
+    return {
+      v: media.map(function (x) { return +x.toFixed(6); }),
+      dim: dim,
+      versao: VERSAO,
+      amostras: lista.length,
+      qualidade: lista.slice().sort(function (a, b) { return ((b.qualidade || {}).snrDb || 0) - ((a.qualidade || {}).snrDb || 0); })[0].qualidade || {},
+      metricas: { mescladoDe: lista.length }
+    };
+  }
+
+  /* Número mínimo de amostras para considerar um cadastro de voz válido. */
+  var MIN_AMOSTRAS_ENROLAMENTO = 3;
+
+  function enrolamentoValido(analises) {
+    return Array.isArray(analises) && analises.length >= MIN_AMOSTRAS_ENROLAMENTO &&
+      analises.every(function (a) { return a && a.qualidade && a.qualidade.ok; });
+  }
+
   return {
     SR_ALVO: SR_ALVO, DIM: DIM_ESPECTRAL + DIM_PROSDIA + DIM_FORMANTES, VERSAO: VERSAO,
+    MIN_AMOSTRAS_ENROLAMENTO: MIN_AMOSTRAS_ENROLAMENTO,
     analisar: analisar, similaridade: similaridade, comparar: comparar,
-    identificar: identificar, pistaReplay: pistaReplay, cosseno: cosseno
+    identificar: identificar, pistaReplay: pistaReplay, cosseno: cosseno,
+    mesclarAmostras: mesclarAmostras, enrolamentoValido: enrolamentoValido
   };
 });

@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:record/record.dart';
 
 import '../core/cadastro_voz.dart';
+import '../core/voz_motor.dart';
 import './cadastro_voz_service.dart';
 import '../ui_common.dart';
 
@@ -14,10 +19,13 @@ class CadastroVozPage extends StatefulWidget {
 
 class _CadastroVozPageState extends State<CadastroVozPage> {
   final CadastroVozService _servico = CadastroVozService();
+  final AudioRecorder _gravador = AudioRecorder();
   final List<PerfilVoz> _perfis = [];
   PerfilVoz? _emCadastro;
   int _amostraAtual = 0;
   bool _carregando = true;
+  bool _gravando = false;
+  String? _erro;
   final List<String> _frasesGuiadas = const [
     'Olá JARVIS, bom dia',
     'Como está o tempo hoje',
@@ -30,6 +38,12 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
   void initState() {
     super.initState();
     _carregar();
+  }
+
+  @override
+  void dispose() {
+    _gravador.dispose();
+    super.dispose();
   }
 
   Future<void> _carregar() async {
@@ -46,22 +60,83 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
   }
 
   void _iniciarCadastro() {
-    final novo = PerfilVoz(id: DateTime.now().millisecondsSinceEpoch.toString(),
+    final novo = PerfilVoz(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
         nome: 'Minha voz');
     setState(() {
       _emCadastro = novo;
       _amostraAtual = 0;
+      _erro = null;
     });
   }
 
-  void _gravarAmostra() {
+  Future<void> _gravarAmostra() async {
     if (_emCadastro == null) return;
     if (_amostraAtual >= _frasesGuiadas.length) return;
-    final frase = _frasesGuiadas[_amostraAtual];
+    if (_gravando) return;
+
+    final temPermissao = await _gravador.hasPermission();
+    if (!temPermissao) {
+      setState(() => _erro = 'Permissão de microfone negada.');
+      return;
+    }
+
     setState(() {
-      _emCadastro = adicionarAmostra(_emCadastro!, frase);
-      _amostraAtual++;
+      _gravando = true;
+      _erro = null;
     });
+
+    final chunks = <int>[];
+    StreamSubscription<Uint8List>? sub;
+    try {
+      final stream = await _gravador.startStream(const RecordConfig(
+        encoder: AudioEncoder.pcm16bits,
+        sampleRate: 16000,
+        numChannels: 1,
+      ));
+      sub = stream.listen((data) => chunks.addAll(data));
+      // Grava por 4 segundos ou até o usuário parar; aqui usamos duração fixa.
+      await Future.delayed(const Duration(seconds: 4));
+      await _gravador.stop();
+      await sub.cancel();
+
+      final bytes = Uint8List.fromList(chunks);
+      final samples = _pcm16ParaDouble(bytes);
+      final analise = analisarVoz(samples, 16000);
+      final qualidade = analise['qualidade'] as Map<String, dynamic>;
+      if (qualidade['ok'] != true) {
+        setState(() {
+          _gravando = false;
+          _erro = (qualidade['problemas'] as List?)?.join(' ') ??
+              'Qualidade insuficiente.';
+        });
+        return;
+      }
+      final vetor = (analise['v'] as List).cast<double>();
+
+      setState(() {
+        _emCadastro = adicionarAmostraVetor(_emCadastro!, vetor);
+        _amostraAtual++;
+        _gravando = false;
+      });
+    } catch (e) {
+      await _gravador.stop();
+      await sub?.cancel();
+      setState(() {
+        _gravando = false;
+        _erro = 'Falha ao gravar: $e';
+      });
+    }
+  }
+
+  List<double> _pcm16ParaDouble(Uint8List bytes) {
+    final out = <double>[];
+    final bd = ByteData.sublistView(bytes);
+    for (var i = 0; i + 1 < bytes.length; i += 2) {
+      final v = bd.getInt16(i, Endian.little);
+      out.add(v / 32768.0);
+    }
+    return out;
   }
 
   void _concluir() {
@@ -131,13 +206,19 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
             const SizedBox(height: 12),
             FilledButton.icon(
               key: const ValueKey('cadastro-voz-gravar'),
-              onPressed: _gravarAmostra,
-              icon: const Icon(Icons.fiber_manual_record_rounded),
-              label: const Text('Gravar amostra'),
+              onPressed: _gravando ? null : _gravarAmostra,
+              icon: Icon(_gravando
+                  ? Icons.fiber_manual_record_rounded
+                  : Icons.mic_rounded),
+              label: Text(_gravando ? 'Gravando...' : 'Gravar amostra'),
             ),
             const SizedBox(height: 8),
             Text(mensagemProgressoCadastro(_emCadastro!),
                 style: TextStyle(color: muted, fontSize: 11)),
+            if (_erro != null) ...[
+              const SizedBox(height: 8),
+              Text(_erro!, style: const TextStyle(color: Colors.red, fontSize: 11)),
+            ],
             const SizedBox(height: 12),
             FilledButton(
               key: const ValueKey('cadastro-voz-concluir'),
