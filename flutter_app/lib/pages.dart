@@ -389,6 +389,21 @@ class SettingsPage extends StatelessWidget {
                   builder: (_) => KwsSettingsPage(controller: controller))),
             )),
         const SizedBox(height: 9),
+        Material(
+            color: panel,
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
+              leading: Icon(Icons.person_add_alt_1_rounded, color: cyan),
+              title: const Text('Cadastro de voz',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                  'Cadastrar e reconhecer a voz do usuário (biometria)',
+                  style: TextStyle(color: muted, fontSize: 10)),
+              trailing: Icon(Icons.chevron_right_rounded, color: muted),
+              onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => const CadastroVozPage())),
+            )),
+        const SizedBox(height: 9),
         const SettingCard(
             icon: Icons.memory_rounded,
             title: 'Memória semântica e Obsidian',
