@@ -41,8 +41,27 @@
     ],
     "documentacao": "platforms/WINDOWS.md",
     "build": {
-      "resultado": "pendente",
-      "observacao": "Nenhum pacote Windows 2.0.0 foi compilado; a verificação de atualização foi provada com pacote sintético."
+      "resultado": "success",
+      "sha256": "31d514209d149923fbf37d696c3bcf0162754e1cc15a31a4b564df85c74b1c66",
+      "bytes": 109923812,
+      "linux": {
+        "appimage": {
+          "arquivo": "JARVIS-Nova-4.1.1-x86_64.AppImage",
+          "sha256": "31d514209d149923fbf37d696c3bcf0162754e1cc15a31a4b564df85c74b1c66",
+          "bytes": 109923812
+        },
+        "deb": {
+          "arquivo": "JARVIS-Nova-4.1.1-amd64.deb",
+          "sha256": "90c7d560832c6667185491eff7421ecd8f418d8c8d2a64c675d0d2be30f4065f",
+          "bytes": 75752750
+        },
+        "tar_gz": {
+          "arquivo": "JARVIS-Nova-4.1.1-x64.tar.gz",
+          "sha256": "e21848615f5722e45b663eb84a9c80d021e8372d2e533a100cf138356666096e",
+          "bytes": 103477578
+        }
+      },
+      "observacao": "Pacotes Linux publicados no Release v4.1.1 (AppImage, deb e tar.gz)."
     },
     "testes_pc": {
       "arquivos": "node tests/test_pc_arquivos.js — 19/19",
