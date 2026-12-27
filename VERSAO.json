@@ -28,9 +28,9 @@
   ],
   "build": {
     "resultado": "success",
-    "sha256": "c80bf4e3b06555c3320ad1d6b2a9d15df7c8f200eac5d3992241ee9d12db5e87",
-    "bytes": 173117074,
-    "observacao": "APK publicado no Release android-v4.2.0 pela esteira da tag v4.2.0 (execução 51883677891, commit 2c3a9a9)."
+    "sha256": "13424514061f674dd38a3e8701b200af43958b718f3f055316d8945bea098388",
+    "bytes": 173313842,
+    "observacao": "APK publicado no Release android-v4.3.0 pela esteira da tag v4.3.0 (execução 52187684316, commit f19fd78)."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
