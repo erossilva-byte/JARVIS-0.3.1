@@ -19,7 +19,7 @@ function bloco(inicio, fim, rotulo) {
 
 /* ---------- 1. Comandos locais de mídia, Spotify e voz ---------- */
 const fonteComandos = bloco('  if (/^(?:pausar|pausa|pause|pare|para|parar)', '  // Volume: direção', 'de comandos de mídia');
-const executar = new Function('n', 'ACOES', 'rapido', 'falar', 'aplicarPerfilVoz', 'store', '$',
+const executar = new Function('n', 'ACOES', 'rapido', 'falar', 'aplicarPerfilVoz', 'store', '$', 'registrarDesfazer',
   'return (async () => {\n' + fonteComandos + '\n  return false;\n})();');
 
 const chamadas = [];
@@ -36,9 +36,12 @@ const perfilAplicado = [];
 const aplicarPerfilVoz = (nome) => { perfilAplicado.push(nome); return { nome }; };
 const falar = async (t) => { falado.push(t); };
 
+const desfeitos = [];
+const registrarDesfazer = (acao, args, descricao) => { desfeitos.push({ acao, args, descricao }); };
+
 async function comando(texto) {
-  chamadas.length = 0; falado.length = 0; perfilAplicado.length = 0;
-  const tratado = await executar(norm(texto), ACOES, () => {}, falar, aplicarPerfilVoz, store, $);
+  chamadas.length = 0; falado.length = 0; perfilAplicado.length = 0; desfeitos.length = 0;
+  const tratado = await executar(norm(texto), ACOES, () => {}, falar, aplicarPerfilVoz, store, $, registrarDesfazer);
   return { tratado, chamadas: chamadas.slice(), falado: falado.slice(), perfis: perfilAplicado.slice() };
 }
 

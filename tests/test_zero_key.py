@@ -17,6 +17,7 @@ O Zero-Key é opcional e desligado por padrão. Este contrato prende, sem rede:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -53,8 +54,7 @@ pacote = ler(RAIZ / "package.json")
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-21_093-provedor-sem-chave.md"
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec,
-       "versão não atualizada para 1.79.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.79.0")
 exigir("1.79.0" in changelog and "sem chave" in changelog.lower(),
        "CHANGELOG sem o bloco 1.79.0 do provedor sem chave")
 exigir("tests/test_zero_key.py" in pacote,

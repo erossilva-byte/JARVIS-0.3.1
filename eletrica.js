@@ -100,6 +100,48 @@
       terminais: { '1-2': 'lâmpada/LED' },
       limites: 'Tensão da lâmpada igual à do comando.',
       regras: ['sinalização de falha deve vir do NF do térmico, não do contator']
+    },
+    seccionador: {
+      nome: 'Seccionador', grupo: 'potencia', iec: 'Q — 1/2, 3/4, 5/6 (sem poder de interrupção de carga)',
+      funcao: 'Isola o circuito para manutenção; não interrompe carga em operação.',
+      terminais: { '1-2': 'polo R', '3-4': 'polo S', '5-6': 'polo T' },
+      limites: 'Não usar para manobra em carga; sempre abrir com circuito desenergizado.',
+      regras: ['intertravamento mecânico com o contator quando usado como bypass']
+    },
+    softStarter: {
+      nome: 'Soft-starter', grupo: 'potencia', iec: 'U — R/S/T in e U/V/W out',
+      funcao: 'Partida suave do motor reduzindo tensão na rampa; inclui bypass interno.',
+      terminais: { R: 'rede R', S: 'rede S', T: 'rede T', U: 'motor U', V: 'motor V', W: 'motor W' },
+      limites: 'Corrente nominal ≥ In do motor; número de partidas por hora limitado.',
+      regras: ['não substitui proteção contra curto', 'ajustar rampa de tensão e corrente']
+    },
+    inversor: {
+      nome: 'Inversor de frequência', grupo: 'potencia', iec: 'U — R/S/T in, U/V/W out, controle',
+      funcao: 'Varia frequência e tensão para controle de velocidade do motor.',
+      terminais: { R: 'rede R', S: 'rede S', T: 'rede T', U: 'motor U', V: 'motor V', W: 'motor W', 'AI1': 'entrada analógica', 'DI1': 'entrada digital' },
+      limites: 'Corrente nominal ≥ In do motor; verificar harmônicos e EMC.',
+      regras: ['frenagem regenerativa exige resistor de frenagem', 'não usar com motor de anéis sem ajuste']
+    },
+    botao: {
+      nome: 'Botoeira', grupo: 'comando', iec: 'S — 1/2 (NA ou NF)',
+      funcao: 'Comando manual: partida (NA) ou parada (NF).',
+      terminais: { '1-2': 'contato' },
+      limites: 'Tensão do comando; vida útil mecânica limitada.',
+      regras: ['partida em NA com selo, parada em NF em série, sem selo']
+    },
+    contatoAuxiliar: {
+      nome: 'Contato auxiliar temporizado (on-delay)', grupo: 'comando', iec: 'KT — NA 15/16',
+      funcao: 'Fecha após o tempo ajustado na energização, abre na desenergização.',
+      terminais: { A1: 'bobina +', A2: 'bobina −', '15-16': 'NA temporizado' },
+      limites: 'Tempo típico de 0,1 s a 180 s.',
+      regras: ['não usar como proteção, apenas sequenciamento']
+    },
+    atuadorPneumatico: {
+      nome: 'Atuador pneumático', grupo: 'atuador', iec: 'A — solenóide 1/2 (NA/NF)',
+      funcao: 'Converte ar comprimido em movimento linear ou rotativo.',
+      terminais: { '1-2': 'solenóide' },
+      limites: 'Pressão de trabalho e curso conforme o cilindro.',
+      regras: ['intertravar avanço e recuo para evitar movimento simultâneo']
     }
   };
 

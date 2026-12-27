@@ -24,6 +24,7 @@ compilado nem executado em aparelho nesta sessão.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import re
 import sys
 from pathlib import Path
@@ -66,8 +67,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_098-hotword-em-portugues.md")
 
 # 1. Versão, changelog, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec,
-       "versão não atualizada para 1.87.0+18700")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.87.0+18700")
 exigir("1.84.0" in changelog and "portugu" in changelog.lower(),
        "CHANGELOG sem o bloco 1.84.0 da hotword em português")
 exigir("tests/test_hotword_portugues.py" in pacote,

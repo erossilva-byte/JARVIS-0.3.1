@@ -1,7 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/digest_memoria.dart';
 import '../core/memoria.dart';
 import '../core/memoria_busca.dart';
+import '../core/memoria_conversa.dart';
 
 /// Cofre local de notas: persistência em `shared_preferences` e busca lexical.
 ///
@@ -41,6 +43,16 @@ class MemoriaStore {
       ..removeWhere((n) => n.id == id);
     await _gravar(notas);
   }
+
+  /// Digest do dia a partir das trocas de conversa: fatos para revisão, sem
+  /// gravar nada na memória.
+  DigestMemoria digestDoDia(
+    List<TrocaDeConversa> trocas, {
+    DateTime? agora,
+    DateTime? inicio,
+    int limite = maxFatosDigest,
+  }) =>
+      montarDigestDoDia(trocas, agora: agora, inicio: inicio, limite: limite);
 
   /// Marca uso pelas notas efetivamente enviadas à IA. Não mexe em `atualizadaEm`: usar não é
   /// editar, e inflar recência falsearia a ordenação.

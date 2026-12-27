@@ -164,7 +164,7 @@ kt_abrir = ler(FLUTTER / "android" / "JarvisAbrirTela.kt")
 exigir('"controle_pc"' in kt_abrir, "o Android não mapeia a chave controle_pc")
 exigir('"controle do windows"' in kt_abrir, "o Android não reconhece “controle do windows”")
 mapa = ler(FLUTTER / "android" / "JarvisMapaVoz.kt")
-exigir("TOTAL_TELAS = 38" in mapa, "o total de telas por voz não subiu para 38")
+exigir("TOTAL_TELAS = 39" in mapa, "o total de telas por voz não subiu para 39")
 
 # 7. Testes e suíte.
 for nome in ("controle_pc_test.dart", "controle_pc_service_test.dart",

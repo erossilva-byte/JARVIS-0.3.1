@@ -1,6 +1,19 @@
-# J.A.R.V.I.S. Nova 3.7.0
+# J.A.R.V.I.S. Nova 4.2.0
 
-Versão 3.7.0, versionCode 307000.
+Versão 4.2.0, versionCode 402000.
+
+## 4.2.0 — melhorias do estudo, roteiro e voz
+
+**Versão 4.2.0**, `versionCode 402000` — mesmo pacote (`com.jarvis.nova`),
+versionCode maior que o 307000 da 3.7.0, então a instalação por cima continua aceita.
+
+### O que entrou
+
+- Rodízio de chaves por provedor com descanso automático e mensagem honesta.
+- Comandos compostos por voz e máquina de estado do microfone.
+- Segurança de ferramentas: URL sem acesso a metadados, limite de chamadas da IA e guarda de laço em planos.
+- Desfazer por voz, sugestões de memória revisáveis e detector de palma.
+- Checksum do pacote KWS e testes de contrato atualizados.
 
 ## 3.7.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
 

@@ -36,6 +36,7 @@ import '../services/personalidade_store.dart';
 import '../services/pessoas_page.dart';
 import '../services/pessoas_store.dart';
 import '../services/programacao_page.dart';
+import '../services/estudo_page.dart';
 import '../services/projetista_page.dart';
 import '../services/segundo_plano_page.dart';
 import '../services/seguranca_page.dart';
@@ -127,6 +128,8 @@ class AbrirTela {
         return const TarefasPage();
       case TelaJarvis.programacao:
         return const ProgramacaoPage();
+      case TelaJarvis.estudo:
+        return const EstudoPage();
       case TelaJarvis.arquivos:
         return const ArquivosPage();
       case TelaJarvis.cadesimu:

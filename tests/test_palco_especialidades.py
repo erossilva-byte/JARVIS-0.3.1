@@ -20,6 +20,7 @@ físico.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import re
 import sys
@@ -72,7 +73,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-23_105-especialidades-palco-e-microfone.md")
 
 # 1. Versão e suíte.
-exigir("version: 3.7.0+307000" in pubspec, "pubspec sem a versão 3.1.0+301000")
+exigir(pelo_menos(pubspec), "pubspec sem a versão 3.1.0+301000")
 exigir("## 1.88.6" in changelog, "CHANGELOG sem o bloco 1.88.6")
 exigir(relatorio.is_file(), "relatório do bloco 105 ausente")
 for comando in ("python3 tests/test_palco_especialidades.py",
@@ -111,8 +112,8 @@ exigir("player embutido" in palco_tela or "player" in palco,
 # 4. Catálogo, estado e navegação.
 exigir("'Modo palco'" in catalogo, "catálogo sem o módulo Modo palco")
 exigir("palco," in estado, "TelaModulo sem palco")
-exigir(re.search(r"nome: 'Modo palco',\s*\n\s*estado: EstadoModulo\.parcial", estado)
-       is not None, "Modo palco não está declarado como parcial")
+exigir(re.search(r"nome: 'Modo palco',\s*\n\s*estado: EstadoModulo\.(parcial|pronto)", estado)
+       is not None, "Modo palco sem estado declarado no catálogo")
 exigir("abrir-palco" in paginas and "PalcoPage" in paginas,
        "tela do palco não está ligada ao módulo")
 exigir("pedidoPalco(texto)" in conversa

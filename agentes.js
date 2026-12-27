@@ -37,13 +37,15 @@
     sistema: { id: 'sistema', nome: 'Sistema', dominio: 'atualização, diagnóstico, segurança e configuração' },
     programacao: { id: 'programacao', nome: 'Programação', dominio: 'código, sandbox, testes, correções e revisão do próprio projeto' },
     engenharia: { id: 'engenharia', nome: 'Engenharia', dominio: 'elétrica, motores, CLP, ladder e texto estruturado' },
-    eletronica: { id: 'eletronica', nome: 'Eletrônica', dominio: 'circuitos, componentes, netlist e intercâmbio CADeSIMU' }
+    eletronica: { id: 'eletronica', nome: 'Eletrônica', dominio: 'circuitos, componentes, netlist e intercâmbio CADeSIMU' },
+    estudo: { id: 'estudo', nome: 'Estudo', dominio: 'explicar, resumir, flashcards, quiz, plano e progresso de estudo' }
   };
 
   // A ordem importa: "abrir arquivo" é de Arquivos, não do Dispositivo.
   const REGRAS = [
     ['programacao', /(sandbox|c[oó]digo|codigo|patch|dev_|teste|revis|refator|script|programa)/],
     ['eletronica', /(cadesimu|componente|netlist|simul|circuito|circ_|spice|placa)/],
+    ['estudo', /(estud|flashcard|quiz|resum|explic)/],
     ['engenharia', /(eletrica|el[eé]trica|projetista|motor|ladder|clp|_st\b|plc|dimension|potencia|contator)/],
     ['pesquisa', /(pesquis|clima|not[ií]cia|noticia|web|link|youtube|wikipedia|google)/],
     ['arquivos', /(arq_|arquivo|pasta|documento|pdf|docx|planilha|zip|projeto|cad_)/],

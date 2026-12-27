@@ -110,3 +110,216 @@ const limitesTimbre = <String>[
   'O perfil fica gravado no aparelho e vale para a tela e para o segundo plano.',
   'No modo noturno o volume continua em 45%, qualquer que seja o timbre.',
 ];
+
+// ---------------------------------------------------------------------------
+// Escolha de voz neural por preferência (sexo, região e qualidade).
+// Puro e determinístico: a tela só passa o catálogo e a escolha do usuário.
+// ---------------------------------------------------------------------------
+
+String _semAcentoMinusculo(String texto) {
+  const mapa = <String, String>{
+    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
+    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+    'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
+    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+    'ç': 'c',
+  };
+  final baixo = texto.trim().toLowerCase();
+  final saida = StringBuffer();
+  for (final rune in baixo.runes) {
+    final ch = String.fromCharCode(rune);
+    saida.write(mapa[ch] ?? ch);
+  }
+  return saida.toString();
+}
+
+/// Voz neural candidata, com os atributos usados na escolha.
+class VozNeuralTimbre {
+  const VozNeuralTimbre({
+    required this.id,
+    required this.nome,
+    this.sexo = '',
+    this.regiao = '',
+    this.qualidade = 0,
+    this.instalada = false,
+  });
+
+  final String id;
+  final String nome;
+
+  /// `feminino`, `masculino`, `neutro` ou vazio (não informado).
+  final String sexo;
+
+  /// Código de idioma/região, como `pt-BR` ou `pt-PT`.
+  final String regiao;
+
+  /// Nota de 1 a 5; 0 = não informada.
+  final int qualidade;
+
+  /// Já baixada no aparelho?
+  final bool instalada;
+}
+
+/// Preferência do usuário para a voz neural.
+class PreferenciaTimbreNeural {
+  const PreferenciaTimbreNeural({
+    this.sexo = '',
+    this.regiao = '',
+    this.qualidade,
+  });
+
+  final String sexo;
+  final String regiao;
+  final int? qualidade;
+}
+
+/// Resultado da escolha: a voz (ou nula), o motivo honesto e o que foi atendido.
+class EscolhaTimbreNeural {
+  const EscolhaTimbreNeural({
+    this.voz,
+    this.motivo = '',
+    this.erro = '',
+    this.atendeuSexo = true,
+    this.atendeuRegiao = true,
+    this.atendeuQualidade = true,
+    this.precisaBaixar = false,
+  });
+
+  final VozNeuralTimbre? voz;
+  final String motivo;
+  final String erro;
+  final bool atendeuSexo;
+  final bool atendeuRegiao;
+  final bool atendeuQualidade;
+  final bool precisaBaixar;
+
+  bool get ok => voz != null && erro.isEmpty;
+}
+
+String? _sexoNormalizado(String valor) {
+  final s = _semAcentoMinusculo(valor);
+  if (s.isEmpty) return '';
+  if (s == 'f' || s == 'fem' || s == 'feminino' || s == 'feminina') return 'feminino';
+  if (s == 'm' || s == 'masc' || s == 'masculino' || s == 'masculina') return 'masculino';
+  if (s == 'n' || s == 'neutro' || s == 'neutra') return 'neutro';
+  return null;
+}
+
+bool _regiaoValida(String valor) {
+  final s = valor.trim().toLowerCase();
+  return RegExp(r'^[a-z]{2}(-[a-z]{2})?$').hasMatch(s);
+}
+
+String _idiomaDe(String regiao) {
+  final s = _semAcentoMinusculo(regiao);
+  final i = s.indexOf('-');
+  return i >= 0 ? s.substring(0, i) : s;
+}
+
+/// Escolhe uma voz neural do catálogo pela preferência do usuário.
+///
+/// Regras:
+/// - preferência inválida ou catálogo vazio não escolhem nada (dizem o motivo);
+/// - se há região preferida, só entram vozes do mesmo idioma; sem voz nesse
+///   idioma, não adivinha;
+/// - sexo pedido pesa mais; região exata vem depois; depois qualidade que
+///   atende ao mínimo; voz já instalada ganha bônus para evitar download;
+/// - empate resolve pelo id em ordem alfabética (determinístico);
+/// - se nenhuma voz atende a um ponto, a escolha diz isso com honestidade.
+EscolhaTimbreNeural escolherTimbreNeural(
+  List<VozNeuralTimbre> vozes, {
+  PreferenciaTimbreNeural? preferencia,
+}) {
+  final pref = preferencia ?? const PreferenciaTimbreNeural();
+  final erros = <String>[];
+  final sexoPedido = _sexoNormalizado(pref.sexo);
+  if (sexoPedido == null) {
+    erros.add('sexo desconhecido (${pref.sexo})');
+  }
+  final regiaoPedida = pref.regiao.trim();
+  if (regiaoPedida.isNotEmpty && !_regiaoValida(regiaoPedida)) {
+    erros.add('região inválida (${pref.regiao})');
+  }
+  final qualidadePedida = pref.qualidade;
+  if (qualidadePedida != null && (qualidadePedida < 1 || qualidadePedida > 5)) {
+    erros.add('qualidade fora de 1 a 5 (${pref.qualidade})');
+  }
+  if (erros.isNotEmpty) {
+    return EscolhaTimbreNeural(erro: erros.join('; '), motivo: 'Preferência inválida: ${erros.join('; ')}.');
+  }
+  final validas = vozes.where((v) => v.id.trim().isNotEmpty).toList();
+  if (validas.isEmpty) {
+    return const EscolhaTimbreNeural(motivo: 'Nenhuma voz neural disponível.');
+  }
+  final sexoAlvo = sexoPedido ?? '';
+  final regiaoAlvo = _semAcentoMinusculo(regiaoPedida);
+  final idiomaAlvo = regiaoAlvo.isEmpty ? '' : _idiomaDe(regiaoAlvo);
+  var candidatas = validas;
+  if (idiomaAlvo.isNotEmpty) {
+    candidatas = validas.where((v) {
+      final r = _semAcentoMinusculo(v.regiao);
+      return r.isEmpty || _idiomaDe(r) == idiomaAlvo;
+    }).toList();
+    if (candidatas.isEmpty) {
+      return EscolhaTimbreNeural(
+        motivo: 'Nenhuma voz neural no idioma $idiomaAlvo; não vou escolher outra língua.',
+      );
+    }
+  }
+  double pontos(VozNeuralTimbre v) {
+    var p = 0.0;
+    final sexoVoz = _sexoNormalizado(v.sexo) ?? '';
+    if (sexoAlvo.isNotEmpty && sexoVoz == sexoAlvo) p += 100;
+    if (regiaoAlvo.isNotEmpty && _semAcentoMinusculo(v.regiao) == regiaoAlvo) p += 60;
+    if (qualidadePedida != null && v.qualidade >= qualidadePedida) p += 30;
+    if (v.instalada) p += 40;
+    if (v.qualidade > 0 && v.qualidade <= 5) p += v.qualidade * 2;
+    return p;
+  }
+
+  final ordenadas = List<VozNeuralTimbre>.from(candidatas)
+    ..sort((a, b) {
+      final d = pontos(b).compareTo(pontos(a));
+      if (d != 0) return d;
+      return a.id.compareTo(b.id);
+    });
+  final escolhida = ordenadas.first;
+  final sexoVoz = _sexoNormalizado(escolhida.sexo) ?? '';
+  final atendeuSexo = sexoAlvo.isEmpty || sexoVoz == sexoAlvo;
+  final rVoz = _semAcentoMinusculo(escolhida.regiao);
+  final atendeuRegiao = regiaoAlvo.isEmpty || rVoz == regiaoAlvo;
+  final atendeuQualidade = qualidadePedida == null || escolhida.qualidade >= qualidadePedida;
+  final precisaBaixar = !escolhida.instalada;
+  final partes = <String>[];
+  if (atendeuSexo && atendeuRegiao && atendeuQualidade) {
+    partes.add('Escolhi ${escolhida.nome} por atender à preferência.');
+  } else {
+    if (!atendeuSexo) {
+      partes.add('Nenhuma voz $sexoAlvo compatível; escolhi ${escolhida.nome} (${sexoVoz.isEmpty ? 'sexo não informado' : sexoVoz}).');
+    }
+    if (!atendeuRegiao) {
+      partes.add('Nenhuma voz em $regiaoPedida; escolhi ${escolhida.regiao.isEmpty ? 'voz sem região informada' : escolhida.regiao} (mesmo idioma).');
+    }
+    if (!atendeuQualidade) {
+      partes.add('Qualidade ${escolhida.qualidade} abaixo do pedido ($qualidadePedida).');
+    }
+    if (partes.isEmpty) partes.add('Escolhi ${escolhida.nome}.');
+  }
+  if (precisaBaixar) partes.add('A voz ainda precisa ser baixada no aparelho.');
+  return EscolhaTimbreNeural(
+    voz: escolhida,
+    motivo: partes.join(' '),
+    atendeuSexo: atendeuSexo,
+    atendeuRegiao: atendeuRegiao,
+    atendeuQualidade: atendeuQualidade,
+    precisaBaixar: precisaBaixar,
+  );
+}
+
+/// Frase curta e honesta da escolha, para a tela.
+String textoEscolhaTimbreNeural(EscolhaTimbreNeural escolha) {
+  if (escolha.erro.isNotEmpty) return escolha.motivo;
+  if (escolha.voz == null) return escolha.motivo.isEmpty ? 'Nenhuma voz neural disponível.' : escolha.motivo;
+  return escolha.motivo;
+}

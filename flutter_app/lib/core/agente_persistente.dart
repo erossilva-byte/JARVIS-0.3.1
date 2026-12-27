@@ -264,17 +264,6 @@ class PlanoPersistente {
   }
 }
 
-String limparTextoPlano(String? texto, int limite) {
-  var limpo = (texto ?? '')
-      .replaceAll(RegExp(r'[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]'), ' ')
-      .replaceAll(RegExp(r'[<>]'), '')
-      .replaceAll(RegExp(r'[ \t]+'), ' ')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
-  if (limpo.length > limite) limpo = limpo.substring(0, limite).trim();
-  return limpo;
-}
-
 String? validarPlano(PlanoPersistente plano) {
   if (plano.titulo.trim().isEmpty) return 'Informe o título do plano.';
   if (plano.titulo.length > 120) return 'O título passa de 120 caracteres.';

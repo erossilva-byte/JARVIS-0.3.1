@@ -33,7 +33,8 @@ const modules = <JarvisModule>[
       'Programação (sem execução)',
       'Produtividade',
       Icons.terminal_rounded,
-      'Criar, analisar, modificar e explicar código; execução remota opcional.'),
+      'Criar, analisar, modificar e explicar código; execução não disponível '
+      'sem serviço escolhido (sem sandbox nem terminal no APK).'),
   JarvisModule(
       'CADeSIMU e elétrica',
       'Engenharia',

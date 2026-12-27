@@ -1,5 +1,7 @@
 # Análise comparativa: JARVIS NOVA 4.0.0 × outros repositórios
 
+> **Aviso (26/12/2026): documento histórico da análise de 25/12/2026.** Duas afirmações abaixo foram superadas pelo código: (1) o cadastro de voz Flutter **não** é mais baseado em texto — os commits `e2f1e5d` e `3bca0d4` trouxeram vetores, múltiplas vozes e diagnóstico biométrico real; (2) OpenJarvis (Stanford) e OpenUltron são projetos distintos que compartilham base (OpenUltron credita o OpenJarvis e acrescenta Android, Pilot e `voice_id.py`), não "o mesmo código". O estado atual está em `ESTUDO-JARVIS-NOVA-vs-10-REPOSITORIOS.md` e `ROTEIRO-IMPLEMENTACAO-JARVIS.md`.
+
 Data: 25/12/2026. Base do JARVIS NOVA: tag `android-v4.0.0` / `VERSAO.json` 4.0.0 (núcleo web compartilhado na raiz + camadas por plataforma em `platforms/` e `flutter_app/`).
 
 ## 1. O que o JARVIS NOVA 4.0.0 já faz (resumo)

@@ -27,6 +27,9 @@ ARQUIVOS = (
     "bpe.model",
 )
 ARQUIVOS_RUNTIME = tuple(x for x in ARQUIVOS if x != "bpe.model")
+# SHA-256 do pacote oficial .tar.bz2 (release kws-models, conferido em 26/12/2026).
+# Sem esta conferência um download corrompido ou trocado só seria notado no APK.
+SHA256_PACOTE = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
 
 # O modelo é treinado em inglês e a pronúncia brasileira de "Jarvis" varia muito.
 # Cada alias é uma palavra-chave BPE independente; o detector aceita qualquer uma.
@@ -49,6 +52,19 @@ def baixar(destino: Path) -> None:
     pedido = urllib.request.Request(URL, headers={"User-Agent": "JARVIS-Nova-KWS/1.46.0"})
     with urllib.request.urlopen(pedido, timeout=180) as resposta, destino.open("wb") as saida:
         shutil.copyfileobj(resposta, saida, length=1024 * 1024)
+    conferir_pacote(destino)
+
+
+def conferir_pacote(arquivo: Path) -> None:
+    resumo = hashlib.sha256()
+    with arquivo.open("rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            resumo.update(bloco)
+    if resumo.hexdigest() != SHA256_PACOTE:
+        arquivo.unlink(missing_ok=True)
+        raise SystemExit(
+            f"SHA-256 inesperado para {arquivo.name}: {resumo.hexdigest()} "
+            f"(esperado {SHA256_PACOTE})")
 
 
 def extrair_seletivo(arquivo: Path, destino: Path) -> None:

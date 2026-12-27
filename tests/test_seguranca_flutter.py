@@ -9,6 +9,7 @@ O que depende de sensor físico e de tela real continua fora daqui.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -159,7 +160,7 @@ exigir("tests/test_seguranca_flutter.py" in script["scripts"]["test:all"],
 exigir("crypto:" in pubspec, "dependência crypto ausente para a derivação")
 
 # 8. Versão e documentação.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.65.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.65.0")
 exigir("1.65.0" in changelog and "1.66.0" in changelog, "CHANGELOG sem 1.65.0")
 exigir("Tela de bloqueio" in inventario, "inventário sem a tela de bloqueio")
 exigir(relatorio.is_file(), "relatório 078 ausente")

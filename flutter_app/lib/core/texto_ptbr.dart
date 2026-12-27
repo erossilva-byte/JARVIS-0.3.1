@@ -30,8 +30,3 @@ String normalizarTexto(String texto) {
 }
 
 /// Primeiro número do texto (aceita vírgula decimal); nulo quando não há.
-double? primeiroNumero(String texto) {
-  final achado = RegExp(r'(\d+(?:[.,]\d+)?)').firstMatch(texto);
-  if (achado == null) return null;
-  return double.tryParse(achado.group(1)!.replaceAll(',', '.'));
-}

@@ -26,7 +26,7 @@ const criarTom = new Function('norm', 'store', 'trat', 'Hermes',
   fonteTom + '\nreturn { tomDoTurno, fraseApp, setPergunta: (t) => { perguntaAtual = t; } };');
 
 const criarStream = new Function('fetch', 'store', 'ctrlRede', 'corpoChat', 'CHAVES', 'modelosDe',
-  'ESTRATEGIAS', 'abortar', 'falar', 'registrar',
+  'ESTRATEGIAS', 'abortar', 'falar', 'registrar', 'temChave', 'chaveDeProvedor', 'poolDeProvedor',
   fonteStream + '\nreturn { usaStream, extrairFalaParcial, lerStreamIA, tentarStream };');
 
 /* ---------- Stubs ---------- */
@@ -59,7 +59,7 @@ const chk = (nome, cond) => { ok.push([nome, !!cond]); };
 (async () => {
   /* ---------- 1. extração da fala em JSON incompleto ---------- */
   const E = criarStream(() => { throw new Error('não deveria chamar a rede'); }, store, new AbortController(),
-    () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
 
   chk('extrai a fala de um JSON ainda aberto', E.extrairFalaParcial('{"fala":"Bom dia, senhor"') === 'Bom dia, senhor');
   chk('respeita escapes dentro da fala', E.extrairFalaParcial('{"fala":"Diga \\"algo\\" para mim"') === 'Diga "algo" para mim');
@@ -70,14 +70,14 @@ const chk = (nome, cond) => { ok.push([nome, !!cond]); };
   const meio = Math.floor(corpo.length / 2);
   const eventos = [];
   const S2 = criarStream(async () => respostaSSE([corpo.slice(0, meio), corpo.slice(meio)]), store,
-    new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   const r2 = await S2.lerStreamIA({ url: 'https://x' }, 'chave', 'm', { json: true, rz: true }, (ac) => eventos.push('parcial:' + ac.length));
   chk('streaming lê o corpo inteiro mesmo cortado em pedaços', r2.ok && r2.raw === corpo);
   chk('a fala parcial é repassada mais de uma vez', eventos.filter((e) => e.indexOf('parcial:') === 0).length > 1);
 
   /* ---------- 3. provedor que não coopera ---------- */
   const S3 = criarStream(async () => ({ ok: false, status: 400, text: async () => 'stream não suportado' }),
-    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   const r3 = await S3.lerStreamIA({ url: 'https://x' }, 'chave', 'm', { json: true, rz: true }, null);
   chk('HTTP 400 do streaming vira fallback, não exceção', !r3.ok && r3.status === 400);
 
@@ -91,7 +91,7 @@ const chk = (nome, cond) => { ok.push([nome, !!cond]); };
   const S4 = criarStream(fetchContador, store, new AbortController(), () => ({}), { groq: 'chave' },
     (p) => p.modelos, [{ json: true, rz: true }], false,
     (t) => { faladas.push(t); faladoEm = resposta4 ? resposta4.estado.k : -1; },
-    () => {});
+    () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
 
   store.set('resposta_stream', '0');
   const desligado = await S4.tentarStream({ url: 'https://x', id: 'groq', modelos: ['m'] }, 'pergunta', async () => {});
@@ -113,17 +113,17 @@ const chk = (nome, cond) => { ok.push([nome, !!cond]); };
     return modelo === 'antigo' ? { ok: false, status: 404, text: async () => 'model_not_found' } : respostaSSE(['{"fala":"ok"}']);
   };
   const S5 = criarStream(fetchModelos, store, new AbortController(), (modelo) => ({ model: modelo }), { groq: 'chave' },
-    () => ['antigo', 'novo'], [{ json: true, rz: true }], false, async () => {}, () => {});
+    () => ['antigo', 'novo'], [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   const r5 = await S5.tentarStream({ url: 'https://x', id: 'groq', modelos: ['m'] }, 'pergunta', null);
   chk('modelo aposentado passa para o seguinte', r5 && r5.ok && r5.modelo === 'novo' && ordem.join(',') === 'antigo,novo');
 
   const S6 = criarStream(async () => ({ ok: false, status: 429, text: async () => 'limite' }),
-    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   chk('falha normal do streaming devolve null (caminho normal assume)', await S6.tentarStream({ url: 'https://x', id: 'groq', modelos: ['m'] }, 'p', null) === null);
 
   // Corpo sem leitor de stream: nada de exceção, só fallback.
   const S7 = criarStream(async () => ({ ok: true, status: 200 }), store, new AbortController(), () => ({}),
-    { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   chk('resposta sem corpo legível também cai no caminho normal', await S7.tentarStream({ url: 'https://x', id: 'groq', modelos: ['m'] }, 'p', null) === null);
 
   /* ---------- 5. tom do turno ---------- */
@@ -158,7 +158,7 @@ const chk = (nome, cond) => { ok.push([nome, !!cond]); };
   /* ---------- 7. memória de recusa do streaming ---------- */
   let tentativas = 0;
   const S8 = criarStream(async () => { tentativas++; return { ok: false, status: 400, text: async () => 'formato' }; },
-    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {});
+    store, new AbortController(), () => ({}), { groq: 'chave' }, (p) => p.modelos, [{ json: true, rz: true }], false, async () => {}, () => {}, () => true, () => 'chave', () => ({ proxima: () => 'chave', reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => ['chave'], total: 1 }));
   const p8 = { url: 'https://x', id: 'groq', modelos: ['m'] };
   chk('recusa de formato devolve null na primeira vez', (await S8.tentarStream(p8, 'p', null)) === null && tentativas === 1);
   chk('na pergunta seguinte o provedor nem é tentado de novo', (await S8.tentarStream(p8, 'p', null)) === null && tentativas === 1);

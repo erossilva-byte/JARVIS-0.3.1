@@ -14,6 +14,7 @@ e o modo visita não mostra nem envia dado de quem é o dono.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -157,7 +158,7 @@ pubspec = ler(RAIZ / "flutter_app" / "pubspec.yaml")
 changelog = ler(RAIZ / "CHANGELOG.md")
 roteiro = ler(RAIZ / "docs" / "ROTEIRO-PC.md")
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-25_129-seguranca-pc.md"
-exigir("version: 3.7.0+307000" in pubspec, "pubspec.yaml não está em 3.1.0+301000")
+exigir(pelo_menos(pubspec), "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.106.0" in changelog, "CHANGELOG.md sem o bloco 1.106.0")
 exigir("Estado:** entregue na 1.106.0" in roteiro,
        "o roteiro não registrou a Etapa 5 como entregue")

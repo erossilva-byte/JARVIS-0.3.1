@@ -133,5 +133,3 @@ String uriDaRota(RotaPedida rota) {
 }
 
 /// Link alternativo quando o app pedido não está instalado.
-String uriAlternativa(RotaPedida rota) =>
-    'google.navigation:q=${Uri.encodeComponent(rota.destino)}';

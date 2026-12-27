@@ -18,6 +18,8 @@ O que este teste prende:
 
 from __future__ import annotations
 
+from _versao import atual, pelo_menos
+
 import json
 import re
 from pathlib import Path
@@ -139,22 +141,22 @@ for termo in (
     exigir(termo in puro, f"tool/administracao_test.dart sem {termo!r}")
 
 # 4. Versão 3.7.0 e esteira. --------------------------------------------------
+version, code = atual()
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.7.0", "VERSAO.json fora da 3.7.0")
-exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 307000, "versionCode fora da 3.7.0")
+exigir(versao.get("version") == version, "VERSAO.json fora da versão vigente")
+exigir(versao.get("versao") == version, "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == code and code >= 307000, "versionCode fora da versão vigente")
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir(re.search(r"^version: *3\.7\.0\+307000", pubspec, re.M),
-       "pubspec.yaml fora da 3.7.0+307000")
+exigir(pelo_menos(pubspec), "pubspec.yaml abaixo da versão mínima do bloco")
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.7.0", "package.json fora da 3.7.0")
-exigir("const VERSAO_APP = '3.7.0'" in ler(RAIZ / "app.js"),
+exigir(pacote.get("version") == version, "package.json fora da versão vigente")
+exigir(("const VERSAO_APP = '%s'" % version) in ler(RAIZ / "app.js"),
        "app.js com VERSAO_APP antigo")
 changelog = ler(RAIZ / "CHANGELOG.md")
-exigir(changelog.lstrip().startswith("## 3.7.0"),
-       "CHANGELOG sem a seção 3.7.0 no topo")
-exigir(ler(RAIZ / "LEIA-ME.md").startswith("# J.A.R.V.I.S. Nova 3.7.0"),
-       "LEIA-ME com título fora da 3.7.0")
+exigir(changelog.lstrip().startswith("## " + version),
+       "CHANGELOG sem a seção da versão vigente no topo")
+exigir(ler(RAIZ / "LEIA-ME.md").startswith("# J.A.R.V.I.S. Nova " + version),
+       "LEIA-ME com título fora da versão vigente")
 
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
 exigir("tool/administracao_test.dart" in dart_core,

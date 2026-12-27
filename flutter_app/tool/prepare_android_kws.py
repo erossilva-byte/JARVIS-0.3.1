@@ -12,13 +12,6 @@ MANIFEST = APP / "src/main/AndroidManifest.xml"
 GRADLE = APP / "build.gradle.kts"
 PROGUARD = APP / "proguard-rules.pro"
 
-def replace_once(text: str, old: str, new: str, label: str) -> str:
-    if new in text:
-        return text
-    if old not in text:
-        raise SystemExit(f"Não foi possível aplicar patch: {label}; trecho-base ausente.")
-    return text.replace(old, new, 1)
-
 if not APP.is_dir() or not MANIFEST.is_file() or not GRADLE.is_file():
     raise SystemExit(f"Runner Android Flutter incompleto: {APP}")
 

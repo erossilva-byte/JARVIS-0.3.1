@@ -261,7 +261,6 @@ RelatorioSegurancaAparelho verificar(Map<String, Object?> s) =>
     verificarSegurancaAparelho(s);
 RelatorioSegurancaAparelho avaliarSeguranca(Map<String, Object?> s) =>
     verificarSegurancaAparelho(s);
-NivelSegurancaAparelho nivelDe(RelatorioSegurancaAparelho r) => r.nivel;
 List<String> recomendacoes(RelatorioSegurancaAparelho r) =>
     recomendacoesSeguranca(r);
 String rotulo(NivelSegurancaAparelho n) => rotuloNivelSeguranca(n);

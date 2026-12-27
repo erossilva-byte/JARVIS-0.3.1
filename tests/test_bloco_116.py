@@ -17,6 +17,7 @@ O que este contrato prende, sem aparelho:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import re
 import sys
@@ -139,8 +140,7 @@ exigir('shutil.copy2(ANDROID / "JarvisContatos.kt"' in preparo,
        "prepare_android_sistema.py não copia JarvisContatos.kt")
 
 # 6. Versão, docs e registros.
-exigir("version: 3.7.0+307000" in pubspec,
-       "pubspec.yaml não está em 3.1.0+301000")
+exigir(pelo_menos(pubspec), "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.93.0" in changelog, "CHANGELOG.md não tem o bloco 1.93.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 116")
 exigir("test_bloco_116.py" in pacote, "package.json não roda o contrato 116")

@@ -14,6 +14,7 @@ sem aparelho e sem rede:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_092-atualizacao-ota.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 2.2.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 2.2.0")
 exigir("1.78.0" in changelog and "atualiza" in changelog.lower(),
        "CHANGELOG sem o bloco 1.78.0 da atualização")
 exigir("tests/test_atualizacao_ota.py" in pacote,

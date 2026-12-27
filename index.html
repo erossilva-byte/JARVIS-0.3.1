@@ -133,7 +133,7 @@
         <circle class="n-ponto" cx="200" cy="200" r="13"/>
       </svg>
       <span class="orb-marca" aria-hidden="true">JARVIS</span>
-      <span class="orb-sub" aria-hidden="true">v3.7.0</span>
+      <span class="orb-sub" aria-hidden="true">v4.2.0</span>
       <span class="hud-meta hm-a" aria-hidden="true">AUDIO</span>
       <span class="hud-meta hm-b" aria-hidden="true">LINK</span>
       <span class="hud-meta hm-c" aria-hidden="true">SYS</span>
@@ -244,7 +244,7 @@
 <div id="wake-mini" class="wake-mini" hidden role="status" aria-live="polite"><div class="wake-mini-orb"><span></span></div><div><b>J.A.R.V.I.S.</b><p id="wake-mini-status">Estou ouvindo seu comando…</p></div><button id="wake-mini-close" type="button" aria-label="Fechar indicador de voz">×</button></div>
 
 <aside id="painel-config" class="painel" hidden aria-label="Configurações do J.A.R.V.I.S. Nova">
-  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · CONTROLE</p><h2>Configurações</h2></div><span class="versao-chip">v3.7.0</span></div>
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · CONTROLE</p><h2>Configurações</h2></div><span class="versao-chip">v4.2.0</span></div>
   <nav id="config-tabs" class="config-tabs" aria-label="Categorias de configuração" role="tablist">
     <button type="button" class="config-tab ativo" role="tab" aria-selected="true" data-config-tab="ia">IA</button>
     <button type="button" class="config-tab" role="tab" aria-selected="false" data-config-tab="voz">Voz</button>
@@ -268,6 +268,9 @@
     <div class="chave"><label>2. Cerebras<input id="c-key-cerebras" type="password" autocomplete="off" placeholder="opcional"></label><button type="button" class="mini" id="c-apagar-cerebras">apagar</button></div><p class="dica links-chaves"><a href="https://cloud.cerebras.ai/" target="_blank" rel="noreferrer">Criar conta / chave Cerebras</a></p>
     <div class="chave"><label>3. Mistral<input id="c-key-mistral" type="password" autocomplete="off" placeholder="opcional"></label><button type="button" class="mini" id="c-apagar-mistral">apagar</button></div><p class="dica links-chaves"><a href="https://console.mistral.ai/" target="_blank" rel="noreferrer">Criar conta / chave Mistral</a></p>
     <div class="chave"><label>4. Gemini<input id="c-key-gemini" type="password" autocomplete="off" placeholder="opcional"></label><button type="button" class="mini" id="c-apagar-gemini">apagar</button></div><p class="dica links-chaves"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Criar chave Gemini</a></p><p class="dica">Os planos e limites mudam. Verifique a cota gratuita na página oficial antes de usar. Não compartilhe suas chaves; o app não oferece garantia de cota ilimitada.</p>
+    <div class="chave"><label>Reconhecimento de música (opcional) — endereço HTTPS do provedor<input id="c-musica-url" type="text" autocomplete="off" placeholder="https://..."></label></div>
+    <div class="chave"><label>Chave do provedor de música<input id="c-key-musica" type="password" autocomplete="off" placeholder="opcional"></label><button type="button" class="mini" id="c-apagar-musica">apagar chave</button></div>
+    <p class="dica">Usado só quando você pede “que música é essa?”. O app grava até 8 segundos de áudio e envia ao endereço HTTPS com a chave abaixo no cabeçalho Authorization; o serviço precisa responder em JSON com titulo e artista. Sem endereço e chave, ele responde que não há provedor de música configurado e não abre o microfone.</p>
     <p class="dica" id="c-consumo-ia">O consumo aparece aqui depois da primeira resposta. Provedor que não informa os tokens é mostrado como tal.</p>
 
     <div class="util-linha">
@@ -321,10 +324,12 @@
 
   <section class="grupo" data-category="voz" role="tabpanel" hidden>
     <h3>Voz e microfone</h3>
+    <p id="c-capacidades" class="dica" role="status" aria-live="polite">Verificando recursos disponíveis neste aparelho…</p>
     <label>Perfil de voz<select id="c-voz-perfil"><option value="padrao">Padrão</option><option value="filme">JARVIS do filme (grave e cadenciado)</option><option value="jarvis">Jarvis completo (mais grave e formal)</option><option value="ultra">Ultra grave</option></select></label>
     <p class="dica">O perfil ajusta tom e velocidade de uma vez; os controles abaixo continuam livres para o ajuste fino. O timbre depende das vozes instaladas no aparelho: se não houver uma voz masculina em português, o app usa a melhor voz pt-BR e compensa no tom.</p>
     <label class="linha"><input id="c-voz-chime" type="checkbox"><span>Sinal do HUD antes de responder<small>Duas notas curtas, como no filme, antes de cada resposta falada. Fica junto do áudio do app; em modo silencioso o Android pode abaixar o volume.</small></span></label>
     <label class="linha"><input id="c-voz-interromper" type="checkbox"><span>Interromper a resposta quando eu começar a falar<small>Enquanto o JARVIS fala, o microfone mede o nível com cancelamento de eco. Se você falar por mais de 0,3 s, a fala para na hora. Nenhum áudio é gravado nem enviado.</small></span></label>
+    <label class="linha" id="c-palma-row"><input id="c-palma" type="checkbox"><span>Acordar com uma palma<small>Com o aplicativo aberto e em espera, o microfone fica aberto e procura o som de uma palma: silêncio antes, subida forte e queda rápida, sem confundir tom contínuo com palma. Desligado por padrão; consome bateria enquanto armado e não funciona junto com a palavra de ativação nem com a escuta pela Groq. Nenhum áudio é gravado nem enviado.</small></span></label>
     <button id="c-voz-medir-mic" type="button" class="secundario">Medir microfone (3 s)</button>
     <p id="c-voz-mic-status" class="dica" role="status" aria-live="polite">O microfone não foi medido nesta sessão.</p>
     <div class="nucleo-card">
@@ -703,7 +708,7 @@
 </aside>
 
 <aside id="painel-areas" class="painel painel-areas" hidden aria-label="Áreas do J.A.R.V.I.S. Nova">
-  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · MAPA OPERACIONAL</p><h2>Áreas</h2></div><span class="versao-chip">v3.7.0</span></div>
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · MAPA OPERACIONAL</p><h2>Áreas</h2></div><span class="versao-chip">v4.2.0</span></div>
   <section class="grupo areas-shell">
     <div id="areas-inicio">
       <p class="dica">Dez áreas, cada uma com suas funções. Os painéis antigos continuam disponíveis; esta camada apenas organiza o acesso e evita misturar ferramentas de assuntos diferentes.</p>
@@ -718,7 +723,7 @@
 
 
 <aside id="painel-sistema" class="painel painel-sistema" hidden aria-label="Central operacional do J.A.R.V.I.S. Nova">
-  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · NÚCLEO OPERACIONAL</p><h2>Central do sistema</h2></div><span class="versao-chip">v3.7.0</span></div>
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · NÚCLEO OPERACIONAL</p><h2>Central do sistema</h2></div><span class="versao-chip">v4.2.0</span></div>
   <section class="grupo" data-category="sistema-nucleo">
     <h3>Estado do núcleo</h3>
     <p id="sis-status" class="dica" role="status" aria-live="polite">Carregando ferramentas e tarefas…</p>
@@ -774,7 +779,7 @@
 </aside>
 
 <aside id="painel-core" class="painel painel-core" hidden aria-label="JARVIS Core: agentes, contexto e saúde">
-  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · CORE</p><h2>JARVIS Core</h2></div><span class="versao-chip">v3.7.0</span></div>
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · CORE</p><h2>JARVIS Core</h2></div><span class="versao-chip">v4.2.0</span></div>
   <section class="grupo">
     <div class="core-hero">
       <p id="core-status" class="core-status" role="status" aria-live="polite">Consultando o Core…</p>
@@ -889,7 +894,7 @@
 </aside>
 
 <aside id="painel-pessoas" class="painel painel-pessoas" hidden aria-label="Identificação de pessoas do J.A.R.V.I.S. Nova">
-  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · IDENTIFICAÇÃO DE PESSOAS</p><h2>Pessoas</h2></div><span class="versao-chip">v3.7.0 · local</span></div>
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · IDENTIFICAÇÃO DE PESSOAS</p><h2>Pessoas</h2></div><span class="versao-chip">v4.2.0 · local</span></div>
   <section class="grupo" id="idp-inicio">
     <p class="dica">Cada pessoa tem um perfil próprio: foto, informações, campos personalizados e perfil de voz. O reconhecimento compara vetores de características no aparelho — o áudio nunca é guardado e nada é enviado a provedores sem sua autorização. Em dúvida, o J.A.R.V.I.S. responde “inconclusivo” em vez de adivinhar.</p>
     <div class="idp-barra-topo">
@@ -1600,6 +1605,12 @@ exportar ~/Jarvis/peca.cad stl</textarea></label>
 <script src="identidade_ui.js"></script>
 <script src="apps.js"></script>
 <!-- Núcleo de linguagem e decisão: precisa vir antes de app.js. -->
+<script src="intencao.js"></script>
+<script src="estudo.js"></script>
+<script src="imagem_zoom.js"></script>
+<script src="pecas_3d.js"></script>
+<script src="programacao_base.js"></script>
+<script src="rag_vetorial.js"></script>
 <script src="hermes.js"></script>
 <script src="cognicao.js"></script>
 <script src="humor.js"></script>
@@ -1610,6 +1621,16 @@ exportar ~/Jarvis/peca.cad stl</textarea></label>
 <script src="sistema.js"></script>
 <script src="plano.js"></script>
 <script src="escuta_voz.js"></script>
+<script src="capacidades.js"></script>
+<script src="estado_microfone.js"></script>
+<script src="retomada_escuta.js"></script>
+<script src="rodizio_chaves.js"></script>
+<script src="comandos_compostos.js"></script>
+<script src="seguranca_ferramentas.js"></script>
+<script src="desfazer.js"></script>
+<script src="reconhecimento_musica.js"></script>
+<script src="avaliacao.js"></script>
+<script src="memoria_sugestoes.js"></script>
 <script src="segundo_plano.js"></script>
 <script src="perfil_energia.js"></script>
 <script src="manutencao.js"></script>

@@ -26,6 +26,7 @@ nem instalado nesta sessão.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import re
 import sys
 from pathlib import Path
@@ -52,7 +53,7 @@ def ler(caminho: Path) -> str:
 
 # 1. Versão e pacote.
 pubspec = ler(APP / "pubspec.yaml")
-exigir("version: 3.7.0+307000" in pubspec, "pubspec sem 1.88.0+18800")
+exigir(pelo_menos(pubspec), "pubspec sem 1.88.0+18800")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_restos_099.py" in pacote, "contrato fora do npm run test:all")
 dart_core = ler(RAIZ / "tests" / "test_dart_core.py")
@@ -226,6 +227,15 @@ for termo in ("## 5. Limites declarados", "82d13948027e4be69892dd3d0104e681",
 # 10. Proibições do projeto.
 proibido = re.compile(r"(GlobalScope|Process\.run|Runtime\.getRuntime|shell)")
 for arquivo in list(LIB.rglob("*.dart")) + [ANDROID / "JarvisVoz.kt", ANDROID / "MainActivity.kt"]:
+    if arquivo.name == "sandbox_local_service.dart":
+        # Execução local aprovada (4.0): só em lista de argumentos, sem shell e com prazo.
+        texto_local = ler(arquivo)
+        exigir("Process.run" in texto_local
+               and "shell: true" not in texto_local
+               and "sh -c" not in texto_local
+               and "timeout" in texto_local,
+               "sandbox_local_service.dart sem lista segura de argumentos e prazo")
+        continue
     exigir(not proibido.search(ler(arquivo)),
            f"{arquivo.relative_to(RAIZ)} usa construção proibida")
 

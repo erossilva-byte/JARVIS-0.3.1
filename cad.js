@@ -392,6 +392,33 @@
     };
   }
 
+  /* ---------- Simulação DC simplificada (honestidade sobre limites) ---------- */
+  function simularCircuito(circ) {
+    var v = validarCircuito(circ);
+    if (!v.ok) return { ok: false, erro: (v.erros && v.erros[0]) || 'circuito invalido', avisos: v.avisos || [] };
+    if (v.vazio) return { ok: true, vazio: true, mensagem: 'circuito vazio; nada para simular.' };
+    var fontes = v.componentes.filter(function (c) { return c.tipo === 'fonte'; });
+    if (!fontes.length) return { ok: false, erro: 'sem fonte de tensao; nao ha energia para simular.', avisos: v.avisos };
+    var resistores = v.componentes.filter(function (c) { return c.tipo === 'resistor' || c.tipo === 'carga' || c.tipo === 'fusivel'; });
+    var rTotal = resistores.reduce(function (s, c) { return s + (Number(c.valor) || 0); }, 0);
+    if (!rTotal) rTotal = 0;
+    var tensao = Number(fontes[0].valor) || 0;
+    var corrente = rTotal > 0 ? tensao / rTotal : null;
+    var avisos = (v.avisos || []).slice();
+    avisos.push('Simulacao DC simplificada (serie equivalente); nao substitui analise real de circuitos (paralelos, reativos, transitorios).');
+    return {
+      ok: true,
+      tensao: tensao,
+      resistenciaTotal: rTotal,
+      corrente: corrente,
+      componentes: v.componentes.length,
+      conexoes: v.conexoes,
+      redes: v.redes,
+      avisos: avisos,
+      honestidade: 'Apenas malha serie equivalente; circuitos com ramos paralelos exigem analise nodal completa (nao implementada).'
+    };
+  }
+
   function netlist(doc) { return validarCircuito(doc && doc.circuito).netlist; }
 
   /* ---------- Arquivo .cad no aparelho ---------- */
@@ -622,7 +649,6 @@
     return { vertices: novos, triangulos: tris, segmentos: m.segmentos };
   }
 
-  function nVertices(m) { return m.vertices.length / 3; }
   function vertice(m, i) { return [m.vertices[i * 3], m.vertices[i * 3 + 1], m.vertices[i * 3 + 2]]; }
 
   function caixaMalha(m) {
@@ -1449,6 +1475,7 @@
     LIMITE_CONEXOES: LIMITE_CONEXOES,
     validarCircuito: validarCircuito,
     netlist: netlist,
+    simularCircuito: simularCircuito,
     LIMITE_OBJETOS: LIMITE_OBJETOS,
     LIMITE_ARQUIVOS: LIMITE_ARQUIVOS,
     LIMITE_BYTES: LIMITE_BYTES,

@@ -122,4 +122,52 @@ dm.reiniciar();
 assert.strictEqual(dm.status().fim, false);
 console.log('OK: detector de fluxo respeita teto e reinício');
 
+/* Pausa de junção: estende o silêncio final para a continuação entrar no mesmo áudio. */
+function fatia(ms, amp) {
+  const n = Math.round(16000 * ms / 1000);
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = amp ? Math.sin(2 * Math.PI * 180 * i / 16000) * amp : 0.0005;
+  return a;
+}
+function juntarAmostras(lista) {
+  const n = lista.reduce((s, x) => s + x.length, 0), out = new Float32Array(n);
+  let off = 0; lista.forEach((x) => { out.set(x, off); off += x.length; });
+  return out;
+}
+function alimentarAteFim(escuta, x, sr, bloco) {
+  let r = null, parouEm = -1;
+  for (let i = 0; i < x.length; i += bloco) {
+    r = escuta.processar(x.subarray(i, Math.min(x.length, i + bloco)), sr);
+    if (r.estado === 'fim') { parouEm = i + bloco; break; }
+  }
+  return { r, parouEm };
+}
+// 0,3 s silêncio + 0,6 s fala + 0,9 s pausa + 0,4 s fala + 1,8 s silêncio.
+const comPausa = juntarAmostras([fatia(300, 0), fatia(600, 0.08), fatia(900, 0), fatia(400, 0.08), fatia(1800, 0)]);
+let ec = E.criar({ minFalaMs: 300, silencioMs: 400, pausaJuncaoMs: 1500, semFalaMs: 3000, maxMs: 8000 });
+let rc = alimentarAteFim(ec, comPausa, 16000, 320);
+assert.strictEqual(rc.r.estado, 'fim');
+assert.strictEqual(rc.r.motivo, 'silencio');
+assert.ok(rc.r.falaMs >= 800, 'as duas falas entram no mesmo trecho: ' + rc.r.falaMs);
+assert.ok(rc.r.totalMs >= 3000, 'não cortou na pausa do meio: ' + rc.r.totalMs);
+console.log('OK: pausa de junção mantém a continuação no mesmo áudio (fala ' + rc.r.falaMs + ' ms, total ' + rc.r.totalMs + ' ms)');
+
+let es = E.criar({ minFalaMs: 300, silencioMs: 400, semFalaMs: 3000, maxMs: 8000 });
+let rs = alimentarAteFim(es, comPausa, 16000, 320);
+assert.strictEqual(rs.r.motivo, 'silencio');
+assert.ok(rs.parouEm < comPausa.length / 2, 'sem pausa de junção, termina antes da segunda fala');
+console.log('OK: sem pausa de junção o comportamento antigo continua');
+
+let dh = E.criarDetectorRms({ calibracaoMs: 200, minRms: 0.01, confirmacaoMs: 100, minFalaMs: 100, silencioMs: 400, pausaJuncaoMs: 1500, semFalaMs: 3000, maxMs: 8000 });
+t = 0;
+({ r: q, t } = passosD(dh, 0.002, 6, t));
+({ r: q, t } = passosD(dh, 0.08, 6, t));
+({ r: q, t } = passosD(dh, 0.002, 18, t));
+assert.strictEqual(q.fim, false, '900 ms de pausa ficam dentro da janela de junção');
+({ r: q, t } = passosD(dh, 0.08, 4, t));
+({ r: q, t } = passosD(dh, 0.002, 35, t));
+assert.strictEqual(q.fim, true);
+assert.strictEqual(q.motivo, 'silencio');
+console.log('OK: detector de fluxo respeita pausa de junção configurável');
+
 console.log('\ntest_escuta: todos os grupos passaram');

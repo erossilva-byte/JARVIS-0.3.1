@@ -95,6 +95,7 @@ MAPA = {
     "projetista": "projetista",
     "segundo_plano": "segundo_plano",
     "seguranca": "seguranca",
+    "estudo": "estudo",
     "tarefas": "tarefas",
     "timbre": "timbre",
     "visao": "visao",
@@ -130,6 +131,11 @@ EXCLUIDOS = {
     "administracao": "administração da Fase 6 aberta pela tela de Tarefas; "
         "pastas autorizadas, lote, cenas, plugins e modelo local pedem revisão "
         "na tela antes de qualquer confirmação, sem atalho por voz",
+    "cadastro_voz": "cadastro biométrico de voz (consentimento, frases guiadas e "
+        "amostras) fica em Configurações e exige a pessoa na tela; abrir por voz "
+        "não substitui o fluxo guiado",
+    "casa_inteligente": "configuração de dispositivos, endereços e chaves de casa "
+        "inteligente fica na tela; os comandos de casa já são falados no chat",
 }
 
 paginas = sorted(p.stem.removesuffix("_page")
@@ -203,8 +209,8 @@ for classe in ["JarvisApelidos.kt", "JarvisMapaVoz.kt"]:
            f"prepare_android_sistema.py não copia {classe}")
 
 # 4. Versão, docs e registros.
-exigir("version: 3.7.0+307000" in pubspec,
-       "pubspec.yaml não está em 3.1.0+301000")
+exigir("version: 4.2.0+402000" in pubspec,
+       "pubspec.yaml fora da versão vigente (4.2.0+402000) — bloco 117 superado")
 exigir("## 1.94.0" in changelog, "CHANGELOG.md não tem o bloco 1.94.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 117")
 exigir("test_bloco_117.py" in pacote, "package.json não roda o contrato 117")

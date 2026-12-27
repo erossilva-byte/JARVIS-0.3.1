@@ -20,6 +20,7 @@ o pacote pt-BR do aparelho continuam não medidos aqui.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -65,7 +66,7 @@ pacote = ler(RAIZ / "package.json")
 relatorio = RAIZ / "docs" / "relatorios" / "2026-11-20_080-microfone-e-segundo-plano.md"
 
 # 1. Versão e suíte.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.68.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.68.0")
 exigir("1.67.0" in changelog, "CHANGELOG sem 1.67.0")
 exigir("tests/test_microfone_fundo_flutter.py" in pacote,
        "contrato do microfone fora de package.json test:all")

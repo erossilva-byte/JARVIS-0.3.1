@@ -11,6 +11,8 @@
 ///    manda calar, para o JARVIS não se ouvir e se ativar de novo.
 library;
 
+import 'politica_voz.dart'
+    show EstadoPoliticaVoz, avisoDeNuvem, decidirPoliticaVoz, estadoVozDosAjustes;
 import 'voz_externa.dart';
 
 /// Quem fala a resposta.
@@ -118,6 +120,9 @@ class PlanoDeFala {
     required this.voz,
     required this.limiteCaracteres,
     this.aviso = '',
+    this.avisoNuvem = '',
+    this.motivo = '',
+    this.rota = '',
   });
 
   final VozDaFala voz;
@@ -125,6 +130,15 @@ class PlanoDeFala {
 
   /// Explicação quando nada fala, ou observação quando a economia entrou.
   final String aviso;
+
+  /// Aviso de que o texto sai do aparelho; só existe quando [voz] é externa.
+  final String avisoNuvem;
+
+  /// Motivo curto da política de voz, quando o plano veio dela.
+  final String motivo;
+
+  /// Rota da política: `nuvem`, `neural`, `aparelho` ou `nenhuma`.
+  final String rota;
 
   bool get falar => voz != VozDaFala.nenhuma;
   bool get economizou => voz == VozDaFala.aparelho && limiteCaracteres < limiteFalaNormal;
@@ -171,6 +185,7 @@ PlanoDeFala planejarFala(
           ? 'Voz externa sempre: a economia (${estado.motivoEconomia}) não '
               'troca a voz.'
           : '',
+      avisoNuvem: avisoDeNuvem('tts'),
     );
   }
   if (estado.motorPronto) {
@@ -193,6 +208,79 @@ PlanoDeFala planejarFala(
         'ative a síntese de voz do Android com a voz em português do Brasil.',
   );
 }
+
+/// Plano de fala guiado pela política de voz.
+///
+/// Decisão pura: só usa o estado informado. A voz externa (nuvem) só aparece
+/// na rota `nuvem`, com o aviso de que o texto sai do aparelho; a voz neural
+/// baixada e a do aparelho nunca levam esse aviso. Em economia a fala fica
+/// mais curta, exceto quando a própria política manteve a nuvem (preferência
+/// `nuvem` ou “sempre nuvem”).
+PlanoDeFala planejarFalaComPolitica(
+  EstadoPoliticaVoz estado, {
+  required int caracteres,
+  bool microfoneAberto = false,
+}) {
+  if (caracteres <= 0) return PlanoDeFala.silencioSemTexto;
+  if (microfoneAberto) return PlanoDeFala.silencioMicrofone;
+
+  final p = decidirPoliticaVoz(estado);
+  if (!p.ok) {
+    return PlanoDeFala(
+      voz: VozDaFala.nenhuma,
+      limiteCaracteres: 0,
+      aviso: p.aviso.isNotEmpty ? p.aviso : p.erro,
+      motivo: '',
+      rota: p.rota,
+    );
+  }
+  if (p.rota == 'nenhuma') {
+    return PlanoDeFala(
+      voz: VozDaFala.nenhuma,
+      limiteCaracteres: 0,
+      aviso: p.aviso.isNotEmpty
+          ? p.aviso
+          : 'Nenhuma voz disponível: a resposta continua na tela.',
+      motivo: p.motivo,
+      rota: p.rota,
+    );
+  }
+
+  final limite = p.rota == 'nuvem'
+      ? limiteFalaNormal
+      : estado.modoEssencial
+          ? limiteFalaEssencial
+          : p.economia
+              ? limiteFalaEconomico
+              : limiteFalaNormal;
+  final voz = p.rota == 'nuvem'
+      ? VozDaFala.externa
+      : p.rota == 'neural'
+          ? VozDaFala.neural
+          : VozDaFala.aparelho;
+  return PlanoDeFala(
+    voz: voz,
+    limiteCaracteres: limite,
+    aviso: p.aviso,
+    avisoNuvem: p.rota == 'nuvem' ? p.avisoNuvem : '',
+    motivo: p.motivo,
+    rota: p.rota,
+  );
+}
+
+/// Planeja a fala direto dos ajustes salvos e do estado do aparelho, já
+/// aplicando a política de voz. [aparelho] tem prioridade sobre [ajustes].
+PlanoDeFala planejarFalaDosAjustes(
+  Object? ajustes, {
+  required int caracteres,
+  bool microfoneAberto = false,
+  Object? aparelho,
+}) =>
+    planejarFalaComPolitica(
+      estadoVozDosAjustes(ajustes, aparelho),
+      caracteres: caracteres,
+      microfoneAberto: microfoneAberto,
+    );
 
 class RecorteDeFala {
   const RecorteDeFala(this.texto, {required this.cortou});

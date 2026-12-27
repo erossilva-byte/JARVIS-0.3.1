@@ -24,6 +24,7 @@
     preRollMs: 600,
     minFalaMs: 1200,
     silencioMs: 1200,
+    pausaJuncaoMs: 0,
     semFalaMs: 5000,
     maxMs: 15000,
     minRms: 0.004,
@@ -33,6 +34,9 @@
 
   function criar(opcoes) {
     var o = Object.assign({}, PADRAO, opcoes || {});
+    // pausaJuncaoMs estende a espera depois da fala: uma pausa no meio da frase
+    // não encerra a captura, e a continuação entra no mesmo trecho de áudio.
+    var pausaFinalMs = Math.max(Number(o.silencioMs) || 0, Number(o.pausaJuncaoMs) || 0);
     var sr = 0, preRoll = [], preRollAmostras = 0, total = 0;
     var saida = [], saidaAmostras = 0;
     var piso = 0, pisoAmostras = 0;
@@ -140,7 +144,7 @@
         silencioRunMs += quadroMs;
       }
       if (total * 1000 / sr >= o.maxMs) return finalizar('maximo');
-      if (falaMs >= o.minFalaMs && silencioRunMs >= o.silencioMs) return finalizar('silencio');
+      if (falaMs >= o.minFalaMs && silencioRunMs >= pausaFinalMs) return finalizar('silencio');
       return resultado();
     }
 
@@ -167,6 +171,7 @@
     confirmacaoMs: 180,
     minFalaMs: 200,
     silencioMs: 1000,
+    pausaJuncaoMs: 0,
     semFalaMs: 5000,
     maxMs: 15000
   };
@@ -177,6 +182,7 @@
     var falaRunMs = 0, falaMs = 0, silencioRunMs = 0;
     var ouviu = false, fim = false, motivo = '';
     var sens = Math.max(0.5, Math.min(2.5, Number(o.sensibilidade) || 1));
+    var pausaFinalMs = Math.max(Number(o.silencioMs) || 0, Number(o.pausaJuncaoMs) || 0);
 
     function status() {
       var limiar = Math.max(o.minRms, piso * o.ratio) / sens;
@@ -239,7 +245,7 @@
         silencioRunMs += dt;
       }
       if (agora - inicio >= o.maxMs) return encerrar('maximo');
-      if (falaMs >= o.minFalaMs && silencioRunMs >= o.silencioMs) return encerrar('silencio');
+      if (falaMs >= o.minFalaMs && silencioRunMs >= pausaFinalMs) return encerrar('silencio');
       return status();
     }
 

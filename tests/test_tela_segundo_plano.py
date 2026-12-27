@@ -17,6 +17,7 @@ executor vivem no Kotlin. Este contrato prende, sem aparelho e sem compilar:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -53,8 +54,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_097-tela-no-segundo-plano.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec,
-       "versão não atualizada para 1.83.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.83.0")
 exigir("1.83.0" in changelog and "segundo plano" in changelog.lower(),
        "CHANGELOG sem o bloco 1.83.0 da tela no segundo plano")
 exigir("tests/test_tela_segundo_plano.py" in pacote,

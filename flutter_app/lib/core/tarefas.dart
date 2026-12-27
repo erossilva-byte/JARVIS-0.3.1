@@ -898,9 +898,6 @@ List<EventoAutomacao> ordenarHistorico(List<EventoAutomacao> eventos) =>
 int itensAguardando(List<ItemFila> fila) =>
     fila.where((i) => i.estado == EstadoFila.aguardandoConfirmacao).length;
 
-int itensPendentes(List<ItemFila> fila) =>
-    fila.where((i) => i.estado == EstadoFila.pendente).length;
-
 List<ItemFila> comItemNaFila(List<ItemFila> fila, ItemFila item) {
   final semDuplicado = fila.where((i) => i.id != item.id).toList();
   final proxima = [...semDuplicado, item];

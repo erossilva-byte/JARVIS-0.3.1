@@ -1,5 +1,7 @@
 # Matriz de capacidades — app Flutter vs. catálogo
 
+> **Aviso (26/12/2026): fotografia histórica da versão 1.48, não o estado atual.** Na versão 4.2.0 o app Flutter tem ~92 mil linhas em `lib/`, 154 arquivos em `lib/services/`, 105 testes em `tool/` e 141 em `test/`, além de 35 arquivos Kotlin em `flutter_app/android/`. O placar "1 implementado · 5 parciais · 14 não migrados" abaixo descreve a fase 2 e precisa ser refeito antes de ser usado como prova de ausência. Ver `ESTUDO-JARVIS-NOVA-vs-10-REPOSITORIOS.md` e `ROTEIRO-IMPLEMENTACAO-JARVIS.md`.
+
 **Data:** 2026-11-11 · **Branch:** `work/1.48.0-fase2-consolidacao` · **Alvo:** `flutter_app/`
 
 Este documento responde a uma pergunta só: dos 21 módulos que o catálogo do app Flutter

@@ -682,6 +682,24 @@
     }
   ];
 
+  /* ---------- Segurança de URL vinda do modelo (roteiro, Fase 3) ----------
+   * O módulo `seguranca_ferramentas.js` é carregado no navegador como global e
+   * no Node por require. Sem ele, a validação continua como antes (não quebra). */
+  function moduloSeguranca() {
+    if (typeof JarvisSegurancaFerramentas !== 'undefined') return JarvisSegurancaFerramentas;
+    if (typeof require === 'function') {
+      try { return require('./seguranca_ferramentas.js'); } catch (e) { /* opcional */ }
+    }
+    return null;
+  }
+  function moduloIntencao() {
+    if (typeof IntencaoJarvis !== 'undefined') return IntencaoJarvis;
+    if (typeof require === 'function') {
+      try { return require('./intencao.js'); } catch (e) { /* opcional */ }
+    }
+    return null;
+  }
+
   /* ---------- Validar a decisão que veio da IA ----------
    * O modelo responde em JSON com "fala" e "acao". Aqui a resposta é conferida antes de
    * qualquer coisa acontecer: ação inventada, indisponível nesta plataforma ou argumento
@@ -706,6 +724,28 @@
         aviso = 'acao-invalida: ' + nome;
         if (!fala) fala = c.frase ? c.frase('acaoIndisponivel') : 'Essa ação não está disponível nesta plataforma.';
       }
+    }
+    // URL perigosa em argumento de ação vinda da IA: recusa a ação inteira
+    // (metadados de nuvem, credenciais na URL, protocolo fora de http/https).
+    // Endereços privados/locais passam aqui para não quebrar casa inteligente local;
+    // quem executa chamada de rede em nome do modelo deve usar urlSegura estrito.
+    if (acao && acao.args) {
+      const seg = moduloSeguranca();
+      if (seg && typeof seg.urlSegura === 'function') {
+        for (const k of Object.keys(acao.args)) {
+          const v = acao.args[k];
+          if (typeof v === 'string' && /^[a-z][a-z0-9+.-]*:\/\//i.test(v.trim())) {
+            const chk = seg.urlSegura(v, { permitirPrivados: true });
+            if (!chk.ok) { aviso = 'url-bloqueada: ' + chk.motivo; acao = null; break; }
+          }
+        }
+      }
+    }
+    // Intenção do usuário: se não foi um pedido explícito, não executar ação.
+    // Isso evita que a IA invente ações em perguntas ou comentários.
+    if (acao && c.intencao && c.intencao.tipo && c.intencao.tipo !== 'pedido') {
+      aviso = aviso || 'intencao-nao-pedido: ' + c.intencao.tipo;
+      acao = null;
     }
     if (!fala) {
       fala = c.textoBruto ? String(c.textoBruto).trim().slice(0, 600) : '';
@@ -819,6 +859,14 @@
     },
 
     validarDecisao,
+
+    // Classificação de intenção: pedido × pergunta × comentário × ambíguo.
+    intencao: (function () {
+      const m = moduloIntencao();
+      if (m) return { classificar: m.classificar, ehPedido: m.ehPedido, ehPergunta: m.ehPergunta, ehComentario: m.ehComentario, extrairAcao: m.extrairAcao };
+      return { classificar: function (t) { return { tipo: 'ambiguo', confianca: 0, motivo: 'módulo ausente', verbos: [], temInterrogacao: false, scores: { pedido: 0, pergunta: 0, comentario: 0 } }; }, ehPedido: function () { return false; }, ehPergunta: function () { return false; }, ehComentario: function () { return false; }, extrairAcao: function (t) { return String(t || ''); } };
+    })(),
+    classificarIntencao(texto) { const m = moduloIntencao(); if (m && typeof m.classificar === 'function') return m.classificar(texto); return { tipo: 'ambiguo', confianca: 0, motivo: 'módulo ausente', verbos: [], temInterrogacao: false, scores: { pedido: 0, pergunta: 0, comentario: 0 } }; },
 
     metricas() {
       const rotas = Object.assign({}, estado.rotas);

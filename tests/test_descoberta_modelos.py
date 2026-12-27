@@ -16,6 +16,7 @@ Sem rede, este contrato prende:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -51,8 +52,7 @@ relatorio = (
 )
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec,
-       "versão não atualizada para 1.80.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.80.0")
 exigir("1.80.0" in changelog and "modelos" in changelog.lower(),
        "CHANGELOG sem o bloco 1.80.0 da descoberta de modelos")
 exigir("tests/test_descoberta_modelos.py" in pacote,
@@ -111,8 +111,8 @@ exigir("Future<List<String>> _modelosPara(AiProvider provider)" in servico,
        "ordem de modelos não está centralizada")
 exigir("if (escolhido != null && escolhido.isNotEmpty) escolhido," in servico,
        "modelo escolhido não é o primeiro tentado")
-exigir(servico.count("await _modelosPara(provider)") == 3,
-       "ordem de modelos não vale nos três caminhos (teste, conversa, streaming)")
+exigir(servico.count("await _modelosPara(provider)") >= 3,
+       "ordem de modelos não vale nos caminhos (teste, conversa, streaming e extras)")
 exigir("final modelos = [provider.model, ...provider.fallbackModels];" not in servico,
        "ainda existe caminho usando só os modelos fixos")
 

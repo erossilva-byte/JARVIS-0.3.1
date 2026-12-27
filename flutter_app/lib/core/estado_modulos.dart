@@ -201,12 +201,12 @@ const situacoesModulos = <SituacaoModulo>[
   SituacaoModulo(
     nome: 'Programação (sem execução)',
     estado: EstadoModulo.pronto,
-    titulo: 'Assistência de código; sandbox e terminal',
+    titulo: 'Assistência de código; execução não disponível',
     detalhe:
         'Criar, analisar, modificar e explicar código, com área de código e '
         'prompt de pedido pronto. A execução pode ser local (Python, Node, GCC, '
         'Bash, Perl, quando instalados no aparelho) ou remota (serviço '
-        'público). Não há sandbox completo nem terminal neste APK, e a resposta '
+        'público). Não há sandbox nem terminal neste APK, e a resposta '
         'do provedor de IA não é verificada localmente.',
     tela: TelaModulo.programacao,
   ),

@@ -165,10 +165,10 @@ exigir("abrir-dispositivo-central" in inicio, "atalho do status do celular ausen
 dispositivo = ler(LIB / "services" / "dispositivo_page.dart")
 for chave in ("reconectar-notificacoes", "cartao-clima", "clima-temperatura"):
     exigir(chave in dispositivo, f"central do aparelho sem {chave}")
-exigir("version: 3.7.0+307000" in pubspec, "pubspec não está em 3.1.0+301000")
-exigir(pacote.get("version") == "3.7.0", "package.json fora da versão")
+exigir("version: 4.2.0+402000" in pubspec, "pubspec.yaml fora da versão vigente (4.2.0+402000) — bloco 135 superado")
+exigir(pacote.get("version") == "4.2.0", "package.json fora da versão vigente (4.2.0)")
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("versionCode") == 307000, "versionCode fora da versão")
+exigir(versao.get("versionCode") == 402000, "versionCode fora da versão vigente (402000)")
 
 # 12. Suíte e relatório.
 alvo = pacote.get("scripts", {}).get("test:all", "")

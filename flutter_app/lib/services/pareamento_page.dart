@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/anuncio.dart';
+import '../core/pareamento.dart';
 import '../core/certificado.dart';
 import '../core/comando_remoto.dart';
-import '../core/pareamento.dart';
 import '../core/pedido_abrir.dart';
 import '../ui_common.dart';
 import 'abrir_tela.dart';
 import 'aparelho_service.dart';
 import 'certificado_store.dart';
 import 'descoberta_service.dart';
+import 'memoria_store.dart';
 import 'pareamento_service.dart';
+import 'rotinas_store.dart';
+import 'sync_pc_service.dart';
+import 'wake_on_lan_service.dart';
 import 'pareamento_store_prefs.dart';
 import 'qr_pareamento.dart';
 
@@ -41,12 +45,22 @@ class PareamentoPage extends StatefulWidget {
 }
 
 class _PareamentoPageState extends State<PareamentoPage> {
+  /// Porta mutável para o serviço de sync, criado quando há pareamento.
+  final List<SyncPcService?> _syncHolder = <SyncPcService?>[null];
+
   late final PareamentoService servico = widget.servico ??
       PareamentoService(
         status: _statusDoAparelho,
         // Com o comando ligado, o celular anuncia o recurso ao PC; sem esta
         // função ele continua só de leitura, e o PC vê isso pela negociação.
         executarComando: _executarComando,
+        onSync: (pacote) async {
+          final s = _syncHolder[0];
+          if (s == null) {
+            return <String, Object?>{'ok': false, 'erro': 'sincronização não disponível'};
+          }
+          return s.tratarPacoteRecebido(pacote);
+        },
       );
   late final Future<List<String>> Function() enderecos =
       widget.enderecos ?? PareamentoService.enderecosLocais;
@@ -200,6 +214,15 @@ class _PareamentoPageState extends State<PareamentoPage> {
     try {
       servico.store ??= await abrirPareamentoStore();
       await servico.restaurar();
+      if (servico.registro != null) {
+        final memoriaStore = await MemoriaStore.abrir();
+        final rotinasStore = await RotinasStore.abrir();
+        _syncHolder[0] = SyncPcService(
+          memoriaStore: memoriaStore,
+          rotinasStore: rotinasStore,
+          segredo: servico.registro!.token,
+        );
+      }
     } catch (_) {
       // Sem armazenamento, o pareamento vale só enquanto a tela estiver aberta.
     }
@@ -251,6 +274,21 @@ class _PareamentoPageState extends State<PareamentoPage> {
     servico.esquecer();
     if (!mounted) return;
     setState(() {});
+  }
+
+  Future<void> _ligarPc() async {
+    final mac = servico.registro?.mac;
+    if (mac == null || mac.isEmpty) {
+      if (mounted) setState(() => erro = 'Este PC não informou o MAC para Wake-on-LAN.');
+      return;
+    }
+    try {
+      final ok = await WakeOnLanService().ligarPc(mac);
+      if (!mounted) return;
+      setState(() => erro = ok ? null : 'Não foi possível enviar o pacote Wake-on-LAN.');
+    } catch (e) {
+      if (mounted) setState(() => erro = 'Falha ao ligar o PC: $e');
+    }
   }
 
   @override
@@ -307,6 +345,14 @@ class _PareamentoPageState extends State<PareamentoPage> {
                       key: const ValueKey('pareamento-esquecer'),
                       onPressed: _esquecer,
                       child: const Text('Esquecer este PC',
+                          style: TextStyle(fontSize: 10)),
+                    ),
+                  if (servico.pareado && servico.registro?.mac != null && servico.registro!.mac!.isNotEmpty)
+                    FilledButton.icon(
+                      key: const ValueKey('pareamento-ligar-pc'),
+                      onPressed: _ligarPc,
+                      icon: const Icon(Icons.power_settings_new_rounded, size: 18),
+                      label: const Text('Ligar PC',
                           style: TextStyle(fontSize: 10)),
                     ),
                 ]),

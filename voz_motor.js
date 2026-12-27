@@ -117,40 +117,6 @@
     return 0;
   }
 
-  // YIN: diferença normalizada, robusta contra erro de oitava causado por formantes.
-  function pitchYin(x, offset, sr) {
-    var W = 512, minLag = Math.floor(sr / 350), maxLag = Math.min(Math.floor(sr / 60), W - 2);
-    var d = new Float64Array(maxLag + 1), tau, j;
-    for (tau = minLag; tau <= maxLag; tau++) {
-      var soma = 0;
-      for (j = 0; j < W - tau; j++) {
-        var dif = (x[offset + j] || 0) - (x[offset + j + tau] || 0);
-        soma += dif * dif;
-      }
-      d[tau] = soma;
-    }
-    var acumulado = 0, cmnd = new Float64Array(maxLag + 1);
-    for (tau = 1; tau <= maxLag; tau++) {
-      acumulado += d[tau];
-      cmnd[tau] = acumulado > 1e-12 ? d[tau] * tau / acumulado : 1;
-    }
-    var escolhido = 0;
-    for (tau = minLag; tau <= maxLag; tau++) {
-      if (cmnd[tau] < 0.18) { escolhido = tau; break; }
-    }
-    if (!escolhido) {
-      var melhor = 1, arg = 0;
-      for (tau = minLag; tau <= maxLag; tau++) if (cmnd[tau] < melhor) { melhor = cmnd[tau]; arg = tau; }
-      if (melhor < 0.32) escolhido = arg;
-    }
-    if (!escolhido) return 0;
-    // Interpolação parabólica para não quantizar o pitch em 1 Hz de lag.
-    var y0 = cmnd[escolhido - 1] || cmnd[escolhido], y1 = cmnd[escolhido], y2 = cmnd[escolhido + 1] || cmnd[escolhido];
-    var den = (y0 - 2 * y1 + y2);
-    var ajuste = den !== 0 ? 0.5 * (y0 - y2) / den : 0;
-    return sr / (escolhido + ajuste);
-  }
-
   function percentil(lista, p) {
     if (!lista.length) return 0;
     var ordenado = lista.slice().sort(function (a, b) { return a - b; });
@@ -384,6 +350,36 @@
     return Math.max(0, Math.min(1, 0.32 * espectral + 0.28 * form + 0.18 * f0 + 0.11 * cent + 0.11 * zcr));
   }
 
+  /* Um mesmo perfil pode guardar várias vozes (vozes: [vetor, ...]) além do
+     vetor médio em `v`. O marcador escolhe a voz mais parecida: uma mudança de
+     tom ou de microfone não derruba a pessoa inteira. */
+  function vetoresDe(perfil) {
+    if (!perfil) return [];
+    if (Array.isArray(perfil)) return perfil.length && typeof perfil[0] === 'number' ? [perfil] : [];
+    var lista = [];
+    ['vozes', 'vetores'].forEach(function (campo) {
+      if (Array.isArray(perfil[campo])) {
+        perfil[campo].forEach(function (item) {
+          var v = item && Array.isArray(item.v) ? item.v : item;
+          if (Array.isArray(v) && v.length) lista.push(v);
+        });
+      }
+    });
+    if (!lista.length && Array.isArray(perfil.v) && perfil.v.length) lista.push(perfil.v);
+    return lista;
+  }
+
+  function similaridadePerfil(perfil, amostra) {
+    var vetores = vetoresDe(perfil);
+    if (!vetores.length) return 0;
+    var melhor = -1;
+    vetores.forEach(function (v) {
+      var s = similaridade({ v: v }, amostra);
+      if (s > melhor) melhor = s;
+    });
+    return melhor < 0 ? 0 : melhor;
+  }
+
   function comparar(perfil, amostra, opcoes) {
     var opt = opcoes || {};
     var limiar = Number(opt.limiar) || 0.72;
@@ -410,22 +406,73 @@
     var opt = opcoes || {};
     var limiar = Number(opt.limiar) || 0.72;
     var margem = opt.margem == null ? 0.06 : Number(opt.margem);
-    var lista = (perfis || []).filter(function (p) { return p && Array.isArray(p.v); });
+    var lista = (perfis || []).filter(function (p) { return p && vetoresDe(p).length; });
     if (!lista.length) return { estado: 'sem-perfil', similaridade: 0, motivos: ['Nenhum perfil vocal cadastrado.'] };
     if (amostra && amostra.qualidade && !amostra.qualidade.ok) {
       return { estado: 'inconclusivo', similaridade: 0, motivos: amostra.qualidade.problemas || [] };
     }
     var scores = lista.map(function (p) {
-      return { id: p.id, nome: p.nome || p.id, sim: similaridade(p, amostra) };
+      return { id: p.id, nome: p.nome || p.id, sim: similaridadePerfil(p, amostra) };
     }).sort(function (a, b) { return b.sim - a.sim; });
     var melhor = scores[0], segundo = scores[1];
     if (melhor.sim < limiar) {
       return { estado: 'diferente', id: null, nome: null, similaridade: +melhor.sim.toFixed(3), margem: segundo ? +(melhor.sim - segundo.sim).toFixed(3) : null, candidatos: scores, motivos: ['Nenhum perfil passou do limiar.'] };
     }
     if (segundo && melhor.sim - segundo.sim < margem) {
-      return { estado: 'inconclusivo', id: null, nome: null, similaridade: +melhor.sim.toFixed(3), margem: +(melhor.sim - segundo.sim).toFixed(3), candidatos: scores, motivos: ['Dois perfis ficaram próximos; não vou adivinhar.'] };
+      return {
+        estado: 'inconclusivo', id: null, nome: null,
+        similaridade: +melhor.sim.toFixed(3),
+        margem: +(melhor.sim - segundo.sim).toFixed(3),
+        candidatos: scores,
+        // Quem ficou perto do primeiro: a interface mostra os nomes em vez de
+        // escolher um deles por conta própria.
+        ambiguos: scores.filter(function (c) { return melhor.sim - c.sim < margem; }).slice(0, 4),
+        motivos: ['Dois perfis ficaram próximos; não vou adivinhar.']
+      };
     }
     return { estado: 'compativel', id: melhor.id, nome: melhor.nome, similaridade: +melhor.sim.toFixed(3), margem: segundo ? +(melhor.sim - segundo.sim).toFixed(3) : null, candidatos: scores, motivos: [] };
+  }
+
+  /* Diagnóstico para o cadastro: a voz nova já pertence a alguém cadastrado?
+     Evita gravar a mesma voz em duas pessoas e gerar confusão na identificação. */
+  function diagnosticarCadastro(perfis, amostra, opcoes) {
+    var opt = opcoes || {};
+    var limiar = Number(opt.limiar) || 0.72;
+    var margem = opt.margem == null ? 0.06 : Number(opt.margem);
+    var lista = (perfis || []).filter(function (p) { return p && vetoresDe(p).length; });
+    if (amostra && amostra.qualidade && !amostra.qualidade.ok) {
+      return { estado: 'inconclusivo', conflitos: [], sugestao: 'repetir', motivos: amostra.qualidade.problemas || ['Amostra com qualidade insuficiente.'] };
+    }
+    if (!lista.length) return { estado: 'livre', conflitos: [], sugestao: 'novo', motivos: [] };
+    var scores = lista.map(function (p) {
+      return { id: p.id, nome: p.nome || p.id, sim: similaridadePerfil(p, amostra) };
+    }).sort(function (a, b) { return b.sim - a.sim; });
+    function resumo(c) { return { id: c.id, nome: c.nome, similaridade: +c.sim.toFixed(3) }; }
+    var acima = scores.filter(function (c) { return c.sim >= limiar; });
+    if (acima.length) {
+      var ambiguo = acima.length > 1 && (acima[0].sim - acima[1].sim) < margem;
+      var conflitos = acima.slice(0, 4).map(resumo);
+      var nomes = conflitos.map(function (c) { return c.nome; }).join(', ');
+      return {
+        estado: ambiguo ? 'ambiguo' : 'compativel',
+        conflitos: conflitos,
+        sugestao: ambiguo ? 'revisar' : 'atualizar',
+        motivos: [ambiguo
+          ? 'Esta voz ficou próxima de mais de um perfil (' + nomes + '); não grave sem conferir.'
+          : 'Esta voz já está cadastrada para ' + nomes + '. Se for a mesma pessoa, use o perfil dela.']
+      };
+    }
+    var perto = scores.filter(function (c) { return c.sim < limiar && c.sim >= Math.max(0, limiar - 0.10); });
+    if (perto.length) {
+      var quase = perto.slice(0, 4).map(resumo);
+      return {
+        estado: 'parecido',
+        conflitos: quase,
+        sugestao: 'confirmar',
+        motivos: ['Similaridade próxima de ' + quase[0].nome + '; confirme antes de salvar.']
+      };
+    }
+    return { estado: 'diferente', conflitos: [], sugestao: 'novo', motivos: [] };
   }
 
   /* Indício fraco de reprodução: voz sintética/gravada tende a ter relação
@@ -477,11 +524,335 @@
       analises.every(function (a) { return a && a.qualidade && a.qualidade.ok; });
   }
 
+  /* ================= Motor neural de locutor (decisão pura) =================
+   * Referência: OpenUltron voice_id.py (WeSpeaker ResNet34 ONNX, cosseno com
+   * limiar 0,3 e clipes < 0,8 s sem julgamento). Aqui fica só a DECISÃO:
+   *  - o modelo ONNX e o runtime entram por `extrair(amostra)` (injeção);
+   *  - cosseno >= 0,3 (configurável) = compatível; abaixo = diferente;
+   *  - clipe com menos de 0,8 s passa sem julgamento (não é prova de identidade);
+   *  - erro do modelo = inconclusivo (nunca libera ação sensível por falha);
+   *  - ONNX ausente ou `extrair` que devolve vazio/erro de indisponibilidade = fallback
+   *    para o motor atual (o VozMotor acústico); sem motor atual, inconclusivo.
+   *  - identificação entre perfis usa margem para não escolher por chute.
+   */
+  var NEURAL_LIMIAR = 0.3;
+  var NEURAL_MIN_SEGUNDOS = 0.8;
+  var NEURAL_MODELO = 'voxceleb_resnet34_LM.onnx';
+  var NEURAL_MARGEM = 0.06;
+
+  function erroNeural(mensagem, codigo) {
+    var e = new Error(mensagem);
+    e.codigo = codigo || 'embedding';
+    return e;
+  }
+
+  function validarEmbedding(vetor, rotulo) {
+    if (!Array.isArray(vetor) || !vetor.length) throw erroNeural((rotulo || 'Embedding') + ' vazio ou inválido.');
+    var saida = new Array(vetor.length), norma = 0;
+    for (var i = 0; i < vetor.length; i++) {
+      var n = Number(vetor[i]);
+      if (!isFinite(n)) throw erroNeural((rotulo || 'Embedding') + ' tem valor inválido.');
+      saida[i] = n;
+      norma += n * n;
+    }
+    if (!(norma > 0)) throw erroNeural((rotulo || 'Embedding') + ' é todo zero.');
+    return saida;
+  }
+
+  /** Cosseno entre dois embeddings neurais; lança erro com `codigo: 'embedding'` se inválidos. */
+  function cossenoNeural(a, b) {
+    var va = validarEmbedding(a, 'Embedding do perfil');
+    var vb = validarEmbedding(b, 'Embedding da amostra');
+    if (va.length !== vb.length) throw erroNeural('Embeddings com dimensões diferentes.');
+    return cosseno(va, vb);
+  }
+
+  /** Média de N embeddings do mesmo locutor (enroll = média dos clipes). */
+  function mediaEmbeddings(lista) {
+    if (!Array.isArray(lista) || !lista.length) throw erroNeural('Lista de embeddings vazia.');
+    var vetores = lista.map(function (v, i) { return validarEmbedding(v, 'Embedding ' + i); });
+    var dim = vetores[0].length;
+    vetores.forEach(function (v) { if (v.length !== dim) throw erroNeural('Embeddings com dimensões diferentes.'); });
+    var media = new Array(dim).fill(0);
+    vetores.forEach(function (v) {
+      for (var i = 0; i < dim; i++) media[i] += v[i] / vetores.length;
+    });
+    return media.map(function (x) { return +x.toFixed(6); });
+  }
+
+  function vetoresNeurais(perfil) {
+    if (!perfil) return [];
+    var lista = [];
+    if (Array.isArray(perfil)) {
+      if (!perfil.length) return [];
+      if (typeof perfil[0] === 'number') return [perfil];
+      perfil.forEach(function (item) {
+        var v = item && Array.isArray(item.v) ? item.v : item;
+        if (Array.isArray(v) && v.length) lista.push(v);
+      });
+      return lista;
+    }
+    if (typeof perfil !== 'object') return [];
+    vetoresDe(perfil).forEach(function (v) { lista.push(v); });
+    ['embedding', 'embeddings', 'neural'].forEach(function (campo) {
+      var valor = perfil[campo];
+      if (!valor) return;
+      if (Array.isArray(valor) && valor.length && typeof valor[0] === 'number') { lista.push(valor); return; }
+      if (Array.isArray(valor)) {
+        valor.forEach(function (item) {
+          var v = item && Array.isArray(item.v) ? item.v : item;
+          if (Array.isArray(v) && v.length) lista.push(v);
+        });
+      } else if (valor && Array.isArray(valor.v)) lista.push(valor.v);
+    });
+    return lista;
+  }
+
+  function duracaoDaAmostra(amostra, opcoes) {
+    var o = opcoes || {};
+    if (o.duracaoSeg != null) {
+      var d = Number(o.duracaoSeg);
+      return isFinite(d) && d >= 0 ? d : null;
+    }
+    if (Array.isArray(amostra) || (typeof Float32Array !== 'undefined' && amostra instanceof Float32Array)) {
+      var sr = Number(o.sampleRate) || SR_ALVO;
+      return sr > 0 ? amostra.length / sr : null;
+    }
+    if (!amostra || typeof amostra !== 'object') return null;
+    var valor = amostra.duracaoSeg;
+    if (valor == null && amostra.qualidade) {
+      if (amostra.qualidade.passthrough === true) return 0;
+      valor = amostra.qualidade.falaSeg;
+    }
+    if (valor == null) valor = amostra.falaSeg;
+    if (valor == null) valor = amostra.segundos;
+    var n = Number(valor);
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function criarMotorNeural(opcoes) {
+    var o = opcoes || {};
+    var extrair = typeof o.extrair === 'function' ? o.extrair : null;
+    var motorAtual = o.motorAtual || null;
+    var limiarPadrao = Number(o.limiar);
+    if (!isFinite(limiarPadrao) || limiarPadrao < 0 || limiarPadrao > 1) limiarPadrao = NEURAL_LIMIAR;
+    var minSegPadrao = Number(o.minSegundos);
+    if (!isFinite(minSegPadrao) || minSegPadrao < 0) minSegPadrao = NEURAL_MIN_SEGUNDOS;
+    var margemPadrao = o.margem == null ? NEURAL_MARGEM : Number(o.margem);
+    if (!isFinite(margemPadrao) || margemPadrao < 0) margemPadrao = NEURAL_MARGEM;
+    var modelo = typeof o.modelo === 'string' && o.modelo.trim() ? o.modelo.trim() : NEURAL_MODELO;
+
+    function neuralDisponivel() {
+      if (o.disponivel === false || o.onnx === false || o.modelo === false) return false;
+      return extrair !== null;
+    }
+
+    function resolverLimiar(valor) {
+      if (valor == null) return limiarPadrao;
+      var n = Number(valor);
+      return isFinite(n) && n >= 0 && n <= 1 ? n : limiarPadrao;
+    }
+
+    function resolverMinSeg(valor) {
+      if (valor == null) return minSegPadrao;
+      var n = Number(valor);
+      return isFinite(n) && n >= 0 ? n : minSegPadrao;
+    }
+
+    function resolverMargem(valor) {
+      if (valor == null) return margemPadrao;
+      var n = Number(valor);
+      return isFinite(n) && n >= 0 ? n : margemPadrao;
+    }
+
+    function mensagemErro(e) { return String((e && e.message) || e || 'erro desconhecido').slice(0, 160); }
+
+    function ehIndisponivel(e) {
+      var codigo = e && e.codigo;
+      return codigo === 'indisponivel' || codigo === 'sem-modelo' || codigo === 'onnx-ausente';
+    }
+
+    function semJulgamento(duracao, limiar, extra) {
+      var r = {
+        estado: 'sem-julgamento', passou: true, julgado: false, decisao: 'passar',
+        motor: 'curto', similaridade: null, confianca: 0,
+        duracaoSeg: +duracao.toFixed(3), limiar: limiar,
+        motivos: ['Clipe com menos de ' + minSegPadrao.toFixed(1).replace('.', ',') + ' s: passa sem julgamento, como comando curto de confirmação.']
+      };
+      if (extra) Object.keys(extra).forEach(function (k) { r[k] = extra[k]; });
+      return r;
+    }
+
+    function inconclusivo(motivos, extra) {
+      var r = {
+        estado: 'inconclusivo', julgado: true, motor: 'neural', fallback: false,
+        similaridade: 0, confianca: 0, motivos: Array.isArray(motivos) ? motivos : [String(motivos || 'Inconclusivo.')]
+      };
+      if (extra) Object.keys(extra).forEach(function (k) { r[k] = extra[k]; });
+      return r;
+    }
+
+    function fallback(metodo, args, chamada, motivo) {
+      function extraId() {
+        return metodo === 'identificar' ? { id: null, nome: null } : {};
+      }
+      if (!motorAtual || typeof motorAtual[metodo] !== 'function') {
+        return inconclusivo([motivo + ' O motor atual também não está disponível; não vou adivinhar.'],
+          Object.assign({ motor: 'nenhum', fallback: false, fallbackMotivo: motivo }, extraId()));
+      }
+      var opcoesFallback = chamada && chamada.fallback && typeof chamada.fallback === 'object' ? chamada.fallback : {};
+      try {
+        var r = motorAtual[metodo].apply(motorAtual, args.concat([opcoesFallback]));
+        if (!r || typeof r !== 'object') {
+          return inconclusivo([motivo + ' O motor atual não retornou decisão.'],
+            Object.assign({ motor: 'atual', fallback: true, fallbackMotivo: motivo }, extraId()));
+        }
+        return Object.assign({}, r, {
+          motor: 'atual', fallback: true, fallbackMotivo: motivo,
+          julgado: true, limiarNeural: limiarPadrao
+        });
+      } catch (e) {
+        return inconclusivo([motivo + ' O motor atual falhou: ' + mensagemErro(e) + '.'],
+          Object.assign({ motor: 'atual', fallback: true, fallbackMotivo: motivo }, extraId()));
+      }
+    }
+
+    function extrairAmostra(amostra) {
+      var emb;
+      try { emb = extrair(amostra); }
+      catch (e) { throw e; }
+      if (emb == null) throw erroNeural('O modelo neural não retornou embedding (modelo ausente ou áudio sem fala).', 'indisponivel');
+      return validarEmbedding(emb, 'Embedding da amostra');
+    }
+
+    function comparar(perfil, amostra, opcoesChamada) {
+      var c = opcoesChamada || {};
+      var limiar = resolverLimiar(c.limiar);
+      var minSeg = resolverMinSeg(c.minSegundos);
+      var duracao = duracaoDaAmostra(amostra, c);
+      if (duracao != null && duracao < minSeg) return semJulgamento(duracao, limiar);
+      if (!neuralDisponivel()) return fallback('comparar', [perfil, amostra], c, 'Modelo neural (ONNX) ausente: usei o motor atual.');
+      var emb;
+      try { emb = extrairAmostra(amostra); }
+      catch (e) {
+        if (ehIndisponivel(e)) return fallback('comparar', [perfil, amostra], c, 'Modelo neural indisponível: usei o motor atual.');
+        return inconclusivo(['O motor neural não conseguiu analisar a amostra: ' + mensagemErro(e) + '.']);
+      }
+      var vetores = vetoresNeurais(perfil);
+      if (!vetores.length) return inconclusivo(['Perfil sem embedding neural cadastrado.']);
+      var melhor = -2, validos = 0, ultimoErro = '';
+      vetores.forEach(function (v) {
+        try {
+          var s = cossenoNeural(v, emb);
+          validos++;
+          if (s > melhor) melhor = s;
+        } catch (e) { ultimoErro = mensagemErro(e); }
+      });
+      if (!validos) return inconclusivo(['Nenhum embedding do perfil pôde ser comparado: ' + ultimoErro + '.']);
+      var sim = Math.max(-1, Math.min(1, melhor));
+      var arredondado = +sim.toFixed(3);
+      if (sim >= limiar) {
+        return {
+          estado: 'compativel', julgado: true, motor: 'neural', fallback: false,
+          similaridade: arredondado, confianca: Math.min(1, Math.max(0, sim)),
+          limiar: limiar, limiarNeural: limiarPadrao, motivos: []
+        };
+      }
+      return {
+        estado: 'diferente', julgado: true, motor: 'neural', fallback: false,
+        similaridade: arredondado, confianca: Math.min(1, Math.max(0, 1 - sim)),
+        limiar: limiar, limiarNeural: limiarPadrao,
+        motivos: ['Similaridade abaixo do limiar neural (' + Math.round(limiar * 100) + '%).']
+      };
+    }
+
+    function identificar(perfis, amostra, opcoesChamada) {
+      var c = opcoesChamada || {};
+      var limiar = resolverLimiar(c.limiar);
+      var minSeg = resolverMinSeg(c.minSegundos);
+      var margem = resolverMargem(c.margem);
+      var duracao = duracaoDaAmostra(amostra, c);
+      if (duracao != null && duracao < minSeg) return semJulgamento(duracao, limiar, { id: null, nome: null });
+      if (!neuralDisponivel()) return fallback('identificar', [perfis, amostra], c, 'Modelo neural (ONNX) ausente: usei o motor atual.');
+      var emb;
+      try { emb = extrairAmostra(amostra); }
+      catch (e) {
+        if (ehIndisponivel(e)) return fallback('identificar', [perfis, amostra], c, 'Modelo neural indisponível: usei o motor atual.');
+        return inconclusivo(['O motor neural não conseguiu analisar a amostra: ' + mensagemErro(e) + '.'], { id: null, nome: null });
+      }
+      var lista = (Array.isArray(perfis) ? perfis : []).filter(function (p) { return p && vetoresNeurais(p).length; });
+      if (!lista.length) {
+        return { estado: 'sem-perfil', julgado: true, motor: 'neural', fallback: false, id: null, nome: null, similaridade: 0, motivos: ['Nenhum perfil com embedding neural cadastrado.'] };
+      }
+      var scores = [];
+      lista.forEach(function (p) {
+        var melhor = -2, validos = 0;
+        vetoresNeurais(p).forEach(function (v) {
+          try {
+            var s = cossenoNeural(v, emb);
+            validos++;
+            if (s > melhor) melhor = s;
+          } catch (e) { /* vetor inválido fica fora */ }
+        });
+        if (validos) scores.push({ id: p.id, nome: p.nome || p.id, sim: melhor });
+      });
+      if (!scores.length) return inconclusivo(['Nenhum embedding de perfil pôde ser comparado.'], { id: null, nome: null });
+      scores.sort(function (a, b) { return b.sim - a.sim; });
+      var primeiro = scores[0], segundo = scores[1];
+      var candidatos = scores.map(function (c2) { return { id: c2.id, nome: c2.nome, sim: +c2.sim.toFixed(3) }; });
+      if (primeiro.sim < limiar) {
+        return {
+          estado: 'diferente', julgado: true, motor: 'neural', fallback: false,
+          id: null, nome: null, similaridade: +primeiro.sim.toFixed(3),
+          margem: segundo ? +(primeiro.sim - segundo.sim).toFixed(3) : null,
+          candidatos: candidatos, limiar: limiar, limiarNeural: limiarPadrao,
+          motivos: ['Nenhum perfil passou do limiar neural (' + Math.round(limiar * 100) + '%).']
+        };
+      }
+      if (segundo && primeiro.sim - segundo.sim < margem) {
+        return {
+          estado: 'inconclusivo', julgado: true, motor: 'neural', fallback: false,
+          id: null, nome: null, similaridade: +primeiro.sim.toFixed(3),
+          margem: +(primeiro.sim - segundo.sim).toFixed(3), candidatos: candidatos,
+          ambiguos: scores.filter(function (c2) { return primeiro.sim - c2.sim < margem; }).slice(0, 4).map(function (c2) {
+            return { id: c2.id, nome: c2.nome, sim: +c2.sim.toFixed(3) };
+          }),
+          limiar: limiar, limiarNeural: limiarPadrao,
+          motivos: ['Dois perfis ficaram próximos no motor neural; não vou adivinhar.']
+        };
+      }
+      return {
+        estado: 'compativel', julgado: true, motor: 'neural', fallback: false,
+        id: primeiro.id, nome: primeiro.nome, similaridade: +primeiro.sim.toFixed(3),
+        margem: segundo ? +(primeiro.sim - segundo.sim).toFixed(3) : null,
+        candidatos: candidatos, limiar: limiar, limiarNeural: limiarPadrao, motivos: []
+      };
+    }
+
+    function motorAtivo() {
+      if (neuralDisponivel()) return 'neural';
+      if (motorAtual && (typeof motorAtual.comparar === 'function' || typeof motorAtual.identificar === 'function')) return 'atual';
+      return 'nenhum';
+    }
+
+    return {
+      modelo: modelo, versao: VERSAO,
+      limiar: limiarPadrao, minSegundos: minSegPadrao, margem: margemPadrao,
+      disponivel: neuralDisponivel, motorAtivo: motorAtivo,
+      comparar: comparar, identificar: identificar
+    };
+  }
+
   return {
     SR_ALVO: SR_ALVO, DIM: DIM_ESPECTRAL + DIM_PROSDIA + DIM_FORMANTES, VERSAO: VERSAO,
     MIN_AMOSTRAS_ENROLAMENTO: MIN_AMOSTRAS_ENROLAMENTO,
+    NEURAL_LIMIAR: NEURAL_LIMIAR, NEURAL_MIN_SEGUNDOS: NEURAL_MIN_SEGUNDOS,
+    NEURAL_MODELO: NEURAL_MODELO, NEURAL_MARGEM: NEURAL_MARGEM,
     analisar: analisar, similaridade: similaridade, comparar: comparar,
-    identificar: identificar, pistaReplay: pistaReplay, cosseno: cosseno,
-    mesclarAmostras: mesclarAmostras, enrolamentoValido: enrolamentoValido
+    identificar: identificar, diagnosticarCadastro: diagnosticarCadastro,
+    pistaReplay: pistaReplay, cosseno: cosseno,
+    mesclarAmostras: mesclarAmostras, enrolamentoValido: enrolamentoValido,
+    cossenoNeural: cossenoNeural, mediaEmbeddings: mediaEmbeddings,
+    criarMotorNeural: criarMotorNeural
   };
 });

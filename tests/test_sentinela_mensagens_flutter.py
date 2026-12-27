@@ -23,6 +23,7 @@ aparelho confirma.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import sys
 from pathlib import Path
 
@@ -61,7 +62,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_084-sentinela-de-mensagens.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.71.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.71.0")
 exigir("1.71.0" in changelog and "mensagens" in changelog.lower(),
        "CHANGELOG sem o bloco 1.71.0 da sentinela")
 exigir("tests/test_sentinela_mensagens_flutter.py" in pacote,

@@ -9,6 +9,7 @@ O que depende de voz, microfone e Android real continua não medido aqui.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -182,7 +183,7 @@ exigir("tests/test_fundo_flutter.py" in script["scripts"]["test:all"],
        "contrato do segundo plano fora da suíte")
 
 # 9. Versão e documentação.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.64.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.64.0")
 exigir("1.64.0" in changelog, "CHANGELOG sem 1.64.0")
 exigir("Segundo plano" in inventario or "segundo plano" in inventario,
        "inventário sem a seção do segundo plano")

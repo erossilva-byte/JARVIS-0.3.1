@@ -135,6 +135,7 @@ class RegistroPareamento {
     required this.token,
     required this.criadoEm,
     this.controle,
+    this.mac,
   });
 
   final String dispositivo;
@@ -145,6 +146,9 @@ class RegistroPareamento {
 
   /// Credencial de controle entregue pelo PC; nula em pareamento antigo.
   final CredencialDeControle? controle;
+
+  /// MAC do PC (para Wake-on-LAN), quando informado no pareamento.
+  final String? mac;
 
   String get endereco => porta == 80 ? ip : '$ip:$porta';
 
@@ -157,6 +161,7 @@ class RegistroPareamento {
         'token': token,
         'criadoEm': criadoEm.toIso8601String(),
         if (controle != null) 'controle': controle!.paraMapa(),
+        if (mac != null && mac!.trim().isNotEmpty) 'mac': mac!.trim(),
       };
 
   /// Leitura tolerante: campo estranho vira nulo em vez de derrubar o registro.
@@ -176,6 +181,9 @@ class RegistroPareamento {
       token: token,
       criadoEm: criadoEm ?? DateTime.now(),
       controle: credencialDeControleDe(dados['controle']),
+      mac: (dados['mac'] is String && (dados['mac'] as String).trim().isNotEmpty)
+          ? (dados['mac'] as String).trim()
+          : null,
     );
   }
 }

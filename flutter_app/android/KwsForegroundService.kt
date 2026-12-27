@@ -41,6 +41,8 @@ class KwsForegroundService : Service() {
         private const val MAX_TENTATIVAS_FALHA = 3
         /** Intervalo do vigia que religa o detector se ele morrer em silêncio. */
         private const val VIGIA_MS = 20_000L
+        /** Reciclagem do motor KWS a cada 8 minutos (evita drift/acúmulo de memória). */
+        private const val RECICLAGEM_MS = 8 * 60 * 1000L
         /** Janela em que o vigia não interfere: a ativação acabou de acontecer. */
         private const val JANELA_POS_DETECCAO_MS = 20_000L
 
@@ -306,6 +308,7 @@ class KwsForegroundService : Service() {
     private var falhasMotor = 0
     private var ultimaDeteccao = 0L
     private var vigia: Runnable? = null
+    private var reciclagem: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -326,6 +329,7 @@ class KwsForegroundService : Service() {
         }
         running = true
         iniciarVigia()
+        iniciarReciclagem()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -1160,6 +1164,39 @@ class KwsForegroundService : Service() {
         vigia = null
     }
 
+    private fun iniciarReciclagem() {
+        pararReciclagem()
+        val tarefa = object : Runnable {
+            override fun run() {
+                if (!running) return
+                if (mudoDe(applicationContext)) {
+                    handler.postDelayed(this, RECICLAGEM_MS)
+                    return
+                }
+                val ocupado = comandoAtivo || comandoEmAndamento
+                if (!ocupado) {
+                    try {
+                        engine?.stop()
+                        engine = null
+                        listening = false
+                        falhasMotor = 0
+                        iniciarMotor(0)
+                    } catch (e: Exception) {
+                        // falha de reciclagem não derruba o serviço; vigia religa se preciso
+                    }
+                }
+                handler.postDelayed(this, RECICLAGEM_MS)
+            }
+        }
+        reciclagem = tarefa
+        handler.postDelayed(tarefa, RECICLAGEM_MS)
+    }
+
+    private fun pararReciclagem() {
+        reciclagem?.let(handler::removeCallbacks)
+        reciclagem = null
+    }
+
     private fun scheduleRearme(delayMs: Long) {
         cancelarRearme()
         val rearme = Runnable {
@@ -1192,6 +1229,7 @@ class KwsForegroundService : Service() {
         testStop?.let(handler::removeCallbacks)
         testStop = null
         pararVigia()
+        pararReciclagem()
         cancelarRearme()
         escuta?.cancelar()
         escuta = null

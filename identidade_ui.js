@@ -67,14 +67,6 @@
       return p.charAt(0).toUpperCase();
     }).join('') || '?';
   }
-  function seloVoz(p) {
-    if (p.consentimento && p.consentimento.voz && p.consentimento.voz.ok) {
-      if (p.vozPronta) return { texto: 'voz pronta · ' + (p.amostras || 0) + ' amostras', tipo: 'ok' };
-      if (p.amostras) return { texto: 'voz parcial · ' + p.amostras + '/3', tipo: 'warn' };
-      return { texto: 'voz autorizada, sem amostras', tipo: 'warn' };
-    }
-    return { texto: 'voz não cadastrada', tipo: '' };
-  }
   function cartao(p) {
     var art = document.createElement('article');
     art.className = 'idp-card';
@@ -410,6 +402,15 @@
       statusVoz('Gravando: leia a frase em voz normal. Paro sozinho após 1,2 s de silêncio.', '');
       var audio = await deps.capturarAmostraVoz(4000);
       var analise = m.analisar(audio.samples, audio.sampleRate);
+      var conflito = IDENT.diagnosticarConflitoVoz(p.id, analise);
+      if (conflito && conflito.estado !== 'livre') {
+        var nomes = (conflito.conflitos || []).map(function (c) { return c.nome; }).join(', ');
+        var pergunta = (conflito.motivos && conflito.motivos[0]) || 'Esta voz ficou parecida com outro perfil.';
+        if (!confirm(pergunta + '\n\nPerfis próximos: ' + (nomes || 'um perfil já cadastrado') + '.\n\nGravar esta amostra mesmo assim?')) {
+          statusVoz('Gravação cancelada para não confundir perfis. ' + (nomes ? 'Parecida com: ' + nomes + '.' : ''), 'warn');
+          return;
+        }
+      }
       var r = await IDENT.adicionarVoz(p.id, analise);
       if (!r.ok) { statusVoz(r.erro, 'fail'); return; }
       var atual = IDENT.obter(p.id);
@@ -446,7 +447,8 @@
         statusVoz('NÃO IDENTIFICADO — a voz não passou do limite de ' + Math.round(IDENT.config().limiar * 100) + '%.', 'warn');
         falar('Essa voz não corresponde a ninguém do cadastro.');
       } else {
-        statusVoz('INCONCLUSIVO — ' + ((r.motivos || [])[0] || 'áudio insuficiente ou ambíguo') + ' Tente de novo em local silencioso.', 'warn');
+        var amb = (r.ambiguos || []).map(function (c) { return c.nome + ' ' + Math.round((c.similaridade || 0) * 100) + '%'; }).join(' × ');
+        statusVoz('INCONCLUSIVO — ' + ((r.motivos || [])[0] || 'áudio insuficiente ou ambíguo') + (amb ? ' Candidatos próximos: ' + amb + '.' : '') + ' Tente de novo em local silencioso.', 'warn');
         falar('Não consegui identificar a voz com segurança.');
       }
     } catch (e) {

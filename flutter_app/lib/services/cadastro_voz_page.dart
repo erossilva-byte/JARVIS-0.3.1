@@ -20,8 +20,10 @@ class CadastroVozPage extends StatefulWidget {
 class _CadastroVozPageState extends State<CadastroVozPage> {
   final CadastroVozService _servico = CadastroVozService();
   final AudioRecorder _gravador = AudioRecorder();
+  final TextEditingController _nome = TextEditingController();
   final List<PerfilVoz> _perfis = [];
   PerfilVoz? _emCadastro;
+  bool _reforcando = false;
   int _amostraAtual = 0;
   bool _carregando = true;
   bool _gravando = false;
@@ -42,6 +44,7 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
 
   @override
   void dispose() {
+    _nome.dispose();
     _gravador.dispose();
     super.dispose();
   }
@@ -60,11 +63,48 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
   }
 
   void _iniciarCadastro() {
+    final nome = _nome.text.trim().isEmpty ? 'Minha voz' : _nome.text.trim();
+    final existente = perfilVozPorNome(_perfis, nome);
+    if (existente != null) {
+      // Mesmo nome: complementa o perfil existente em vez de criar outro.
+      setState(() {
+        _emCadastro = existente;
+        _reforcando = true;
+        _amostraAtual = 0;
+        _erro = 'Já existe o perfil “${existente.nome}”. As novas amostras serão adicionadas a ele.';
+      });
+      return;
+    }
+    if (_perfis.length >= maximoPerfisVoz) {
+      setState(() => _erro =
+          'Limite de $maximoPerfisVoz perfis de voz. Apague algum antes de criar outro.');
+      return;
+    }
     final novo = PerfilVoz(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        nome: 'Minha voz');
+        id: DateTime.now().millisecondsSinceEpoch.toString(), nome: nome);
     setState(() {
       _emCadastro = novo;
+      _reforcando = false;
+      _amostraAtual = 0;
+      _erro = null;
+    });
+  }
+
+  void _iniciarReforco(PerfilVoz perfil) {
+    if (_gravando) return;
+    setState(() {
+      _emCadastro = perfil;
+      _reforcando = true;
+      _amostraAtual = 0;
+      _erro = null;
+      _nome.text = perfil.nome;
+    });
+  }
+
+  void _cancelarCadastro() {
+    setState(() {
+      _emCadastro = null;
+      _reforcando = false;
       _amostraAtual = 0;
       _erro = null;
     });
@@ -114,8 +154,17 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
       }
       final vetor = (analise['v'] as List).cast<double>();
 
+      final atualizado = adicionarAmostraVetor(_emCadastro!, vetor);
+      if (atualizado.vetores.length == _emCadastro!.vetores.length) {
+        setState(() {
+          _gravando = false;
+          _erro = 'Limite de $maximoAmostrasCadastroVoz amostras por perfil. '
+              'Apague o perfil ou use outro nome para uma voz nova.';
+        });
+        return;
+      }
       setState(() {
-        _emCadastro = adicionarAmostraVetor(_emCadastro!, vetor);
+        _emCadastro = atualizado;
         _amostraAtual++;
         _gravando = false;
       });
@@ -142,11 +191,44 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
   void _concluir() {
     if (_emCadastro == null) return;
     final concluido = concluirCadastro(_emCadastro!);
-    if (!cadastroVozValido(concluido)) return;
+    if (!cadastroVozValido(concluido)) {
+      setState(() => _erro =
+          'Grave pelo menos $minimoAmostrasCadastroVoz amostras de boa qualidade.');
+      return;
+    }
+    // A voz nova não pode ficar parecida com o perfil de outra pessoa: isso
+    // confundiria a identificação. Avisa e não salva sem o usuário decidir.
+    final conflito = diagnosticarCadastroPerfilVoz(
+      _perfis,
+      concluido.vetor ?? const <double>[],
+      ignorarId: concluido.id,
+    );
+    final estado = conflito['estado']?.toString() ?? 'livre';
+    if (estado == 'compativel' || estado == 'ambiguo' || estado == 'parecido') {
+      final nomes = (conflito['conflitos'] as List? ?? const [])
+          .map((c) => (c as Map)['nome']?.toString() ?? '?')
+          .where((n) => n.isNotEmpty && n != '?')
+          .join(', ');
+      setState(() {
+        _erro = 'A voz gravada ficou parecida com o perfil de '
+            '${nomes.isEmpty ? 'outra pessoa' : nomes}. Se for a mesma pessoa, '
+            'toque em + no perfil dela para adicionar amostras; se for outra, '
+            'grave de novo em local mais silencioso.';
+      });
+      return;
+    }
+    final existente = perfilVozPorId(_perfis, concluido.id);
     setState(() {
-      _perfis.add(concluido);
+      if (existente == null) {
+        _perfis.add(concluido);
+      } else {
+        final i = _perfis.indexWhere((p) => p.id == concluido.id);
+        _perfis[i] = concluido;
+      }
       _emCadastro = null;
+      _reforcando = false;
       _amostraAtual = 0;
+      _erro = null;
     });
     _salvar();
   }
@@ -188,14 +270,28 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
               style: const TextStyle(fontSize: 13, height: 1.5)),
           const SizedBox(height: 16),
           if (_emCadastro == null) ...[
+            TextField(
+              key: const ValueKey('cadastro-voz-nome'),
+              controller: _nome,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Nome da pessoa ou do perfil de voz',
+                hintText: 'Ex.: Minha voz, Ana, João',
+                helperText: 'Use um nome diferente para cada pessoa. O mesmo nome adiciona amostras ao perfil existente.',
+                helperMaxLines: 2,
+                border: OutlineInputBorder(),
+              ),
+            ),
             FilledButton.icon(
               key: const ValueKey('cadastro-voz-iniciar'),
               onPressed: _iniciarCadastro,
               icon: const Icon(Icons.mic_rounded),
-              label: const Text('Iniciar cadastro de voz'),
+              label: const Text('Novo perfil de voz'),
             ),
           ] else ...[
             Text(
+              '${_reforcando ? 'Adicionando amostras a “${_emCadastro!.nome}” — ' : ''}'
               'Passo ${_amostraAtual + 1} de ${_frasesGuiadas.length}',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -236,7 +332,13 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
             FilledButton(
               key: const ValueKey('cadastro-voz-concluir'),
               onPressed: (_amostraAtual >= _frasesGuiadas.length) ? _concluir : null,
-              child: const Text('Concluir cadastro'),
+              child: Text(_reforcando ? 'Concluir amostras' : 'Concluir cadastro'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('cadastro-voz-cancelar'),
+              onPressed: _gravando ? null : _cancelarCadastro,
+              child: const Text('Cancelar'),
             ),
           ],
           const SizedBox(height: 24),
@@ -249,22 +351,30 @@ class _CadastroVozPageState extends State<CadastroVozPage> {
           for (final p in _perfis)
             ListTile(
               title: Text(p.nome),
-              subtitle: Text('${p.totalAmostras} amostras'),
-              trailing: p.ativo
-                  ? const Icon(Icons.check_circle, color: Colors.green)
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: () => _ativar(p.id),
-                          child: const Text('Ativar'),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _remover(p.id),
-                        ),
-                      ],
+              subtitle: Text(
+                  '${p.totalAmostras} amostras${p.ativo ? ' · ativo' : ''}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (p.ativo)
+                    const Icon(Icons.check_circle, color: Colors.green),
+                  IconButton(
+                    tooltip: 'Adicionar amostras a este perfil',
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: _gravando ? null : () => _iniciarReforco(p),
+                  ),
+                  if (!p.ativo)
+                    TextButton(
+                      onPressed: _gravando ? null : () => _ativar(p.id),
+                      child: const Text('Ativar'),
                     ),
+                  IconButton(
+                    tooltip: 'Apagar perfil',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _gravando ? null : () => _remover(p.id),
+                  ),
+                ],
+              ),
             ),
           if (perfilAtivo != null) ...[
             const SizedBox(height: 8),

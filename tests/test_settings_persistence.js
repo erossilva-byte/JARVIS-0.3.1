@@ -17,7 +17,7 @@ if (!save.includes('await chavesProntas') || save.indexOf('await chavesProntas')
   throw new Error('salvarConfig precisa aguardar a hidratação do cofre antes de ler/gravar campos.');
 }
 if (!save.includes('await gravarChave(n, v)')) throw new Error('Salvamento de chaves não está conectado ao cofre seguro.');
-if (!app.includes("c.value = '';\n    c.placeholder = CHAVES[n] ? 'salva ····'")) {
+if (!app.includes("c.value = '';\n    const salvas = chavesDoProvedor(n);\n    c.placeholder = salvas.length ? 'salva ····'")) {
   throw new Error('A interface deve indicar quando uma chave já está salva sem expor seu conteúdo.');
 }
 console.log('OK: abertura e salvamento aguardam a hidratação do cofre seguro; chaves não são exibidas em texto.');

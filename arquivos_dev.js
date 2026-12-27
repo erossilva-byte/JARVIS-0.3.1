@@ -183,11 +183,6 @@
   }
 
   /* ---------------- Análise ---------------- */
-  function ehTexto(nome, texto) {
-    var ext = extensao(nome);
-    return Boolean(IDIOMAS[ext]) || /\s/.test(String(texto || '').slice(0, 200));
-  }
-
   function linhaDe(texto, indice) {
     return String(texto).slice(0, indice).split('\n').length;
   }

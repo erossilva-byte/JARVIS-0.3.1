@@ -24,6 +24,7 @@ de provedor configurado e do motor do Flutter vivo.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import sys
 from pathlib import Path
 
@@ -65,7 +66,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_085-resposta-em-qualquer-modo-e-resumo-tatico.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.72.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.72.0")
 exigir("1.72.0" in changelog, "CHANGELOG sem o bloco 1.72.0")
 exigir("tests/test_resposta_qualquer_modo_flutter.py" in pacote,
        "contrato novo fora de package.json test:all")

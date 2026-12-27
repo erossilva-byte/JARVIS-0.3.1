@@ -19,6 +19,8 @@ O que este teste prende:
 
 from __future__ import annotations
 
+from _versao import atual, pelo_menos
+
 import json
 import re
 from pathlib import Path
@@ -40,29 +42,29 @@ def exigir(condicao: bool, mensagem: str) -> None:
 
 # 1. Versão vigente no esquema MAIOR.MÉDIO.CORREÇÃO.
 versao = json.loads(ler(RAIZ / "VERSAO.json"))
-exigir(versao.get("version") == "3.7.0", "VERSAO.json sem a versão 2.3.0")
-exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 307000,
-       "versionCode diferente de 301000 (301000 = 3.1.0)")
+version, code = atual()
+exigir(versao.get("version") == version, "VERSAO.json sem a versão vigente")
+exigir(versao.get("versao") == version, "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == code and code >= 301000,
+       "versionCode fora da versão vigente")
 exigir(versao["versionCode"] > 210000,
        "versionCode menor que o anterior: o Android recusaria a instalação")
 exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
 
 pubspec = ler(FLUTTER / "pubspec.yaml")
-exigir(re.search(r"^version: *3\.7\.0\+307000", pubspec, re.M),
-       "pubspec.yaml fora da 3.7.0+307000")
+exigir(pelo_menos(pubspec), "pubspec.yaml abaixo da versão mínima do bloco")
 exigir("cryptography:" in pubspec,
        "pubspec sem a dependência de cifra (cryptography)")
 
 pacote = json.loads(ler(RAIZ / "package.json"))
-exigir(pacote.get("version") == "3.7.0", "package.json fora da 2.3.0")
+exigir(pacote.get("version") == version, "package.json fora da versão vigente")
 
 app = ler(RAIZ / "app.js")
-exigir("const VERSAO_APP = '3.7.0'" in app, "app.js com VERSAO_APP antigo")
+exigir(("const VERSAO_APP = '%s'" % version) in app, "app.js com VERSAO_APP antigo")
 
 bloqueio = json.loads(ler(RAIZ / "package-lock.json"))
-exigir(bloqueio.get("version") == "3.7.0", "package-lock.json fora da 2.3.0")
+exigir(bloqueio.get("version") == version, "package-lock.json fora da versão vigente")
 
 # 2. Núcleo do backup.
 nucleo = ler(LIB / "core" / "backup.dart")
@@ -116,7 +118,7 @@ exigir("digestSha256(relido) != esperado" in servico,
        "restauração não relê a seção nem compara o digest depois de escrever")
 exigir("while (await destino.exists())" in servico,
        "a cópia pode sobrescrever o arquivo original")
-exigir("versaoApp = '3.7.0'" in servico and "versionCode = 307000" in servico,
+exigir(("versaoApp = '%s'" % version) in servico and ("versionCode = %d" % code) in servico,
        "serviço grava versão antiga no arquivo")
 
 # 5. Tela.
@@ -138,8 +140,9 @@ exigir(pagina.index("backup-explicacao") < pagina.index("backup-exportar"),
 # 6. Módulo pronto e caminho de abertura.
 modulos = ler(LIB / "core" / "estado_modulos.dart")
 exigir("'Backup e restauração'" in modulos, "catálogo sem o módulo de backup")
-trecho = modulos[modulos.index("'Backup e restauração'") - 200:]
-trecho = trecho[:trecho.index("tela:") + 60]
+inicio = modulos.index("'Backup e restauração'")
+fim = modulos.find("SituacaoModulo(", inicio + 10)
+trecho = modulos[inicio:fim if fim > 0 else inicio + 900]
 exigir("estado: EstadoModulo.pronto" in trecho,
        "módulo de backup não está como pronto")
 exigir("TelaModulo.backup" in trecho, "módulo de backup não abre tela própria")
@@ -173,12 +176,12 @@ exigir("\n## 2.2.0 " in changelog,
 for termo in ("backup", "restaura", "aes-256-gcm", "pbkdf2"):
     exigir(termo in changelog.lower(), f"CHANGELOG sem {termo!r} na 2.2.0")
 leia = ler(RAIZ / "LEIA-ME.md")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.7.0"),
+exigir(leia.startswith("# J.A.R.V.I.S. Nova %s" % version),
        "LEIA-ME com título fora da versão vigente")
-exigir(re.search(r"versionCode 301000", leia), "LEIA-ME não explica o versionCode")
+exigir(("versionCode %d" % code) in leia, "LEIA-ME não explica o versionCode")
 exigir("backup" in leia.lower(), "LEIA-ME não fala do backup")
-exigir("backup" in versao.get("status", "").lower(),
-       "VERSAO.json sem o backup no status")
+exigir("backup" in (versao.get("status", "") + " " + versao.get("notas", "")).lower(),
+       "VERSAO.json sem o backup no status/notas")
 exigir("tests/test_bloco_143.py" in pacote["scripts"]["test:all"],
        "package.json não roda tests/test_bloco_143.py no test:all")
 

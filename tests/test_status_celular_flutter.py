@@ -12,6 +12,7 @@ precisão continuam fora daqui: só um aparelho físico resolve.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -63,7 +64,7 @@ aparelho_kt = ler(KOTLIN / "JarvisAparelho.kt")
 comandos_kt = ler(KOTLIN / "JarvisComandos.kt")
 
 # 1. Versão, changelog e relatório do ajuste.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.66.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.66.0")
 exigir("1.66.0" in changelog, "CHANGELOG sem 1.66.0")
 exigir(
     (RAIZ / "docs" / "relatorios" / "2026-11-19_079-status-celular.md").is_file(),

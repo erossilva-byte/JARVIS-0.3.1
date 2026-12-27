@@ -21,6 +21,7 @@ Nada disto foi compilado nem executado em aparelho nesta sessão.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import re
 import sys
 from pathlib import Path
@@ -45,8 +46,7 @@ def ler(caminho: Path) -> str:
 
 
 # 1. Versão e registro no pacote de testes.
-exigir("version: 3.7.0+307000" in ler(APP / "pubspec.yaml"),
-       "pubspec sem 1.87.0+18700")
+exigir(pelo_menos(ler(APP / "pubspec.yaml")), "pubspec sem 1.87.0+18700")
 pacote = ler(RAIZ / "package.json")
 exigir("tests/test_circuito_no_chat.py" in pacote,
        "contrato fora do npm run test:all")

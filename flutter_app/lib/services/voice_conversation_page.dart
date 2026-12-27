@@ -2915,10 +2915,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   Future<void> _identificarLocutorBiometrico() async {
     try {
       final cadastro = CadastroVozService();
-      final perfil = await cadastro.perfilAtivo();
-      if (perfil == null || !perfil.biometrico || perfil.vetor == null) {
-        return;
-      }
+      final perfis = await cadastro.carregar();
+      // Compara com todos os perfis biométricos, não apenas com o ativo: várias
+      // pessoas podem ter voz cadastrada no mesmo aparelho.
+      final temBiometrico = perfis.any(
+          (p) => p.biometrico || p.vetor != null || p.vetores.isNotEmpty);
+      if (!temBiometrico) return;
       final gravador = AudioRecorder();
       final temPermissao = await gravador.hasPermission();
       if (!temPermissao) {
@@ -2954,17 +2956,31 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       final analise = analisarVoz(samples, 16000);
       final vetor = (analise['v'] as List?)?.cast<double>();
       if (vetor == null || vetor.isEmpty) return;
-      final perfis = await cadastro.carregar();
-      final resultado = identificarLocutor(perfis, vetor);
-      if (resultado != null && mounted) {
-        final nome = resultado['nome']?.toString();
-        if (nome != null && nome.isNotEmpty) {
-          _locutorIdentificado = nome;
+      final resultado = identificarLocutorDetalhado(perfis, vetor);
+      final estado = resultado['estado']?.toString() ?? 'sem-perfil';
+      if (!mounted) return;
+      if (estado == 'compativel') {
+        final nome = resultado['nome']?.toString() ?? '';
+        _locutorIdentificado = nome.isEmpty ? null : nome;
+        if (nome.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Olá, $nome. Voz reconhecida.')),
           );
         }
-      } else if (mounted) {
+      } else if (estado == 'inconclusivo') {
+        _locutorIdentificado = null;
+        final nomes = ((resultado['ambiguos'] as List?) ?? const [])
+            .map((c) => c is Map ? c['nome']?.toString() : null)
+            .whereType<String>()
+            .where((n) => n.isNotEmpty)
+            .toList();
+        final texto = nomes.length > 1
+            ? 'A voz ficou parecida com ${nomes.join(' e ')}. Não vou adivinhar; diga o nome.'
+            : 'A voz ficou parecida com um perfil, mas não deu para confirmar. Repita em local silencioso.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(texto)),
+        );
+      } else {
         _locutorIdentificado = null;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Voz não reconhecida. Usando transcrição.')),
@@ -3006,11 +3022,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       try {
         final cadastro = CadastroVozService();
         final perfil = await cadastro.perfilAtivo();
-        if (perfil != null && mounted) {
-          // Se já identificou por biometria, não sobrescreve com verificação por texto.
-          if (perfil.biometrico && _locutorIdentificado != null) {
-            // mantém identificação biométrica
-          } else if (vozVerificada(perfil, texto, limiar: 0.3)) {
+        // Com perfis biométricos, a identificação acima já comparou todos os perfis.
+        // A verificação por texto é só compatibilidade de versões antigas.
+        if (perfil != null && !perfil.biometrico && mounted) {
+          if (vozVerificada(perfil, texto, limiar: 0.3)) {
             _locutorIdentificado = perfil.nome;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Olá, ${perfil.nome}. Voz reconhecida.')),
@@ -3022,8 +3037,6 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
                   content: Text('Voz não reconhecida. Usando transcrição.')),
             );
           }
-        } else if (mounted) {
-          _locutorIdentificado = null;
         }
       } catch (_) {
         _locutorIdentificado = null;
@@ -3824,9 +3837,12 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       _concluirLocal(
         texto,
         ok: true,
-        mensagemRecebida:
-            'Habilidade “${remota.nome}” instalada e verificada. '
-            'Ela passa a valer nas próximas perguntas.',
+        mensagemRecebida: remota.verificado
+            ? 'Habilidade “${remota.nome}” instalada e verificada (SHA-256 confere). '
+                'Ela passa a valer nas próximas perguntas.'
+            : 'Habilidade “${remota.nome}” registrada sem verificação: o SHA-256 '
+                'do arquivo ficou guardado (${remota.hash.substring(0, 12)}…), mas '
+                'não havia hash de origem para conferir.',
         acao: 'instalar-habilidade',
       );
       return true;

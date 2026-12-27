@@ -14,6 +14,7 @@ promessa. Este contrato garante:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import re
 import sys
@@ -100,8 +101,7 @@ changelog = ler(RAIZ / "CHANGELOG.md")
 pacote = ler(RAIZ / "package.json")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_120-mascara-e-comandos.md")
-exigir("version: 3.7.0+307000" in pubspec,
-       "pubspec.yaml não está em 3.1.0+301000")
+exigir(pelo_menos(pubspec), "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.97.0" in changelog, "CHANGELOG.md não tem o bloco 1.97.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 120")
 exigir("test_bloco_120.py" in pacote, "package.json não roda o contrato 120")

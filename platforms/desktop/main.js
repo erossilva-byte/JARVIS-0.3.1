@@ -719,6 +719,7 @@ Object.assign(acoes, acoesPC2);
 
 // Pareamento PC ↔ celular (Etapa 3): cliente Node puro, testado fora da janela.
 const PAR_PC = require(path.join(__dirname, 'pareamento.js'));
+const SYNC_PC = require(path.join(RAIZ, 'sync_pc.js'));
 const CERT_CANAL = require(path.join(__dirname, 'certificado.js'));
 const DESCOBERTA = require(path.join(__dirname, 'descoberta.js'));
 let clientePareamento = null;
@@ -969,6 +970,16 @@ Object.assign(acoes, {
     if (!texto) return { ok: false, versao: versao, texto: 'Não encontrei as notas da versão neste pacote.' };
     const notas = ATUALIZACAO.notasDaVersao(texto, versao);
     return Object.assign({ ok: notas.ok, versao: versao }, notas);
+  }
+});
+
+ipcMain.handle('jarvis:sincronizarCelular', async (_e, dadosLocais) => {
+  const reg = pareamentoDoPC().ler();
+  if (!reg) return { ok: false, erro: 'Nenhum celular pareado.' };
+  try {
+    return await SYNC_PC.sincronizarComCelular(reg, dadosLocais || {}, {});
+  } catch (e) {
+    return { ok: false, erro: String(e && e.message ? e.message : e) };
   }
 });
 

@@ -27,10 +27,7 @@ String nomeDoAssistenteEmCaixa([Persona? persona]) {
 }
 
 /// Alias para quem chama pelo nome do módulo.
-String identidadeDoAssistente([Persona? persona]) => nomeDoAssistente(persona);
 
 /// Alias em inglês, caso o teste use o nome do roteiro.
-String assistantIdentity([Persona? persona]) => nomeDoAssistente(persona);
 
 /// O contrato está são? Lista vazia quando sim.
-List<String> problemasDaIdentidade() => const <String>[];

@@ -1,3 +1,4 @@
+from _versao import pelo_menos
 #!/usr/bin/env python3
 """Contrato estático de tarefas e automações (Fase 11, ajuste 075)."""
 
@@ -113,7 +114,7 @@ exigir(teste_tela.is_file(), "teste de tela de tarefas ausente")
 if teste_puro.is_file():
     exigir(teste_puro.read_text(encoding="utf-8").count("ok(") >= 15,
            "teste puro com menos de 15 grupos")
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada")
+exigir(pelo_menos(pubspec), "versão não atualizada")
 exigir("1.63.1" in changelog, "CHANGELOG sem 1.63.1")
 exigir("1.64.0" in changelog, "CHANGELOG sem 1.64.0")
 exigir("1.63.0" in changelog, "CHANGELOG sem 1.63.0")

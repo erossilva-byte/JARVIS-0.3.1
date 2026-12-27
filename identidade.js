@@ -620,6 +620,33 @@
     }
     return { ok: problemas.length === 0, problemas: problemas };
   }
+  /* Compara a amostra nova com as vozes já cadastradas de outras pessoas.
+     Não bloqueia sozinho: devolve o conflito para a tela pedir confirmação. */
+  function diagnosticarConflitoVoz(id, analise) {
+    if (!motor || typeof motor.identificar !== 'function') return { estado: 'inconclusivo', conflitos: [], motivos: ['O motor de voz não carregou.'] };
+    var cfg = config();
+    var outros = perfisVoz().filter(function (p) { return p.id !== id; });
+    if (!outros.length) return { estado: 'livre', conflitos: [], motivos: [] };
+    var r = motor.identificar(outros, analise, { limiar: cfg.limiar, margem: cfg.margem });
+    if (r.estado === 'compativel') {
+      return {
+        estado: 'conflito',
+        conflitos: [{ id: r.id, nome: r.nome, similaridade: r.similaridade }],
+        motivos: ['Esta voz se parece com o perfil de voz de ' + r.nome + '. Se for a mesma pessoa, use o perfil dela; se for outra, confirme antes de gravar.']
+      };
+    }
+    if (r.estado === 'inconclusivo') {
+      var amb = (r.ambiguos || []).slice(0, 3).map(function (c) { return { id: c.id, nome: c.nome, similaridade: c.sim }; });
+      return {
+        estado: 'ambiguo',
+        conflitos: amb,
+        motivos: [amb.length
+          ? 'Esta voz ficou próxima de ' + amb.map(function (c) { return c.nome; }).join(', ') + '; não grave sem conferir.'
+          : 'A voz achou um perfil só, mas sem margem para confirmar; repita a captura em local silencioso.']
+      };
+    }
+    return { estado: 'livre', conflitos: [], motivos: [] };
+  }
   async function adicionarVoz(id, analise) {
     var p = obter(id);
     if (!p) return { ok: false, erro: 'Perfil não encontrado.' };
@@ -636,6 +663,8 @@
     var qual = avaliarQualidade(analise);
     if (!qual.ok) return { ok: false, erro: 'Amostra recusada: ' + qual.problemas.join(' '), qualidade: qual };
     await garantirBio();
+    var conflito = diagnosticarConflitoVoz(p.id, analise);
+    var temConflito = conflito.estado === 'conflito' || conflito.estado === 'ambiguo';
     var lista = bio[p.id] || [];
     if (lista.length >= LIMITE_AMOSTRAS) return { ok: false, erro: 'Limite de ' + LIMITE_AMOSTRAS + ' amostras por pessoa. Apague uma antes de adicionar outra.' };
     lista.push({
@@ -657,7 +686,8 @@
     if (!gravarPerfis(perfis().map(function (x) { return x.id === p.id ? p : x; }))) {
       return { ok: false, erro: 'Biometria gravada, mas o perfil não pôde ser atualizado.' };
     }
-    return { ok: true, amostras: lista.length, pronta: p.vozPronta, cifrado: bioCifrada };
+    return { ok: true, amostras: lista.length, pronta: p.vozPronta, cifrado: bioCifrada,
+      aviso: temConflito ? conflito.motivos[0] : '', conflito: temConflito ? conflito : null };
   }
   async function removerVoz(id, indice) {
     var p = obter(id);
@@ -716,6 +746,9 @@
       saida.push({
         id: p.id, nome: p.nome, apelido: p.apelido || '',
         v: media.map(function (x) { return +x.toFixed(6); }),
+        // Guarda também cada amostra: a comparação usa a voz mais parecida, o
+        // que ajuda quando a pessoa fala com tons ou microfones diferentes.
+        vozes: lista.map(function (a) { return a.v.slice(); }),
         samples: lista.length, qualidade: melhor.qualidade || {}, criado: p.criado
       });
     });
@@ -757,6 +790,9 @@
       confianca: Math.round((Number(r.similaridade) || 0) * 100),
       margem: r.margem == null ? null : r.margem,
       candidatos: (r.candidatos || []).slice(0, 4).map(function (c) {
+        return { id: c.id, nome: c.nome, similaridade: +Number(c.sim || 0).toFixed(3) };
+      }),
+      ambiguos: (r.ambiguos || []).map(function (c) {
         return { id: c.id, nome: c.nome, similaridade: +Number(c.sim || 0).toFixed(3) };
       }),
       motivos: r.motivos || [],
@@ -957,7 +993,7 @@
     revogarConsentimento: revogarConsentimento,
     definirFoto: definirFoto, removerFoto: removerFoto,
     definirRosto: definirRosto, removerRosto: removerRosto,
-    adicionarVoz: adicionarVoz, removerVoz: removerVoz, removerBiometria: removerBiometria,
+    adicionarVoz: adicionarVoz, diagnosticarConflitoVoz: diagnosticarConflitoVoz, removerVoz: removerVoz, removerBiometria: removerBiometria,
     perfisVoz: perfisVoz, identificar: identificar, avaliarAmostra: avaliarAmostra,
     compararRosto: compararRosto, historico: historico,
     exportar: exportar, importar: importar, migrarDe: migrarDe, limparTudo: limparTudo,

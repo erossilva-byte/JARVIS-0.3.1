@@ -362,6 +362,5 @@ RigMuscular rig(BlendShapesFacial bs) => rigDeBlendShapes(bs);
 double abertura(Visema v) => aberturaDeVisema(v);
 List<BlendShapesFacial> blends(String t) => blendShapesDeTexto(t);
 bool pedido(String t) => pedidoDeVisemaAvatar(t);
-BlendShapesFacial blendAmplitude(double a) => blendShapesDeAmplitude(a);
 double suavizar(double ant, double novo, double f) =>
     suavizarAmplitude(ant, novo, f);

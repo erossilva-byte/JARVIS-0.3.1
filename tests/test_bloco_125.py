@@ -16,6 +16,7 @@ uma única regra de formatação para os dois lados. Este contrato prende:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import json
 import sys
 from pathlib import Path
@@ -104,8 +105,7 @@ exigir("sem conexão" in roteiro,
        "o roteiro não declara o estado sem conexão do celular")
 
 # 6. Versão, docs e registros.
-exigir("version: 3.7.0+307000" in pubspec,
-       "pubspec.yaml não está em 3.1.0+301000")
+exigir(pelo_menos(pubspec), "pubspec.yaml não está em 3.1.0+301000")
 exigir("## 1.102.0" in changelog, "CHANGELOG.md não tem o bloco 1.102.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 125")
 exigir("test_bloco_125.py" in pacote, "package.json não roda o contrato 125")

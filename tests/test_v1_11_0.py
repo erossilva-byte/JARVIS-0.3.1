@@ -33,7 +33,7 @@ checagens = {
         and "data: " in app and "[DONE]" in app),
     "Fala antecipada quando o campo fecha no JSON parcial": (
         "function extrairFalaParcial(" in app
-        and "const s = await tentarStream(p, conteudo, avisoIA ? null : aoFalar);" in app
+        and         "const s = await tentarStream(p, conteudo, avisoIA ? null : (fala) => {" in app
         and "if (r.jaFalou) await r.jaFalou;" in app),
     "Caminho normal continua como fallback": (
         "let r = await tentarProvedor(p);" in app

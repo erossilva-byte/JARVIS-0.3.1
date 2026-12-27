@@ -400,6 +400,11 @@ function criarPareamento(opcoes = {}) {
       token: CONTROLE.novoToken(),
       certificado: certificadoDoServidor
     };
+    // MAC do PC para Wake-on-LAN (C5): o celular guarda e envia o pacote
+    // mágico quando o PC estiver desligado. Auto-detecção é melhor esforço.
+    const macDoPc = typeof opcoes.macDoPc === 'function'
+      ? String(opcoes.macDoPc() || '').trim()
+      : String(opcoes.macDoPc || '').trim();
     const url = 'https://' + alvo.host + ':' + alvo.porta + '/jarvis/parear';
     const resposta = await comTempoLimite(buscar, url, {
       method: 'POST',
@@ -407,7 +412,8 @@ function criarPareamento(opcoes = {}) {
       body: JSON.stringify({
         dispositivo: nome,
         prova: provaDePareamento(codigo, desafio),
-        controle: credencialDeControle
+        controle: credencialDeControle,
+        mac: macDoPc || undefined
       })
     });
     let corpo = {};

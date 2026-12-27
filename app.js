@@ -199,6 +199,18 @@ const MEM_ESTADO = MEM ? 'pronta' : 'indisponivel';
 // Regras da memória portadas do celular (1.105.0): busca com motivo, orçamento de
 // contexto, citação e plano de sincronização com a pasta escolhida.
 const MEM_REGRAS = (typeof window !== 'undefined' && window.MemoriaRegras) ? window.MemoriaRegras : null;
+// Desfazer (Fase 6.3) e sugestões de memória: módulos puros carregados antes do app.js.
+const DESFAZER = (typeof window !== 'undefined' && window.JarvisDesfazer && typeof window.JarvisDesfazer.criarDesfazer === 'function')
+  ? window.JarvisDesfazer.criarDesfazer({ armazenamento: store }) : null;
+const SUGESTOES_MEMORIA = (typeof window !== 'undefined' && window.JarvisMemoriaSugestoes && typeof window.JarvisMemoriaSugestoes.criarSugestoes === 'function')
+  ? window.JarvisMemoriaSugestoes.criarSugestoes({ armazenamento: store }) : null;
+// Avaliação de qualidade (Fase 6.3): banco local de chamadas reais, com métricas reais.
+const AVALIACAO = (typeof window !== 'undefined' && window.JarvisAvaliacao && typeof window.JarvisAvaliacao.criarAvaliacao === 'function')
+  ? window.JarvisAvaliacao.criarAvaliacao({ armazenamento: store }) : null;
+function medirIA(dados) {
+  if (!AVALIACAO) return;
+  try { AVALIACAO.registrar(dados); } catch (e) { /* métrica nunca derruba o turno */ }
+}
 const PC = (plataforma === 'desktop' && nativoDesk) ? {
   status: async () => {
     const s = await nativo('status_pc', {});
@@ -214,7 +226,7 @@ const PC = (plataforma === 'desktop' && nativoDesk) ? {
 const GROQ = 'https://api.groq.com/openai/v1';
 const LISTA_APPS = window.APPS || {};
 const MODELO_PADRAO = 'openai/gpt-oss-20b';
-const VERSAO_APP = '3.7.0';
+const VERSAO_APP = '4.2.0';
 // Nucleos novos da 1.22.0: visao com baloes sem sobreposicao e cadastro de pessoas.
 // Ambos rodam sem DOM (testados em Node) e sao opcionais: sem eles, o resto do app segue.
 const VIS = (typeof window !== 'undefined' && window.VisaoNova) ? window.VisaoNova : null;
@@ -316,7 +328,7 @@ const pausas = {};   // id do provedor -> instante (ms) até quando ele fica em 
 // Falhas recentes por provedor: entram na nota do roteador do núcleo e zeram quando ele volta a responder.
 const errosIA = {};
 let provAtivo = '', avisoIA = '';
-const provedoresComChave = () => PROVEDORES.filter((p) => CHAVES[p.id]);
+const provedoresComChave = () => PROVEDORES.filter((p) => temChave(p.id));
 // Modelos com preferência do roteador: tarefa de raciocínio pede o modelo mais forte do
 // provedor e tarefa de visão pede o modelo que enxerga; o preferido vai na frente.
 let modelosPreferidos = {};
@@ -337,7 +349,42 @@ const semAcento = (s) => { s = String(s || ''); let o = ''; for (let i = 0; i < 
 const norm = (s) => semAcento(s).toLowerCase().replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /* ---------- Chaves da API (cifradas no Android) ---------- */
-const CHAVES = { groq: '', openrouter: '', cerebras: '', mistral: '', gemini: '' };
+const CHAVES = { groq: '', openrouter: '', cerebras: '', mistral: '', gemini: '', musica: '' };
+
+/* ---------- Rodízio de chaves por provedor (roteiro, Fase 1) ----------
+ * O campo de chave aceita uma ou várias chaves separadas por vírgula, ponto e
+ * vírgula ou espaço. O pool roda em rodízio e põe em descanso a chave que tomou
+ * 401/403/429, então a próxima tentativa já usa outra. A chave completa nunca
+ * aparece em tela ou diagnóstico: só o final, como antes. */
+const POOLS_CHAVES = {};
+function chavesDoProvedor(id) {
+  return String(CHAVES[id] || '').split(/[\s,;]+/).map((x) => x.trim()).filter((x) => x.length > 8);
+}
+function temChave(id) { return chavesDoProvedor(id).length > 0; }
+function poolDeProvedor(id) {
+  const lista = chavesDoProvedor(id);
+  if (!lista.length) return null;
+  const assinatura = lista.join('|');
+  let p = POOLS_CHAVES[id];
+  if (!p || p.assinatura !== assinatura) {
+    const R = (typeof window !== 'undefined') ? window.RodizioChaves : null;
+    p = POOLS_CHAVES[id] = {
+      assinatura,
+      api: (R && typeof R.criarPool === 'function')
+        ? R.criarPool(lista, { cooldownMs: 60000, maxErros: 1 })
+        : { proxima: () => lista[0], reportarSucesso: () => true, reportarErro: () => true, disponiveis: () => lista, total: lista.length }
+    };
+  }
+  return p.api;
+}
+function chaveDeProvedor(id) {
+  const pool = poolDeProvedor(id);
+  return pool ? (pool.proxima() || '') : '';
+}
+function provedorEmDescanso(id) {
+  const pool = poolDeProvedor(id);
+  return !!(pool && pool.total && !pool.disponiveis().length);
+}
 
 /* ---------- Consumo de tokens (Fase 3) ----------
  * Toda resposta traz (ou não) um bloco usage. Ele era descartado; agora é somado por
@@ -385,7 +432,7 @@ function mostrarConsumoIA() {
 function opcoesDeProvedor(sel, atual) {
   if (!sel) return;
   const lista = [['', 'Automático (roteador Hermes)']].concat(
-    PROVEDORES.map((p) => [p.id, p.nome + (CHAVES[p.id] ? '' : ' (sem chave)')])
+    PROVEDORES.map((p) => [p.id, p.nome + (temChave(p.id) ? '' : ' (sem chave)')])
   );
   sel.innerHTML = '';
   for (const par of lista) {
@@ -492,13 +539,29 @@ function setNivel(l) {
   });
 }
 let ocupado = false, abortar = false, recAtual = null, confirmacao = null, ultimaCritica = 0, wakeAtivo = false, paradaAtiva = false;
+let tentativasRetomada = 0;
 let geracao = 0, reabrir = false, ctrlRede = new AbortController();
 const cortes = new Set(); // esperas de voz que o botão Parar precisa encerrar na hora
 
 /* ---------- Interface ---------- */
 const ROTULOS = { idle: 'em espera', listening: 'ouvindo', thinking: 'pensando', speaking: 'falando', processing: 'executando' };
+const MIC_MAPA = { idle: 'ocioso', listening: 'ouvindo', thinking: 'processando', processing: 'processando', speaking: 'falando', error: 'erro' };
+const maquinaMic = (typeof window !== 'undefined' && window.EstadoMicrofone && typeof window.EstadoMicrofone.criarMaquina === 'function')
+  ? window.EstadoMicrofone.criarMaquina() : null;
+if (typeof window !== 'undefined') window.estadoMicrofone = maquinaMic;
+// A máquina formal do microfone (estado_microfone.js) acompanha o estado real da
+// interface; o desenho da tela continua usando document.body.dataset.state.
+function sincronizarEstadoMicrofone(e) {
+  if (!maquinaMic) return;
+  const alvo = MIC_MAPA[e];
+  if (!alvo || maquinaMic.estado() === alvo) return;
+  if (!maquinaMic.transitar('resetar').ok) maquinaMic.resetar();
+  const passos = { ouvindo: ['iniciar'], processando: ['iniciar', 'fala_detectada'], falando: ['iniciar', 'fala_detectada', 'resposta_pronta'], erro: ['erro'] }[alvo] || [];
+  for (const ev of passos) { if (!maquinaMic.transitar(ev).ok) break; }
+}
 function setEstado(e) {
   document.body.dataset.state = e;
+  sincronizarEstadoMicrofone(e);
   const txt = (e === 'idle' && wakeAtivo) ? 'aguardando “Jarvis” · KWS local' : ROTULOS[e];
   const marca = $('#estado-txt'), chip = $('#chip-estado');
   if (marca) marca.textContent = txt;
@@ -1222,12 +1285,6 @@ async function recuperarComCodigo() {
   fecharBloqueio();
   msg('sis', 'Acesso recuperado. O PIN foi apagado e o bloqueio do app foi desativado; defina um novo PIN em Ajustes ▸ Segurança.');
 }
-function iniciarBloqueioSeAtivo() {
-  if (!SEGN) return;
-  atualizarBloqueioUI();
-  if (bloqueioAtivo()) abrirBloqueio();
-}
-
 /* ---- Central NFC e histórico em Ajustes ▸ Segurança ---- */
 function renderTagsNfc() {
   const box = $('#c-nfc-lista');
@@ -1989,9 +2046,54 @@ const ACOES = {
       return { info: 'ZIP criado e conferido: ' + r.relativo + ', ' + r.entradas + ' arquivo(s), ' + r.bytes + ' bytes.' };
     } },
   cancelar_lembretes: { risco: 0, disp: ['android'], ajuda: 'sem args. Cancela todos os lembretes, alarmes e timers pendentes.',
-    run: async () => { const fala = await cancelarAgendamentos(); return { info: fala, fala }; } }
+    run: async () => { const fala = await cancelarAgendamentos(); return { info: fala, fala }; } },
+  estudar: { risco: 0, disp: ['android', 'desktop', 'web'], ajuda: 'args {"topico":"...","dia":1,"tarefas":["..."]}. Registra um passo do plano de estudo no modo de estudo.',
+    run: async (a) => ({ info: 'Passo de estudo registrado: ' + String((a && a.topico) || 'estudo') + '.' }) }
 };
 const disponiveis = () => Object.keys(ACOES).filter((k) => ACOES[k].disp.includes(plataforma));
+
+/* Desfazer (Fase 6.3): reversores das ações locais que o app consegue desfazer de verdade.
+ * Só entra na pilha o que tem reversor; o restante permanece fora para não prometer demais. */
+function registrarDesfazer(acao, args, descricao) {
+  if (!DESFAZER) return;
+  try { DESFAZER.registrar({ acao, args: args || {}, descricao: descricao || acao }); }
+  catch (e) { registrar('desfazer', 'falha ao registrar: ' + ((e && e.message) || e)); }
+}
+if (DESFAZER) {
+  DESFAZER.definirReversor('tarefa_adicionar', (args) => {
+    const lista = lerTarefas();
+    const nova = lista.filter((t) => t.id !== args.id);
+    if (nova.length === lista.length) return { ok: false, erro: 'A tarefa já não está na lista.' };
+    salvarTarefas(nova); renderTarefas();
+    return { ok: true, info: 'Tarefa removida da lista.' };
+  });
+  DESFAZER.definirReversor('agendamento', async (args) => {
+    const U = SEG();
+    if (U) { try { await U.cancelar({ id: args.id }); } catch (e) { /* já disparou */ } }
+    const lista = lerLembretes();
+    const nova = lista.filter((l) => l.id !== args.id);
+    if (nova.length === lista.length) return { ok: false, erro: 'O agendamento já não existe.' };
+    store.set('lembretes', JSON.stringify(nova));
+    return { ok: true, info: 'Agendamento cancelado.' };
+  });
+  DESFAZER.definirReversor('midia', async (args) => {
+    const r = await ACOES.controle_midia.run({ comando: args.reverterPara });
+    return { ok: true, info: r.info };
+  });
+  DESFAZER.definirReversor('musica_tocar', async () => {
+    const r = await ACOES.controle_midia.run({ comando: 'pausar' });
+    return { ok: true, info: r.info };
+  });
+}
+function registrarDesfazerDaAcao(nome, args, res) {
+  if (!DESFAZER || !res || res.falhou || res.bloqueado || res.erro) return;
+  const a = args || {};
+  if (nome === 'controle_midia' && (a.comando === 'pausar' || a.comando === 'continuar')) {
+    registrarDesfazer('midia', { reverterPara: a.comando === 'pausar' ? 'continuar' : 'pausar' }, (a.comando === 'pausar' ? 'pausar' : 'continuar') + ' mídia');
+  } else if (nome === 'tocar_musica') {
+    registrarDesfazer('musica_tocar', {}, 'tocar música');
+  }
+}
 
 async function executarSeguro(acao, opcoes) {
   const nome = acao.nome;
@@ -2070,6 +2172,7 @@ async function executarSeguro(acao, opcoes) {
   registrar('executado', desc);
   try {
     const res = await def.run(args);
+    if (!(res && (res.falhou || res.bloqueado || res.erro))) registrarDesfazerDaAcao(nome, args, res);
     // Ferramenta que não devolve nada não pode ser anunciada como concluída.
     return fim(res === undefined ? { info: 'A ação foi disparada, mas o sistema não devolveu confirmação.' } : res);
   } catch (e) {
@@ -2128,6 +2231,7 @@ async function criarAgendamento(tipo, quando, texto, relativoMs) {
   await U.agendar({ id, segundos: Math.round(falta / 1000), titulo: tipo === 'timer' ? 'Timer do Jarvis' : alarme ? 'Alarme do Jarvis' : 'Lembrete do Jarvis', texto: corpo, fala, alarme });
   lista.push({ id, quando, texto: corpo, tipo });
   store.set('lembretes', JSON.stringify(lista));
+  registrarDesfazer('agendamento', { id }, tipo + ': ' + corpo.slice(0, 60));
   registrar('agendado', `${tipo} para ${new Date(quando).toLocaleString('pt-BR')}: ${corpo}`);
   if (tipo === 'timer') return `Timer de ${duracaoFalada(relativoMs || falta)} iniciado, ${t}.`;
   if (relativoMs) return `Certo, ${t}. Aviso em ${duracaoFalada(relativoMs)}: ${corpo}.`;
@@ -2295,6 +2399,7 @@ function adicionarTarefa(titulo, prazo = '', prioridade = 'normal') {
   lista.push(item); salvarTarefas(lista); renderTarefas();
   if (item.prazo) agendarAvisoTarefa(item);
   registrar('tarefas', 'tarefa adicionada: ' + titulo.slice(0, 70));
+  registrarDesfazer('tarefa_adicionar', { id: item.id }, 'adicionar tarefa: ' + titulo.slice(0, 60));
   return { ok: true, mensagem: 'Tarefa adicionada: ' + titulo + '.' + (item.prazo ? ' Vou avisar às 9 horas do dia ' + dataTarefa(item.prazo) + '.' : '') };
 }
 function resumirTarefas() {
@@ -2789,9 +2894,123 @@ async function iniciarPlano(objetivo) {
   }
   return true;
 }
+/* Reconhecimento de música (item 1.5): o provedor é opcional e vem de Ajustes (endereço
+ * HTTPS + chave no cofre) ou de um adaptador injetado em window.JarvisMusicaProvedor.
+ * Sem provedor, não abre o microfone e responde com honestidade. */
+function provedorMusicaAtual() {
+  const M = window.ReconhecimentoMusica;
+  if (!M) return null;
+  if (window.JarvisMusicaProvedor && typeof window.JarvisMusicaProvedor.identificar === 'function') return window.JarvisMusicaProvedor;
+  if (typeof M.criarProvedorHttp !== 'function') return null;
+  const url = String(store.get('musica_url', '') || '').trim();
+  const chave = chaveDeProvedor('musica');
+  if (!url || !chave) return null;
+  return M.criarProvedorHttp({ url: url, chave: chave });
+}
+async function capturarTrechoMusica(ms) {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.MediaRecorder !== 'function') return null;
+  const duracao = Math.max(2000, Math.min(12000, Number(ms) || 8000));
+  let stream = null, rec = null, relogio = null;
+  return new Promise((resolve) => {
+    let resolvido = false;
+    const pedacos = [];
+    const concluir = (v) => {
+      if (resolvido) return;
+      resolvido = true;
+      if (relogio) clearTimeout(relogio);
+      try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* já parado */ }
+      try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* já solto */ }
+      resolve(v);
+    };
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+        rec = new MediaRecorder(stream, { audioBitsPerSecond: 96000 });
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) pedacos.push(e.data); };
+        rec.onerror = () => concluir(null);
+        rec.onstop = () => {
+          const blob = pedacos.length ? new Blob(pedacos, { type: pedacos[0].type || 'audio/webm' }) : null;
+          concluir(blob && blob.size > 0 ? blob : null);
+        };
+        relogio = setTimeout(() => { try { rec.stop(); } catch (e) { concluir(null); } }, duracao);
+        rec.start();
+      } catch (e) { concluir(null); }
+    })();
+  });
+}
+async function reconhecerMusicaAgora() {
+  const M = window.ReconhecimentoMusica;
+  if (!M || typeof M.criarFluxoMusica !== 'function') { await falar('O reconhecimento de música não carregou neste aparelho.'); return true; }
+  const fluxo = M.criarFluxoMusica({
+    provedor: provedorMusicaAtual(),
+    capturar: () => capturarTrechoMusica(8000),
+    registrar: (tipo, detalhe) => registrar(tipo, detalhe)
+  });
+  const r = await fluxo.executar();
+  await falar(r.fala);
+  return true;
+}
 async function comandoRapido(texto) {
   const n = norm(texto).replace(/^(?:jarvis|jarves|jervis|gervis|garvis|charvis|jarbis|jarvez|jarvs|jarvi)\b\s*/, '');
   if (!n) return false;
+  // Reconhecimento de música (item 1.5): “que música é essa?” e variações.
+  const pedeMusica = /^(?:que|qual) (?:musica|som) (?:e|eh|esta) (?:essa|esta|tocando|rolando|no ar)$/.test(n)
+    || /^(?:que|qual) (?:musica|som) (?:e|eh)$/.test(n)
+    || /^(?:reconhecer|reconheca|identificar|identifique|descobrir|descubra) (?:a |essa |esta )?musica(?: que esta tocando)?$/.test(n);
+  if (pedeMusica) return await reconhecerMusicaAgora();
+  // Avaliação de qualidade (Fase 6.3): relatório local das chamadas reais medidas.
+  if (/^(?:relatorio|resumo|como esta) (?:de |da )?qualidade(?: das respostas| da ia)?$/.test(n) || /^(?:avaliacao|qualidade)(?: da ia| das respostas)?$/.test(n)) {
+    await falar(AVALIACAO ? AVALIACAO.textoResumo() : 'O módulo de avaliação não carregou neste aparelho.');
+    return true;
+  }
+  // Desfazer (Fase 6.3): desfaz a última ação reversível da pilha persistente.
+  const pedeDesfazer = /^(?:desfazer|desfaz|desfaca)(?: (?:isso|essa|esta|a ultima (?:acao|coisa|comando)|ultima (?:acao|coisa)|o ultimo comando|ultimo comando))?$/.test(n)
+    || /^(?:voltar|volte) atras$/.test(n);
+  if (pedeDesfazer) {
+    if (!DESFAZER) { await falar('O módulo de desfazer não carregou neste aparelho.'); return true; }
+    const r = await DESFAZER.desfazer();
+    if (r.ok) {
+      const txt = String(r.info || 'Desfeito.');
+      await falar(/[.!?]$/.test(txt) ? txt : txt + '.');
+      registrar('desfazer', 'desfeito: ' + (r.descricao || r.acao));
+    } else {
+      await falar(r.motivo === 'vazia' ? 'Não há nada para desfazer.' : 'Não consegui desfazer: ' + (r.erro || 'motivo desconhecido') + '.');
+      registrar('desfazer', 'recusado: ' + (r.motivo || 'erro'));
+    }
+    return true;
+  }
+  // Sugestões de memória (Fase 6.3): fatos guardados como sugestão só entram na memória com aceite.
+  if (SUGESTOES_MEMORIA) {
+    if (/^(?:sugestoes|sugestoes de memoria|revisar memoria|o que (?:voce )?sugere (?:guardar|anotar)|memorias sugeridas)$/.test(n)) {
+      const lista = SUGESTOES_MEMORIA.listar();
+      if (!lista.length) await falar('Nenhuma sugestão de memória pendente.');
+      else await falar('Tenho ' + lista.length + ' sugestão(ões) para revisar: ' + lista.map((s, i) => (i + 1) + '. ' + s.texto).join('; ') + '. Diga “aceitar sugestão” e o número, ou “recusar sugestão” e o número.');
+      return true;
+    }
+    const aceitarSug = /^(?:aceitar|aceite|guardar|guarde|aprovar|aprove) (?:a )?sugestao(?: numero)? (\d+)$/.exec(n);
+    if (aceitarSug) {
+      const lista = SUGESTOES_MEMORIA.listar();
+      const item = lista[Number(aceitarSug[1]) - 1];
+      if (!item) { await falar('Não encontrei essa sugestão.'); return true; }
+      if (!MEM) { await falar('A memória conectada não carregou; não guardei a sugestão.'); return true; }
+      const tema = MEM.temaPorPalavras(item.texto);
+      const r = MEM.criar({ tema, texto: item.texto, origem: 'sugestao' });
+      if (!r.ok) { await falar('Não consegui guardar: ' + (r.erro || 'falha na memória')); return true; }
+      SUGESTOES_MEMORIA.aceitar(item.id);
+      await falar('Guardado em ' + MEM.temaNome(r.nota.tema) + '.');
+      registrar('memoria', 'sugestão aceita: ' + item.texto.slice(0, 80));
+      return true;
+    }
+    const recusarSug = /^(?:recusar|recuse|dispensar|dispense|ignorar|ignore|nao guardar) (?:a )?sugestao(?: numero)? (\d+)$/.exec(n);
+    if (recusarSug) {
+      const lista = SUGESTOES_MEMORIA.listar();
+      const item = lista[Number(recusarSug[1]) - 1];
+      if (!item) { await falar('Não encontrei essa sugestão.'); return true; }
+      SUGESTOES_MEMORIA.recusar(item.id);
+      await falar('Sugestão descartada. Não vou guardar isso.');
+      return true;
+    }
+  }
   // Ferramentas locais reais (calculadora, conversão, senha, status). O interpretador
   // só assume quando entende o pedido; o restante segue para Hermes/IA.
   if (SISTEMA) {
@@ -2940,8 +3159,8 @@ async function comandoRapido(texto) {
     return true;
   }
   if (/^(?:sair|fechar|minimizar|ir para a tela inicial)(?: do app| do aplicativo)?(?: atual)?$/.test(n) || /^(?:saia|feche) (?:do )?(?:app|aplicativo) atual$/.test(n)) { await nativo('irInicio', {}); await falar('Voltando à tela inicial. O Android não permite forçar o encerramento de qualquer aplicativo.'); return true; }
-  if (/^(?:pausar|pausa|pause|pare|para|parar) (?:a |o )?(?:musica|video|reproducao|som|player)$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'pausar' }); await falar(r.info); return true; }
-  if (/^(?:continuar|continua|continue|retomar|retoma|reproduzir|tocar|voltar a tocar) (?:a |o )?(?:musica|video|reproducao|som|player)$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'continuar' }); await falar(r.info); return true; }
+  if (/^(?:pausar|pausa|pause|pare|para|parar) (?:a |o )?(?:musica|video|reproducao|som|player)$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'pausar' }); if (!r || !r.falhou) registrarDesfazer('midia', { reverterPara: 'continuar' }, 'pausar mídia'); await falar(r.info); return true; }
+  if (/^(?:continuar|continua|continue|retomar|retoma|reproduzir|tocar|voltar a tocar) (?:a |o )?(?:musica|video|reproducao|som|player)$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'continuar' }); if (!r || !r.falhou) registrarDesfazer('midia', { reverterPara: 'pausar' }, 'continuar mídia'); await falar(r.info); return true; }
   if (/^(?:proxima|proximo|avancar|pular|pula) (?:a |o )?(?:musica|faixa|video|som)$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'proxima' }); await falar(r.info); return true; }
   if (/^(?:voltar|volta|retornar|retorna) (?:a |o )?(?:musica|faixa|video|som)$/.test(n) || /^(?:musica|faixa|video) anterior$/.test(n)) { const r = await ACOES.controle_midia.run({ comando: 'anterior' }); await falar(r.info); return true; }
   // Mídia: quem está tocando e controle pelo player (Spotify/YouTube Music).
@@ -2967,6 +3186,7 @@ async function comandoRapido(texto) {
     if (alvo && !generico) {
       rapido('tocando');
       const r = await ACOES.tocar_musica.run({ busca: alvo });
+      if (!r || !r.falhou) registrarDesfazer('musica_tocar', {}, 'tocar música: ' + String(alvo).slice(0, 60));
       await falar(r.info);
       return true;
     }
@@ -3283,7 +3503,7 @@ function extrairResumoBusca(texto) {
 const MODELOS_BUSCA = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
 async function pesquisarGroq(consulta) {
   await chavesProntas;
-  const key = CHAVES.groq;
+  const key = chaveDeProvedor('groq');
   if (!key) throw new Error('sem chave da Groq');
   if (Date.now() < buscaGroqAte) throw new Error('busca da Groq em pausa');
   const escolhido = store.get('modelo', MODELO_PADRAO);
@@ -3676,6 +3896,8 @@ function promptSistema() {
   const estiloTexto = ({ formal: 'formal, direto e objetivo', amigavel: 'amigável e descontraído, sem perder o respeito', tecnico: 'técnico, explicando os detalhes necessários', equilibrado: 'equilibrado, claro e natural' })[estilo] || 'equilibrado, claro e natural';
   const humorTexto = humor < 20 ? 'Mantenha humor praticamente zero: sem piadas, ironia ou comentários espirituosos, salvo se o usuário pedir.' : humor < 40 ? 'Use humor seco e breve de vez em quando; a resposta útil vem primeiro.' : humor < 70 ? 'Use humor seco, ironia leve e comparações espirituosas com frequência natural. Seu jeito é comentar a situação com elegância, não fazer stand-up.' : 'Use humor espirituoso com frequência alta: ironia fina, trocadilhos ocasionais e comentários afiados, sempre elegantes e nunca em situações sensíveis.';
   const tom = tomDoTurno(perguntaAtual);
+  const intencaoTurno = (typeof Hermes !== 'undefined' && typeof Hermes.classificarIntencao === 'function') ? Hermes.classificarIntencao(perguntaAtual) : null;
+  const intencaoTexto = intencaoTurno ? (' INTENÇÃO DO USUÁRIO: ' + String(intencaoTurno.tipo || 'ambiguo').toUpperCase() + ' (' + (intencaoTurno.motivo || '') + '). ' + (intencaoTurno.tipo === 'pedido' ? 'Se for possível, execute a ação correspondente e confirme o resultado.' : intencaoTurno.tipo === 'pergunta' ? 'Responda com informação; não execute ações.' : intencaoTurno.tipo === 'comentario' ? 'Responda socialmente, sem ação.' : 'Peça esclarecimento se necessário.')) : '';
   const tomTurno = tom.serio
     ? ' CONTEXTO DO TURNO: o pedido toca um assunto sensível ou urgente. Zere o humor, seja direto, respeitoso e objetivo, entregue a informação antes de qualquer comentário e, se o assunto for de risco real, oriente a buscar ajuda profissional.'
     : tom.pressa
@@ -3710,7 +3932,7 @@ function promptSistema() {
   const ferr = disponiveis().map((k) => `- ${k}: ${ACOES[k].ajuda || ''}`).join('\n');
   const nomePerfil = nomeUsuario();
   const cognitivo = (COGNICAO ? COGNICAO.promptPlano(analiseDoTurno(perguntaAtual), configCognicao()) : '');
-  return `${regrasHumor} ${cognitivo} Você é ${PERSONALIDADE.identidade}${nomePerfil ? ' de ' + nomePerfil : ' do usuário'} e trabalha como ${PERSONALIDADE.papel}. ${nomePerfil ? 'O nome cadastrado do usuário é ' + nomePerfil + '. ' : ''}${PERSONALIDADE.personalidade} ${PERSONALIDADE.lealdade} ${PERSONALIDADE.tratamento.replace('{tratamento}', t)} ${PERSONALIDADE.conversa} Você conversa com opinião própria, curioso pelo assunto do usuário, capaz de discordar com respeito e de explicar o porquê das coisas, nunca um formulário que devolve perguntas. ${PERSONALIDADE.humor} ${perfilHumor()} ${PERSONALIDADE.limites} Aplique de forma perceptível e consistente o estilo selecionado (${estiloTexto}) em toda a resposta, não apenas mencionando-o. Nível de humor configurado: ${nivelHumorNome(humor)} (${humor}%). ${humorTexto}${tomTurno} O humor deve ser perceptível na maioria das respostas, inclusive nas técnicas e profissionais: uma observação seca e curta, e o assunto volta. Nunca seja grosseiro, ofensivo, arrogante ou repetitivo. Mantenha a calma diante de problemas e antecipe o próximo passo útil. Inspire-se apenas no arquétipo geral do assistente de ficção científica: não copie falas, bordões ou diálogos dos filmes. Demonstre competência explicando limites com honestidade, propondo o próximo passo útil e distinguindo fatos confirmados de suposições. Não finja ter executado ações nem alegue acesso ao aparelho que as ferramentas disponíveis não oferecem. Inteligência de conversa: acompanhe o fio da conversa e retome o que já foi dito quando fizer sentido, em vez de tratar cada mensagem como se fosse a primeira. Se o pedido estiver ambíguo de verdade, faça uma pergunta curta e específica em vez de adivinhar; se estiver claro, responda direto. Ao explicar um assunto, mostre a causa e o efeito em linguagem simples e, quando ajudar, uma analogia de uma frase. Ao resolver um problema, entregue o próximo passo concreto. Em pesquisa, diga o que confirmou, o que continua incerto e de onde veio, sem inventar datas, números ou links. Em conversa fiada, seja presente e interessado, com opinião própria e humor leve — não devolva a pergunta de forma vazia. ${sugestaoHumor ? ' Ângulo de humor para este turno (adapte ao contexto; não copie literalmente e ignore se soar forçado): "' + sugestaoHumor.linha + '".' : ''} Responda em português do Brasil, em ${curtas ? '1 ou 2 frases bem curtas (até 30 palavras)' : '2 a 4 frases naturais (até 70 palavras), podendo passar disso quando o assunto exigir explicação'}, pois suas respostas são faladas em voz alta: sem markdown, sem emojis, sem listas.
+  return `${regrasHumor} ${cognitivo} Você é ${PERSONALIDADE.identidade}${nomePerfil ? ' de ' + nomePerfil : ' do usuário'} e trabalha como ${PERSONALIDADE.papel}. ${nomePerfil ? 'O nome cadastrado do usuário é ' + nomePerfil + '. ' : ''}${PERSONALIDADE.personalidade} ${PERSONALIDADE.lealdade} ${PERSONALIDADE.tratamento.replace('{tratamento}', t)} ${PERSONALIDADE.conversa} Você conversa com opinião própria, curioso pelo assunto do usuário, capaz de discordar com respeito e de explicar o porquê das coisas, nunca um formulário que devolve perguntas. ${PERSONALIDADE.humor} ${perfilHumor()} ${PERSONALIDADE.limites} Aplique de forma perceptível e consistente o estilo selecionado (${estiloTexto}) em toda a resposta, não apenas mencionando-o. Nível de humor configurado: ${nivelHumorNome(humor)} (${humor}%). ${humorTexto}${tomTurno}${intencaoTexto} O humor deve ser perceptível na maioria das respostas, inclusive nas técnicas e profissionais: uma observação seca e curta, e o assunto volta. Nunca seja grosseiro, ofensivo, arrogante ou repetitivo. Mantenha a calma diante de problemas e antecipe o próximo passo útil. Inspire-se apenas no arquétipo geral do assistente de ficção científica: não copie falas, bordões ou diálogos dos filmes. Demonstre competência explicando limites com honestidade, propondo o próximo passo útil e distinguindo fatos confirmados de suposições. Não finja ter executado ações nem alegue acesso ao aparelho que as ferramentas disponíveis não oferecem. Inteligência de conversa: acompanhe o fio da conversa e retome o que já foi dito quando fizer sentido, em vez de tratar cada mensagem como se fosse a primeira. Se o pedido estiver ambíguo de verdade, faça uma pergunta curta e específica em vez de adivinhar; se estiver claro, responda direto. Ao explicar um assunto, mostre a causa e o efeito em linguagem simples e, quando ajudar, uma analogia de uma frase. Ao resolver um problema, entregue o próximo passo concreto. Em pesquisa, diga o que confirmou, o que continua incerto e de onde veio, sem inventar datas, números ou links. Em conversa fiada, seja presente e interessado, com opinião própria e humor leve — não devolva a pergunta de forma vazia. ${sugestaoHumor ? ' Ângulo de humor para este turno (adapte ao contexto; não copie literalmente e ignore se soar forçado): "' + sugestaoHumor.linha + '".' : ''} Responda em português do Brasil, em ${curtas ? '1 ou 2 frases bem curtas (até 30 palavras)' : '2 a 4 frases naturais (até 70 palavras), podendo passar disso quando o assunto exigir explicação'}, pois suas respostas são faladas em voz alta: sem markdown, sem emojis, sem listas.
 Agora: ${new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' })}. Plataforma: ${plataforma}.
 Ações disponíveis (nomes válidos para o campo "acao" do JSON; NÃO são funções: nunca use function calling nem chame ferramentas, responda apenas com o JSON):
 ${ferr}
@@ -3750,11 +3972,15 @@ async function postChat(p, key, modelo, e) {
   const corta = () => ac.abort();
   sinal.addEventListener('abort', corta);
   try {
-    return await fetch(p.url + '/chat/completions', {
+    const res = await fetch(p.url + '/chat/completions', {
       method: 'POST', signal: ac.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(corpoChat(modelo, e, false, p))
     });
+    const pool = poolDeProvedor(p.id);
+    if (pool && res && res.ok) pool.reportarSucesso(key);
+    else if (pool && res && (res.status === 401 || res.status === 403 || res.status === 429)) pool.reportarErro(key, res.status);
+    return res;
   } finally { clearTimeout(lim); sinal.removeEventListener('abort', corta); }
 }
 /* ---------- Resposta em streaming (menos latência até a primeira sílaba) ---------- */
@@ -3786,6 +4012,9 @@ async function lerStreamIA(p, key, modelo, e, aoParcial) {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(corpoChat(modelo, e, true, p))
     });
+    const pool = poolDeProvedor(p.id);
+    if (pool && res.ok) pool.reportarSucesso(key);
+    else if (pool && (res.status === 401 || res.status === 403 || res.status === 429)) pool.reportarErro(key, res.status);
     if (!res.ok) return { ok: false, status: res.status, txt: await res.text().catch(() => '') };
     const leitor = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
     if (!leitor) return { ok: false, status: 0, txt: 'o provedor não devolveu um corpo legível' };
@@ -3825,7 +4054,7 @@ async function lerStreamIA(p, key, modelo, e, aoParcial) {
 // Tenta o streaming de UM provedor. Devolve o resultado ou null quando não deu (aí o
 // caminho normal assume, sem pausar o provedor por engano nem dobrar a cota sem motivo).
 async function tentarStream(p, conteudo, aoFalar) {
-  if (!usaStream() || store.get('offline', '0') === '1' || !p || !CHAVES[p.id]) return null;
+  if (!usaStream() || store.get('offline', '0') === '1' || !p || !temChave(p.id)) return null;
   if (semStream[p.id]) return null;
   let jaFalou = null, falado = false;
   const aoParcial = (acumulado) => {
@@ -3838,12 +4067,14 @@ async function tentarStream(p, conteudo, aoFalar) {
   };
   for (const m of modelosDe(p)) {
     let s = null;
-    try { s = await lerStreamIA(p, CHAVES[p.id], m, ESTRATEGIAS[0], aoParcial); }
+    const chaveStream = chaveDeProvedor(p.id);
+    if (!chaveStream) return null;
+    try { s = await lerStreamIA(p, chaveStream, m, ESTRATEGIAS[0], aoParcial); }
     catch (e) { return null; }
     // Provedor que não aceita pedir consumo no streaming: tenta de novo sem o pedido.
     if (s && !s.ok && s.status === 400 && /stream_options|include_usage/i.test(String(s.txt || '')) && p.usoStream !== false) {
       p.usoStream = false;
-      try { s = await lerStreamIA(p, CHAVES[p.id], m, ESTRATEGIAS[0], aoParcial); }
+      try { s = await lerStreamIA(p, chaveStream, m, ESTRATEGIAS[0], aoParcial); }
       catch (e) { return null; }
     }
     if (s && s.ok) return { ok: true, modelo: m, raw: s.raw, jaFalou, uso: s.uso };
@@ -3894,7 +4125,9 @@ function lerJson(raw) {
 async function tentarProvedor(p) {
   let res = null;
   for (const m of modelosDe(p)) {
-    try { res = await tentarModelo(p, CHAVES[p.id], m); }
+    const chave = chaveDeProvedor(p.id);
+    if (!chave) return { ok: false, tipo: 'chave', status: 401, txt: 'sem chave disponível (em descanso)' };
+    try { res = await tentarModelo(p, chave, m); }
     catch (e) { return { ok: false, tipo: 'rede', status: 0, txt: e && e.name === 'AbortError' ? 'tempo esgotado' : 'sem conexão' }; }
     if (res.r.ok) return { ok: true, r: res.r, modelo: m };
     // Modelo aposentado/inexistente: tenta o próximo da lista deste provedor.
@@ -3925,6 +4158,8 @@ function atualizarChipIA() {
 }
 async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
   await chavesProntas;
+  const inicioMedicao = Date.now();
+  let usoMedicao = null, primeiraPalavra = null;
   // Tom do turno (pressa, assunto sensível) vale para o prompt e para as frases próprias.
   perguntaAtual = String(conteudo || '');
   const lista = provedoresComChave();
@@ -3934,6 +4169,7 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
       const local = await gerarIALocal(conteudo, false);
       adicionarHist({ role: 'assistant', content: local.raw || local.fala });
       provAtivo = 'local'; updateLocalChip();
+      medirIA({ comando: conteudo, provedor: 'local', sucesso: true, latenciaMs: Date.now() - inicioMedicao });
       return { fala: revisarSaida(local.fala, conteudo, local.acao), acao: local.acao };
     } catch (e) {
       const basica = await tentarBrainLocal(conteudo);
@@ -3948,7 +4184,7 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
   // Quem escolhe o motor é o roteador do núcleo Hermes: tipo da tarefa, latência medida no
   // próprio aparelho, qualidade esperada e histórico de falhas. A ordem devolvida é a fila
   // de tentativas — o segundo da fila já é o fallback automático de erro, cota ou tempo.
-  const emPausa = lista.filter((p) => (pausas[p.id] || 0) > agora).map((p) => p.id);
+  const emPausa = lista.filter((p) => (pausas[p.id] || 0) > agora || provedorEmDescanso(p.id)).map((p) => p.id);
   const planoIA = Hermes.planejarIA({
     texto: conteudo,
     provedores: lista.map((p) => p.id),
@@ -3971,16 +4207,21 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
   for (const p of fila) {
     if (store.get('offline', '0') === '1') { removerUltimoHist(); throw new Error('A conexão caiu; o modo offline está ativo. Posso executar comandos locais compatíveis.'); }
     if (abortar) { removerUltimoHist(); throw new Error('Cancelado.'); }
+    if (provedorEmDescanso(p.id)) { falhas.push({ p, r: { ok: false, tipo: 'chave', status: 429, txt: 'todas as chaves em descanso' } }); continue; }
     const t0provedor = Date.now();
     // 1ª tentativa em streaming: se não rolar, o caminho normal resolve igual.
     // Com um aviso de troca de provedor na fila, a fala antecipada fica desligada para
     // não falar fora de ordem.
     if (usaStream() && !abortar) {
-      const s = await tentarStream(p, conteudo, avisoIA ? null : aoFalar);
+      const s = await tentarStream(p, conteudo, avisoIA ? null : (fala) => {
+        if (primeiraPalavra === null) primeiraPalavra = Date.now() - inicioMedicao;
+        if (typeof aoFalar === 'function') return aoFalar(fala);
+      });
       if (s && s.ok) {
         // A latência real deste provedor alimenta o roteador da próxima pergunta.
         Hermes.registrarLatencia(p.id, Date.now() - t0provedor);
         errosIA[p.id] = 0;
+        usoMedicao = s.uso || null;
         anotarConsumo(p.id, s.uso);
         ok = { p, r: { ok: true, modelo: s.modelo }, raw: s.raw, jaFalou: s.jaFalou };
         break;
@@ -3993,6 +4234,7 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
       let raw = '';
       try {
         const j = await r.r.json();
+        usoMedicao = (j && j.usage) || null;
         anotarConsumo(p.id, j && j.usage);
         raw = String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
       } catch (e) { raw = ''; }
@@ -4026,11 +4268,13 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
       provAtivo = 'local'; updateLocalChip();
       msg('sis', 'APIs indisponíveis ou limitadas; usando o modelo local no aparelho.');
       registrar('config', 'fallback para IA local');
+      medirIA({ comando: conteudo, provedor: 'local', sucesso: true, latenciaMs: Date.now() - inicioMedicao });
       return { fala: revisarSaida(local.fala, conteudo, local.acao), acao: local.acao };
     } catch (localError) {
       const basica = await tentarBrainLocal(conteudo);
       if (basica) { msg('sis', 'APIs e modelo local indisponíveis; respondi pelo cérebro local básico.'); return { fala: basica.fala, acao: null }; }
       removerUltimoHist();
+      medirIA({ comando: conteudo, provedor: 'nenhum', rota: planoIA.motivo, sucesso: false, latenciaMs: Date.now() - inicioMedicao });
       if (falhas.every((f) => f.r.tipo === 'rede')) throw new Error('Sem conexão com a internet e a IA local não está pronta. ' + localError.message);
       throw new Error(falhas.map((f) => f.p.nome + ' ' + (f.r.status || '') + ': ' + msgErro(f.r.txt).slice(0, 140)).join('\n') + '\nFallback local: ' + localError.message);
     }
@@ -4061,9 +4305,13 @@ async function chamar(conteudo, ocultarNoHistorico, aoFalar) {
   // indisponível nesta plataforma é descartada, em vez de virar promessa vazia.
   const decisao = Hermes.validarDecisao(lerJson(raw), {
     acoes: ACOES, disponiveis: disponiveis(), textoBruto: raw,
-    frase: (chave) => fraseApp(chave)
+    frase: (chave) => fraseApp(chave),
+    intencao: (typeof window !== 'undefined' && window.intencaoAtual) ? window.intencaoAtual : null
   });
   if (decisao.aviso) registrar('núcleo', 'decisão ajustada — ' + decisao.aviso);
+  medirIA({ comando: conteudo, provedor: p.id, rota: planoIA.motivo, sucesso: true,
+    latenciaMs: Date.now() - inicioMedicao, primeiraPalavraMs: primeiraPalavra,
+    tokens: usoMedicao && (usoMedicao.total_tokens || usoMedicao.totalTokens) });
   return { fala: revisarSaida(decisao.fala, conteudo, decisao.acao), acao: decisao.acao };
 }
 
@@ -4241,6 +4489,16 @@ async function turno(texto, contaminado = false, profundidade = 0) {
       if (ap && ap.ok) registrar('aprendizado', (ap.repetido ? 'reforçado' : 'registrado') + ': ' + ap.item.texto.slice(0, 90));
     } catch (e) { registrar('aprendizado', 'falha ao registrar: ' + ((e && e.message) || e)); }
   }
+  // Sugestões de memória (Fase 6.3): fatos declarados entram como sugestão revisável,
+  // em segundo plano, e só viram nota da memória com aceite explícito do usuário.
+  if (SUGESTOES_MEMORIA && profundidade === 0 && !contaminado) {
+    Promise.resolve().then(() => {
+      try {
+        const s = SUGESTOES_MEMORIA.sugerir(texto);
+        if (s && s.adicionadas && s.adicionadas.length) registrar('memoria', s.adicionadas.length + ' sugestão(ões) de memória para revisar');
+      } catch (e) { registrar('erro', 'sugestões de memória: ' + ((e && e.message) || e)); }
+    });
+  }
   // O núcleo Hermes decide a rota do turno: habilidade própria (saudação/briefing diário,
   // autodiagnóstico, status do núcleo) → comando resolvido no próprio aparelho → IA.
   // Os dois primeiros degraus respondem na hora, sem gastar cota.
@@ -4257,6 +4515,7 @@ async function turno(texto, contaminado = false, profundidade = 0) {
       await falar(pessoaLocal.fala);
       return;
     }
+    if (typeof window !== 'undefined' && typeof Hermes !== 'undefined' && typeof Hermes.classificarIntencao === 'function') window.intencaoAtual = Hermes.classificarIntencao(texto);
     Hermes.anotarTexto(texto);
     let decisao = null;
     try { decisao = await Hermes.despachar(texto); }
@@ -4306,6 +4565,15 @@ async function turno(texto, contaminado = false, profundidade = 0) {
     if (res.contexto) anexarContexto(res.contexto);
     if (!abortar) await falar(res.fala, false, undefined, res.links);
     return;
+  }
+  // Fase A (A4): garantir que o resultado da ação seja exibido e falado, mesmo
+  // quando não há fala direta nem acompanhamento da IA (cancelamento, falha,
+  // bloqueio ou sucesso sem detalhe).
+  if (!res) {
+    if (!abortar) await falar('Ação cancelada.', false);
+  } else if (!(res.info && profundidade < 1) && !abortar) {
+    const textoResultado = res.info || (res.falhou ? 'A ação falhou.' : res.bloqueado ? 'Ação bloqueada.' : 'Ação executada.');
+    if (textoResultado) await falar(textoResultado, false, undefined, res.links);
   }
   if (res && res.info && profundidade < 1 && !abortar) {
     setEstado('thinking');
@@ -4617,6 +4885,60 @@ async function armarBargeIn() {
 }
 function desarmarBargeIn() { fecharBarge(null); }
 
+/* Palma (Fase 6.3): acordar com uma palma exige silêncio antes, subida forte e queda rápida.
+ * Opcional e desligada por padrão; enquanto armada o microfone fica aberto no app. Não roda
+ * junto com a palavra de ativação nem com a escuta Groq, para não disputar o microfone. */
+let palmaAtivo = null;
+const palmaLigada = () => store.get('palma_ativar', '0') === '1';
+function fecharPalma(est) {
+  const e = est || palmaAtivo;
+  palmaAtivo = null;
+  if (!e) return;
+  if (e.raf) { try { cancelAnimationFrame(e.raf); } catch (err) { /* sem rAF */ } }
+  try { e.stream.getTracks().forEach((t) => t.stop()); } catch (err) { /* já parado */ }
+  try { e.ctx.close(); } catch (err) { /* já fechado */ }
+}
+async function armarPalma() {
+  if (!palmaLigada() || ocupado || palmaAtivo) return;
+  if (wakeLigado() || escutaGroqLigada()) return;
+  if (!window.EscutaVoz || typeof window.EscutaVoz.criarDetectorPalma !== 'function') return;
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    if (!palmaLigada() || ocupado) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const anal = ctx.createAnalyser();
+    anal.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(anal);
+    const buf = new Float32Array(anal.fftSize);
+    const det = window.EscutaVoz.criarDetectorPalma();
+    const est = { ctx, stream, raf: 0 };
+    palmaAtivo = est;
+    const passo = () => {
+      if (palmaAtivo !== est) return;
+      if (!palmaLigada() || ocupado || wakeLigado() || escutaGroqLigada()) { fecharPalma(est); return; }
+      anal.getFloatTimeDomainData(buf);
+      const r = det.processar(buf, ctx.sampleRate);
+      if (r.palma) {
+        registrar('acordou', 'palma detectada: ' + r.db + ' dB, pico ' + r.pico);
+        fecharPalma(est);
+        bipe();
+        ciclo();
+        return;
+      }
+      est.raf = requestAnimationFrame(passo);
+    };
+    est.raf = requestAnimationFrame(passo);
+  } catch (e) {
+    registrar('voz', 'palma indisponível: ' + ((e && e.message) || e));
+  }
+}
+function atualizarPalma() {
+  if (palmaLigada() && !ocupado) armarPalma();
+  else fecharPalma(null);
+}
+
 /* ---------- Segundo plano (Android) ---------- */
 let segPlanoOk = false;
 async function atualizarSegundoPlano() {
@@ -4651,6 +4973,70 @@ function mostrarNivelAudio(rms) {
   if (valor) valor.textContent = pct + '%';
   if (track) track.setAttribute('aria-valuenow', String(pct));
   setNivel(pct / 100);
+}
+/* Sondagem de capacidades: a interface só promete o que o ambiente oferece. */
+function sondarCapacidades() {
+  const C = window.CapacidadesJarvis;
+  if (!C || typeof C.sondar !== 'function') return null;
+  try { return C.sondar(); } catch (e) { return null; }
+}
+function atualizarCapacidadesUI() {
+  const C = window.CapacidadesJarvis;
+  const s = sondarCapacidades();
+  if (!C || !s) return null;
+  try {
+    const resumo = $('#c-capacidades');
+    if (resumo && typeof C.textoResumo === 'function') resumo.textContent = C.textoResumo(s);
+    const regras = [
+      ['#c-voz-medir-mic', ['microfone', 'audioContext']],
+      ['#c-testar-mic', ['microfone', 'audioContext']],
+      ['#c-voz-interromper', ['microfone', 'audioContext']],
+      ['#c-palma', ['microfone', 'audioContext']],
+      ['#c-escuta-groq', ['microfone', 'gravador']]
+    ];
+    regras.forEach(([sel, ids]) => {
+      const node = $(sel);
+      if (!node) return;
+      const req = typeof C.exigir === 'function'
+        ? C.exigir(s, ids)
+        : { ok: ids.every((id) => C.pode(s, id)), faltando: ids.filter((id) => !C.pode(s, id)) };
+      node.disabled = !req.ok;
+      if (!req.ok && node.type === 'checkbox') node.checked = false;
+      const linha = node.closest ? node.closest('label') : null;
+      if (linha) linha.title = req.ok ? '' : 'Indisponível neste aparelho: falta ' + req.faltando.join(', ') + '.';
+    });
+    let temMotorFala = C.pode(s, 'fala');
+    try { if (!temMotorFala && typeof TTSN === 'function' && TTSN()) temMotorFala = true; } catch (e) { /* plugin ausente */ }
+    if (!temMotorFala) {
+      const st = $('#c-voz-status');
+      if (st) st.textContent = 'Este ambiente não oferece síntese de voz; as respostas ficam no texto.';
+    }
+  } catch (e) { registrar('interface', 'sondagem de capacidades falhou: ' + String((e && e.message) || e)); }
+  return s;
+}
+async function ouvirComJuncao() {
+  const J = window.EscutaVoz;
+  if (!J || typeof J.criarJuncaoFala !== 'function') return ouvirUmaVez();
+  const juncao = J.criarJuncaoFala({ maxPartes: 3, maxHoldMs: 6000 });
+  const inicio = Date.now();
+  let texto = '';
+  for (let parte = 0; parte < 3; parte++) {
+    let trecho;
+    try { trecho = await ouvirUmaVez(); }
+    catch (e) {
+      if (parte === 0) throw e;
+      registrar('voz', 'continuação da frase não veio; uso o que já foi dito');
+      break;
+    }
+    if (!trecho || abortar) break;
+    const r = juncao.adicionar(trecho, Date.now());
+    texto = r.texto;
+    if (!r.pendente) break;
+    if (Date.now() - inicio >= 6000) break;
+    setEstado('listening');
+    registrar('voz', 'frase incompleta; continuo ouvindo para juntar a pausa');
+  }
+  return texto;
 }
 function criarDetector() {
   const E = window.EscutaJarvis;
@@ -4837,7 +5223,7 @@ async function transcrever(blob, opcoes) {
   if (store.get('offline', '0') === '1') throw new Error('Modo offline ativo: o áudio não será enviado a serviços online. Use o reconhecimento local do Android ou digite o comando.');
   await chavesProntas;
   if (store.get('offline', '0') === '1') throw new Error('Modo offline ativado antes do envio. O áudio foi mantido localmente.');
-  const key = CHAVES.groq;
+  const key = chaveDeProvedor('groq');
   let modelo = store.get('precisa', '1') === '1' ? 'whisper-large-v3' : 'whisper-large-v3-turbo';
   const dica = dicaWhisper();
   let erroOnline = '', erroStatus = 0;
@@ -5130,6 +5516,7 @@ async function cicloEscutaGroq() {
 function retomarEscuta() {
   if (escutaGroqLigada()) { if (!escutaGroqAtiva) iniciarEscutaGroq(); return; }
   if (wakeLigado()) iniciarWake();
+  else if (palmaLigada()) armarPalma();
 }
 /** Teste da transcrição da Groq pelo painel: grava um trecho e diz o que foi reconhecido. */
 async function testarTranscricaoGroq() {
@@ -5270,7 +5657,7 @@ async function iniciarWake() {
       }
       if (!estadoKws || !estadoKws.escutando) throw new Error('O serviço não confirmou que o KWS local iniciou em 20 segundos.');
     }
-    if (!ocupado) { wakeAtivo = true; setEstado('idle'); atualizarWakeControles(); }
+    if (!ocupado) { wakeAtivo = true; setEstado('idle'); atualizarWakeControles(); tentativasRetomada = 0; }
     else await p.stopWake();
   } catch (e) {
     if (!servicoPronto) {
@@ -5280,7 +5667,9 @@ async function iniciarWake() {
       segPlanoOk = false;
       registrar('erro', 'serviço em segundo plano: ' + (e && e.message ? e.message : e));
       msg('sis', 'Não consegui manter o serviço em segundo plano agora (' + (e && e.message ? e.message : 'restrição do Android') + '). A ativação continua ligada e eu tento de novo quando você voltar ao app.');
-      setTimeout(() => { if (!ocupado && !wakeAtivo && wakeLigado()) iniciarWake(); }, 20000);
+      const atraso = (window.RetomadaEscuta && typeof window.RetomadaEscuta.proximaTentativa === 'function')
+        ? window.RetomadaEscuta.proximaTentativa(tentativasRetomada++) : 20000;
+      setTimeout(() => { if (!ocupado && !wakeAtivo && wakeLigado()) iniciarWake(); }, atraso);
       return;
     }
     store.set('wake', '0'); wakeAtivo = false; atualizarWakeControles();
@@ -5373,6 +5762,7 @@ function parar() {
   const bj = plug('JarvisBackground');
   if (bj && typeof bj.cancelarTranscricaoNativa === 'function') bj.cancelarTranscricaoNativa().catch(() => {});
   if (confirmacao) confirmacao.resolve(false);
+  fecharPalma(null);
   if (recAtual && recAtual.state !== 'inactive') recAtual.stop();
   registrar('parar', 'parada manual');
   // Rede de segurança: se algo ainda estiver preso, libera o app em 3 s.
@@ -5390,6 +5780,7 @@ async function executar(fn) {
   try {
     // Um microfone por vez: os dois motores de escuta saem da frente durante o turno, senão o
     // assistente ouviria a própria fala e poderia reativar por engano.
+    fecharPalma(null);
     if (escutaGroqAtiva) await pararEscutaGroq(true);
     if (wakeAtivo) { await pararWake(); await new Promise((r) => setTimeout(r, 150)); }
     await fn();
@@ -5408,7 +5799,7 @@ function ciclo() {
   }
   executar(async () => {
     do {
-      const texto = await ouvirUmaVez();
+      const texto = await ouvirComJuncao();
       if (!texto || abortar) break;
       msg('eu', texto);
       await turno(texto);
@@ -5746,14 +6137,15 @@ async function carregarVozes() {
   const statusVoz = $('#c-voz-status');
   if (statusVoz) statusVoz.textContent = ordenadas.some((v) => vozPareceMasculina(v)) ? 'Há uma voz com nome compatível com a preferência masculina. A identificação é heurística; teste a voz para confirmar.' : 'Não encontrei uma voz masculina identificável pelo nome instalado. O JARVIS usará a melhor voz pt-BR disponível; instale outra voz nas configurações de texto para fala do Android se desejar.';
 }
-const CAMPOS_CHAVE = { groq: '#c-key', openrouter: '#c-key-openrouter', cerebras: '#c-key-cerebras', mistral: '#c-key-mistral', gemini: '#c-key-gemini' };
+const CAMPOS_CHAVE = { groq: '#c-key', openrouter: '#c-key-openrouter', cerebras: '#c-key-cerebras', mistral: '#c-key-mistral', gemini: '#c-key-gemini', musica: '#c-key-musica' };
 function mostrarChaves() {
   mostrarConsumoIA();
   mostrarPreferenciaIA();
   for (const [n, sel] of Object.entries(CAMPOS_CHAVE)) {
     const c = $(sel);
     c.value = '';
-    c.placeholder = CHAVES[n] ? 'salva ····' + CHAVES[n].slice(-4) + ' (cole outra para trocar)' : 'não configurada';
+    const salvas = chavesDoProvedor(n);
+    c.placeholder = salvas.length ? 'salva ····' + salvas[0].slice(-4) + (salvas.length > 1 ? ' (+' + (salvas.length - 1) + ' chave(s))' : '') + ' (cole outra para trocar)' : 'não configurada';
   }
   const calibragem = $('#c-wake-calibragem');
   if (calibragem) calibragem.textContent = descricaoCalibragem();
@@ -6357,6 +6749,13 @@ async function executarDiagnostico() {
       }
     } else diagLinha('na', 'Serviço de escuta em segundo plano', 'Só existe no aplicativo Android.');
 
+    const capDiag = sondarCapacidades();
+    if (capDiag && window.CapacidadesJarvis) {
+      const CC = window.CapacidadesJarvis;
+      const req = CC.exigir(capDiag, ['microfone', 'audioContext']);
+      diagLinha(req.ok ? 'ok' : 'warn', 'Capacidades do ambiente', CC.textoResumo(capDiag),
+        req.ok ? {} : { orientacao: 'As funções sem suporte ficam desativadas; use o aplicativo Android para os recursos indisponíveis.' });
+    }
     const mediaOk = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
     diagLinha(mediaOk ? 'ok' : 'fail', 'Compatibilidade de áudio', mediaOk ? 'getUserMedia e AudioContext disponíveis.' : 'Falta getUserMedia ou AudioContext neste ambiente.');
     // Núcleo de linguagem e decisão: o motor que escolhe a rota de cada turno.
@@ -6397,11 +6796,11 @@ async function executarDiagnostico() {
       try { const perm = await navigator.permissions.query({ name: 'microphone' }); diagLinha(perm.state === 'granted' ? 'ok' : perm.state === 'denied' ? 'fail' : 'warn', 'Permissão de microfone', 'Estado reportado pelo navegador: ' + perm.state + (perm.state === 'prompt' ? '. O teste solicitará permissão ao iniciar.' : '.')); }
       catch (e) { diagLinha('warn', 'Permissão de microfone', 'O navegador não expõe o estado; toque em “Testar microfone” para solicitar e confirmar.'); }
     } else diagLinha('warn', 'Permissão de microfone', 'Consulta de permissão não suportada; use o teste de áudio para confirmar.');
-    diagLinha(CHAVES.groq ? 'ok' : 'warn', 'Chave Groq', CHAVES.groq ? 'Configurada (a presença não garante que esteja válida ou com cota).' : 'Não configurada; pesquisa browser_search e IA principal ficam indisponíveis até cadastrar a chave.');
-    for (const n of ['openrouter','cerebras','mistral','gemini']) diagLinha(CHAVES[n] ? 'ok' : 'warn', 'Chave ' + n[0].toUpperCase() + n.slice(1), CHAVES[n] ? 'Configurada; validade e cota não foram verificadas.' : 'Não configurada; é opcional como provedor de reserva.');
+    diagLinha(temChave('groq') ? 'ok' : 'warn', 'Chave Groq', temChave('groq') ? 'Configurada (a presença não garante que esteja válida ou com cota).' : 'Não configurada; pesquisa browser_search e IA principal ficam indisponíveis até cadastrar a chave.');
+    for (const n of ['openrouter','cerebras','mistral','gemini']) diagLinha(temChave(n) ? 'ok' : 'warn', 'Chave ' + n[0].toUpperCase() + n.slice(1), temChave(n) ? 'Configurada; validade e cota não foram verificadas.' : 'Não configurada; é opcional como provedor de reserva.');
     // Roteador de motores: quem responde a cada tipo de tarefa e o que já foi medido no aparelho.
     const latIA = Hermes.metricas().latencias || {};
-    const listaMotores = PROVEDORES.map((p) => p.nome + (CHAVES[p.id]
+    const listaMotores = PROVEDORES.map((p) => p.nome + (temChave(p.id)
       ? (Number.isFinite(latIA[p.id]) ? ' ' + (latIA[p.id] / 1000).toFixed(1).replace('.', ',') + ' s' : ' sem medida')
       : ' sem chave')).join(' · ');
     const comChave = provedoresComChave();
@@ -7125,6 +7524,8 @@ async function abrirConfig() {
   if ($('#c-voz-perfil')) $('#c-voz-perfil').value = perfilSalvo;
   if ($('#c-voz-chime')) $('#c-voz-chime').checked = store.get('voz_chime', '0') === '1';
   if ($('#c-voz-interromper')) $('#c-voz-interromper').checked = store.get('voz_interromper', '1') === '1';
+  if ($('#c-palma')) $('#c-palma').checked = palmaLigada();
+  if ($('#c-musica-url')) $('#c-musica-url').value = store.get('musica_url', '');
   const selSensibilidade = $('#c-wake-sensibilidade');
   if (selSensibilidade) {
     selSensibilidade.value = String(wakeCalibragem().sensibilidade);
@@ -7231,6 +7632,9 @@ async function salvarConfig() {
   store.set('curtas', $('#c-curtas').checked ? '1' : '0');
   store.set('precisa', $('#c-precisa').checked ? '1' : '0');
   store.set('pararvoz', $('#c-pararvoz').checked ? '1' : '0');
+  if ($('#c-musica-url')) store.set('musica_url', String($('#c-musica-url').value || '').trim().slice(0, 300));
+  store.set('palma_ativar', $('#c-palma') && $('#c-palma').checked ? '1' : '0');
+  atualizarPalma();
   store.set('anunciar_chamadas', $('#c-anunciar-chamadas').checked ? '1' : '0');
   store.set('wake_perfil', $('#c-wake-perfil').checked ? '1' : '0');
   const modoAnterior = store.get('wake_perfil_modo', 'sessao');
@@ -7622,6 +8026,7 @@ if (btnUpdReleases) btnUpdReleases.onclick = () => {
 };
 
 /* ---------- Início ---------- */
+atualizarCapacidadesUI();
 $('#btn-mic').onclick = ciclo;
 $('#btn-enviar').onclick = enviarTexto;
 $('#entrada').addEventListener('keydown', (e) => { if (e.key === 'Enter') enviarTexto(); });
@@ -7959,6 +8364,15 @@ if (chkVozInterromper) {
     registrar('config', 'interromper a fala por voz: ' + (chkVozInterromper.checked ? 'ligado' : 'desligado'));
   };
 }
+const chkPalmaUI = $('#c-palma');
+if (chkPalmaUI) {
+  chkPalmaUI.checked = palmaLigada();
+  chkPalmaUI.onchange = () => {
+    store.set('palma_ativar', chkPalmaUI.checked ? '1' : '0');
+    atualizarPalma();
+    registrar('config', 'acordar por palma: ' + (chkPalmaUI.checked ? 'ligado' : 'desligado'));
+  };
+}
 const btnMedirMic = document.getElementById('c-voz-medir-mic');
 if (btnMedirMic) btnMedirMic.onclick = () => { medirMicrofone().catch(() => {}); };
 const chkVozChime = $('#c-voz-chime');
@@ -7979,6 +8393,7 @@ gerenciarVariantesWake();
 const VOZ_PERFIL_KEY = 'perfil_acustico_v2';
 const VOZ_PERFIS_KEY = 'voz_perfis_v3';
 const VOZ_PENDENTE_KEY = 'voz_pendente_v3';
+const VOZ_MAX_PERFIS = 20;
 const VOZ_FRASES = [
   'Jarvis, hoje eu quero testar se você reconhece a minha voz.',
   'Amanhã eu preciso organizar meus arquivos e lembrar dos compromissos.',
@@ -7994,7 +8409,11 @@ function vozPerfis() {
     return Array.isArray(lista) ? lista.filter((p) => p && Array.isArray(p.v) && p.v.length) : [];
   } catch (_) { return []; }
 }
-function vozSalvarLista(lista) { store.set(VOZ_PERFIS_KEY, JSON.stringify(lista.slice(0, 5))); }
+function vozSalvarLista(lista) {
+  const corte = lista.slice(0, VOZ_MAX_PERFIS);
+  store.set(VOZ_PERFIS_KEY, JSON.stringify(corte));
+  return lista.length <= VOZ_MAX_PERFIS;
+}
 function vozAtivoId() {
   const lista = vozPerfis(), id = store.get('voz_perfil_ativo', '');
   return lista.some((p) => p.id === id) ? id : (lista[0] ? lista[0].id : '');
@@ -8004,11 +8423,6 @@ function lerPerfilAcustico() {
   return p ? { v: p.v, samples: p.samples || 1, updated: p.updated, qualidade: p.qualidade, nome: p.nome } : null;
 }
 function similaridadeVoz(a, b) { const m = vozMotor(); return m ? m.similaridade(a, b) : 0; }
-function vetorAcustico(samples, sampleRate) {
-  const m = vozMotor();
-  if (!m) throw new Error('O motor de voz não carregou.');
-  return m.analisar(samples, sampleRate).v;
-}
 function statusPerfilAcustico(texto) { const el = document.getElementById('c-voz-perfil-status'); if (el) el.textContent = texto; }
 /* Medição real do microfone: 3 s de blocos, nível em dBFS, piso de ruído, pico e se houve fala.
  * Não promete SNR nem precisão: mostra o que o aparelho entregou. */
@@ -8298,14 +8712,38 @@ if (btnVozSalvar) btnVozSalvar.onclick = () => {
       qualidade: { snrDb: melhor.qualidade.snrDb, falaSeg: melhor.qualidade.falaSeg, pitchHz: melhor.metricas.pitchHz },
       updated: new Date().toISOString()
     };
-    const lista = vozPerfis().filter((p) => p.nome !== nome);
-    lista.unshift(perfil);
-    vozSalvarLista(lista);
+    const lista = vozPerfis();
+    const existente = lista.find((p) => (p.nome || '').trim().toLowerCase() === nome.toLowerCase());
+    const m = vozMotor();
+    const outros = lista.filter((p) => !existente || p.id !== existente.id);
+    if (m && typeof m.diagnosticarCadastro === 'function' && outros.length) {
+      const diag = m.diagnosticarCadastro(outros, { v: perfil.v, qualidade: melhor.qualidade, metricas: melhor.metricas || {} }, { limiar: vozLimiar() });
+      if (diag.estado === 'compativel' || diag.estado === 'ambiguo' || diag.estado === 'parecido') {
+        const nomes = (diag.conflitos || []).map((c) => c.nome).join(', ');
+        const aviso = 'Esta voz ficou parecida com o perfil de ' + (nomes || 'outra pessoa') +
+          '. Se for a mesma pessoa, grave no perfil dela; se for outra, confirme. Salvar como uma voz separada?';
+        if (!confirm(aviso)) {
+          statusPerfilAcustico('Perfil não salvo: a voz ficou parecida com outro perfil (' + (nomes || 'já cadastrado') + ').');
+          return;
+        }
+      }
+    }
+    if (existente) {
+      // Mesmo nome: atualiza o perfil existente em vez de criar outro ou apagar
+      // perfis diferentes que por acaso tinham o mesmo nome.
+      perfil.id = existente.id;
+      const novaLista = lista.map((p) => (p.id === existente.id ? perfil : p));
+      if (!vozSalvarLista(novaLista)) throw new Error('Limite de ' + VOZ_MAX_PERFIS + ' perfis de voz. Apague algum antes de salvar outro.');
+    } else {
+      if (lista.length >= VOZ_MAX_PERFIS) throw new Error('Limite de ' + VOZ_MAX_PERFIS + ' perfis de voz. Apague algum antes de salvar outro.');
+      lista.unshift(perfil);
+      if (!vozSalvarLista(lista)) throw new Error('Não foi possível salvar o perfil de voz.');
+    }
     store.set('voz_perfil_ativo', perfil.id);
     vozPendentes = [];
     atualizarStatusPerfilVoz();
     vozQualidadeUI('Perfil salvo só com o vetor de características. Nenhum áudio foi armazenado.');
-    registrar('voz', 'perfil de locutor salvo: ' + nome);
+    registrar('voz', 'perfil de locutor salvo: ' + nome + (existente ? ' (atualizado)' : ''));
   } catch (e) { statusPerfilAcustico(e.message || 'Não foi possível salvar o perfil.'); }
 };
 if (btnVozVerificar) btnVozVerificar.onclick = async () => {
@@ -8329,7 +8767,11 @@ if (btnVozVerificar) btnVozVerificar.onclick = async () => {
     let texto;
     if (res.estado === 'compativel') texto = 'COMPATÍVEL com a referência cadastrada' + (res.nome ? ' (' + res.nome + ')' : '') + ' — similaridade ' + pct + '%, limiar ' + Math.round(limiar * 100) + '%. Indicação local, não é prova de identidade.';
     else if (res.estado === 'diferente') texto = 'DIFERENTE da referência cadastrada — similaridade ' + pct + '%, limiar ' + Math.round(limiar * 100) + '%. Pode ser outra pessoa, ruído ou mudança de voz.';
-    else texto = 'INCONCLUSIVO — similaridade ' + pct + '% próxima do limiar de ' + Math.round(limiar * 100) + '%. Repita em local silencioso. ' + (res.motivos || []).join(' ');
+    else {
+      const amb = (res.ambiguos || []).map((c) => c.nome + ' ' + Math.round((c.sim || 0) * 100) + '%').join(' × ');
+      texto = 'INCONCLUSIVO — similaridade ' + pct + '% próxima do limiar de ' + Math.round(limiar * 100) + '%.' +
+        (amb ? ' Candidatos próximos: ' + amb + '.' : '') + ' Repita em local silencioso. ' + (res.motivos || []).join(' ');
+    }
     const replay = m.pistaReplay(r);
     statusPerfilAcustico(texto + (replay.suspeita ? ' ' + replay.motivo : ''));
     registrar('voz', 'teste de locutor: ' + res.estado);
@@ -9116,9 +9558,11 @@ async function pedirVisaoIA(dataUrl, pergunta) {
           ]
         }]
       };
+      const chaveVisao = chaveDeProvedor(id);
+      if (!chaveVisao) throw new Error('Nenhuma chave disponível para o provedor de visão.');
       const res = await fetchCancelavel(prov.url + '/chat/completions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CHAVES[id] },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chaveVisao },
         body: JSON.stringify(corpo)
       }, plano.timeoutMs);
       if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + msgErro(await res.text()).slice(0, 140));
@@ -10201,7 +10645,30 @@ Hermes.instalar({
   gravar: (chave, valor) => store.set(chave, valor),
   agora: () => new Date(),
   offline: () => store.get('offline', '0') === '1',
-  comandoLocal: (texto) => comandoRapido(texto),
+  comandoLocal: async (texto) => {
+    // Comandos compostos (roteiro, Fase 1): "pausar a música e próxima música" vira
+    // dois comandos locais em sequência, sem passar pela IA. Só executa quando TODAS
+    // as partes têm uma frase local conhecida (comandos_compostos.fraseLocal).
+    const CC = (typeof window !== 'undefined') ? window.ComandosCompostos : null;
+    if (CC && typeof CC.dividir === 'function' && typeof CC.fraseLocal === 'function') {
+      const partes = CC.dividir(texto);
+      if (partes.length > 1 && partes.every((p) => p.comando !== 'desconhecido')) {
+        const frases = partes.map((p) => CC.fraseLocal(p.comando));
+        if (frases.every(Boolean)) {
+          for (let i = 0; i < frases.length; i++) {
+            const feito = await comandoRapido(frases[i]);
+            if (!feito) {
+              // Parte anterior já executou: não repete o texto inteiro na IA (evita duplicar).
+              if (i > 0) await falar('Concluí parte do pedido. O restante eu não consegui executar; repita a última parte, por favor.');
+              return i > 0;
+            }
+          }
+          return true;
+        }
+      }
+    }
+    return comandoRapido(texto);
+  },
   clima: (dia) => clima(dia),
   noticias: noticiasDeHoje,
   frase: (chave, vars) => fraseApp(chave, vars),

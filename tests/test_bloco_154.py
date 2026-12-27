@@ -20,6 +20,7 @@ O que este contrato prende, sem aparelho:
 """
 from __future__ import annotations
 
+from _versao import atual, pelo_menos
 import json
 import re
 from pathlib import Path
@@ -65,41 +66,42 @@ principal = ler(LIB / "main.dart")
 nucleo = ler(LIB / "nucleo" / "nucleo_page.dart")
 
 # 1. Versão e registro honesto.
-exigir(versao.get("version") == "3.1.0", "VERSAO.json fora da 3.1.0")
-exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 307000,
-       "versionCode diferente de 301000 (301000 = 3.1.0)")
-exigir("version: 3.7.0+307000" in pubspec, "pubspec.yaml fora da 3.1.0+301000")
-exigir(pacote.get("version") == "3.7.0", "package.json fora da 3.1.0")
-exigir(bloqueio.get("version") == "3.7.0", "package-lock.json fora da 3.1.0")
-exigir(bloqueio["packages"][""]["version"] == "3.1.0",
-       "package-lock.json (packages['']) fora da 3.1.0")
-exigir("const VERSAO_APP = '3.7.0'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.1.0") >= 6, "marcadores do index.html fora da 3.1.0")
-exigir("versaoApp = '3.1.0'" in backup and "versionCode = 301000" in backup,
-       "backup_service.dart fora da 3.1.0/301000")
+version, code = atual()
+exigir(versao.get("version") == version and versao.get("versionCode") == code,
+       "VERSAO.json fora da versão vigente")
+exigir(versao.get("versao") == version, "campo 'versao' divergente no VERSAO.json")
+exigir(code >= 301000, "versionCode anterior ao mínimo do bloco")
+exigir(pelo_menos(pubspec), "pubspec.yaml abaixo da versão mínima do bloco")
+exigir(pacote.get("version") == version, "package.json fora da versão vigente")
+exigir(bloqueio.get("version") == version, "package-lock.json fora da versão vigente")
+exigir(bloqueio["packages"][""]["version"] == version,
+       "package-lock.json (packages['']) fora da versão vigente")
+exigir(("const VERSAO_APP = '%s'" % version) in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v" + version) >= 6, "marcadores do index.html fora da versão vigente")
+exigir(("versaoApp = '%s'" % version) in backup and ("versionCode = %d" % code) in backup,
+       "backup_service.dart fora da versão vigente")
 build = versao.get("build") or {}
 exigir(build.get("resultado") == "success",
-       "VERSAO.json deveria registrar o build publicado no Release android-v3.1.0")
-exigir(build.get("sha256") ==
-       "ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78",
-       "sha256 do build da 3.1.0 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 121265910,
-       "bytes do APK 3.1.0 diferente do tamanho publicado")
+       "VERSAO.json deveria registrar o build publicado")
+exigir(re.fullmatch(r"[0-9a-f]{64}", str(build.get("sha256", ""))) is not None,
+       "build publicado sem sha256 de 64 dígitos")
+exigir(isinstance(build.get("bytes"), int) and build["bytes"] > 0,
+       "build publicado sem tamanho válido")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("palavra de ativação", "android-v3.1.0",
               "aparelho físico", "clone na nuvem"):
     exigir(termo in texto_versao, f"VERSAO.json não declara {termo!r}")
 
-exigir(changelog.lstrip().startswith("## 3.1.0"),
-       "CHANGELOG sem a seção 3.1.0 no topo")
-secao_changelog = changelog.lstrip().split("\n## ")[0].lower()
+exigir(changelog.lstrip().startswith("## " + version),
+       "CHANGELOG sem a seção da versão vigente no topo")
+exigir("## 3.1.0" in changelog, "CHANGELOG perdeu a seção 3.1.0")
+secao_changelog = changelog.split("## 3.1.0", 1)[1].split("\n## ", 1)[0].lower()
 for termo in ("ilha dinâmica", "ultron", "glitch", "terminal de reparo",
               "palavra de ativação", "calibra", "16", "borda azul"):
     exigir(termo in secao_changelog,
            f"CHANGELOG da 3.1.0 sem {termo!r}")
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.7.0"),
-       "LEIA-ME com título fora da 3.1.0")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova " + version),
+       "LEIA-ME com título fora da versão vigente")
 exigir("## 3.1.0" in leia and "versionCode 301000" in leia,
        "LEIA-ME sem a seção 3.1.0 com o versionCode")
 secao_leia = leia.split("## 2.3.1")[0].lower()

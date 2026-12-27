@@ -19,6 +19,7 @@ O que este contrato prende, sem aparelho:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import sys
 from pathlib import Path
 
@@ -64,7 +65,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_087-flip-to-shush-e-modo-noturno.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.74.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.74.0")
 exigir("1.74.0" in changelog and "noturno" in changelog.lower(),
        "CHANGELOG sem o bloco 1.74.0 do modo noturno")
 exigir("tests/test_gestos_flutter.py" in pacote,

@@ -29,30 +29,6 @@ enum FamiliaCircuito {
 }
 
 /// Nome legível da família.
-String nomeFamilia(FamiliaCircuito familia) {
-  switch (familia) {
-    case FamiliaCircuito.lampada:
-      return 'Lâmpada com interruptor';
-    case FamiliaCircuito.interruptorDuplo:
-      return 'Interruptor duplo (duas lâmpadas)';
-    case FamiliaCircuito.led:
-      return 'LED com resistor de limitação';
-    case FamiliaCircuito.serie:
-      return 'Lâmpadas em série';
-    case FamiliaCircuito.paralelo:
-      return 'Lâmpadas em paralelo';
-    case FamiliaCircuito.divisor:
-      return 'Divisor de tensão';
-    case FamiliaCircuito.partidaDireta:
-      return 'Partida direta com selo';
-    case FamiliaCircuito.reversao:
-      return 'Reversão com intertravamento';
-    case FamiliaCircuito.temporizador:
-      return 'Sequência temporizada';
-    case FamiliaCircuito.desconhecida:
-      return 'Não identificada';
-  }
-}
 
 /// O que o pedido disse, em números.
 class PedidoCircuito {

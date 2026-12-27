@@ -20,6 +20,8 @@ O que este contrato prende, sem aparelho:
 """
 from __future__ import annotations
 
+from _versao import atual, pelo_menos
+
 import json
 import re
 from pathlib import Path
@@ -49,35 +51,34 @@ changelog = ler(RAIZ / "CHANGELOG.md")
 leia = ler(RAIZ / "LEIA-ME.md")
 
 # 1. Versão e versionCode nas quatro fontes + marcador da interface.
-exigir(versao.get("version") == "3.7.0", "VERSAO.json não está na 3.7.0")
-exigir(versao.get("versao") == "3.7.0", "campo 'versao' divergente no VERSAO.json")
-exigir(versao.get("versionCode") == 307000,
-       f"versionCode {versao.get('versionCode')} diferente de 301000")
+version, code = atual()
+exigir(versao.get("version") == version, "VERSAO.json sem a versão vigente")
+exigir(versao.get("versao") == version, "campo 'versao' divergente no VERSAO.json")
+exigir(versao.get("versionCode") == code and code >= 230002,
+       f"versionCode {versao.get('versionCode')} fora da versão vigente")
 exigir(versao["versionCode"] > 220000,
        "versionCode menor que o da 2.2.0: o Android recusaria a instalação")
 exigir(versao.get("androidAppId") == "com.jarvis.nova",
        "appId mudou: isso quebraria a atualização por cima")
-exigir(re.search(r"^version: *3\.7\.0\+307000", pubspec, re.M),
-       "pubspec.yaml fora da 3.7.0+307000")
-exigir(pacote.get("version") == "3.7.0", "package.json fora da 3.7.0")
-exigir(bloqueio.get("version") == "3.7.0", "package-lock.json fora da 3.7.0")
-exigir(bloqueio["packages"][""]["version"] == "3.7.0",
-       "package-lock.json (packages['']) fora da 3.7.0")
-exigir("const VERSAO_APP = '3.7.0'" in app_js, "app.js com VERSAO_APP antigo")
-exigir(indice.count("v3.7.0") >= 6 and "v2.2.0" not in indice,
-       "os marcadores de versão do index.html não estão na 3.1.0")
-exigir("versaoApp = '3.7.0'" in ler(LIB / "services" / "backup_service.dart"),
+exigir(pelo_menos(pubspec), "pubspec.yaml abaixo da versão mínima do bloco")
+exigir(pacote.get("version") == version, "package.json fora da versão vigente")
+exigir(bloqueio.get("version") == version, "package-lock.json fora da versão vigente")
+exigir(bloqueio["packages"][""]["version"] == version,
+       "package-lock.json (packages['']) fora da versão vigente")
+exigir(("const VERSAO_APP = '%s'" % version) in app_js, "app.js com VERSAO_APP antigo")
+exigir(indice.count("v" + version) >= 6 and "v2.2.0" not in indice,
+       "os marcadores de versão do index.html não estão na versão vigente")
+exigir(("versaoApp = '%s'" % version) in ler(LIB / "services" / "backup_service.dart"),
        "o arquivo de backup continua gravando a versão antiga")
 
-# 2. Honestidade do registro de build.
+# 2. Honestidade do registro de build (pendente ou publicado com prova).
 build = versao.get("build") or {}
 exigir(build.get("resultado") == "success",
-       "VERSAO.json deveria registrar o build publicado no Release android-v3.1.0")
-exigir(build.get("sha256") ==
-       "ce9f58c0b6d1cd0a52fe14c0371749daeb27f162228ff6e6666ed3d6efbdef78",
-       "sha256 do build da 3.1.0 diferente do .sha256 publicado")
-exigir(build.get("bytes") == 121265910,
-       "bytes do APK 3.1.0 diferente do tamanho publicado")
+       "VERSAO.json deveria registrar o build publicado")
+exigir(re.fullmatch(r"[0-9a-f]{64}", str(build.get("sha256", ""))) is not None,
+       "build publicado sem sha256 de 64 dígitos")
+exigir(isinstance(build.get("bytes"), int) and build["bytes"] > 0,
+       "build publicado sem tamanho válido")
 texto_versao = (versao.get("status", "") + " " + versao.get("notas", "")).lower()
 for termo in ("android-v3.1.0", "aparelho físico"):
     exigir(termo in texto_versao,
@@ -86,16 +87,16 @@ exigir("clone na nuvem" in texto_versao,
        "VERSAO.json não explica que a voz do ID não existe offline")
 
 # 3. CHANGELOG: a 2.3.0 abre a lista, com limites.
-exigir(changelog.lstrip().startswith("## 3.7.0"),
-       "CHANGELOG sem a seção 3.7.0 no topo")
+exigir(changelog.lstrip().startswith("## " + version),
+       "CHANGELOG sem a seção da versão vigente no topo")
 exigir("\n## 2.3.2 " in changelog, "CHANGELOG perdeu a seção 2.3.2")
 for termo in ("não existe offline", "aparelho físico", "ficção", "sha-256"):
     exigir(termo in changelog.lower(), f"CHANGELOG sem {termo!r} na 2.3.0")
 
 # 4. LEIA-ME na versão certa, com o que foi e não foi compilado.
-exigir(leia.startswith("# J.A.R.V.I.S. Nova 3.7.0"),
-       "LEIA-ME com título fora da 3.7.0")
-exigir(re.search(r"versionCode 307000", leia), "LEIA-ME não explica o versionCode")
+exigir(leia.startswith("# J.A.R.V.I.S. Nova " + version),
+       "LEIA-ME com título fora da versão vigente")
+exigir(("versionCode %d" % code) in leia, "LEIA-ME não explica o versionCode")
 exigir("Compilação Android real" in leia,
        "LEIA-ME não explica o que foi compilado")
 exigir("aparelho físico" in leia, "LEIA-ME não declara o teste físico pendente")

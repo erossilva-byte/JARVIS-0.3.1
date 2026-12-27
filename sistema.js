@@ -17,6 +17,15 @@
   'use strict';
 
   const VERSAO = '1.0.0';
+  // Roteiro, Fase 3: módulo de segurança de ferramentas (URL, limite de taxa, laço).
+  function moduloSeguranca() {
+    if (typeof JarvisSegurancaFerramentas !== 'undefined') return JarvisSegurancaFerramentas;
+    if (typeof require === 'function') { try { return require('./seguranca_ferramentas.js'); } catch (e) { /* opcional */ } }
+    return null;
+  }
+  const SEG_FERRAMENTAS = moduloSeguranca();
+  const LIMITE_IA = (SEG_FERRAMENTAS && typeof SEG_FERRAMENTAS.criarLimitadorTaxa === 'function')
+    ? SEG_FERRAMENTAS.criarLimitadorTaxa({ capacidade: 30, janelaMs: 60000 }) : null;
   const NIVEIS = ['leitura', 'escrita', 'execucao'];
   const LIMITE_TRACES = 120;
   const LIMITE_TAREFAS = 30;
@@ -399,6 +408,11 @@
     }
     async function executar(id, args, ctx) {
       const c = ctx || {};
+      // Chamada de ferramenta vinda do modelo tem limite por minuto, para um laço
+      // degenerado não repetir a mesma ação sem parar (roteiro, Fase 3).
+      if (c.origem === 'ia' && LIMITE_IA && !LIMITE_IA.permite(id)) {
+        return { ok: false, codigo: 'LIMITE', erro: 'Limite de chamadas da ferramenta ' + id + ' atingido. Aguarde um instante.', ferramenta: id };
+      }
       const permitido = podeExecutar(id, c);
       if (!permitido.ok) return { ok: false, codigo: permitido.codigo, erro: permitido.erro, ferramenta: id };
       const def = permitido.def;

@@ -19,6 +19,7 @@ O que este contrato prende, sem aparelho:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import sys
 from pathlib import Path
 
@@ -58,7 +59,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_090-modo-de-visita.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.76.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.76.0")
 exigir("1.76.0" in changelog and "modo de visita" in changelog.lower(),
        "CHANGELOG sem o bloco 1.76.0 do modo de visita")
 exigir("tests/test_coacao_flutter.py" in pacote,

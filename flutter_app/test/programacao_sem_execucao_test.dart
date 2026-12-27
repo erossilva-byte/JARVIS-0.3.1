@@ -21,7 +21,7 @@ void main() {
       modules.firstWhere((m) => m.name == 'Programação (sem execução)');
 
   test('o catálogo descreve a execução remota', () {
-    expect(programacao.description, contains('execução remota opcional'));
+    expect(programacao.description, contains('execução não disponível'));
     expect(modules.where((m) => m.name == 'Programação e sandbox'), isEmpty);
   });
 
@@ -40,9 +40,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        find.textContaining('Assistência de código; sandbox e terminal'),
+        find.textContaining('Assistência de código; execução não disponível'),
         findsOneWidget);
-    expect(find.textContaining('sandbox completo'), findsOneWidget);
+    expect(find.textContaining('Não há sandbox nem terminal'), findsOneWidget);
     expect(find.textContaining('Funciona neste aparelho'), findsOneWidget);
     expect(find.byKey(const ValueKey('abrir-programacao')), findsOneWidget);
     expect(find.text('Integração em auditoria'), findsNothing);

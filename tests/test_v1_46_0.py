@@ -40,7 +40,16 @@ checks = {
             and isinstance(version["build"].get("bytes"), int)
             and version["build"]["bytes"] > 0
         ),
-    "Windows continua pendente até build real": version["pc"]["build"]["resultado"] == "pendente",
+    # Pendente ou publicado — publicado exige a mesma prova do APK (SHA-256 e bytes).
+    "PC pendente ou publicado com prova":
+        version["pc"]["build"]["resultado"] == "pendente"
+        or (
+            version["pc"]["build"]["resultado"] == "success"
+            and re.fullmatch(
+                r"[0-9a-f]{64}", str(version["pc"]["build"].get("sha256", ""))) is not None
+            and isinstance(version["pc"]["build"].get("bytes"), int)
+            and version["pc"]["build"]["bytes"] > 0
+        ),
     "KWS não usa SpeechRecognizer no serviço de wake": "SpeechRecognizer.create" not in service,
     "AudioRecord e sherpa estão conectados": "new AudioRecord(" in engine and "new KeywordSpotter(null, config)" in engine,
     "UI informa que o modelo KWS é inglês": "treinado em inglês" in html,

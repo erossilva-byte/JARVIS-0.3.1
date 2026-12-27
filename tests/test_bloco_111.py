@@ -7,6 +7,7 @@ aparelho (nenhuma imagem de rede) e as regras ficam guardadas.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -83,8 +84,7 @@ exigir("RegrasPalco carregar()" in loja, "sem carregar")
 exigir("voltarAoPadrao" in loja, "sem voltar ao padrão")
 
 # 5. Versão e suíte ----------------------------------------------------------
-exigir("version: 3.7.0+307000" in ler(APP / "pubspec.yaml"),
-       "versão não atualizada para 1.89.1")
+exigir(pelo_menos(ler(APP / "pubspec.yaml")), "versão não atualizada para 1.89.1")
 pacote = ler(RAIZ / "package.json")
 exigir("python3 tests/test_bloco_111.py" in pacote,
        "contrato do bloco fora da suíte")

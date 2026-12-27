@@ -20,6 +20,7 @@ O que este contrato prende, sem aparelho:
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 import sys
 from pathlib import Path
 
@@ -62,7 +63,7 @@ relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-21_086-habilidades-em-markdown.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 3.7.0+307000" in pubspec, "versão não atualizada para 1.73.0")
+exigir(pelo_menos(pubspec), "versão não atualizada para 1.73.0")
 exigir("1.73.0" in changelog and "habilidade" in changelog.lower(),
        "CHANGELOG sem o bloco 1.73.0 das habilidades")
 exigir("tests/test_habilidades_flutter.py" in pacote,

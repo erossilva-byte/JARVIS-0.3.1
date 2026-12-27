@@ -152,6 +152,10 @@ function amostra(seed, extra) {
   const ambiguo = await I.identificar(amostra(1));
   assert.strictEqual(ambiguo.estado, I.ESTADOS.INCONCLUSIVO, 'dois perfis iguais resultam em inconclusivo');
   assert.ok(/próximos|adivinhar/i.test((ambiguo.motivos || []).join(' ')));
+  assert.ok((ambiguo.ambiguos || []).length >= 2, 'ambiguidade lista os candidatos próximos');
+  const conflito = I.diagnosticarConflitoVoz(bia.perfil.id, amostra(1));
+  assert.strictEqual(conflito.estado, 'conflito', 'voz igual à de outra pessoa é sinalizada no cadastro');
+  assert.ok(conflito.conflitos.some((c) => c.nome === 'Carlos'), 'conflito aponta o perfil parecido');
   console.log('OK: margem entre candidatos impede escolha por chute');
 
   assert.ok(I.consentir(bia.perfil.id, 'rosto', 'autorizo referência visual').ok);

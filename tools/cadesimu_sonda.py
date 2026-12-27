@@ -103,10 +103,6 @@ class Registro:
     def eh_fio(self) -> bool:
         return self.tipo in _TIPOS_FIO
 
-    @property
-    def eh_marcador(self) -> bool:
-        return self.tipo in _TIPOS_MARCADOR
-
 
 def _proximo_texto(corpo: str, inicio: int) -> re.Match[str] | None:
     """O texto tipo 8 não tem ``#`` antes do próximo registro."""

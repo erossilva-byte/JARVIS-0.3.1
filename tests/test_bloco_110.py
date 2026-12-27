@@ -11,6 +11,7 @@ Não compila Kotlin nem abre tela: só confere o caminho e as travas.
 
 from __future__ import annotations
 
+from _versao import pelo_menos
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -111,8 +112,7 @@ exigir("height: 210," not in pagina_palco,
        "altura fixa de 210 px ainda no palco")
 
 # 4. Versão e suíte -----------------------------------------------------------
-exigir("version: 3.7.0+307000" in ler(APP / "pubspec.yaml"),
-       "versão não atualizada para 1.89.0")
+exigir(pelo_menos(ler(APP / "pubspec.yaml")), "versão não atualizada para 1.89.0")
 pacote = ler(RAIZ / "package.json")
 exigir("python3 tests/test_bloco_110.py" in pacote,
        "contrato do bloco fora da suíte")

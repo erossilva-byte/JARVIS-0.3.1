@@ -29,6 +29,7 @@ class PareamentoService {
     this.versao = '',
     this.status,
     this.executarComando,
+    this.onSync,
     this.store,
     this.relogio,
     this.aleatorio,
@@ -49,6 +50,10 @@ class PareamentoService {
   /// Sem esta função o canal continua só de leitura — é assim que a tela diz
   /// ao PC, pela negociação, o que aquela versão sabe fazer.
   final Future<Object?> Function(EnvelopeDeComando comando)? executarComando;
+
+  /// Sincronização de memória/rotinas (C4): recebe o pacote do PC, aplica
+  /// localmente e devolve o pacote do celular. Nulo = canal não sincroniza.
+  final Future<Map<String, Object?>> Function(Map<String, Object?> pacoteRecebido)? onSync;
 
   final RegistroDeComandos _comandos = RegistroDeComandos();
   final ControleDeForcaBruta _forcaBruta = ControleDeForcaBruta();
@@ -205,6 +210,8 @@ class PareamentoService {
         await _comando(pedido);
       } else if (pedido.method == 'POST' && caminho == '/jarvis/esquecer') {
         await _esquecer(pedido);
+      } else if (pedido.method == 'POST' && caminho == '/jarvis/sync') {
+        await _sync(pedido);
       } else {
         await _responder(pedido, 404, {'erro': 'rota desconhecida'});
       }
@@ -288,6 +295,9 @@ class PareamentoService {
       token: token,
       criadoEm: _agora(),
       controle: credencialDeControleDe(corpo['controle']),
+      mac: (corpo['mac'] is String && (corpo['mac'] as String).trim().isNotEmpty)
+          ? (corpo['mac'] as String).trim()
+          : null,
     );
     final guardado = store;
     if (guardado != null) await guardado.salvar(registro!);
@@ -376,6 +386,22 @@ class PareamentoService {
     esquecer();
     _anotar('parear:esquecido');
     await _responder(pedido, 200, {'esquecido': true});
+  }
+
+  Future<void> _sync(HttpRequest pedido) async {
+    if (!_autorizado(pedido)) {
+      await _responder(pedido, 401, {'erro': 'token inválido ou ausente'});
+      return;
+    }
+    if (onSync == null) {
+      await _responder(pedido, 501, {'erro': 'sincronização não disponível neste aparelho'});
+      return;
+    }
+    final corpo = await _corpo(pedido);
+    final recebido = corpo['pacote'] is Map ? Map<String, Object?>.from(corpo['pacote'] as Map) : <String, Object?>{};
+    final resposta = await onSync!(recebido);
+    _anotar('sync:ok');
+    await _responder(pedido, 200, resposta);
   }
 
   bool _autorizado(HttpRequest pedido) {

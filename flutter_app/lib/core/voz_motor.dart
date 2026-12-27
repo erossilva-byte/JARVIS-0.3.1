@@ -458,13 +458,52 @@ double similaridadeVoz(dynamic perfilA, dynamic perfilB) {
   return (0.32 * espectral + 0.28 * form + 0.18 * f0 + 0.11 * cent + 0.11 * zcr).clamp(0.0, 1.0);
 }
 
-List<double> _vetorDe(dynamic p) {
-  if (p is List) return p.cast<double>();
-  if (p is Map) {
-    final v = p['v'];
-    if (v is List) return v.cast<double>();
+List<double> _paraDouble(dynamic lista) {
+  if (lista is! List) return <double>[];
+  final saida = <double>[];
+  for (final x in lista) {
+    if (x is num) saida.add(x.toDouble());
   }
+  return saida;
+}
+
+List<double> _vetorDe(dynamic p) {
+  if (p is List) return _paraDouble(p);
+  if (p is Map) return _paraDouble(p['v']);
   return <double>[];
+}
+
+/// Um perfil pode guardar várias vozes em `vozes`/`vetores` além do vetor médio em `v`.
+List<List<double>> _vetoresDe(dynamic p) {
+  if (p == null) return const [];
+  if (p is List && p.isNotEmpty && p.first is num) return [_paraDouble(p)];
+  if (p is Map) {
+    final saida = <List<double>>[];
+    for (final campo in const ['vozes', 'vetores']) {
+      final lista = p[campo];
+      if (lista is List) {
+        for (final item in lista) {
+          final v = item is Map ? _vetorDe(item) : _paraDouble(item);
+          if (v.isNotEmpty) saida.add(v);
+        }
+      }
+    }
+    if (saida.isNotEmpty) return saida;
+  }
+  final v = _vetorDe(p);
+  return v.isEmpty ? const [] : [v];
+}
+
+/// Escolhe a voz mais parecida do perfil: mudança de tom ou microfone não derruba a pessoa.
+double _similaridadePerfil(dynamic perfil, dynamic amostra) {
+  final vetores = _vetoresDe(perfil);
+  if (vetores.isEmpty) return 0.0;
+  var melhor = -1.0;
+  for (final v in vetores) {
+    final s = similaridadeVoz(v, amostra);
+    if (s > melhor) melhor = s;
+  }
+  return melhor < 0 ? 0.0 : melhor;
 }
 
 Map<String, dynamic> compararVoz(dynamic perfil, dynamic amostra, {double limiar = 0.72, double? margem}) {
@@ -489,7 +528,7 @@ Map<String, dynamic> compararVoz(dynamic perfil, dynamic amostra, {double limiar
 
 Map<String, dynamic> identificarVoz(List<dynamic> perfis, dynamic amostra, {double limiar = 0.72, double? margem}) {
   final mg = margem ?? 0.06;
-  final lista = perfis.where((p) => _vetorDe(p).isNotEmpty).toList();
+  final lista = perfis.where((p) => _vetoresDe(p).isNotEmpty).toList();
   if (lista.isEmpty) {
     return {'estado': 'sem-perfil', 'similaridade': 0.0, 'motivos': ['Nenhum perfil vocal cadastrado.']};
   }
@@ -499,7 +538,7 @@ Map<String, dynamic> identificarVoz(List<dynamic> perfis, dynamic amostra, {doub
   final scores = lista.map((p) {
     final nome = (p is Map && p['nome'] != null) ? p['nome'].toString() : (p is Map ? p['id'].toString() : p.toString());
     final id = (p is Map) ? p['id'] : null;
-    return {'id': id, 'nome': nome, 'sim': similaridadeVoz(p, amostra)};
+    return <String, dynamic>{'id': id, 'nome': nome, 'sim': _similaridadePerfil(p, amostra)};
   }).toList()
     ..sort((a, b) => (b['sim'] as double).compareTo(a['sim'] as double));
   final melhor = scores.first;
@@ -516,13 +555,16 @@ Map<String, dynamic> identificarVoz(List<dynamic> perfis, dynamic amostra, {doub
     };
   }
   if (segundo != null && (melhor['sim'] as double) - (segundo['sim'] as double) < mg) {
+    final diff = (melhor['sim'] as double) - (segundo['sim'] as double);
     return {
       'estado': 'inconclusivo',
       'id': null,
       'nome': null,
       'similaridade': double.parse((melhor['sim'] as double).toStringAsFixed(3)),
-      'margem': double.parse(((melhor['sim'] as double) - (segundo['sim'] as double)).toStringAsFixed(3)),
+      'margem': double.parse(diff.toStringAsFixed(3)),
       'candidatos': scores,
+      // Quem ficou perto do primeiro: a tela mostra os nomes em vez de escolher um.
+      'ambiguos': scores.where((c) => (melhor['sim'] as double) - (c['sim'] as double) < mg).take(4).toList(),
       'motivos': ['Dois perfis ficaram próximos; não vou adivinhar.'],
     };
   }
@@ -535,6 +577,66 @@ Map<String, dynamic> identificarVoz(List<dynamic> perfis, dynamic amostra, {doub
     'candidatos': scores,
     'motivos': <String>[],
   };
+}
+
+/// Diagnóstico para o cadastro: a voz nova já pertence a alguém cadastrado?
+/// Ajuda a evitar a mesma voz em duas pessoas e a confusão na identificação.
+Map<String, dynamic> diagnosticarCadastroVoz(List<dynamic> perfis, dynamic amostra,
+    {double limiar = 0.72, double? margem}) {
+  final mg = margem ?? 0.06;
+  final lista = perfis.where((p) => _vetoresDe(p).isNotEmpty).toList();
+  if (amostra is Map && amostra['qualidade'] is Map && (amostra['qualidade'] as Map)['ok'] != true) {
+    return {
+      'estado': 'inconclusivo',
+      'conflitos': <Map<String, dynamic>>[],
+      'sugestao': 'repetir',
+      'motivos': (amostra['qualidade'] as Map)['problemas'] ?? <String>['Amostra com qualidade insuficiente.'],
+    };
+  }
+  if (lista.isEmpty) {
+    return {'estado': 'livre', 'conflitos': <Map<String, dynamic>>[], 'sugestao': 'novo', 'motivos': <String>[]};
+  }
+  final scores = lista.map((p) {
+    final nome = (p is Map && p['nome'] != null) ? p['nome'].toString() : (p is Map ? p['id'].toString() : p.toString());
+    final id = (p is Map) ? p['id'] : null;
+    return <String, dynamic>{'id': id, 'nome': nome, 'sim': _similaridadePerfil(p, amostra)};
+  }).toList()
+    ..sort((a, b) => (b['sim'] as double).compareTo(a['sim'] as double));
+  Map<String, dynamic> resumo(Map<String, dynamic> c) => {
+        'id': c['id'],
+        'nome': c['nome'],
+        'similaridade': double.parse((c['sim'] as double).toStringAsFixed(3)),
+      };
+  final acima = scores.where((c) => (c['sim'] as double) >= limiar).toList();
+  if (acima.isNotEmpty) {
+    final ambiguo = acima.length > 1 && ((acima[0]['sim'] as double) - (acima[1]['sim'] as double)) < mg;
+    final conflitos = acima.take(4).map(resumo).toList();
+    final nomes = conflitos.map((c) => c['nome']).join(', ');
+    return {
+      'estado': ambiguo ? 'ambiguo' : 'compativel',
+      'conflitos': conflitos,
+      'sugestao': ambiguo ? 'revisar' : 'atualizar',
+      'motivos': [
+        ambiguo
+            ? 'Esta voz ficou próxima de mais de um perfil ($nomes); não grave sem conferir.'
+            : 'Esta voz já está cadastrada para $nomes. Se for a mesma pessoa, use o perfil dela.'
+      ],
+    };
+  }
+  final perto = scores.where((c) {
+    final s = c['sim'] as double;
+    return s < limiar && s >= (limiar - 0.10).clamp(0.0, 1.0);
+  }).toList();
+  if (perto.isNotEmpty) {
+    final conflitos = perto.take(4).map(resumo).toList();
+    return {
+      'estado': 'parecido',
+      'conflitos': conflitos,
+      'sugestao': 'confirmar',
+      'motivos': ['Similaridade próxima de ${conflitos.first['nome']}; confirme antes de salvar.'],
+    };
+  }
+  return {'estado': 'diferente', 'conflitos': <Map<String, dynamic>>[], 'sugestao': 'novo', 'motivos': <String>[]};
 }
 
 Map<String, dynamic> pistaReplayVoz(Map<String, dynamic> analise) {
@@ -611,3 +713,592 @@ bool enrolamentoValidoVoz(List<dynamic> analises) {
 }
 
 bool enrolamentoValido(List<dynamic> analises) => enrolamentoValidoVoz(analises);
+
+// ---------------------------------------------------------------------------
+// Motor neural de locutor — paridade com `voz_motor.js` (criarMotorNeural).
+// A decisão é pura; o ONNX entra por `extrair(amostra)`, injetado de fora.
+// ---------------------------------------------------------------------------
+
+const double neuralLimiarVoz = 0.3;
+const double neuralMinSegundosVoz = 0.8;
+const String neuralModeloVoz = 'voxceleb_resnet34_LM.onnx';
+const double neuralMargemVoz = 0.06;
+
+/// Erro de embedding ou de modelo neural. `codigo` segue o contrato do JS:
+/// `embedding`, `indisponivel`, `sem-modelo` ou `onnx-ausente`.
+class ErroEmbeddingNeural implements Exception {
+  ErroEmbeddingNeural(this.mensagem, [this.codigo = 'embedding']);
+
+  final String mensagem;
+  final String codigo;
+
+  @override
+  String toString() => mensagem;
+}
+
+List<double> _validarEmbeddingNeural(dynamic vetor, String rotulo) {
+  if (vetor is! List || vetor.isEmpty) {
+    throw ErroEmbeddingNeural('$rotulo vazio ou inválido.');
+  }
+  final saida = <double>[];
+  var norma = 0.0;
+  for (final item in vetor) {
+    final n = (item is num && item.toDouble().isFinite) ? item.toDouble() : null;
+    if (n == null) throw ErroEmbeddingNeural('$rotulo tem valor inválido.');
+    saida.add(n);
+    norma += n * n;
+  }
+  if (!(norma > 0)) throw ErroEmbeddingNeural('$rotulo é todo zero.');
+  return saida;
+}
+
+/// Cosseno entre dois embeddings neurais; lança [ErroEmbeddingNeural] se inválidos.
+double cossenoNeural(dynamic a, dynamic b) {
+  final va = _validarEmbeddingNeural(a, 'Embedding do perfil');
+  final vb = _validarEmbeddingNeural(b, 'Embedding da amostra');
+  if (va.length != vb.length) {
+    throw ErroEmbeddingNeural('Embeddings com dimensões diferentes.');
+  }
+  return cossenoVoz(va, vb);
+}
+
+/// Média de N embeddings do mesmo locutor (enroll = média dos clipes).
+List<double> mediaEmbeddings(List<dynamic> lista) {
+  if (lista.isEmpty) throw ErroEmbeddingNeural('Lista de embeddings vazia.');
+  final vetores = <List<double>>[];
+  for (var i = 0; i < lista.length; i++) {
+    vetores.add(_validarEmbeddingNeural(lista[i], 'Embedding $i'));
+  }
+  final dim = vetores.first.length;
+  for (final v in vetores) {
+    if (v.length != dim) {
+      throw ErroEmbeddingNeural('Embeddings com dimensões diferentes.');
+    }
+  }
+  final media = List<double>.filled(dim, 0.0);
+  for (final v in vetores) {
+    for (var i = 0; i < dim; i++) {
+      media[i] += v[i] / vetores.length;
+    }
+  }
+  return media.map((x) => double.parse(x.toStringAsFixed(6))).toList();
+}
+
+List<double> _listaEmbeddingBruta(dynamic v) {
+  if (v is! List) return const [];
+  final out = <double>[];
+  for (final x in v) {
+    out.add(x is num ? x.toDouble() : double.nan);
+  }
+  return out;
+}
+
+List<List<double>> _vetoresNeurais(dynamic perfil) {
+  if (perfil == null) return const [];
+  final lista = <List<double>>[];
+  if (perfil is List) {
+    if (perfil.isEmpty) return const [];
+    if (perfil.first is num) return [_paraDouble(perfil)];
+    for (final item in perfil) {
+      final v = (item is Map && item['v'] != null) ? item['v'] : item;
+      final d = _listaEmbeddingBruta(v);
+      if (d.isNotEmpty) lista.add(d);
+    }
+    return lista;
+  }
+  if (perfil is! Map) return const [];
+  for (final v in _vetoresDe(perfil)) {
+    lista.add(v);
+  }
+  for (final campo in const ['embedding', 'embeddings', 'neural']) {
+    final valor = perfil[campo];
+    if (valor == null) continue;
+    if (valor is List && valor.isNotEmpty && valor.first is num) {
+      final d = _listaEmbeddingBruta(valor);
+      if (d.isNotEmpty) lista.add(d);
+      continue;
+    }
+    if (valor is List) {
+      for (final item in valor) {
+        final v = (item is Map && item['v'] != null) ? item['v'] : item;
+        final d = _listaEmbeddingBruta(v);
+        if (d.isNotEmpty) lista.add(d);
+      }
+    } else if (valor is Map && valor['v'] != null) {
+      final d = _listaEmbeddingBruta(valor['v']);
+      if (d.isNotEmpty) lista.add(d);
+    }
+  }
+  return lista;
+}
+
+double? _numeroNeural(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v);
+  return null;
+}
+
+double? _duracaoDaAmostraNeural(dynamic amostra, Map? opcoes) {
+  final o = opcoes ?? const {};
+  if (o['duracaoSeg'] != null) {
+    final d = _numeroNeural(o['duracaoSeg']);
+    return (d != null && d.isFinite && d >= 0) ? d : null;
+  }
+  if (amostra is List) {
+    final sr = _numeroNeural(o['sampleRate']) ?? srAlvoVoz.toDouble();
+    return sr > 0 ? amostra.length / sr : null;
+  }
+  if (amostra is! Map) return null;
+  dynamic valor = amostra['duracaoSeg'];
+  if (valor == null && amostra['qualidade'] is Map) {
+    final q = amostra['qualidade'] as Map;
+    if (q['passthrough'] == true) return 0;
+    valor = q['falaSeg'];
+  }
+  valor ??= amostra['falaSeg'];
+  valor ??= amostra['segundos'];
+  final n = _numeroNeural(valor);
+  return (n != null && n.isFinite && n >= 0) ? n : null;
+}
+
+double _arredondarNeural(double x, [int casas = 3]) =>
+    double.parse(x.toStringAsFixed(casas));
+
+/// Motor neural de locutor: compara/identifica por embeddings e cai no motor
+/// atual quando o ONNX falta. Espelha `criarMotorNeural` do JS.
+class MotorNeural {
+  MotorNeural._(
+    this._extrair,
+    this.motorAtual,
+    this.limiarPadrao,
+    this.minSegPadrao,
+    this.margemPadrao,
+    this.modelo,
+    this._desligado,
+  );
+
+  final dynamic Function(dynamic)? _extrair;
+  final dynamic motorAtual;
+  final double limiarPadrao;
+  final double minSegPadrao;
+  final double margemPadrao;
+  final String modelo;
+  final bool _desligado;
+
+  bool neuralDisponivel() => !_desligado && _extrair != null;
+
+  /// Mesmo nome do contrato JS (`motor.disponivel()`).
+  bool disponivel() => neuralDisponivel();
+
+  double get limiar => limiarPadrao;
+  double get minSegundos => minSegPadrao;
+  double get margem => margemPadrao;
+
+  String motorAtivo() {
+    if (neuralDisponivel()) return 'neural';
+    if (motorAtual != null) {
+      try { if (motorAtual.comparar != null) return 'atual'; } catch (_) {}
+      try { if (motorAtual.identificar != null) return 'atual'; } catch (_) {}
+    }
+    return 'nenhum';
+  }
+
+  double _resolverLimiar(dynamic valor) {
+    if (valor == null) return limiarPadrao;
+    final n = _numeroNeural(valor);
+    return (n != null && n.isFinite && n >= 0 && n <= 1) ? n : limiarPadrao;
+  }
+
+  double _resolverMinSeg(dynamic valor) {
+    if (valor == null) return minSegPadrao;
+    final n = _numeroNeural(valor);
+    return (n != null && n.isFinite && n >= 0) ? n : minSegPadrao;
+  }
+
+  double _resolverMargem(dynamic valor) {
+    if (valor == null) return margemPadrao;
+    final n = _numeroNeural(valor);
+    return (n != null && n.isFinite && n >= 0) ? n : margemPadrao;
+  }
+
+  String _mensagemErro(dynamic e) {
+    final s = (e is ErroEmbeddingNeural) ? e.mensagem : (e?.toString() ?? 'erro desconhecido');
+    return s.length > 160 ? s.substring(0, 160) : s;
+  }
+
+  bool _ehIndisponivel(dynamic e) {
+    if (e is! ErroEmbeddingNeural) return false;
+    return const ['indisponivel', 'sem-modelo', 'onnx-ausente'].contains(e.codigo);
+  }
+
+  Map<String, dynamic> _semJulgamento(double duracao, double limiar,
+      [Map<String, dynamic>? extra]) {
+    final minTxt = minSegPadrao.toStringAsFixed(1).replaceAll('.', ',');
+    final r = <String, dynamic>{
+      'estado': 'sem-julgamento',
+      'passou': true,
+      'julgado': false,
+      'decisao': 'passar',
+      'motor': 'curto',
+      'similaridade': null,
+      'confianca': 0,
+      'duracaoSeg': _arredondarNeural(duracao),
+      'limiar': limiar,
+      'motivos': <String>[
+        'Clipe com menos de $minTxt s: passa sem julgamento, como comando curto de confirmação.',
+      ],
+    };
+    if (extra != null) r.addAll(extra);
+    return r;
+  }
+
+  Map<String, dynamic> _inconclusivo(List<String> motivos,
+      [Map<String, dynamic>? extra]) {
+    final r = <String, dynamic>{
+      'estado': 'inconclusivo',
+      'julgado': true,
+      'motor': 'neural',
+      'fallback': false,
+      'similaridade': 0,
+      'confianca': 0,
+      'motivos': motivos,
+    };
+    if (extra != null) r.addAll(extra);
+    return r;
+  }
+
+  Map<String, dynamic> _fallback(
+      String metodo, List<dynamic> args, Map? chamada, String motivo) {
+    final extraId = metodo == 'identificar'
+        ? <String, dynamic>{'id': null, 'nome': null}
+        : <String, dynamic>{};
+    bool existeMetodo() {
+      if (motorAtual == null) return false;
+      try {
+        final f = metodo == 'identificar' ? motorAtual.identificar : motorAtual.comparar;
+        return f != null;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (!existeMetodo()) {
+      return _inconclusivo([
+        '$motivo O motor atual também não está disponível; não vou adivinhar.',
+      ], {
+        'motor': 'nenhum',
+        'fallback': false,
+        'fallbackMotivo': motivo,
+        ...extraId,
+      });
+    }
+    final opcoesFallback = (chamada != null && chamada['fallback'] is Map)
+        ? Map<String, dynamic>.from(chamada['fallback'] as Map)
+        : <String, dynamic>{};
+    try {
+      dynamic r;
+      if (metodo == 'identificar') {
+        r = motorAtual.identificar(args[0], args[1], opcoesFallback);
+      } else {
+        r = motorAtual.comparar(args[0], args[1], opcoesFallback);
+      }
+      if (r is! Map) {
+        return _inconclusivo([
+          '$motivo O motor atual não retornou decisão.',
+        ], {
+          'motor': 'atual',
+          'fallback': true,
+          'fallbackMotivo': motivo,
+          ...extraId,
+        });
+      }
+      return <String, dynamic>{
+        ...Map<String, dynamic>.from(r),
+        'motor': 'atual',
+        'fallback': true,
+        'fallbackMotivo': motivo,
+        'julgado': true,
+        'limiarNeural': limiarPadrao,
+      };
+    } catch (e) {
+      return _inconclusivo([
+        '$motivo O motor atual falhou: ${_mensagemErro(e)}.',
+      ], {
+        'motor': 'atual',
+        'fallback': true,
+        'fallbackMotivo': motivo,
+        ...extraId,
+      });
+    }
+  }
+
+  List<double> _extrairAmostra(dynamic amostra) {
+    final emb = _extrair!(amostra);
+    if (emb == null) {
+      throw ErroEmbeddingNeural(
+        'O modelo neural não retornou embedding (modelo ausente ou áudio sem fala).',
+        'indisponivel',
+      );
+    }
+    return _validarEmbeddingNeural(emb, 'Embedding da amostra');
+  }
+
+  Map<String, dynamic> comparar(dynamic perfil, dynamic amostra,
+      [Map<String, dynamic>? opcoesChamada]) {
+    final c = opcoesChamada ?? const <String, dynamic>{};
+    final limiar = _resolverLimiar(c['limiar']);
+    final minSeg = _resolverMinSeg(c['minSegundos']);
+    final duracao = _duracaoDaAmostraNeural(amostra, c);
+    if (duracao != null && duracao < minSeg) {
+      return _semJulgamento(duracao, limiar);
+    }
+    if (!neuralDisponivel()) {
+      return _fallback('comparar', [perfil, amostra], c,
+          'Modelo neural (ONNX) ausente: usei o motor atual.');
+    }
+    List<double> emb;
+    try {
+      emb = _extrairAmostra(amostra);
+    } catch (e) {
+      if (_ehIndisponivel(e)) {
+        return _fallback('comparar', [perfil, amostra], c,
+            'Modelo neural indisponível: usei o motor atual.');
+      }
+      return _inconclusivo([
+        'O motor neural não conseguiu analisar a amostra: ${_mensagemErro(e)}.',
+      ]);
+    }
+    final vetores = _vetoresNeurais(perfil);
+    if (vetores.isEmpty) {
+      return _inconclusivo(<String>['Perfil sem embedding neural cadastrado.']);
+    }
+    var melhor = -2.0;
+    var validos = 0;
+    var ultimoErro = '';
+    for (final v in vetores) {
+      try {
+        final s = cossenoNeural(v, emb);
+        validos++;
+        if (s > melhor) melhor = s;
+      } catch (e) {
+        ultimoErro = _mensagemErro(e);
+      }
+    }
+    if (validos == 0) {
+      return _inconclusivo(<String>[
+        'Nenhum embedding do perfil pôde ser comparado: $ultimoErro.',
+      ]);
+    }
+    final sim = melhor.clamp(-1.0, 1.0).toDouble();
+    final arredondado = _arredondarNeural(sim);
+    if (sim >= limiar) {
+      return <String, dynamic>{
+        'estado': 'compativel',
+        'julgado': true,
+        'motor': 'neural',
+        'fallback': false,
+        'similaridade': arredondado,
+        'confianca': sim.clamp(0.0, 1.0).toDouble(),
+        'limiar': limiar,
+        'limiarNeural': limiarPadrao,
+        'motivos': <String>[],
+      };
+    }
+    return <String, dynamic>{
+      'estado': 'diferente',
+      'julgado': true,
+      'motor': 'neural',
+      'fallback': false,
+      'similaridade': arredondado,
+      'confianca': (1 - sim).clamp(0.0, 1.0).toDouble(),
+      'limiar': limiar,
+      'limiarNeural': limiarPadrao,
+      'motivos': <String>[
+        'Similaridade abaixo do limiar neural (${(limiar * 100).round()}%).',
+      ],
+    };
+  }
+
+  Map<String, dynamic> identificar(List<dynamic> perfis, dynamic amostra,
+      [Map<String, dynamic>? opcoesChamada]) {
+    final c = opcoesChamada ?? const <String, dynamic>{};
+    final limiar = _resolverLimiar(c['limiar']);
+    final minSeg = _resolverMinSeg(c['minSegundos']);
+    final margem = _resolverMargem(c['margem']);
+    final duracao = _duracaoDaAmostraNeural(amostra, c);
+    if (duracao != null && duracao < minSeg) {
+      return _semJulgamento(duracao, limiar, {'id': null, 'nome': null});
+    }
+    if (!neuralDisponivel()) {
+      return _fallback('identificar', [perfis, amostra], c,
+          'Modelo neural (ONNX) ausente: usei o motor atual.');
+    }
+    List<double> emb;
+    try {
+      emb = _extrairAmostra(amostra);
+    } catch (e) {
+      if (_ehIndisponivel(e)) {
+        return _fallback('identificar', [perfis, amostra], c,
+            'Modelo neural indisponível: usei o motor atual.');
+      }
+      return _inconclusivo([
+        'O motor neural não conseguiu analisar a amostra: ${_mensagemErro(e)}.',
+      ], {'id': null, 'nome': null});
+    }
+    final lista = perfis
+        .where((p) => p != null && _vetoresNeurais(p).isNotEmpty)
+        .toList();
+    if (lista.isEmpty) {
+      return <String, dynamic>{
+        'estado': 'sem-perfil',
+        'julgado': true,
+        'motor': 'neural',
+        'fallback': false,
+        'id': null,
+        'nome': null,
+        'similaridade': 0,
+        'motivos': <String>['Nenhum perfil com embedding neural cadastrado.'],
+      };
+    }
+    final scores = <Map<String, dynamic>>[];
+    for (var idx = 0; idx < lista.length; idx++) {
+      final p = lista[idx];
+      var melhor = -2.0;
+      var validos = 0;
+      for (final v in _vetoresNeurais(p)) {
+        try {
+          final s = cossenoNeural(v, emb);
+          validos++;
+          if (s > melhor) melhor = s;
+        } catch (_) {
+          // vetor inválido fica fora
+        }
+      }
+      if (validos > 0) {
+        final id = p is Map ? p['id'] : p;
+        final nome = p is Map ? (p['nome'] ?? p['id']) : p;
+        scores.add({'id': id, 'nome': nome, 'sim': melhor, '_ordem': idx});
+      }
+    }
+    if (scores.isEmpty) {
+      return _inconclusivo(<String>[
+        'Nenhum embedding de perfil pôde ser comparado.',
+      ], {'id': null, 'nome': null});
+    }
+    scores.sort((a, b) {
+      final d = (b['sim'] as double).compareTo(a['sim'] as double);
+      if (d != 0) return d;
+      return (a['_ordem'] as int).compareTo(b['_ordem'] as int);
+    });
+    final primeiro = scores[0];
+    final segundo = scores.length > 1 ? scores[1] : null;
+    Map<String, dynamic> resumo(Map<String, dynamic> c2) => {
+          'id': c2['id'],
+          'nome': c2['nome'],
+          'sim': _arredondarNeural(c2['sim'] as double),
+        };
+    final candidatos = scores.map(resumo).toList();
+    final simPrimeiro = primeiro['sim'] as double;
+    if (simPrimeiro < limiar) {
+      return <String, dynamic>{
+        'estado': 'diferente',
+        'julgado': true,
+        'motor': 'neural',
+        'fallback': false,
+        'id': null,
+        'nome': null,
+        'similaridade': _arredondarNeural(simPrimeiro),
+        'margem': segundo != null
+            ? _arredondarNeural(simPrimeiro - (segundo['sim'] as double))
+            : null,
+        'candidatos': candidatos,
+        'limiar': limiar,
+        'limiarNeural': limiarPadrao,
+        'motivos': <String>[
+          'Nenhum perfil passou do limiar neural (${(limiar * 100).round()}%).',
+        ],
+      };
+    }
+    if (segundo != null && simPrimeiro - (segundo['sim'] as double) < margem) {
+      final diff = simPrimeiro - (segundo['sim'] as double);
+      return <String, dynamic>{
+        'estado': 'inconclusivo',
+        'julgado': true,
+        'motor': 'neural',
+        'fallback': false,
+        'id': null,
+        'nome': null,
+        'similaridade': _arredondarNeural(simPrimeiro),
+        'margem': _arredondarNeural(diff),
+        'candidatos': candidatos,
+        'ambiguos': scores
+            .where((c2) => simPrimeiro - (c2['sim'] as double) < margem)
+            .take(4)
+            .map(resumo)
+            .toList(),
+        'limiar': limiar,
+        'limiarNeural': limiarPadrao,
+        'motivos': <String>[
+          'Dois perfis ficaram próximos no motor neural; não vou adivinhar.',
+        ],
+      };
+    }
+    return <String, dynamic>{
+      'estado': 'compativel',
+      'julgado': true,
+      'motor': 'neural',
+      'fallback': false,
+      'id': primeiro['id'],
+      'nome': primeiro['nome'],
+      'similaridade': _arredondarNeural(simPrimeiro),
+      'margem': segundo != null
+          ? _arredondarNeural(simPrimeiro - (segundo['sim'] as double))
+          : null,
+      'candidatos': candidatos,
+      'limiar': limiar,
+      'limiarNeural': limiarPadrao,
+      'motivos': <String>[],
+    };
+  }
+}
+
+/// Cria o motor neural. `extrair` recebe a amostra e devolve o embedding
+/// (ou `null` quando o modelo está ausente). `motorAtual` é opcional e precisa
+/// ter `comparar`/`identificar`; recebe as mesmas opções de fallback do JS.
+MotorNeural criarMotorNeural({
+  dynamic Function(dynamic)? extrair,
+  dynamic motorAtual,
+  dynamic limiar,
+  dynamic minSegundos,
+  dynamic margem,
+  dynamic modelo,
+  dynamic disponivel,
+  dynamic onnx,
+}) {
+  var limiarPadrao = _numeroNeural(limiar) ?? double.nan;
+  if (!limiarPadrao.isFinite || limiarPadrao < 0 || limiarPadrao > 1) {
+    limiarPadrao = neuralLimiarVoz;
+  }
+  var minSegPadrao = _numeroNeural(minSegundos) ?? double.nan;
+  if (!minSegPadrao.isFinite || minSegPadrao < 0) {
+    minSegPadrao = neuralMinSegundosVoz;
+  }
+  var margemPadrao = margem == null ? neuralMargemVoz : (_numeroNeural(margem) ?? double.nan);
+  if (!margemPadrao.isFinite || margemPadrao < 0) {
+    margemPadrao = neuralMargemVoz;
+  }
+  final modeloFinal = (modelo is String && modelo.trim().isNotEmpty)
+      ? modelo.trim()
+      : neuralModeloVoz;
+  final desligado = disponivel == false || onnx == false || modelo == false;
+  return MotorNeural._(
+    extrair,
+    motorAtual,
+    limiarPadrao,
+    minSegPadrao,
+    margemPadrao,
+    modeloFinal,
+    desligado,
+  );
+}

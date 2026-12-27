@@ -1,3 +1,4 @@
+from _versao import atual, pelo_menos
 #!/usr/bin/env python3
 """Bloco 156 — voz externa primeiro e voz neural offline (3.1.0).
 
@@ -27,12 +28,12 @@ def exigir(condicao, mensagem):
 
 # 1. Versão e registro.
 versao = json.loads(ler("VERSAO.json"))
-exigir(versao.get("version") == "3.7.0" and versao.get("versionCode") == 307000,
-       "VERSAO.json fora da 3.7.0/307000")
-exigir("version: 3.7.0+307000" in ler("flutter_app/pubspec.yaml"),
-       "pubspec.yaml fora da 3.1.0+301000")
+version, code = atual()
+exigir(versao.get("version") == version and versao.get("versionCode") == code and code >= 301000,
+       "VERSAO.json fora da versão vigente")
+exigir(pelo_menos(ler("flutter_app/pubspec.yaml")), "pubspec.yaml abaixo da versão mínima do bloco")
 changelog = ler("CHANGELOG.md").lstrip()
-exigir(changelog.startswith("## 3.7.0"), "CHANGELOG sem a seção 3.7.0 no topo")
+exigir(changelog.startswith("## " + version), "CHANGELOG sem a seção da versão vigente no topo")
 
 exigir((RAIZ / "docs/VOZ-NEURAL-3.0.5.md").exists(),
        "documento da voz neural 3.1.0 ausente")

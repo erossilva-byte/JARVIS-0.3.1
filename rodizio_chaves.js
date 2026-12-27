@@ -22,6 +22,11 @@
 
     function disponiveis() {
       var t = agora();
+      // Cooldown vencido devolve a chave ao pool: sem isso, a chave que falhou
+      // `maxErros` vezes ficaria fora para sempre, mesmo depois do descanso.
+      estado.forEach(function (e) {
+        if (e.erros >= maxErros && e.cooldownAte <= t) { e.erros = 0; }
+      });
       return estado.filter(function (e) { return e.cooldownAte <= t && e.erros < maxErros; });
     }
 

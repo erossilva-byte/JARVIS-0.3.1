@@ -176,8 +176,6 @@ String mensagemSemContaAtiva() =>
     'Nenhuma conta está ativa. Escolha uma conta antes de continuar.';
 
 /// Mensagem quando se tenta remover a conta ativa.
-String mensagemRemoverContaAtiva() =>
-    'A conta ativa não pode ser removida sem antes trocar para outra.';
 
 /// Remove conta com segurança: se for a ativa e houver outras, recusa.
 List<ContaUsuario>? removerContaSeguro(
@@ -203,15 +201,3 @@ List<ContaUsuario> trocar(List<ContaUsuario> c, String id) =>
 bool varias(List<ContaUsuario> c) => temVariasContas(c);
 String resumo(List<ContaUsuario> c) => resumoContas(c);
 List<ContaUsuario> duplicadas(List<ContaUsuario> c) => contasDuplicadas(c);
-ContaUsuario? findAtiva(List<ContaUsuario> c) => contaAtiva(c);
-ContaUsuario? findPorId(List<ContaUsuario> c, String id) => contaPorId(c, id);
-ContaUsuario? findPorEmail(List<ContaUsuario> c, String email) =>
-    contaPorEmail(c, email);
-List<ContaUsuario> addConta(List<ContaUsuario> c, ContaUsuario n) =>
-    adicionarConta(c, n);
-List<ContaUsuario> removeConta(List<ContaUsuario> c, String id) =>
-    removerConta(c, id);
-List<ContaUsuario> switchConta(List<ContaUsuario> c, String id) =>
-    trocarContaAtiva(c, id);
-bool hasVariasContas(List<ContaUsuario> c) => temVariasContas(c);
-String resumoDeContas(List<ContaUsuario> c) => resumoContas(c);

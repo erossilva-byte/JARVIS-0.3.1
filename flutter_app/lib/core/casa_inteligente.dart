@@ -164,10 +164,8 @@ String topicoDescobertaMqtt(String componente, String id) =>
     'homeassistant/$componente/$id/config';
 
 /// Monta o tópico MQTT de comando para um dispositivo.
-String topicoComandoMqtt(String id) => 'cmnd/$id/POWER';
 
 /// Monta o tópico MQTT de estado para um dispositivo.
-String topicoEstadoMqtt(String id) => 'stat/$id/POWER';
 
 /// Resumo legível do comando.
 String resumoComandoCasaInteligente(ComandoCasaInteligente c) {
@@ -187,13 +185,7 @@ String resumoComandoCasaInteligente(ComandoCasaInteligente c) {
 
 // Aliases.
 bool ehComandoCasa(String texto) => ehComandoCasaInteligente(texto);
-ComandoCasaInteligente? interpretarCasa(String t) =>
-    interpretarComandoCasaInteligente(t);
-String resumoCasa(ComandoCasaInteligente c) =>
-    resumoComandoCasaInteligente(c);
 List<DispositivoCasa> descobrirDispositivos(Object? bruto) =>
-    descobrirDispositivosCasa(bruto);
-List<DispositivoCasa> descobertaAutomatica(Object? bruto) =>
     descobrirDispositivosCasa(bruto);
 List<DispositivoCasa> autoDiscovery(Object? bruto) =>
     descobrirDispositivosCasa(bruto);

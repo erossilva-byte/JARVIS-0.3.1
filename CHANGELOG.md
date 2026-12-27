@@ -1,3 +1,27 @@
+## 4.3.0 — paridade Dart/JS e revisão final
+
+**Versão 4.3.0**, `versionCode 403000` — mesmo pacote (`com.jarvis.nova`),
+versionCode maior que o 402000 da 4.2.0.
+
+- Portagem para Dart (parte pura) dos módulos dependentes de ambiente: plataforma, capacidades, aprendizado, avaliação, visão de contexto, voz no PC, elétrica, CAD no PC, controle, projeto CAD, núcleo (core), CAD (parse, validação, malha 3D, netlist, análise), identidade (validação, idade, consentimento, preparar, CRUD) e paletas do Órbita.
+- Armazenamento local e criptografia injetados como parâmetros (IO injetável).
+- Testes automáticos individuais e registro na suíte `tests/test_dart_core.py`.
+- Suíte completa (`npm run test:all`) passando (EXIT 0); `flutter analyze` sem erros.
+- Nada commitado nem enviado.
+
+## 4.2.0 — melhorias do estudo, roteiro e voz
+
+**Versão 4.2.0**, `versionCode 402000` — mesmo pacote (`com.jarvis.nova`),
+versionCode maior que o 307000 da 3.7.0.
+
+### O que entrou
+
+- Rodízio de chaves por provedor com descanso automático e mensagem honesta.
+- Comandos compostos por voz e máquina de estado do microfone.
+- Segurança de ferramentas: URL sem acesso a metadados, limite de chamadas da IA e guarda de laço em planos.
+- Desfazer por voz, sugestões de memória revisáveis e detector de palma.
+- Checksum do pacote KWS.
+
 ## 3.7.0 — Fase 6: administração ampliada e ecossistema (pastas, lote, PC, cenas, plugins, modelo local)
 
 **Versão 3.7.0**, `versionCode 307000` — recurso (sobe o segundo número);

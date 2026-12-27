@@ -236,10 +236,3 @@ bool podeOuvir(Map<String, EstadoPermissao> e) => appPodeOuvir(e);
 int concedidas(Map<String, EstadoPermissao> e) => contarConcedidas(e);
 PermissaoApp? porChave(String c) => permissaoPorChave(c);
 String mensagemPermissao(String chave) => explicarPermissao(chave);
-String mensagemPermissaoNegadaAlias(String chave) => mensagemPermissaoNegada(chave);
-String resumoPermissoesFaltantes(Map<String, EstadoPermissao> e) =>
-    resumoPermissoes(e);
-List<String> permissoesQueFaltam(Map<String, EstadoPermissao> e) =>
-    permissoesFaltando(e);
-bool microfoneConcedido(Map<String, EstadoPermissao> e) => appPodeOuvir(e);
-int totalConcedidas(Map<String, EstadoPermissao> e) => contarConcedidas(e);

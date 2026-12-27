@@ -13,6 +13,7 @@ class PerfilVoz {
   const PerfilVoz({
     required this.id,
     required this.nome,
+    this.pessoaId = '',
     this.amostras = const [],
     this.vetores = const [],
     this.vetor,
@@ -22,6 +23,8 @@ class PerfilVoz {
 
   final String id;
   final String nome;
+  /// Id opcional da ficha de pessoa associada (PessoasStore). Vazio quando é só um perfil de voz.
+  final String pessoaId;
   /// Frases guiadas (compatibilidade com versões antigas baseadas em texto).
   final List<String> amostras;
   /// Vetores de features biométricas (um por amostra capturada). Sem áudio bruto.
@@ -40,6 +43,7 @@ class PerfilVoz {
   PerfilVoz copiarCom({
     String? id,
     String? nome,
+    String? pessoaId,
     List<String>? amostras,
     List<List<double>>? vetores,
     List<double>? vetor,
@@ -49,6 +53,7 @@ class PerfilVoz {
       PerfilVoz(
         id: id ?? this.id,
         nome: nome ?? this.nome,
+        pessoaId: pessoaId ?? this.pessoaId,
         amostras: amostras ?? this.amostras,
         vetores: vetores ?? this.vetores,
         vetor: vetor ?? this.vetor,
@@ -59,6 +64,7 @@ class PerfilVoz {
   Map<String, Object?> paraMapa() => <String, Object?>{
         'id': id,
         'nome': nome,
+        'pessoaId': pessoaId,
         'amostras': amostras.toList(),
         'vetores': vetores.map((v) => v.toList()).toList(),
         'vetor': vetor?.toList(),
@@ -105,6 +111,7 @@ class PerfilVoz {
     return PerfilVoz(
       id: id,
       nome: nome,
+      pessoaId: bruto['pessoaId']?.toString().trim() ?? '',
       amostras: List.unmodifiable(amostras),
       vetores: List.unmodifiable(vetores),
       vetor: vetor,
@@ -119,6 +126,9 @@ const minimoAmostrasCadastroVoz = 3;
 
 /// Número máximo de amostras guardadas por perfil.
 const maximoAmostrasCadastroVoz = 10;
+
+/// Número máximo de perfis de voz (pessoas diferentes ou várias vozes da mesma pessoa).
+const maximoPerfisVoz = 20;
 
 /// Adiciona uma amostra (texto) ao perfil, respeitando o limite.
 PerfilVoz adicionarAmostra(PerfilVoz perfil, String amostra) {
@@ -211,14 +221,67 @@ double confiancaVoz(PerfilVoz perfil, String capturado) {
 bool vozVerificada(PerfilVoz perfil, String capturado, {double limiar = 0.6}) =>
     confiancaVoz(perfil, capturado) >= limiar;
 
-/// Identifica o locutor entre vários perfis a partir de um vetor capturado.
+/// Encontra perfil pelo nome (sem diferenciar maiúsculas/minúsculas).
+PerfilVoz? perfilVozPorNome(List<PerfilVoz> perfis, String nome) {
+  final alvo = nome.trim().toLowerCase();
+  if (alvo.isEmpty) return null;
+  for (final p in perfis) {
+    if (p.nome.trim().toLowerCase() == alvo) return p;
+  }
+  return null;
+}
+
+/// Identifica o locutor entre vários perfis e devolve o resultado completo,
+/// inclusive `estado`: `compativel`, `inconclusivo`, `diferente` ou `sem-perfil`.
+///
+/// Um perfil pode ter o vetor médio (`vetor`) e/ou várias vozes (`vetores`):
+/// a comparação usa a voz mais parecida.
+Map<String, dynamic> identificarLocutorDetalhado(List<PerfilVoz> perfis, List<double> capturado,
+    {double limiar = 0.72, double margem = 0.06}) {
+  final lista = perfis
+      .where((p) => p.vetor != null || p.vetores.isNotEmpty)
+      .map((p) => <String, dynamic>{
+            'id': p.id,
+            'nome': p.nome,
+            if (p.pessoaId.isNotEmpty) 'pessoaId': p.pessoaId,
+            'v': p.vetor,
+            if (p.vetores.isNotEmpty) 'vozes': p.vetores,
+          })
+      .toList();
+  if (lista.isEmpty || capturado.isEmpty) {
+    return {
+      'estado': 'sem-perfil',
+      'id': null,
+      'nome': null,
+      'similaridade': 0.0,
+      'motivos': ['Nenhum perfil vocal cadastrado.'],
+    };
+  }
+  return identificarVoz(lista, {'v': capturado}, limiar: limiar, margem: margem);
+}
+
+/// Compatibilidade: devolve o mapa do resultado (ou null quando não há perfis).
 Map<String, dynamic>? identificarLocutor(List<PerfilVoz> perfis, List<double> capturado,
     {double limiar = 0.72, double margem = 0.06}) {
-  final lista = perfis.where((p) => p.vetor != null).map((p) {
-    return {'id': p.id, 'nome': p.nome, 'v': p.vetor};
-  }).toList();
-  if (lista.isEmpty || capturado.isEmpty) return null;
-  return identificarVoz(lista, {'v': capturado}, limiar: limiar, margem: margem);
+  final temPerfil = perfis.any((p) => p.vetor != null || p.vetores.isNotEmpty);
+  if (!temPerfil || capturado.isEmpty) return null;
+  return identificarLocutorDetalhado(perfis, capturado, limiar: limiar, margem: margem);
+}
+
+/// Diagnóstico para o cadastro: a voz gravada já ficou parecida com outro perfil?
+/// Ignora o próprio perfil (`ignorarId`) e nunca bloqueia sozinho.
+Map<String, dynamic> diagnosticarCadastroPerfilVoz(List<PerfilVoz> perfis, List<double> capturado,
+    {String ignorarId = '', double limiar = 0.72, double? margem}) {
+  final lista = perfis
+      .where((p) => p.id != ignorarId && (p.vetor != null || p.vetores.isNotEmpty))
+      .map((p) => <String, dynamic>{
+            'id': p.id,
+            'nome': p.nome,
+            'v': p.vetor,
+            if (p.vetores.isNotEmpty) 'vozes': p.vetores,
+          })
+      .toList();
+  return diagnosticarCadastroVoz(lista, {'v': capturado}, limiar: limiar, margem: margem);
 }
 
 /// Resumo em texto do cadastro.
@@ -234,6 +297,15 @@ String resumoCadastroVoz(List<PerfilVoz> perfis) {
     linhas.add('• ${p.nome} — $estado$marca');
   }
   if (ativo != null) linhas.add('Perfil ativo: ${ativo.nome}.');
+  final nomes = <String, int>{};
+  for (final p in perfis) {
+    final chave = p.nome.trim().toLowerCase();
+    nomes[chave] = (nomes[chave] ?? 0) + 1;
+  }
+  final repetidos = nomes.entries.where((e) => e.value > 1).map((e) => e.key).toList();
+  if (repetidos.isNotEmpty) {
+    linhas.add('Atenção: há perfis com o mesmo nome (${repetidos.join(', ')}). Use nomes diferentes para não confundir a identificação.');
+  }
   return linhas.join('\n');
 }
 
@@ -266,7 +338,6 @@ typedef VoiceProfile = PerfilVoz;
 
 // Aliases de função.
 PerfilVoz addAmostra(PerfilVoz p, String a) => adicionarAmostra(p, a);
-PerfilVoz addAmostraVetor(PerfilVoz p, List<double> v) => adicionarAmostraVetor(p, v);
 bool valido(PerfilVoz p) => cadastroVozValido(p);
 PerfilVoz concluir(PerfilVoz p, {DateTime? agora}) => concluirCadastro(p, agora: agora);
 List<PerfilVoz> ativar(List<PerfilVoz> ps, String id) => ativarPerfilVoz(ps, id);
