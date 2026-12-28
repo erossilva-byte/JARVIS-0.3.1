@@ -118,8 +118,8 @@ exigir("JarvisPonteIa.usarVoz(voz)" in servico,
        "o MP3 de fundo não tem por onde tocar")
 
 # 5. Versão, suíte e registro -------------------------------------------------
-exigir("version: 4.2.0+402000" in ler(APP / "pubspec.yaml"),
-       "pubspec.yaml fora da versão vigente (4.2.0+402000) — bloco 112 superado")
+exigir("version: 4.3.0+403000" in ler(APP / "pubspec.yaml"),
+       "pubspec.yaml fora da versão vigente (4.3.0+403000) — bloco 112 superado")
 exigir("python3 tests/test_bloco_112.py" in ler(RAIZ / "package.json"),
        "contrato do bloco fora da suíte")
 exigir("## 1.89.2" in ler(RAIZ / "CHANGELOG.md"), "CHANGELOG sem o 1.89.2")

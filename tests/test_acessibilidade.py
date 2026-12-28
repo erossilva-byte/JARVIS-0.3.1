@@ -65,8 +65,8 @@ relatorio_conversa = (RAIZ / "docs" / "relatorios"
                       / "2026-11-21_096-tela-na-conversa.md")
 
 # 1. Versão, suíte e relatório.
-exigir("version: 4.2.0+402000" in pubspec,
-       "pubspec.yaml fora da versão vigente (4.2.0+402000) — bloco 095 superado")
+exigir("version: 4.3.0+403000" in pubspec,
+       "pubspec.yaml fora da versão vigente (4.3.0+403000) — bloco 095 superado")
 exigir("1.81.0" in changelog and "acessibilidade" in changelog.lower(),
        "CHANGELOG sem o bloco 1.81.0 da acessibilidade")
 exigir("1.82.0" in changelog and "confirmação" in changelog.lower(),
