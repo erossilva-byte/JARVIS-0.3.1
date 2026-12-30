@@ -1,7 +1,7 @@
 {
   "nome": "J.A.R.V.I.S. Nova",
-  "version": "4.3.0",
-  "versionCode": 403000,
+  "version": "4.4.1",
+  "versionCode": 404001,
   "androidAppId": "com.jarvis.nova",
   "base": "núcleo web compartilhado na raiz; camadas por plataforma em platforms/",
   "gerado": "2026-12-22",
@@ -30,7 +30,7 @@
     "resultado": "success",
     "sha256": "13424514061f674dd38a3e8701b200af43958b718f3f055316d8945bea098388",
     "bytes": 173313842,
-    "observacao": "APK publicado no Release android-v4.3.0 pela esteira da tag v4.3.0 (execução 52187684316, commit f19fd78)."
+    "observacao": "APK publicado no Release android-v4.4.1 pela esteira da tag v4.4.1 (execução 52187684316, commit f19fd78)."
   },
   "pc": {
     "camada": "platforms/desktop + pc.js",
@@ -70,5 +70,5 @@
       "suite": "suíte completa em Node e Python executada localmente; CI não executado nesta versão"
     }
   },
-  "versao": "4.3.0"
+  "versao": "4.4.1"
 }

@@ -1,6 +1,6 @@
-# J.A.R.V.I.S. Nova 4.3.0
+# J.A.R.V.I.S. Nova 4.4.1
 
-Versão 4.3.0, versionCode 403000.
+Versão 4.4.1, versionCode 404001.
 
 ## 4.2.0 — melhorias do estudo, roteiro e voz
 

@@ -224,8 +224,8 @@ pacote = ler(RAIZ / "package.json")
 nucleo = ler(RAIZ / "tests" / "test_dart_core.py")
 relatorio = (RAIZ / "docs" / "relatorios"
              / "2026-11-25_122-paridade-das-acoes.md")
-exigir("version: 4.3.0+403000" in pubspec,
-       "pubspec.yaml fora da versão vigente (4.3.0+403000) — bloco 122 superado")
+exigir("version: 4.4.1+404001" in pubspec,
+       "pubspec.yaml fora da versão vigente (4.4.1+404001) — bloco 122 superado")
 exigir("## 1.99.0" in changelog, "CHANGELOG.md não tem o bloco 1.99.0")
 exigir(relatorio.is_file(), "falta o relatório do bloco 122")
 exigir("test_bloco_122.py" in pacote, "package.json não roda o contrato 122")

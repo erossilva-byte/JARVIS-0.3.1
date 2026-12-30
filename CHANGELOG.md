@@ -1,3 +1,10 @@
+## 4.4.1 — atualização de versão
+
+**Versão 4.4.1**, `versionCode 404001` — mesmo pacote (`com.jarvis.nova`),
+versionCode maior que o 403000 da 4.3.0.
+
+- Atualização de versão para 4.4.1.
+
 ## 4.3.0 — paridade Dart/JS e revisão final
 
 **Versão 4.3.0**, `versionCode 403000` — mesmo pacote (`com.jarvis.nova`),

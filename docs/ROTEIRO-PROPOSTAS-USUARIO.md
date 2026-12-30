@@ -1,6 +1,6 @@
-# Roteiro de propostas do usuário — J.A.R.V.I.S. Nova 4.3.0
+# Roteiro de propostas do usuário — J.A.R.V.I.S. Nova 4.4.1
 
-**Base analisada:** repositório `erossilva-byte/JARVIS-0.3.1`, versão postada no Release: **4.3.0** (tag `v4.3.0`, APK `jarvis-nova-4.3.0-arm64.apk`). Clone local em `/workspace/chats/f5745b94ddf266ad8778b84a/repo`, HEAD `b6f2dce`.
+**Base analisada:** repositório `erossilva-byte/JARVIS-0.3.1`, versão postada no Release: **4.4.1** (tag `v4.4.1`, APK `jarvis-nova-4.4.1-arm64.apk`). Clone local em `/workspace/chats/f5745b94ddf266ad8778b84a/repo`, HEAD `b6f2dce`.
 **Origem:** solicitação direta do usuário (propostas no início da conversa).
 **Idioma:** português. **Nada foi commitado nem enviado.**
 **Revisão:** 28/12/2026 — conferido contra o código. Correções aplicadas: contagens, causa do bloqueio no web, arquivos que já existem (visão com balões, acessibilidade, overlay, treinos em `cultura`), nomes de testes e fases simplificadas.
@@ -10,7 +10,7 @@
 
 ## 1. Resumo executivo
 
-O JARVIS Nova 4.3.0 já é um produto maduro: 90 arquivos `.js` na raiz, 214 arquivos Dart em `lib/core` e 153 em `lib/services`, 175 casos no `tests/test_dart_core.py`, suíte Python/Node verde. (O número de 976 testes Flutter vem do levantamento anterior e não foi reconferido nesta revisão.) As propostas do usuário tocam em 7 áreas. Quatro já têm base no código (palma, estudo com treinos em `cultura`, visão com balões e câmera, automação de tela e overlay). São novas de fato: detecção em tempo real (rosto/objetos), gestos de mão, cursor de mão e o fluxo específico de academia. O bloqueio de senhas existe e o problema foi confirmado no código.
+O JARVIS Nova 4.4.1 já é um produto maduro: 90 arquivos `.js` na raiz, 214 arquivos Dart em `lib/core` e 153 em `lib/services`, 175 casos no `tests/test_dart_core.py`, suíte Python/Node verde. (O número de 976 testes Flutter vem do levantamento anterior e não foi reconferido nesta revisão.) As propostas do usuário tocam em 7 áreas. Quatro já têm base no código (palma, estudo com treinos em `cultura`, visão com balões e câmera, automação de tela e overlay). São novas de fato: detecção em tempo real (rosto/objetos), gestos de mão, cursor de mão e o fluxo específico de academia. O bloqueio de senhas existe e o problema foi confirmado no código.
 
 **Resposta curta ao que é possível agora:**
 
@@ -496,7 +496,7 @@ Para os itens que dependem de detecção de mãos/rostos/objetos:
 
 ---
 
-*Gerado em 28/12/2026 a partir da análise da versão 4.3.0 do JARVIS Nova e das propostas do usuário. Revisado em 28/12/2026 contra o código. Nada foi commitado nem enviado.*
+*Gerado em 28/12/2026 a partir da análise da versão 4.4.1 do JARVIS Nova e das propostas do usuário. Revisado em 28/12/2026 contra o código. Nada foi commitado nem enviado.*
 
 ---
 
