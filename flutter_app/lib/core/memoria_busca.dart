@@ -354,6 +354,7 @@ List<Map<String, String>> montarMensagens(
   String? personalidade,
   String? habilidades,
   String? especialidade,
+  String? modo,
   String? contextoLocal,
   String? memoriaSessao,
   String? licoes,
@@ -365,6 +366,9 @@ List<Map<String, String>> montarMensagens(
       // da área; a conversa comum segue sem instrução extra.
       if (especialidade != null && especialidade.trim().isNotEmpty)
         {'role': 'system', 'content': especialidade},
+      // Postura do modo de conversa (Estudo, ENEM, Investimento, Personal).
+      if (modo != null && modo.trim().isNotEmpty)
+        {'role': 'system', 'content': modo.trim()},
       if (!contexto.vazio)
         {'role': 'system', 'content': '$instrucaoMemoria\n\n${contexto.texto}'},
       // Memória das conversas anteriores (bloco 140): só entra quando há

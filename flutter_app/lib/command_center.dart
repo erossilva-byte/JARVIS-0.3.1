@@ -1,48 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/identidade_do_assistente.dart';
+import 'core/modos_chat.dart';
 import 'hologram.dart';
 import 'services/cartao_aparelho.dart';
 import 'ui_common.dart';
 
-/// Central de comando: núcleo holográfico, monitor do sistema, atalhos e conversa.
+/// Central de comando: núcleo holográfico, monitor do sistema e Área de Chat.
+/// Os acessos de IA, Voz e Módulos ficam no menu lateral (gaveta).
 class CommandCenter extends StatelessWidget {
   const CommandCenter({
     super.key,
     required this.animation,
     required this.clock,
     required this.composer,
-    required this.moduleCount,
     required this.onConversation,
     required this.onVoiceStart,
-    required this.onProviders,
-    required this.onKws,
-    required this.onSystems,
     required this.mudo,
     required this.onMute,
+    this.modo = modoChatPadrao,
+    this.onModo,
+    this.onTreinos,
     this.holograma = HologramEstado.espera,
   });
 
   final Animation<double> animation;
   final String clock;
   final TextEditingController composer;
-  final int moduleCount;
   final ValueChanged<String> onConversation;
   final VoidCallback onVoiceStart;
-  final VoidCallback onProviders;
-  final VoidCallback onKws;
-  final VoidCallback onSystems;
 
   /// Mudo do microfone: o botão da tela principal para de escutar de verdade.
   final bool mudo;
   final VoidCallback onMute;
   final HologramEstado holograma;
 
+  /// Modo de conversa ativo (padrão Normal) e troca pelo toque nos chips.
+  final String modo;
+  final ValueChanged<String>? onModo;
+
+  /// Abre a aba Treinos (plano semanal) no modo Personal.
+  final VoidCallback? onTreinos;
+
   @override
   Widget build(BuildContext context) {
     final agora = DateTime.now();
     final data =
         '${agora.day.toString().padLeft(2, '0')}/${agora.month.toString().padLeft(2, '0')}/${agora.year}';
+    final sugestoes = sugestoesModoChat(modo);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
@@ -130,185 +135,137 @@ class CommandCenter extends StatelessWidget {
         _sectionHeader('MONITOR DO SISTEMA', 'ESTADO DO SISTEMA'),
         const SizedBox(height: 9),
         const CartaoAparelho(),
-        const SizedBox(height: 8),
-        _statusCard(
-            Icons.hub_rounded,
-            'Núcleo de IA',
-            'Provedores configuráveis · configure e teste a chave',
-            'CONFIGURAR',
-            cyan,
-            () => onProviders()),
-        const SizedBox(height: 8),
-        _statusCard(
-            Icons.graphic_eq_rounded,
-            'Voz e palavra de ativação',
-            'KWS local sherpa-onnx · diagnóstico nativo',
-            'VERIFICAR',
-            const Color(0xFFFFC66D),
-            () => onKws()),
-        const SizedBox(height: 8),
-        _statusCard(
-            Icons.widgets_rounded,
-            'Módulos do sistema',
-            '$moduleCount áreas identificadas no catálogo',
-            'SISTEMAS',
-            cyan,
-            () => onSystems()),
         const SizedBox(height: 16),
-        _sectionHeader('COMANDOS RÁPIDOS', 'ATALHOS'),
+        _sectionHeader('CONVERSA', nomeModoChat(modo).toUpperCase()),
         const SizedBox(height: 9),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final command in [
-            'Bom dia',
-            'Que horas são?',
-            'Como está o tempo?',
-            'Conte uma piada'
-          ])
-            ActionChip(
-              avatar: Icon(Icons.bolt_rounded, size: 15, color: cyan),
-              label: Text(command, style: const TextStyle(fontSize: 11)),
-              onPressed: () => _atalhoRapido(context, command),
-              backgroundColor: panel,
-              side: const BorderSide(color: Colors.white12),
+        // Barra de modos do JARVIS visível na Área de Chat.
+        SingleChildScrollView(
+          key: const ValueKey('modos-chat'),
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final m in listarModosChat())
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  key: ValueKey('modo-chat-${m.id}'),
+                  label: Text(m.nome, style: const TextStyle(fontSize: 11)),
+                  selected: normalizarModoChat(modo) == m.id,
+                  onSelected: (_) => onModo?.call(m.id),
+                  selectedColor: cyan.withValues(alpha: .20),
+                  backgroundColor: panel,
+                  side: BorderSide(
+                      color: normalizarModoChat(modo) == m.id
+                          ? cyan.withValues(alpha: .65)
+                          : Colors.white12),
+                  showCheckmark: false,
+                ),
+              ),
+          ]),
+        ),
+        if (normalizarModoChat(modo) == 'personal' && onTreinos != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('aba-treinos'),
+              onPressed: onTreinos,
+              icon: const Icon(Icons.fitness_center_rounded, size: 16),
+              label: const Text('Treinos da semana', style: TextStyle(fontSize: 11)),
             ),
-        ]),
-        const SizedBox(height: 16),
-        _sectionHeader('MICROFONE', mudo ? 'SEM ESCUTA' : 'PRONTO'),
-        const SizedBox(height: 9),
-        Container(
-          key: const ValueKey('mute-cartao'),
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-          decoration: BoxDecoration(
-            color:
-                (mudo ? const Color(0xFFFFC66D) : cyan).withValues(alpha: .08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-                color: (mudo ? const Color(0xFFFFC66D) : cyan)
-                    .withValues(alpha: .28)),
           ),
-          child: Row(children: [
-            Icon(mudo ? Icons.mic_off_rounded : Icons.mic_rounded,
-                color: mudo ? const Color(0xFFFFC66D) : cyan, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(mudo ? 'Microfone desligado' : 'Microfone ligado',
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(
-                        mudo
-                            ? 'O JARVIS não escuta nem fala enquanto o mudo estiver ligado.'
-                            : 'A palavra de ativação e o botão de voz ficam disponíveis.',
-                        style: TextStyle(color: muted, fontSize: 10)),
-                  ]),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              key: const ValueKey('mute-button'),
-              onPressed: onMute,
-              icon: Icon(mudo ? Icons.mic_rounded : Icons.mic_off_rounded,
-                  size: 16),
-              label: Text(mudo ? 'Tirar mudo' : 'Mudo',
-                  style: const TextStyle(fontSize: 10.5)),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        _sectionHeader('CONVERSA', 'CHAT'),
-        const SizedBox(height: 9),
+        ],
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          key: const ValueKey('chat-area-principal'),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
-              color: panel,
-              borderRadius: BorderRadius.circular(28),
+              color: panel.withValues(alpha: .55),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white12)),
-          child: Row(children: [
-            Expanded(
-                child: TextField(
-              controller: composer,
-              textInputAction: TextInputAction.send,
-              scrollPadding: const EdgeInsets.only(bottom: 140),
-              onSubmitted: (value) {
-                final text = value.trim();
-                if (text.isEmpty) {
-                  return;
-                }
-                composer.clear();
-                onConversation(text);
-              },
-              decoration: InputDecoration(
-                  hintText: 'Fale com ${nomeDoAssistente()}....',
-                  border: InputBorder.none,
-                  isDense: true),
-            )),
-            IconButton(
-                tooltip: 'Enviar mensagem',
-                onPressed: () {
-                  final text = composer.text.trim();
-                  if (text.isEmpty) {
-                    return;
-                  }
-                  composer.clear();
-                  onConversation(text);
-                },
-                icon: Icon(Icons.send_rounded, color: cyan)),
-            IconButton(
-                tooltip: 'Iniciar escuta por voz',
-                onPressed: onVoiceStart,
-                icon: Icon(Icons.mic_rounded, color: cyan)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                'Converse com ${nomeDoAssistente()} aqui mesmo, sem abrir outra tela. Diga ou escreva o que precisa.',
+                style: TextStyle(color: muted, fontSize: 10.5, height: 1.45)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 7, runSpacing: 7, children: [
+              for (var i = 0; i < sugestoes.length; i++)
+                ActionChip(
+                  key: ValueKey('sugestao-chat-$i'),
+                  avatar: Icon(Icons.bolt_rounded, size: 14, color: cyan),
+                  label: Text(sugestoes[i],
+                      style: const TextStyle(fontSize: 10.5)),
+                  onPressed: () => onConversation(sugestoes[i]),
+                  backgroundColor: panel,
+                  side: const BorderSide(color: Colors.white12),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ]),
           ]),
         ),
+        const SizedBox(height: 9),
+        Row(children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(
+                  color: panel,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: Colors.white12)),
+              child: Row(children: [
+                Expanded(
+                    child: TextField(
+                  key: const ValueKey('composer-chat'),
+                  controller: composer,
+                  textInputAction: TextInputAction.send,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
+                  onSubmitted: (value) {
+                    final text = value.trim();
+                    if (text.isEmpty) {
+                      return;
+                    }
+                    composer.clear();
+                    onConversation(text);
+                  },
+                  decoration: InputDecoration(
+                      hintText: 'Fale com ${nomeDoAssistente()}....',
+                      border: InputBorder.none,
+                      isDense: true),
+                )),
+                IconButton(
+                    key: const ValueKey('enviar-chat'),
+                    tooltip: 'Enviar mensagem',
+                    onPressed: () {
+                      final text = composer.text.trim();
+                      if (text.isEmpty) {
+                        return;
+                      }
+                      composer.clear();
+                      onConversation(text);
+                    },
+                    icon: Icon(Icons.send_rounded, color: cyan)),
+                IconButton(
+                    tooltip: 'Iniciar escuta por voz',
+                    onPressed: onVoiceStart,
+                    icon: Icon(Icons.mic_rounded, color: cyan)),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            key: const ValueKey('mute-button'),
+            onPressed: onMute,
+            icon: Icon(mudo ? Icons.mic_rounded : Icons.mic_off_rounded,
+                size: 16),
+            label: Text(mudo ? 'Tirar mudo' : 'Mudo',
+                style: const TextStyle(fontSize: 10.5)),
+          ),
+        ]),
         const SizedBox(height: 14),
         const Text(
             'Ações de dispositivo e módulos sem integração comprovada não são exibidos como ativos.',
             style:
                 TextStyle(color: Color(0xFF63798B), fontSize: 9, height: 1.5)),
       ],
-    );
-  }
-
-  void _atalhoRapido(BuildContext context, String command) {
-    final agora = DateTime.now();
-    final hora =
-        '${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}';
-    String? resposta;
-    if (command == 'Que horas são?') {
-      resposta = 'Agora são $hora.';
-    } else if (command == 'Bom dia') {
-      final saudacao = agora.hour < 12
-          ? 'Bom dia'
-          : (agora.hour < 18 ? 'Boa tarde' : 'Boa noite');
-      resposta = '$saudacao! Agora são $hora. Em que posso ajudar?';
-    } else if (command == 'Como está o tempo?') {
-      // Agora a conversa responde com a temperatura real do lugar do aparelho.
-      onConversation(command);
-      return;
-    } else if (command == 'Conte uma piada') {
-      const piadas = [
-        'Por que o computador foi ao médico? Porque estava com um vírus.',
-        'O que o pato disse para a pata? Vem quá!',
-        'Por que o livro de matemática se suicidou? Porque tinha muitos problemas.',
-      ];
-      resposta = piadas[agora.millisecond % piadas.length];
-    }
-    if (resposta == null) {
-      onConversation(command);
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(command, style: const TextStyle(fontSize: 16)),
-        content: Text(resposta!, style: const TextStyle(height: 1.45)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Fechar'))
-        ],
-      ),
     );
   }
 
@@ -321,38 +278,4 @@ class CommandCenter extends StatelessWidget {
             style:
                 TextStyle(fontSize: 8, letterSpacing: 1.1, color: muted)),
       ]);
-
-  Widget _statusCard(IconData icon, String title, String detail, String state,
-          Color color, VoidCallback onTap) =>
-      Material(
-        color: panel,
-        borderRadius: BorderRadius.circular(13),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(13),
-          onTap: onTap,
-          child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                Icon(icon, color: cyan, size: 21),
-                const SizedBox(width: 11),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 3),
-                      Text(detail,
-                          style: TextStyle(fontSize: 10, color: muted)),
-                    ])),
-                Text(state,
-                    style: TextStyle(
-                        fontSize: 8,
-                        letterSpacing: .8,
-                        color: color,
-                        fontWeight: FontWeight.w700)),
-              ])),
-        ),
-      );
 }

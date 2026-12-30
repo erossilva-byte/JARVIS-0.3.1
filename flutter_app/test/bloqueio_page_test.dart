@@ -93,9 +93,22 @@ class PortaFalsa implements PortaBloqueio {
   }
 
   @override
+  Future<ConfigBloqueio> definirPedirAoAbrir(bool ativo) async {
+    estado = estado.copiarCom(pedirAoAbrir: ativo);
+    return estado;
+  }
+
+  @override
   Future<ConfigBloqueio> registrarDesbloqueio() async {
     registros++;
-    estado = estado.copiarCom(tentativas: 0, limparBloqueio: true);
+    estado = estado.copiarCom(
+        tentativas: 0, limparBloqueio: true, ultimoAcesso: DateTime.now());
+    return estado;
+  }
+
+  @override
+  Future<ConfigBloqueio> registrarSaida() async {
+    estado = estado.copiarCom(ultimoAcesso: DateTime.now());
     return estado;
   }
 }
@@ -310,5 +323,54 @@ void main() {
     expect(find.textContaining('J.A.R.V.I.S. BLOQUEADO'), findsOneWidget);
     expect(find.text('conteúdo do app'), findsOneWidget,
         reason: 'o app continua montado, mas coberto pela tela de bloqueio');
+  });
+
+  testWidgets('gate não pede PIN ao abrir dentro do tempo de inatividade',
+      (tester) async {
+    final porta = PortaFalsa(
+      config: ConfigBloqueio(
+        ativo: true,
+        biometria: false,
+        espera: const Duration(minutes: 5),
+        tentativas: 0,
+        pedirAoAbrir: false,
+        ultimoAcesso: DateTime.now().subtract(const Duration(minutes: 1)),
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: BloqueioGate(
+        porta: porta,
+        biometria: BiometriaFalsa(),
+        child: const Scaffold(body: Text('conteúdo do app')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('J.A.R.V.I.S. BLOQUEADO'), findsNothing);
+    expect(find.text('conteúdo do app'), findsOneWidget);
+  });
+
+  testWidgets('gate pede PIN ao abrir depois do tempo de inatividade',
+      (tester) async {
+    final porta = PortaFalsa(
+      config: ConfigBloqueio(
+        ativo: true,
+        biometria: false,
+        espera: const Duration(minutes: 5),
+        tentativas: 0,
+        pedirAoAbrir: false,
+        ultimoAcesso: DateTime.now().subtract(const Duration(minutes: 6)),
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: BloqueioGate(
+        porta: porta,
+        biometria: BiometriaFalsa(),
+        child: const Scaffold(body: Text('conteúdo do app')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('J.A.R.V.I.S. BLOQUEADO'), findsOneWidget);
   });
 }

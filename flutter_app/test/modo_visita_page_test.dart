@@ -71,7 +71,13 @@ class _PortaCoacao implements PortaBloqueio {
   Future<ConfigBloqueio> definirEspera(Duration espera) async => estado;
 
   @override
+  Future<ConfigBloqueio> definirPedirAoAbrir(bool ativo) async => estado;
+
+  @override
   Future<ConfigBloqueio> registrarDesbloqueio() async => estado;
+
+  @override
+  Future<ConfigBloqueio> registrarSaida() async => estado;
 }
 
 class _Biometria implements BiometriaGateway {

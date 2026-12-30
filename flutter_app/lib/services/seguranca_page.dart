@@ -202,6 +202,19 @@ class _SegurancaPageState extends State<SegurancaPage> {
     });
   }
 
+  Future<void> _alternarPedirAoAbrir(bool ativo) async {
+    setState(() => salvando = true);
+    final novo = await porta.definirPedirAoAbrir(ativo);
+    if (!mounted) return;
+    setState(() {
+      config = novo;
+      salvando = false;
+      aviso = ativo
+          ? 'O JARVIS vai pedir o PIN toda vez que o app abrir.'
+          : 'O JARVIS só vai pedir o PIN depois do tempo de inatividade.';
+    });
+  }
+
   void _bloquearAgora() {
     controladorBloqueio.bloquear();
     Navigator.of(context).maybePop();
@@ -255,8 +268,11 @@ class _SegurancaPageState extends State<SegurancaPage> {
                       const SizedBox(height: 4),
                       Text(
                         config.ativo
-                            ? 'Pede o PIN ao abrir e ${rotuloEspera(config.espera).toLowerCase()} '
-                                'depois de sair do app.'
+                            ? (config.pedirAoAbrir
+                                ? 'Pede o PIN ao abrir e ${rotuloEspera(config.espera).toLowerCase()} '
+                                    'depois de sair do app.'
+                                : 'Pede o PIN ${rotuloEspera(config.espera).toLowerCase()} '
+                                    'depois de sair do app.')
                             : 'Sem PIN, qualquer pessoa que pegue o celular desbloqueado entra no JARVIS.',
                         style: const TextStyle(fontSize: 11.5, height: 1.4),
                       ),
@@ -346,6 +362,43 @@ class _SegurancaPageState extends State<SegurancaPage> {
             ),
           ),
           const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cyan.withValues(alpha: .18)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.lock_rounded, color: cyan, size: 21),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text('Pedir o PIN ao abrir o app',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                    Switch(
+                      key: const ValueKey('seguranca-pedir-abrir'),
+                      value: config.pedirAoAbrir,
+                      onChanged: !config.ativo || salvando
+                          ? null
+                          : _alternarPedirAoAbrir,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Ligado por padrão. Desligado, o PIN só é pedido depois do tempo de inatividade abaixo.',
+                  style: TextStyle(color: muted, fontSize: 10.5, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Text('PEDIR O PIN AO VOLTAR',
               style: TextStyle(
                   color: muted.withValues(alpha: .9),
@@ -372,7 +425,7 @@ class _SegurancaPageState extends State<SegurancaPage> {
           const SizedBox(height: 6),
           Text(
             '“Imediatamente” pede o PIN a cada volta ao app. Um tempo maior evita pedir '
-            'quando você só abriu a câmera ou atendeu uma ligação.',
+            'quando você só abriu a câmera ou atendeu uma ligação. Máximo de 30 minutos.',
             style: TextStyle(color: muted, fontSize: 10.5, height: 1.4),
           ),
           if (aviso != null) ...[

@@ -6,8 +6,10 @@ import '../core/estado_voz.dart';
 import '../core/hotword_portugues.dart';
 import '../core/hotword_ultron.dart';
 import '../core/persona.dart';
+import '../ui_common.dart' show jarvisPalmaController;
 import 'hotword_store.dart';
 import 'kws_controller.dart';
+import 'palma_service.dart';
 import 'persona_store.dart';
 import 'kws_bridge.dart';
 import 'voz_externa_page.dart';
@@ -15,9 +17,16 @@ import 'voz_jarvis.dart';
 
 class KwsSettingsPage extends StatefulWidget {
   const KwsSettingsPage(
-      {super.key, this.controller, this.hotwordStore, this.persona});
+      {super.key,
+      this.controller,
+      this.hotwordStore,
+      this.persona,
+      this.palma});
   final KwsController? controller;
   final PreferenciasHotword? hotwordStore;
+
+  /// Controlador da palma; nulo usa o controlador único do app.
+  final PalmaController? palma;
 
   /// Persona das frases; nulo segue a persona ativa do app.
   final Persona? persona;
@@ -30,6 +39,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
   late final KwsController controller;
   late final bool ownsController;
   late PreferenciasHotword hotwordStore;
+  late final PalmaController palma;
   late Persona _persona;
   Set<String> _hotword = <String>{};
   bool _hotwordCarregada = false;
@@ -76,14 +86,17 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
     super.initState();
     ownsController = widget.controller == null;
     controller = widget.controller ?? KwsController();
+    palma = widget.palma ?? jarvisPalmaController;
     _persona = widget.persona ?? PersonaAtual.atual;
     hotwordStore = widget.hotwordStore ?? HotwordStore(persona: _persona);
     _hotword = _padrao;
     controller.addListener(_refresh);
+    palma.addListener(_refresh);
     if (widget.persona == null) {
       PersonaAtual.mudancas.addListener(_aoMudarPersona);
     }
     if (ownsController) unawaited(controller.initialize());
+    unawaited(palma.carregar());
     unawaited(_carregarHotword());
     unawaited(_lerVoz());
   }
@@ -144,6 +157,26 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
         : 'Frases gravadas. O detector as usa na próxima escuta.');
   }
 
+  /// Liga/desliga "Acordar com uma palma" e arma na hora se não houver conflito.
+  Future<void> _alternarPalma(bool valor) async {
+    await palma.definirLigada(valor);
+    if (!mounted) return;
+    final status = controller.status;
+    await palma.atualizar(
+      ocupado: false,
+      wakeLigado: status.listening,
+      escutaGroqLigada: false,
+      mudo: status.mudo,
+    );
+    if (!mounted) return;
+    setState(() {});
+    _avisar(valor
+        ? (palma.armada
+            ? 'Palma ligada: microfone em espera de uma palma.'
+            : 'Palma ligada. Ela espera a palavra de ativação e a escuta pela Groq pararem.')
+        : 'Palma desligada.');
+  }
+
   void _avisar(String mensagem) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -151,7 +184,16 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // O KWS ou o mudo mudou: a palma solta ou volta a esperar na hora.
+    final status = controller.status;
+    unawaited(palma.atualizar(
+      ocupado: false,
+      wakeLigado: status.listening,
+      escutaGroqLigada: false,
+      mudo: status.mudo,
+    ));
   }
 
   @override
@@ -162,6 +204,7 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
       PersonaAtual.mudancas.removeListener(_aoMudarPersona);
     }
     controller.removeListener(_refresh);
+    palma.removeListener(_refresh);
     if (ownsController) controller.dispose();
     super.dispose();
   }
@@ -631,6 +674,20 @@ class _KwsSettingsPageState extends State<KwsSettingsPage> {
             grupos: _grupos,
             limite: _limite,
           ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            key: const ValueKey('palma-ativar'),
+            value: palma.ligada,
+            onChanged: controller.busy ? null : _alternarPalma,
+            title: const Text('Acordar com uma palma'),
+            subtitle: const Text(
+                'Com o aplicativo aberto e em espera, o microfone fica aberto e procura o som de uma palma: silêncio antes, subida forte e queda rápida, sem confundir tom contínuo com palma. Desligado por padrão; consome bateria enquanto armado e não funciona junto com a palavra de ativação nem com a escuta pela Groq. Nenhum áudio é gravado nem enviado.'),
+          ),
+          if (palma.erro != null) ...[
+            const SizedBox(height: 4),
+            Text(palma.erro!,
+                style: TextStyle(color: colors.error, fontSize: 12)),
+          ],
           const SizedBox(height: 20),
           const _InfoCard(
             icon: Icons.lock_outline_rounded,

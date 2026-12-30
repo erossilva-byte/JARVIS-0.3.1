@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/academia.dart';
 import '../core/estudo.dart';
 import '../core/memoria.dart';
+import '../core/palco.dart';
 import '../ui_common.dart';
+import 'academia_store.dart';
 import 'memoria_store.dart';
+import 'palco_service.dart';
 import 'provider_service.dart';
 
 /// Modo de estudo: explica, resume, gera flashcards e quiz, monta plano e
@@ -13,10 +17,25 @@ import 'provider_service.dart';
 /// configurado; a lógica pura (resumo, flashcards, quiz, plano) roda no
 /// aparelho sem chave.
 class EstudoPage extends StatefulWidget {
-  const EstudoPage({super.key, this.responder});
+  const EstudoPage({
+    super.key,
+    this.responder,
+    this.iniciarEmAcademia = false,
+    this.focoInicial,
+    this.buscarImagem,
+  });
 
   /// Injetável no teste: recebe as mensagens e devolve a resposta.
   final Future<String> Function(List<Map<String, String>> mensagens)? responder;
+
+  /// Abre a tela já na aba do modo Academia (usado pela voz).
+  final bool iniciarEmAcademia;
+
+  /// Foco que a voz pediu (“treino de peito”); monta o treino ao abrir.
+  final String? focoInicial;
+
+  /// Busca de imagem injetável no teste; em produção usa o palco.
+  final Future<List<ItemPalco>> Function(PedidoPalco)? buscarImagem;
 
   @override
   State<EstudoPage> createState() => _EstudoPageState();
@@ -39,12 +58,268 @@ class _EstudoPageState extends State<EstudoPage> {
   int acertosQuiz = 0;
   int respondidasQuiz = 0;
 
+  // Modo Academia: sessão guardada no aparelho, foco/treino e imagem do exercício.
+  SessaoAcademia? _sessaoAcademia;
+  String _focoAcademia = 'corpo todo';
+  String _treinoAcademia = '';
+  String _academiaStatus = '';
+  String? _academiaErro;
+  bool _academiaOcupada = false;
+  String? _imagemAcademiaUrl;
+  String? _imagemAcademiaCredito;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.iniciarEmAcademia) modo = 'academia';
+    final foco = widget.focoInicial;
+    if (foco != null && foco.trim().isNotEmpty) {
+      final s = _montarSessaoAcademia(foco: foco);
+      if (s != null) _academiaStatus = fraseSessaoAcademia(s);
+    } else {
+      unawaited(_carregarSessaoAcademia());
+    }
+  }
+
   @override
   void dispose() {
     campoTexto.dispose();
     campoTopico.dispose();
     campoConceito.dispose();
     super.dispose();
+  }
+
+  Future<void> _carregarSessaoAcademia() async {
+    final salva = await AcademiaStore.carregar();
+    if (!mounted || salva == null) return;
+    setState(() {
+      _sessaoAcademia = salva;
+      if (salva.origem == 'foco' && focoAcademiaDoTexto(salva.foco).isNotEmpty) _focoAcademia = salva.foco;
+      if (salva.origem == 'cultura') _treinoAcademia = salva.treino;
+      _academiaStatus = fraseSessaoAcademia(salva);
+    });
+  }
+
+  SessaoAcademia? _montarSessaoAcademia({String? foco, String? treino}) {
+    final s = criarSessaoAcademia(foco: foco, treino: treino);
+    if (s == null) return null;
+    _sessaoAcademia = s;
+    _imagemAcademiaUrl = null;
+    _imagemAcademiaCredito = null;
+    unawaited(AcademiaStore.salvar(s));
+    return s;
+  }
+
+  void _academiaMontar() {
+    setState(() {
+      final treino = _treinoAcademia.trim();
+      final s = _montarSessaoAcademia(
+        treino: treino.isNotEmpty ? treino : null,
+        foco: treino.isEmpty ? _focoAcademia : null,
+      );
+      if (s == null) {
+        _academiaErro = 'Não foi possível montar o treino.';
+        _academiaStatus = '';
+      } else {
+        _academiaErro = null;
+        _academiaStatus = fraseSessaoAcademia(s);
+      }
+    });
+  }
+
+  void _academiaProximo() {
+    final r = proximoExercicioAcademia(_sessaoAcademia);
+    if (!r.ok) {
+      setState(() => _academiaErro = r.mensagem);
+      return;
+    }
+    if (r.sessao != null && !r.acabou) unawaited(AcademiaStore.salvar(r.sessao));
+    setState(() {
+      _sessaoAcademia = r.sessao;
+      _academiaErro = null;
+      _academiaStatus = r.mensagem;
+      _imagemAcademiaUrl = null;
+      _imagemAcademiaCredito = null;
+    });
+  }
+
+  Future<void> _academiaMostrarImagem() async {
+    final ex = exercicioAtualAcademia(_sessaoAcademia);
+    if (ex == null) {
+      setState(() => _academiaErro = 'Monte um treino primeiro.');
+      return;
+    }
+    setState(() {
+      _academiaOcupada = true;
+      _academiaErro = null;
+      _academiaStatus = 'Buscando imagem de ${ex.nome}…';
+    });
+    try {
+      final consulta = consultaImagemAcademia(ex);
+      final buscar = widget.buscarImagem ?? PalcoService().buscar;
+      final itens = await buscar(PedidoPalco(consulta: consulta, tipo: TipoPalco.imagem));
+      if (!mounted) return;
+      final item = itens.isNotEmpty ? itens.first : null;
+      final url = item == null ? '' : (item.miniatura.isNotEmpty ? item.miniatura : item.url);
+      setState(() {
+        _academiaOcupada = false;
+        _imagemAcademiaUrl = url.isEmpty ? null : url;
+        _imagemAcademiaCredito = item == null
+            ? ''
+            : 'Imagem: ${item.fonte.isEmpty ? 'Wikimedia Commons' : item.fonte} — ${item.titulo}';
+        _academiaStatus = url.isEmpty ? 'Não encontrei imagem para ${ex.nome}.' : 'Imagem de ${ex.nome} carregada.';
+        _academiaErro = url.isEmpty
+            ? 'Não encontrei imagem para este exercício. As instruções continuam valendo.'
+            : null;
+      });
+    } catch (falha) {
+      if (!mounted) return;
+      setState(() {
+        _academiaOcupada = false;
+        _imagemAcademiaUrl = null;
+        _academiaStatus = '';
+        _academiaErro = 'Não foi possível carregar a imagem agora ($falha). As instruções do exercício continuam valendo.';
+      });
+    }
+  }
+
+  List<Widget> _construirAcademia() {
+    final ex = exercicioAtualAcademia(_sessaoAcademia);
+    return <Widget>[
+      const SizedBox(height: 12),
+      const Eyebrow('MODO ACADEMIA'),
+      const SizedBox(height: 8),
+      Text(
+        'Treino com foco, imagens e voz, dentro de Estudo/Cultura. O treino fica '
+        'guardado no aparelho para continuar de onde parou. Por voz: “modo academia”, '
+        '“treino de peito” e “próximo exercício”.',
+        style: TextStyle(color: muted, height: 1.5, fontSize: 12),
+      ),
+      const SizedBox(height: 12),
+      KeyedSubtree(
+        key: const ValueKey('academia-foco'),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('academia-foco-campo-$_focoAcademia'),
+          initialValue: _focoAcademia,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Foco do treino', border: OutlineInputBorder(), isDense: true),
+          items: <DropdownMenuItem<String>>[
+            for (final f in focosAcademia)
+              DropdownMenuItem<String>(value: f.id, child: Text(f.nome, style: const TextStyle(fontSize: 12))),
+          ],
+          onChanged: (v) => setState(() {
+            _focoAcademia = v ?? 'corpo todo';
+            _treinoAcademia = '';
+          }),
+        ),
+      ),
+      const SizedBox(height: 10),
+      KeyedSubtree(
+        key: const ValueKey('academia-treino'),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('academia-treino-campo-$_treinoAcademia'),
+          initialValue: _treinoAcademia,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Ou treino pronto do acervo local', border: OutlineInputBorder(), isDense: true),
+          items: <DropdownMenuItem<String>>[
+            const DropdownMenuItem<String>(value: '', child: Text('— escolher foco acima —', style: TextStyle(fontSize: 12))),
+            for (final t in treinosDeCulturaAcademia())
+              DropdownMenuItem<String>(
+                value: (t['nome'] ?? '').toString(),
+                child: Text('${t['nome']} (${t['duracao']} min)', style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+          onChanged: (v) => setState(() => _treinoAcademia = v ?? ''),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          FilledButton.icon(
+            key: const ValueKey('academia-montar'),
+            onPressed: _academiaMontar,
+            icon: const Icon(Icons.fitness_center_rounded),
+            label: const Text('Montar treino'),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('academia-proximo'),
+            onPressed: _sessaoAcademia == null ? null : _academiaProximo,
+            icon: const Icon(Icons.skip_next_rounded),
+            label: const Text('Próximo exercício'),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('academia-imagem'),
+            onPressed: (_academiaOcupada || _sessaoAcademia == null) ? null : _academiaMostrarImagem,
+            icon: const Icon(Icons.image_outlined),
+            label: Text(_academiaOcupada ? 'Buscando…' : 'Mostrar imagem'),
+          ),
+        ],
+      ),
+      if (_sessaoAcademia != null && ex != null) ...<Widget>[
+        const SizedBox(height: 14),
+        Container(
+          key: const ValueKey('academia-exercicio'),
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cyan.withValues(alpha: .22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(fraseSessaoAcademia(_sessaoAcademia), style: TextStyle(color: cyan, fontSize: 11.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(ex.nome, key: const ValueKey('academia-exercicio-nome'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+              if (ex.series.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(ex.series, style: TextStyle(color: muted, fontSize: 11)),
+              ],
+              const SizedBox(height: 8),
+              for (var i = 0; i < ex.comoFazer.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${i + 1}. ${ex.comoFazer[i]}', style: const TextStyle(fontSize: 11, height: 1.4)),
+                ),
+              if (ex.dica.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 4),
+                Text('Dica: ${ex.dica}', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+              ],
+              if (_imagemAcademiaUrl != null) ...<Widget>[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    _imagemAcademiaUrl!,
+                    key: const ValueKey('academia-imagem-preview'),
+                    height: 180,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Text(
+                      'Não foi possível exibir a imagem.',
+                      style: TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ),
+                ),
+                if (_imagemAcademiaCredito != null && _imagemAcademiaCredito!.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(_imagemAcademiaCredito!, style: TextStyle(color: muted, fontSize: 10)),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ],
+      if (_academiaStatus.isNotEmpty) ...<Widget>[
+        const SizedBox(height: 10),
+        Text(_academiaStatus, key: const ValueKey('academia-status'), style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+      ],
+      if (_academiaErro != null) ...<Widget>[
+        const SizedBox(height: 10),
+        Text(_academiaErro!, key: const ValueKey('academia-erro'), style: const TextStyle(color: Color(0xFFFFC66D), fontSize: 11, height: 1.45)),
+      ],
+    ];
   }
 
   Future<String> _enviarAoProvedor(List<Map<String, String>> mensagens) async {
@@ -229,7 +504,7 @@ class _EstudoPageState extends State<EstudoPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final valor in <String>['explicar', 'resumir', 'flashcards', 'quiz', 'plano', 'progresso'])
+              for (final valor in <String>['explicar', 'resumir', 'flashcards', 'quiz', 'plano', 'progresso', 'academia'])
                 ChoiceChip(
                   key: ValueKey('estudo-modo-$valor'),
                   label: Text(valor, style: const TextStyle(fontSize: 11)),
@@ -251,6 +526,8 @@ class _EstudoPageState extends State<EstudoPage> {
                 ),
             ],
           ),
+          if (modo == 'academia') ..._construirAcademia(),
+          if (modo != 'academia') ...[
           const SizedBox(height: 12),
           if (modo == 'explicar') ...[
             TextField(
@@ -374,6 +651,7 @@ class _EstudoPageState extends State<EstudoPage> {
           if (status.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(status, key: const ValueKey('estudo-status'), style: TextStyle(color: cyan, fontSize: 11, height: 1.45)),
+          ],
           ],
         ],
       ),

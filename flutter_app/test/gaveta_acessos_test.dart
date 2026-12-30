@@ -79,7 +79,7 @@ void main() {
     ));
 
     await _abrirGaveta(tester);
-    for (final titulo in ['Comando', 'IA Core', 'Voz', 'Visão', 'Timbre',
+    for (final titulo in ['Comando', 'Núcleo de IA', 'Voz e palavra de ativação', 'Visão', 'Timbre',
         'Segurança', 'Configurações']) {
       expect(find.text(titulo), findsOneWidget, reason: 'sumiu: $titulo');
     }

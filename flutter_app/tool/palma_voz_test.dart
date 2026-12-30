@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'dart:math' as math;
 
-import '../lib/core/palma_voz.dart';
+import 'package:jarvis_nova/core/palma_voz.dart';
 
 int okCount = 0;
 int falhas = 0;
@@ -170,6 +170,49 @@ void main() {
   final r48Sinal = detectarPalma(sinal48, sampleRate: 48000);
   ok('palma em 48 kHz é detectada', r48Sinal['palma'] == true, r48Sinal);
   ok('posição em 48 kHz é coerente', (r48Sinal['posicaoMs'] as int) >= 80 && (r48Sinal['posicaoMs'] as int) <= 140, r48Sinal['posicaoMs']);
+
+  // 8. Palma ligada ao Flutter: regra de conflito, chave e detector por PCM16.
+  ok('chave da palma é a mesma do PC (palma_ativar)', chavePalmaAtivar == 'palma_ativar', chavePalmaAtivar);
+  ok('palma só fica armada quando ligada e sem conflito',
+      palmaPermitida(ligada: true, ocupado: false, wakeLigado: false, escutaGroqLigada: false, mudo: false));
+  ok('desligada por padrão não arma',
+      !palmaPermitida(ligada: false, ocupado: false, wakeLigado: false, escutaGroqLigada: false, mudo: false));
+  ok('não roda junto com KWS', !palmaPermitida(ligada: true, ocupado: false, wakeLigado: true, escutaGroqLigada: false, mudo: false));
+  ok('não roda junto com a escuta Groq', !palmaPermitida(ligada: true, ocupado: false, wakeLigado: false, escutaGroqLigada: true, mudo: false));
+  ok('não roda com microfone ocupado', !palmaPermitida(ligada: true, ocupado: true, wakeLigado: false, escutaGroqLigada: false, mudo: false));
+  ok('não roda com microfone mudo', !palmaPermitida(ligada: true, ocupado: false, wakeLigado: false, escutaGroqLigada: false, mudo: true));
+
+  List<int> pcm16De(List<double> amostras) {
+    final bytes = <int>[];
+    for (final v in amostras) {
+      var n = (v.clamp(-1.0, 1.0) * 32767).round();
+      if (n < 0) n += 65536;
+      bytes.add(n & 0xff);
+      bytes.add((n >> 8) & 0xff);
+    }
+    return bytes;
+  }
+
+  final bytesPalma = pcm16De(juntar([ruido(120), palma(30), ruido(200)]));
+  final pcm = DetectorPalmaPcm();
+  Map<String, dynamic>? eventoPcm;
+  for (var i = 0; i < bytesPalma.length; i += 257) {
+    final fim = i + 257 > bytesPalma.length ? bytesPalma.length : i + 257;
+    eventoPcm ??= pcm.alimentar(bytesPalma.sublist(i, fim));
+  }
+  ok('PCM16 fatiado em pedaços ímpares detecta a palma', eventoPcm != null && eventoPcm['palma'] == true, eventoPcm);
+  ok('evento PCM16 guarda pico forte', eventoPcm != null && (eventoPcm['pico'] as double) >= 0.35, eventoPcm?['pico']);
+  ok('PCM16 de silêncio não dispara', DetectorPalmaPcm().alimentar(pcm16De(ruido(400))) == null);
+  final pcmUmByte = DetectorPalmaPcm();
+  Map<String, dynamic>? eventoUmByte;
+  for (final b in bytesPalma) {
+    eventoUmByte ??= pcmUmByte.alimentar(<int>[b]);
+  }
+  ok('byte ímpar entre pedaços não perde a amostra', eventoUmByte != null && eventoUmByte['palma'] == true, eventoUmByte);
+  final pcmLimpo = DetectorPalmaPcm();
+  pcmLimpo.alimentar(bytesPalma.sublist(0, 200));
+  pcmLimpo.limpar();
+  ok('limpar zera o resto entre blocos', pcmLimpo.alimentar(<int>[]) == null);
 
   if (falhas == 0) {
     print('OK: detector de palma Dart ($okCount verificações) — paridade com escuta_voz.js');

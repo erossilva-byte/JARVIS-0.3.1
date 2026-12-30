@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'catalog.dart';
 import 'core/paleta.dart';
 import 'services/kws_controller.dart';
+import 'services/palma_service.dart';
 
 /// Cores oficiais da interface, lidas da paleta do tema ativo.
 ///
@@ -17,6 +18,9 @@ Color get erroDoTema => Color(PaletaAtual.atual.erro);
 
 /// Controlador único do detector local, compartilhado por todas as telas.
 final jarvisKwsController = KwsController();
+
+/// Controlador único da palma (acordar com uma palma), compartilhado por tela.
+final jarvisPalmaController = PalmaController();
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key});

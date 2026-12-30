@@ -82,6 +82,8 @@
       desc: 'Notas, pessoas, preferências e Obsidian.',
       acoes: [
         { rot: 'Memória conectada', acao: 'memoria', desc: 'Notas por tema, busca e espaço usado.' },
+        { rot: 'Modo de estudo', acao: 'estudo', desc: 'Explicar, resumir, flashcards, quiz e plano de estudo.' },
+        { rot: 'Modo academia', acao: 'academia', desc: 'Treino por foco, imagens e próximo exercício.' },
         { rot: 'Pessoas', acao: 'pessoas', desc: 'Perfis, rostos e identificação autorizada.' },
         { rot: 'Preferências e Obsidian', acao: 'config-memoria', desc: 'Cofre local, memória pessoal e backup.' },
         { rot: 'Histórico de conversas', acao: 'conversa', desc: 'Retomar o contexto da conversa.' }

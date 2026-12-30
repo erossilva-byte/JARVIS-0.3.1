@@ -480,3 +480,29 @@ List<BalaoVisao> layoutBaloesVisao(
   }
   return saida;
 }
+
+String _listarNomesVisao(List<String> nomes) => nomes.length <= 1
+    ? (nomes.isEmpty ? '' : nomes.first)
+    : '${nomes.sublist(0, nomes.length - 1).join(', ')} e ${nomes.last}';
+
+/// Resumo curto para o alto-falante depois da análise (mesma frase base do web).
+String resumoFaladoVisao(AnaliseVisao analise, {String tratamento = 'senhor'}) {
+  final nomes = <String>[];
+  for (final objeto in analise.objetos) {
+    final nome = objeto.rotulo.trim();
+    if (nome.isNotEmpty) nomes.add(nome);
+  }
+  final resumo = analise.resumo.trim();
+  if (nomes.isEmpty) {
+    return resumo.isNotEmpty
+        ? resumo
+        : 'Não identifiquei objetos reconhecíveis nesta imagem, $tratamento. Tente aproximar mais a câmera e melhorar a luz.';
+  }
+  final primeiros = nomes.take(4).toList();
+  final resto = nomes.length > 4
+      ? ' e mais ${nomes.length - 4} ${nomes.length - 4 == 1 ? 'outro' : 'outros'}'
+      : '';
+  final contagem = nomes.length == 1 ? 'um objeto' : '${nomes.length} objetos';
+  final abertura = resumo.isNotEmpty ? '$resumo ' : '';
+  return '${abertura}Identifiquei $contagem: ${_listarNomesVisao(primeiros)}$resto.';
+}

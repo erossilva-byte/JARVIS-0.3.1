@@ -204,6 +204,27 @@ const DESFAZER = (typeof window !== 'undefined' && window.JarvisDesfazer && type
   ? window.JarvisDesfazer.criarDesfazer({ armazenamento: store }) : null;
 const SUGESTOES_MEMORIA = (typeof window !== 'undefined' && window.JarvisMemoriaSugestoes && typeof window.JarvisMemoriaSugestoes.criarSugestoes === 'function')
   ? window.JarvisMemoriaSugestoes.criarSugestoes({ armazenamento: store }) : null;
+// Gestos de mão (fase P4): lógica pura carregada de gestos_mao.js. Sem detector
+// real (MediaPipe Hands), o modo só define e mapeia os gestos e avisa o limite.
+const GESTOS_MAO = (typeof window !== 'undefined' && window.GestosMaoJarvis) ? window.GestosMaoJarvis : null;
+let modoGestosMao = GESTOS_MAO ? GESTOS_MAO.estadoInicialGestosMao() : null;
+function executarPedidoGestosMao(pedido) {
+  if (!GESTOS_MAO || !pedido) return null;
+  const r = GESTOS_MAO.executarPedidoVozGestosMao(modoGestosMao, pedido, Date.now());
+  modoGestosMao = r.estado;
+  return r;
+}
+// Cursor de mão (fase P5/P6): lógica pura carregada de cursor_mao.js. Sem detector
+// real (MediaPipe Hands) e sem toque sintético (dispatchGesture), responde com o
+// mapeamento e o limite honesto.
+const CURSOR_MAO = (typeof window !== 'undefined' && window.CursorMaoJarvis) ? window.CursorMaoJarvis : null;
+let modoCursorMao = CURSOR_MAO ? CURSOR_MAO.estadoInicialCursorMao() : null;
+function executarPedidoCursorMao(pedido) {
+  if (!CURSOR_MAO || !pedido) return null;
+  const r = CURSOR_MAO.executarPedidoVozCursorMao(modoCursorMao, pedido, Date.now());
+  modoCursorMao = r.estado;
+  return r;
+}
 // Avaliação de qualidade (Fase 6.3): banco local de chamadas reais, com métricas reais.
 const AVALIACAO = (typeof window !== 'undefined' && window.JarvisAvaliacao && typeof window.JarvisAvaliacao.criarAvaliacao === 'function')
   ? window.JarvisAvaliacao.criarAvaliacao({ armazenamento: store }) : null;
@@ -745,7 +766,7 @@ let bloqLendoNfc = false;
 let bloqDisp = null;
 
 function segCfg() {
-  if (!SEGN) return { modo: 'pin', timeoutSeg: 120, maxTentativas: 5, esperaMaxSeg: 30, nfcAtivo: false, bioAtivo: false, tags: [] };
+  if (!SEGN) return { modo: 'pin', timeoutSeg: 300, maxTentativas: 5, esperaMaxSeg: 30, pedirAoAbrir: true, nfcAtivo: false, bioAtivo: false, tags: [] };
   let bruto = {};
   try { bruto = JSON.parse(store.get('seguranca_cfg', '{}') || '{}'); } catch (e) { bruto = {}; }
   return SEGN.normalizar(bruto);
@@ -771,6 +792,14 @@ function segRegistrar(metodo, resultado, detalhe) {
 }
 function bloqueioAtivo() {
   return store.get('bloqueio', '0') === '1' && !!store.get('pin_hash', '');
+}
+// Decide se o bloqueio abre agora: "pedir ao abrir" ligado, ou tempo de
+// inatividade desde BLOQ_ULTIMO (último desbloqueio ou saída) já vencido.
+function deveBloquearAgora() {
+  if (!bloqueioAtivo()) return false;
+  const desde = Number(store.get(BLOQ_ULTIMO, '0')) || 0;
+  if (!SEGN) return true;
+  return SEGN.deveBloquear(segCfg(), desde, Date.now());
 }
 function bloqStatus(txt, erro) {
   const el = $('#c-bloqueio-status');
@@ -961,6 +990,7 @@ function atualizarBloqueioUI() {
     });
   }
   const t = $('#c-bloq-timeout'); if (t) t.value = String(cfg.timeoutSeg);
+  const abrirChk = $('#c-bloq-abrir'); if (abrirChk) abrirChk.checked = cfg.pedirAoAbrir;
   const mx = $('#c-bloq-max'); if (mx) mx.value = String(cfg.maxTentativas);
   const nfcChk = $('#c-bloq-nfc'); if (nfcChk) nfcChk.checked = cfg.nfcAtivo;
   const bioChk = $('#c-bloq-bio'); if (bioChk) bioChk.checked = cfg.bioAtivo;
@@ -1477,6 +1507,8 @@ function restaurarSeguranca() {
   });
   const limite = $('#c-bloq-timeout');
   if (limite) limite.addEventListener('change', () => { const cfg = segCfg(); cfg.timeoutSeg = Number(limite.value); segSalvar(cfg); atualizarBloqueioUI(); });
+  const abrirChk = $('#c-bloq-abrir');
+  if (abrirChk) abrirChk.addEventListener('change', () => { const cfg = segCfg(); cfg.pedirAoAbrir = abrirChk.checked; segSalvar(cfg); atualizarBloqueioUI(); registrar('segurança', 'pedir PIN ao abrir: ' + (cfg.pedirAoAbrir ? 'ligado' : 'desligado')); });
   const max = $('#c-bloq-max');
   if (max) max.addEventListener('change', () => { const cfg = segCfg(); cfg.maxTentativas = Number(max.value); segSalvar(cfg); atualizarBloqueioUI(); });
   const nfcChk = $('#c-bloq-nfc');
@@ -1505,10 +1537,7 @@ function restaurarSeguranca() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { store.set(BLOQ_ULTIMO, String(Date.now())); return; }
-    const desde = Number(store.get(BLOQ_ULTIMO, '0')) || 0;
-    const cfg = segCfg();
-    const limiteMs = Math.max(15, cfg.timeoutSeg) * 1000;
-    if (bloqueioAtivo() && desde && Date.now() - desde >= limiteMs && bootConcluido) abrirBloqueio();
+    if (deveBloquearAgora() && bootConcluido) abrirBloqueio();
   });
   bloqConsultarAparelho(false).then(() => atualizarBloqueioUI()).catch(() => { });
 })();
@@ -2497,6 +2526,22 @@ function avaliarConta(expressao) {
 async function brainLocal(texto) {
   const n = norm(texto);
   if (!n) return null;
+  // Modos de conversa sem provedor: respondem com regras locais e avisam que
+  // a resposta completa precisa de uma chave de IA. No Normal, segue o fluxo.
+  try {
+    const apiModo = apiModosChat();
+    const modoAtual = lerModoChat();
+    // Modo ENEM: matérias, temas, perguntas e contas passo a passo.
+    if (apiModo && apiModo.normalizarModo(modoAtual) === 'enem' && apiEnem()
+        && typeof apiEnem().responderEnem === 'function') {
+      const falaEnem = apiEnem().responderEnem(texto, 'enem');
+      if (falaEnem) return { fala: falaEnem };
+    }
+    if (apiModo && typeof apiModo.respostaLocalModo === 'function') {
+      const falaModo = apiModo.respostaLocalModo(lerModoChat(), texto);
+      if (falaModo) return { fala: falaModo };
+    }
+  } catch (e) { /* modo nunca derruba o cérebro local */ }
   // Central de utilidades: cálculo, conversões, jogos, cultura e briefing respondem no
   // aparelho, sem IA e sem rede. Só devolve texto; nenhuma ação de risco é executada aqui.
   try {
@@ -2953,6 +2998,43 @@ async function reconhecerMusicaAgora() {
 async function comandoRapido(texto) {
   const n = norm(texto).replace(/^(?:jarvis|jarves|jervis|gervis|garvis|charvis|jarbis|jarvez|jarvs|jarvi)\b\s*/, '');
   if (!n) return false;
+  // Gestos de mão (fase P4): "modo gestos de mão", "desativar gestos de mão"
+  // e o estado; sem detector real, responde com o mapeamento e o limite honesto.
+  if (GESTOS_MAO) {
+    const pedidoGestosMao = GESTOS_MAO.pedidoVozGestosMao(n);
+    if (pedidoGestosMao) {
+      const rGestos = executarPedidoGestosMao(pedidoGestosMao);
+      if (rGestos) {
+        await falar(rGestos.fala);
+        registrar('gestos', rGestos.registro);
+        return true;
+      }
+    }
+  }
+  // Cursor de mão (fase P5/P6): "modo cursor de mão", "desativar cursor de mão"
+  // e o estado; sem detector real, responde com o mapeamento e o limite honesto.
+  if (CURSOR_MAO) {
+    const pedidoCursorMao = CURSOR_MAO.pedidoVozCursorMao(n);
+    if (pedidoCursorMao) {
+      const rCursor = executarPedidoCursorMao(pedidoCursorMao);
+      if (rCursor) {
+        await falar(rCursor.fala);
+        registrar('cursor', rCursor.registro);
+        return true;
+      }
+    }
+  }
+  // Modos de conversa (fase P9): troca por texto e voz, com postura própria.
+  if (await responderComandoModoChat(texto)) return true;
+  // Modo ENEM: matérias, temas, perguntas e contas passo a passo.
+  if (await responderComandoEnem(texto)) return true;
+  // Treino semanal do modo Personal (fase P10): texto e voz, com painel próprio.
+  if (await responderComandoTreinoSemanal(texto)) return true;
+  // Modo academia (fase P3): abrir, treino por foco, próximo exercício, atual e parar.
+  if (window.AcademiaJarvis) {
+    const pedidoAcademia = window.AcademiaJarvis.intencaoAcademia(n);
+    if (pedidoAcademia) return await executarAcademiaVoz(pedidoAcademia);
+  }
   // Reconhecimento de música (item 1.5): “que música é essa?” e variações.
   const pedeMusica = /^(?:que|qual) (?:musica|som) (?:e|eh|esta) (?:essa|esta|tocando|rolando|no ar)$/.test(n)
     || /^(?:que|qual) (?:musica|som) (?:e|eh)$/.test(n)
@@ -3932,7 +4014,10 @@ function promptSistema() {
   const ferr = disponiveis().map((k) => `- ${k}: ${ACOES[k].ajuda || ''}`).join('\n');
   const nomePerfil = nomeUsuario();
   const cognitivo = (COGNICAO ? COGNICAO.promptPlano(analiseDoTurno(perguntaAtual), configCognicao()) : '');
-  return `${regrasHumor} ${cognitivo} Você é ${PERSONALIDADE.identidade}${nomePerfil ? ' de ' + nomePerfil : ' do usuário'} e trabalha como ${PERSONALIDADE.papel}. ${nomePerfil ? 'O nome cadastrado do usuário é ' + nomePerfil + '. ' : ''}${PERSONALIDADE.personalidade} ${PERSONALIDADE.lealdade} ${PERSONALIDADE.tratamento.replace('{tratamento}', t)} ${PERSONALIDADE.conversa} Você conversa com opinião própria, curioso pelo assunto do usuário, capaz de discordar com respeito e de explicar o porquê das coisas, nunca um formulário que devolve perguntas. ${PERSONALIDADE.humor} ${perfilHumor()} ${PERSONALIDADE.limites} Aplique de forma perceptível e consistente o estilo selecionado (${estiloTexto}) em toda a resposta, não apenas mencionando-o. Nível de humor configurado: ${nivelHumorNome(humor)} (${humor}%). ${humorTexto}${tomTurno}${intencaoTexto} O humor deve ser perceptível na maioria das respostas, inclusive nas técnicas e profissionais: uma observação seca e curta, e o assunto volta. Nunca seja grosseiro, ofensivo, arrogante ou repetitivo. Mantenha a calma diante de problemas e antecipe o próximo passo útil. Inspire-se apenas no arquétipo geral do assistente de ficção científica: não copie falas, bordões ou diálogos dos filmes. Demonstre competência explicando limites com honestidade, propondo o próximo passo útil e distinguindo fatos confirmados de suposições. Não finja ter executado ações nem alegue acesso ao aparelho que as ferramentas disponíveis não oferecem. Inteligência de conversa: acompanhe o fio da conversa e retome o que já foi dito quando fizer sentido, em vez de tratar cada mensagem como se fosse a primeira. Se o pedido estiver ambíguo de verdade, faça uma pergunta curta e específica em vez de adivinhar; se estiver claro, responda direto. Ao explicar um assunto, mostre a causa e o efeito em linguagem simples e, quando ajudar, uma analogia de uma frase. Ao resolver um problema, entregue o próximo passo concreto. Em pesquisa, diga o que confirmou, o que continua incerto e de onde veio, sem inventar datas, números ou links. Em conversa fiada, seja presente e interessado, com opinião própria e humor leve — não devolva a pergunta de forma vazia. ${sugestaoHumor ? ' Ângulo de humor para este turno (adapte ao contexto; não copie literalmente e ignore se soar forçado): "' + sugestaoHumor.linha + '".' : ''} Responda em português do Brasil, em ${curtas ? '1 ou 2 frases bem curtas (até 30 palavras)' : '2 a 4 frases naturais (até 70 palavras), podendo passar disso quando o assunto exigir explicação'}, pois suas respostas são faladas em voz alta: sem markdown, sem emojis, sem listas.
+  const modoAtualPrompt = lerModoChat();
+  const instrucaoModo = (window.ModosChatJarvis && typeof window.ModosChatJarvis.instrucaoModo === 'function')
+    ? window.ModosChatJarvis.instrucaoModo(modoAtualPrompt) : '';
+  return `${regrasHumor} ${cognitivo} ${instrucaoModo ? instrucaoModo + ' ' : ''}Você é ${PERSONALIDADE.identidade}${nomePerfil ? ' de ' + nomePerfil : ' do usuário'} e trabalha como ${PERSONALIDADE.papel}. ${nomePerfil ? 'O nome cadastrado do usuário é ' + nomePerfil + '. ' : ''}${PERSONALIDADE.personalidade} ${PERSONALIDADE.lealdade} ${PERSONALIDADE.tratamento.replace('{tratamento}', t)} ${PERSONALIDADE.conversa} Você conversa com opinião própria, curioso pelo assunto do usuário, capaz de discordar com respeito e de explicar o porquê das coisas, nunca um formulário que devolve perguntas. ${PERSONALIDADE.humor} ${perfilHumor()} ${PERSONALIDADE.limites} Aplique de forma perceptível e consistente o estilo selecionado (${estiloTexto}) em toda a resposta, não apenas mencionando-o. Nível de humor configurado: ${nivelHumorNome(humor)} (${humor}%). ${humorTexto}${tomTurno}${intencaoTexto} O humor deve ser perceptível na maioria das respostas, inclusive nas técnicas e profissionais: uma observação seca e curta, e o assunto volta. Nunca seja grosseiro, ofensivo, arrogante ou repetitivo. Mantenha a calma diante de problemas e antecipe o próximo passo útil. Inspire-se apenas no arquétipo geral do assistente de ficção científica: não copie falas, bordões ou diálogos dos filmes. Demonstre competência explicando limites com honestidade, propondo o próximo passo útil e distinguindo fatos confirmados de suposições. Não finja ter executado ações nem alegue acesso ao aparelho que as ferramentas disponíveis não oferecem. Inteligência de conversa: acompanhe o fio da conversa e retome o que já foi dito quando fizer sentido, em vez de tratar cada mensagem como se fosse a primeira. Se o pedido estiver ambíguo de verdade, faça uma pergunta curta e específica em vez de adivinhar; se estiver claro, responda direto. Ao explicar um assunto, mostre a causa e o efeito em linguagem simples e, quando ajudar, uma analogia de uma frase. Ao resolver um problema, entregue o próximo passo concreto. Em pesquisa, diga o que confirmou, o que continua incerto e de onde veio, sem inventar datas, números ou links. Em conversa fiada, seja presente e interessado, com opinião própria e humor leve — não devolva a pergunta de forma vazia. ${sugestaoHumor ? ' Ângulo de humor para este turno (adapte ao contexto; não copie literalmente e ignore se soar forçado): "' + sugestaoHumor.linha + '".' : ''} Responda em português do Brasil, em ${curtas ? '1 ou 2 frases bem curtas (até 30 palavras)' : '2 a 4 frases naturais (até 70 palavras), podendo passar disso quando o assunto exigir explicação'}, pois suas respostas são faladas em voz alta: sem markdown, sem emojis, sem listas.
 Agora: ${new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' })}. Plataforma: ${plataforma}.
 Ações disponíveis (nomes válidos para o campo "acao" do JSON; NÃO são funções: nunca use function calling nem chame ferramentas, responda apenas com o JSON):
 ${ferr}
@@ -5809,6 +5894,7 @@ function ciclo() {
 function enviarComando(t, extra) {
   t = String(t || '').trim();
   if (!t || ocupado) return;
+  talvezTrocarModoChat(t);
   // O núcleo é a tela principal: o comando não troca de tela. A resposta aparece
   // no cartão abaixo do núcleo e a transcrição completa fica a um toque de distância.
   atualizarRespostaCentral('Processando o comando…', 'processando');
@@ -6869,7 +6955,7 @@ async function executarDiagnostico() {
 }
 const PAINEIS_ESSENCIAIS = !!($('#painel-config') && $('#painel-sistema') && $('#painel-memoria') && $('#painel-tarefas') && $('#painel-visao') && $('#painel-info') && $('#painel-arquivos') && $('#painel-pessoas') && $('#painel-dev'));
 const H = (typeof history !== 'undefined') ? history : null;
-const PAINEIS = ['#painel-areas', '#painel-config', '#painel-core', '#painel-sistema', '#painel-log', '#painel-tarefas', '#painel-visao', '#painel-info', '#painel-memoria', '#painel-arquivos', '#painel-pessoas', '#painel-dev', '#painel-pc', '#painel-utilidades'];
+const PAINEIS = ['#painel-areas', '#painel-config', '#painel-core', '#painel-sistema', '#painel-log', '#painel-tarefas', '#painel-visao', '#painel-info', '#painel-estudo', '#painel-treino-semanal', '#painel-memoria', '#painel-arquivos', '#painel-pessoas', '#painel-dev', '#painel-pc', '#painel-utilidades'];
 const estadoPainelJarvis = (estado) => Boolean(estado && estado.jarvisPainel === true);
 function algumPainelAberto() {
   return PAINEIS.some((sel) => { const el = $(sel); return Boolean(el && !el.hidden); });
@@ -6927,6 +7013,8 @@ function acaoNavegacao(nome) {
     case 'core': if (window.JarvisCoreUI) window.JarvisCoreUI.abrir(); else abrirPainel('#painel-core'); break;
     case 'sistema': abrirSistema(); break;
     case 'tarefas': abrirTarefas(); break;
+    case 'estudo': abrirEstudo(); break;
+    case 'academia': abrirAcademia(); break;
     case 'memoria': abrirMemoria(); break;
     case 'pessoas': abrirPessoas(); break;
     case 'arquivos': abrirArquivos(); break;
@@ -7979,6 +8067,7 @@ document.querySelectorAll('[data-lat]').forEach((b) => {
     // Visão tem painel próprio (câmera ao vivo), não uma aba de configuração.
     if (alvo === 'info') { abrirInformacoesUI(); return; }
     if (alvo === 'visao') { abrirVisao(); return; }
+    if (alvo === 'estudo') { abrirEstudo(); return; }
     if (alvo === 'memoria') { abrirMemoria(); return; }
     if (alvo === 'pessoas') { abrirPessoas(); return; }
     if (alvo === 'dev') { devAbrir(); return; }
@@ -9596,12 +9685,24 @@ async function pedirVisaoIA(dataUrl, pergunta) {
 }
 
 
+/** Espera o primeiro quadro da câmera para a foto sair com imagem (até 2 s). */
+async function esperarQuadroVisao(maxMs) {
+  const limite = Date.now() + (maxMs || 2000);
+  const v = VIS_VIDEO();
+  while (Date.now() < limite) {
+    if (v && v.videoWidth > 0) return true;
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  return !!(v && v.videoWidth > 0);
+}
+
 /** Habilidade do núcleo: abre a câmera e, se estiver pronta, já analisa o que está à frente. */
 async function analisarVisao(opcoes) {
   const o = opcoes || {};
   abrirVisao();
   const pronta = await ligarCamera();
   if (!pronta) return { fala: 'Não consegui abrir a câmera, ' + trat() + '. Autorize a câmera nas permissões do aplicativo e me chame de novo.' };
+  await esperarQuadroVisao(2000);
   const r = await analisarQuadro(o.texto || '');
   if (!r) return { fala: 'Aponte a câmera para o objeto, ' + trat() + ', que eu analiso e digo o que estou vendo.' };
   return { fala: r.fala, objetos: r.objetos, textoLegivel: r.textoLegivel || [] };
@@ -10700,6 +10801,31 @@ Hermes.instalar({
     abrir: () => abrirArquivos()
   } : null,
   abrirArquivos: () => abrirArquivos(),
+  abrirAcademia: () => abrirAcademia(),
+  academia: window.AcademiaJarvis ? {
+    intencao: (texto) => window.AcademiaJarvis.intencaoAcademia(texto),
+    executar: (pedido) => executarAcademiaVoz(pedido)
+  } : null,
+  gestosMao: GESTOS_MAO ? {
+    pedido: (texto) => GESTOS_MAO.pedidoVozGestosMao(texto),
+    executar: async (pedido) => {
+      const r = executarPedidoGestosMao(pedido);
+      if (!r) return { ok: false, fala: 'O módulo de gestos de mão não carregou neste aparelho.' };
+      await falar(r.fala);
+      registrar('gestos', r.registro);
+      return r;
+    }
+  } : null,
+  cursorMao: CURSOR_MAO ? {
+    pedido: (texto) => CURSOR_MAO.pedidoVozCursorMao(texto),
+    executar: async (pedido) => {
+      const r = executarPedidoCursorMao(pedido);
+      if (!r) return { ok: false, fala: 'O módulo de cursor de mão não carregou neste aparelho.' };
+      await falar(r.fala);
+      registrar('cursor', r.registro);
+      return r;
+    }
+  } : null,
   pc: PC
 });
 
@@ -10734,7 +10860,7 @@ function liberarApp() {
   // O bloqueio é montado ANTES de liberar o corpo. Antes, o menu aparecia por 520 ms
   // e só depois era coberto pela tela de bloqueio. O corpo continua travado enquanto
   // o bloqueio estiver aberto e só é liberado em fecharBloqueio().
-  try { if (bloqueioAtivo()) abrirBloqueio(); }
+  try { if (deveBloquearAgora()) abrirBloqueio(); }
   catch (e) { registrar('erro', 'bloqueio: ' + ((e && e.message) || e)); }
   if (!document.body.classList.contains('bloqueado')) document.body.classList.remove('travado');
   if (tela && !tela.hidden) {
@@ -13691,6 +13817,725 @@ if (btnVisaoPerguntaLimpar) btnVisaoPerguntaLimpar.onclick = () => {
     if (b) b.onclick = () => { try { fn(); } catch (e) { status('Falhou: ' + ((e && e.message) || e), true); } };
   });
   arquivos();
+})();
+
+/* ===================== Modo de estudo na tela (PC e celular) ===================== */
+const ESTUDO = window.EstudoJarvis || null;
+function estudoStatus(msg, erro) {
+  const el = document.getElementById('estudo-status');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('erro', !!erro);
+}
+function estudoProgressoStore() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function estudoMostrarCampos() {
+  const modo = (document.getElementById('estudo-modo') || {}).value || 'explicar';
+  const mostra = (id, visivel) => { const el = document.getElementById(id); if (el) el.hidden = !visivel; };
+  mostra('estudo-campo-conceito', modo === 'explicar');
+  mostra('estudo-campo-topico', modo === 'plano' || modo === 'progresso');
+  mostra('estudo-campo-texto', modo === 'resumir' || modo === 'flashcards' || modo === 'quiz');
+}
+function estudoCartao(titulo, linhas) {
+  const div = document.createElement('div');
+  div.className = 'estudo-cartao';
+  if (titulo) { const b = document.createElement('b'); b.textContent = titulo; div.appendChild(b); }
+  (linhas || []).forEach((linha) => {
+    const p = document.createElement('p');
+    p.textContent = String(linha == null ? '' : linha);
+    div.appendChild(p);
+  });
+  return div;
+}
+function abrirEstudo() {
+  document.querySelectorAll('[data-lat]').forEach((x) => x.classList.toggle('ativo', x.dataset.lat === 'estudo'));
+  estudoMostrarCampos();
+  academiaIniciarUI();
+  abrirPainel('#painel-estudo');
+}
+function estudoLimparSaida() {
+  const saida = document.getElementById('estudo-saida');
+  if (saida) saida.textContent = '';
+  estudoStatus('');
+}
+function estudoRegistrar(tema, modo) {
+  if (!ESTUDO) return;
+  try {
+    const prog = ESTUDO.criarProgresso(estudoProgressoStore());
+    prog.registrar(tema, { modo: modo });
+  } catch (e) { /* o progresso é auxiliar e não quebra o estudo */ }
+  registrar('estudo', 'modo ' + modo + ' executado');
+}
+function estudoExecutar() {
+  if (!ESTUDO) { estudoStatus('O modo de estudo não carregou neste dispositivo.', true); return; }
+  const valor = (id) => { const el = document.getElementById(id); return el ? String(el.value || '') : ''; };
+  const modo = valor('estudo-modo') || 'explicar';
+  const conceito = valor('estudo-conceito').trim();
+  const topico = valor('estudo-topico').trim();
+  const texto = valor('estudo-texto');
+  const saida = document.getElementById('estudo-saida');
+  if (!saida) return;
+  saida.textContent = '';
+  estudoStatus('');
+  if (modo === 'explicar') {
+    if (!conceito) { estudoStatus('Informe o conceito a explicar.', true); return; }
+    const ex = ESTUDO.explicar(conceito);
+    if (!ex.ok) { estudoStatus(ex.erro || 'Conceito inválido.', true); return; }
+    saida.appendChild(estudoCartao('Roteiro de explicação', ex.passos || []));
+    saida.appendChild(estudoCartao('Prompt para a conversa', [ex.promptSugerido || '']));
+    estudoRegistrar(conceito, 'explicar');
+    estudoStatus('Roteiro e prompt prontos. Copie o prompt e envie na conversa para receber a explicação completa.');
+    return;
+  }
+  if (modo === 'resumir') {
+    if (!texto.trim()) { estudoStatus('Cole o texto a resumir.', true); return; }
+    const r = ESTUDO.resumir(texto);
+    if (!r.ok) { estudoStatus(r.erro || 'Texto inválido.', true); return; }
+    saida.appendChild(estudoCartao('Resumo', [r.resumo || '']));
+    estudoRegistrar(topico || 'resumo', 'resumir');
+    estudoStatus('Resumo montado no aparelho. Nada foi enviado ao provedor.');
+    return;
+  }
+  if (modo === 'flashcards') {
+    if (!texto.trim()) { estudoStatus('Cole o texto para gerar flashcards.', true); return; }
+    const f = ESTUDO.gerarFlashcards(texto);
+    const cartoes = f.cartoes || [];
+    if (!cartoes.length) { estudoStatus('Não foi possível gerar flashcards com esse texto.', true); return; }
+    cartoes.forEach((c, i) => {
+      saida.appendChild(estudoCartao('Flashcard ' + (i + 1), ['Frente: ' + c.frente, 'Verso: ' + c.verso]));
+    });
+    estudoRegistrar(topico || 'flashcards', 'flashcards');
+    estudoStatus(cartoes.length + ' flashcard(s) gerado(s) no aparelho.');
+    return;
+  }
+  if (modo === 'quiz') {
+    if (!texto.trim()) { estudoStatus('Cole o texto para gerar o quiz.', true); return; }
+    const q = ESTUDO.gerarQuiz(texto);
+    const perguntas = q.perguntas || [];
+    if (!perguntas.length) { estudoStatus('Não foi possível gerar o quiz com esse texto.', true); return; }
+    const placar = document.createElement('p');
+    placar.className = 'dica';
+    placar.textContent = 'Acertos: 0 / 0';
+    let acertos = 0, respondidas = 0;
+    perguntas.forEach((p, i) => {
+      const div = estudoCartao((i + 1) + '. ' + p.pergunta, []);
+      (p.opcoes || []).forEach((op) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'secundario estudo-opcao';
+        b.textContent = String(op);
+        b.onclick = () => {
+          Array.prototype.forEach.call(div.querySelectorAll('button'), (x) => { x.disabled = true; });
+          const acertou = String(op) === String(p.resposta);
+          respondidas++;
+          if (acertou) acertos++;
+          placar.textContent = 'Acertos: ' + acertos + ' / ' + respondidas;
+          estudoStatus(acertou ? 'Acertou!' : 'Errou. Resposta: ' + p.resposta);
+        };
+        div.appendChild(b);
+      });
+      saida.appendChild(div);
+    });
+    saida.appendChild(placar);
+    estudoRegistrar(topico || 'quiz', 'quiz');
+    estudoStatus(perguntas.length + ' pergunta(s) gerada(s) no aparelho.');
+    return;
+  }
+  if (modo === 'plano') {
+    const p = ESTUDO.gerarPlano(topico || 'o tema', { dias: 7, minutosPorDia: 30 });
+    saida.appendChild(estudoCartao('Objetivo', [p.objetivo || '']));
+    (p.plano || []).forEach((d) => {
+      saida.appendChild(estudoCartao('Dia ' + d.dia + ' · ' + d.totalMinutos + ' min',
+        (d.tarefas || []).map((t) => '• ' + t.descricao)));
+    });
+    estudoRegistrar(p.topico || 'estudo', 'plano');
+    estudoStatus('Plano de 7 dias montado no aparelho.');
+    return;
+  }
+  if (modo === 'progresso') {
+    const res = ESTUDO.criarProgresso(estudoProgressoStore()).resumo();
+    saida.appendChild(estudoCartao('Progresso', [
+      'Total de registros: ' + res.total,
+      'Temas estudados: ' + res.topicos
+    ]));
+    estudoStatus('Progresso lido do aparelho.');
+    return;
+  }
+  estudoStatus('Modo de estudo desconhecido.', true);
+}
+function estudoLimpar() {
+  ['estudo-conceito', 'estudo-topico', 'estudo-texto'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  estudoLimparSaida();
+}
+const selEstudoModo = document.getElementById('estudo-modo');
+if (selEstudoModo) selEstudoModo.addEventListener('change', () => { estudoMostrarCampos(); estudoLimparSaida(); });
+const btnEstudoExecutar = document.getElementById('estudo-executar');
+if (btnEstudoExecutar) btnEstudoExecutar.onclick = estudoExecutar;
+const btnEstudoLimpar = document.getElementById('estudo-limpar');
+if (btnEstudoLimpar) btnEstudoLimpar.onclick = estudoLimpar;
+const btnEstudoFechar = document.getElementById('estudo-fechar');
+if (btnEstudoFechar) btnEstudoFechar.onclick = () => fecharPaineis();
+// Estudo também pelo cabeçalho: no celular a barra lateral não aparece.
+const btnEstudoTopo = document.getElementById('btn-estudo');
+if (btnEstudoTopo) btnEstudoTopo.onclick = () => abrirEstudo();
+
+/* ===================== Modo Academia na tela e na voz (PC e celular) ===================== */
+const ACADEMIA = window.AcademiaJarvis || null;
+function academiaStore() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function academiaStatus(msg, erro) {
+  const el = document.getElementById('academia-status');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('erro', !!erro);
+}
+function academiaLerSessao() {
+  if (!ACADEMIA) return null;
+  const ls = academiaStore();
+  if (!ls) return null;
+  try {
+    const bruto = ls.getItem('academia_sessao');
+    if (!bruto) return null;
+    return ACADEMIA.sessaoDeMapa(JSON.parse(bruto));
+  } catch (e) { return null; }
+}
+function academiaSalvarSessao(s) {
+  const ls = academiaStore();
+  if (!ls || !ACADEMIA) return;
+  try {
+    if (s) ls.setItem('academia_sessao', JSON.stringify(ACADEMIA.sessaoParaMapa(s)));
+    else ls.removeItem('academia_sessao');
+  } catch (e) { /* o armazenamento é auxiliar */ }
+}
+function academiaPreencherCampos() {
+  if (!ACADEMIA) return;
+  const selFoco = document.getElementById('academia-foco');
+  if (selFoco && !selFoco.options.length) {
+    ACADEMIA.focos().forEach((f) => {
+      const op = document.createElement('option');
+      op.value = f.id;
+      op.textContent = f.nome + ' — ' + f.desc;
+      selFoco.appendChild(op);
+    });
+  }
+  const selTreino = document.getElementById('academia-treino');
+  if (selTreino && selTreino.options.length <= 1) {
+    ACADEMIA.treinosDeCultura('').forEach((t) => {
+      const op = document.createElement('option');
+      op.value = t.nome;
+      op.textContent = t.nome + ' (' + t.duracao + ' min, ' + t.nivel + ')';
+      selTreino.appendChild(op);
+    });
+  }
+}
+function academiaRender(s) {
+  const caixa = document.getElementById('academia-saida');
+  if (!caixa || !ACADEMIA) return;
+  caixa.textContent = '';
+  const ex = ACADEMIA.exercicioAtual(s);
+  if (!ex) return;
+  const imgCaixa = document.getElementById('academia-imagem-caixa');
+  if (imgCaixa) imgCaixa.hidden = true;
+  caixa.appendChild(estudoCartao(ACADEMIA.fraseSessao(s), []));
+  const linhas = [];
+  if (ex.series) linhas.push(ex.series);
+  (ex.comoFazer || []).forEach((passo, i) => linhas.push((i + 1) + '. ' + passo));
+  if (ex.dica) linhas.push('Dica: ' + ex.dica);
+  caixa.appendChild(estudoCartao(ex.nome, linhas));
+  const prox = document.getElementById('academia-proximo');
+  if (prox) prox.disabled = s.indice >= s.exercicios.length - 1;
+}
+function academiaIniciarUI() {
+  academiaPreencherCampos();
+  if (!ACADEMIA) { academiaStatus('O modo academia não carregou neste aparelho.', true); return; }
+  const s = academiaLerSessao();
+  if (s) academiaRender(s);
+}
+function abrirAcademia() {
+  abrirEstudo();
+  academiaIniciarUI();
+  const secao = document.getElementById('academia-secao');
+  if (secao && typeof secao.scrollIntoView === 'function') {
+    try { secao.scrollIntoView({ block: 'start' }); } catch (e) { /* rolagem é opcional */ }
+  }
+}
+function academiaMontar(focoArg, treinoArg) {
+  if (!ACADEMIA) { academiaStatus('O modo academia não carregou neste aparelho.', true); return null; }
+  const selFoco = document.getElementById('academia-foco');
+  const selTreino = document.getElementById('academia-treino');
+  const treino = String(treinoArg !== undefined ? treinoArg : (selTreino ? selTreino.value : '')).trim();
+  const foco = String(focoArg !== undefined ? focoArg : (selFoco ? selFoco.value : 'corpo todo')).trim();
+  const s = treino ? ACADEMIA.criarSessao({ treino: treino }) : ACADEMIA.criarSessao({ foco: foco || 'corpo todo' });
+  if (!s || !s.ok) {
+    academiaStatus((s && s.erro) || 'Não foi possível montar o treino.', true);
+    return null;
+  }
+  if (focoArg === undefined && selFoco && foco) selFoco.value = foco;
+  academiaSalvarSessao(s);
+  academiaRender(s);
+  academiaStatus(ACADEMIA.fraseSessao(s));
+  registrar('academia', 'treino montado (' + (s.origem === 'cultura' ? s.treino : s.foco) + ')');
+  return s;
+}
+function academiaProximo() {
+  if (!ACADEMIA) { academiaStatus('O modo academia não carregou neste aparelho.', true); return ''; }
+  const antes = academiaLerSessao();
+  if (!antes) {
+    academiaStatus('Nenhum treino ativo. Monte um treino primeiro.', true);
+    return '';
+  }
+  const r = ACADEMIA.proximoExercicio(antes);
+  if (!r.ok) { academiaStatus(r.erro || 'Não consegui avançar o exercício.', true); return ''; }
+  if (!r.acabou) academiaSalvarSessao(r.sessao);
+  academiaRender(r.sessao);
+  academiaStatus(r.mensagem);
+  return r.mensagem;
+}
+async function academiaMostrarImagem() {
+  if (!ACADEMIA) { academiaStatus('O modo academia não carregou neste aparelho.', true); return; }
+  const s = academiaLerSessao();
+  const ex = s ? ACADEMIA.exercicioAtual(s) : null;
+  if (!ex) { academiaStatus('Monte um treino primeiro.', true); return; }
+  const caixa = document.getElementById('academia-imagem-caixa');
+  const img = document.getElementById('academia-imagem-preview');
+  const credito = document.getElementById('academia-imagem-credito');
+  if (!caixa || !img) return;
+  academiaStatus('Buscando imagem de ' + ex.nome + '…');
+  try {
+    const termo = ACADEMIA.consultaImagem(ex);
+    const url = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=1&gsrsearch='
+      + encodeURIComponent(termo + ' filetype:bitmap')
+      + '&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640&format=json&origin=*';
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const dados = await resp.json();
+    const paginas = dados && dados.query && dados.query.pages ? Object.keys(dados.query.pages).map((k) => dados.query.pages[k]) : [];
+    const info = paginas[0] && paginas[0].imageinfo && paginas[0].imageinfo[0];
+    if (!info || !(info.thumburl || info.url)) throw new Error('nenhuma imagem encontrada');
+    img.src = info.thumburl || info.url;
+    img.alt = 'Imagem de ' + ex.nome;
+    img.hidden = false;
+    caixa.hidden = false;
+    if (credito) credito.textContent = 'Imagem: Wikimedia Commons — ' + String(paginas[0].title || termo).replace(/^File:/i, '');
+    academiaStatus('Imagem de ' + ex.nome + ' carregada.');
+  } catch (e) {
+    caixa.hidden = true;
+    academiaStatus('Não foi possível carregar a imagem agora (' + ((e && e.message) || e) + '). As instruções do exercício continuam valendo.', true);
+  }
+}
+async function executarAcademiaVoz(pedido) {
+  if (!ACADEMIA) { await falar('O modo academia não carregou neste aparelho.'); return true; }
+  if (pedido.acao === 'abrir') {
+    abrirAcademia();
+    await falar('Modo academia aberto. Escolha o foco do treino ou diga treino de peito.');
+    return true;
+  }
+  if (pedido.acao === 'treino') {
+    abrirAcademia();
+    const s = academiaMontar(pedido.foco || 'corpo todo', '');
+    if (!s) { await falar('Não consegui montar o treino.'); return true; }
+    await falar(ACADEMIA.fraseSessao(s) + ' ' + ACADEMIA.descreverExercicio(ACADEMIA.exercicioAtual(s)));
+    return true;
+  }
+  if (pedido.acao === 'proximo') {
+    abrirAcademia();
+    const antes = academiaLerSessao();
+    const msg = antes ? academiaProximo() : '';
+    await falar(msg || 'Nenhum treino ativo. Diga treino de peito para começar.');
+    return true;
+  }
+  if (pedido.acao === 'atual') {
+    abrirAcademia();
+    const s = academiaLerSessao();
+    const ex = s ? ACADEMIA.exercicioAtual(s) : null;
+    await falar(ex ? ACADEMIA.descreverExercicio(ex) : 'Nenhum treino ativo. Diga treino de peito para começar.');
+    return true;
+  }
+  if (pedido.acao === 'parar') {
+    academiaSalvarSessao(null);
+    const caixa = document.getElementById('academia-saida');
+    if (caixa) caixa.textContent = '';
+    const imgCaixa = document.getElementById('academia-imagem-caixa');
+    if (imgCaixa) imgCaixa.hidden = true;
+    academiaStatus('Treino encerrado.');
+    await falar('Treino encerrado.');
+    return true;
+  }
+  return false;
+}
+(function academiaLigarUI() {
+  const selFoco = document.getElementById('academia-foco');
+  const selTreino = document.getElementById('academia-treino');
+  const btnAbrir = document.getElementById('academia-abrir');
+  const btnMontar = document.getElementById('academia-montar');
+  const btnProximo = document.getElementById('academia-proximo');
+  const btnImagem = document.getElementById('academia-imagem');
+  if (btnAbrir) btnAbrir.onclick = () => abrirAcademia();
+  if (btnMontar) btnMontar.onclick = () => { academiaMontar(); };
+  if (btnProximo) btnProximo.onclick = () => {
+    const antes = academiaLerSessao();
+    if (!antes) { academiaStatus('Nenhum treino ativo. Monte um treino primeiro.', true); return; }
+    academiaProximo();
+  };
+  if (btnImagem) btnImagem.onclick = () => { academiaMostrarImagem(); };
+  if (selTreino) selTreino.addEventListener('change', () => {
+    if (selFoco) selFoco.disabled = !!selTreino.value;
+  });
+})();
+
+// Modos de conversa na Área de Chat (P8): Normal padrão, troca por toque e
+// detecção de assunto de academia com aviso. Os ids e textos vêm de modos_chat.js.
+const CHAVE_MODO_CHAT = 'jarvis_modo_chat';
+const CHAVE_MODO_AUTO = 'jarvis_modo_auto_troca';
+function apiModosChat() {
+  return (typeof window !== 'undefined' && window.ModosChatJarvis) || null;
+}
+function lerModoChat() {
+  const api = apiModosChat();
+  if (!api) return 'normal';
+  try { return api.normalizarModo(localStorage.getItem(CHAVE_MODO_CHAT) || 'normal'); } catch (_) { return 'normal'; }
+}
+function autoTrocaModoChat() {
+  try { return localStorage.getItem(CHAVE_MODO_AUTO) !== '0'; } catch (_) { return true; }
+}
+function salvarModoChat(modo) {
+  try { localStorage.setItem(CHAVE_MODO_CHAT, modo); } catch (_) {}
+}
+function atualizarBarraModosChat() {
+  const api = apiModosChat();
+  if (!api) return;
+  const atual = lerModoChat();
+  document.querySelectorAll('[data-modo-chat]').forEach((b) => {
+    const ativo = b.dataset.modoChat === atual;
+    b.setAttribute('aria-pressed', String(ativo));
+    b.classList.toggle('ativo', ativo);
+  });
+  const status = $('#modo-chat-status');
+  if (status) {
+    const info = api.listarModos().find((m) => m.id === atual);
+    status.textContent = info ? 'Modo ' + info.nome + ' · ' + info.descricao : 'Modo Normal · Conversa geral do JARVIS.';
+  }
+  const btnTreino = document.getElementById('btn-treino-semanal');
+  if (btnTreino) btnTreino.hidden = atual !== 'personal';
+}
+function aplicarModoChat(modo, opcoes) {
+  const api = apiModosChat();
+  if (!api) return;
+  const alvo = api.normalizarModo(modo);
+  if (!(opcoes && opcoes.salvar === false)) salvarModoChat(alvo);
+  atualizarBarraModosChat();
+  if (opcoes && opcoes.aviso && typeof msg === 'function') msg('sis', opcoes.aviso);
+}
+async function responderComandoModoChat(texto) {
+  const api = apiModosChat();
+  if (!api || typeof api.intencaoModoChat !== 'function') return false;
+  const intencao = api.intencaoModoChat(texto);
+  if (!intencao) return false;
+  if (intencao.acao === 'auto') {
+    try { localStorage.setItem(CHAVE_MODO_AUTO, intencao.ligada ? '1' : '0'); } catch (_) {}
+    await falar(intencao.ligada ? 'Troca automática de modo ligada.' : 'Troca automática de modo desligada.');
+    return true;
+  }
+  aplicarModoChat(intencao.modo, { salvar: true });
+  await falar('Modo ' + api.nomeModo(intencao.modo) + ' ativado. ' + api.descricaoModo(intencao.modo));
+  return true;
+}
+function apiEnem() {
+  return (typeof window !== 'undefined' && window.EnemJarvis) || null;
+}
+async function responderComandoEnem(texto) {
+  const api = apiEnem();
+  if (!api || typeof api.responderEnem !== 'function') return false;
+  const fala = api.responderEnem(texto, lerModoChat());
+  if (!fala) return false;
+  await falar(fala);
+  registrar('enem', fala.slice(0, 80));
+  return true;
+}
+function talvezTrocarModoChat(t) {
+  const api = apiModosChat();
+  if (!api || !autoTrocaModoChat()) return;
+  // “modo Estudo”, “volta para o normal” e a troca automática já têm comando próprio.
+  if (typeof api.intencaoModoChat === 'function' && api.intencaoModoChat(t)) return;
+  const atual = lerModoChat();
+  const detectado = api.detectarTrocaModo(t, atual);
+  if (!detectado) return;
+  aplicarModoChat(detectado, {
+    aviso: api.avisoTrocaModo(detectado, atual)
+  });
+}
+document.querySelectorAll('[data-modo-chat]').forEach((b) => {
+  b.onclick = () => {
+    const api = apiModosChat();
+    const alvo = b.dataset.modoChat;
+    aplicarModoChat(alvo, { aviso: api ? 'Modo ' + api.nomeModo(alvo) + ' ativado.' : '' });
+  };
+});
+atualizarBarraModosChat();
+
+// Treino semanal do modo Personal (P10): painel, edição, análise e treino
+// inspirado no PC. Os ids e textos vêm de treino_semanal.js (paridade Flutter).
+const CHAVE_TREINO_SEMANAL = 'jarvis_treino_semanal';
+let treinoMensagem = '';
+let treinoAnalise = null;
+function apiTreinoSemanal() {
+  return (typeof window !== 'undefined' && window.TreinoSemanalJarvis) || null;
+}
+function lerTreinoSemanal() {
+  try {
+    const bruto = localStorage.getItem(CHAVE_TREINO_SEMANAL);
+    return bruto ? JSON.parse(bruto) : null;
+  } catch (_) { return null; }
+}
+function salvarTreinoSemanal(plano) {
+  try {
+    if (plano) localStorage.setItem(CHAVE_TREINO_SEMANAL, JSON.stringify(plano));
+    else localStorage.removeItem(CHAVE_TREINO_SEMANAL);
+  } catch (_) {}
+}
+function treinoStatus(texto) {
+  treinoMensagem = texto || '';
+  const el = document.getElementById('treino-status');
+  if (el) el.textContent = treinoMensagem;
+}
+function atualizarTreinoSemanal(plano, mensagem) {
+  salvarTreinoSemanal(plano);
+  treinoAnalise = null;
+  treinoStatus(mensagem || '');
+  renderTreinoSemanal();
+}
+function renderTreinoAnalise() {
+  const caixa = document.getElementById('treino-analise');
+  if (!caixa) return;
+  if (!treinoAnalise) { caixa.hidden = true; caixa.textContent = ''; return; }
+  caixa.textContent = '';
+  caixa.hidden = false;
+  const titulo = document.createElement('b');
+  titulo.textContent = 'ANÁLISE DO TREINO';
+  caixa.appendChild(titulo);
+  const resumo = document.createElement('p');
+  resumo.textContent = treinoAnalise.resumo;
+  caixa.appendChild(resumo);
+  const pontos = document.createElement('ul');
+  (treinoAnalise.pontos || []).forEach((p) => { const li = document.createElement('li'); li.textContent = p; pontos.appendChild(li); });
+  caixa.appendChild(pontos);
+  if (treinoAnalise.sugestoes && treinoAnalise.sugestoes.length) {
+    const sub = document.createElement('b');
+    sub.textContent = 'Sugestões';
+    caixa.appendChild(sub);
+    const sug = document.createElement('ul');
+    treinoAnalise.sugestoes.forEach((s) => { const li = document.createElement('li'); li.textContent = s; sug.appendChild(li); });
+    caixa.appendChild(sug);
+  }
+}
+function renderTreinoSemanal() {
+  const api = apiTreinoSemanal();
+  const plano = lerTreinoSemanal();
+  const titulo = document.getElementById('treino-objetivo');
+  if (titulo) titulo.textContent = plano && plano.objetivo ? 'Treino de ' + plano.objetivo : 'Treinos da semana';
+  const btnAnalisar = document.getElementById('treino-analisar');
+  const btnInspirado = document.getElementById('treino-inspirado');
+  const btnVoltar = document.getElementById('treino-voltar-anterior');
+  const temTreino = !!(plano && plano.dias && plano.dias.some((d) => !d.descanso));
+  if (btnAnalisar) btnAnalisar.hidden = !temTreino;
+  if (btnInspirado) btnInspirado.hidden = !temTreino;
+  if (btnVoltar) btnVoltar.hidden = !(plano && plano.anterior);
+  treinoStatus(treinoMensagem);
+  renderTreinoAnalise();
+  renderTreinoHoje(plano);
+  const caixa = document.getElementById('treino-dias');
+  if (!caixa || !api) return;
+  caixa.textContent = '';
+  if (!plano || !plano.dias) return;
+  plano.dias.forEach((d) => {
+    const div = document.createElement('div');
+    div.className = 'treino-dia';
+    const h = document.createElement('h4');
+    h.textContent = d.rotulo + ' · ' + d.nome;
+    div.appendChild(h);
+    if (d.descanso) {
+      const p = document.createElement('p');
+      p.className = 'dica';
+      p.textContent = 'Descanso';
+      div.appendChild(p);
+    } else {
+      const linha = document.createElement('div');
+      linha.className = 'treino-linha';
+      const inHorario = document.createElement('input');
+      inHorario.type = 'text'; inHorario.value = d.horario || '07:00'; inHorario.title = 'Horário'; inHorario.setAttribute('aria-label', 'Horário de ' + d.rotulo);
+      inHorario.onchange = () => atualizarTreinoSemanal(api.editarDia(plano, d.dia, { horario: inHorario.value }), 'Horário de ' + d.rotulo + ' atualizado.');
+      const inInt = document.createElement('input');
+      inInt.type = 'number'; inInt.min = '10'; inInt.max = '600'; inInt.value = String(d.intervalo || 60); inInt.title = 'Intervalo (s)'; inInt.setAttribute('aria-label', 'Intervalo de ' + d.rotulo + ' em segundos');
+      inInt.onchange = () => atualizarTreinoSemanal(api.editarDia(plano, d.dia, { intervalo: Number(inInt.value) || 60 }), 'Intervalo de ' + d.rotulo + ' atualizado.');
+      linha.appendChild(inHorario); linha.appendChild(inInt);
+      const btnOutroTreino = document.createElement('button');
+      btnOutroTreino.type = 'button'; btnOutroTreino.className = 'secundario'; btnOutroTreino.textContent = 'Sugerir outro treino';
+      btnOutroTreino.onclick = () => atualizarTreinoSemanal(api.sugerirOutroTreino(plano, d.dia), 'Sugeri outro treino para ' + d.rotulo + '.');
+      linha.appendChild(btnOutroTreino);
+      div.appendChild(linha);
+      (d.exercicios || []).forEach((ex, i) => {
+        const linhaEx = document.createElement('div');
+        linhaEx.className = 'treino-exercicio';
+        const info = document.createElement('span');
+        info.innerHTML = '';
+        const b = document.createElement('b'); b.textContent = ex.nome; info.appendChild(b);
+        const sm = document.createElement('small'); sm.textContent = (ex.series || '') + ' · ' + (ex.intervalo || d.intervalo || 60) + ' s'; info.appendChild(sm);
+        linhaEx.appendChild(info);
+        const acoes = document.createElement('span');
+        const bTroca = document.createElement('button'); bTroca.type = 'button'; bTroca.className = 'mini'; bTroca.textContent = 'Outro exercício';
+        bTroca.onclick = () => { const novo = api.sugerirOutroExercicio(plano, d.dia, i); atualizarTreinoSemanal(novo, 'Sugeri ' + novo.dias.find((x) => x.dia === d.dia).exercicios[i].nome + ' para ' + d.rotulo + '.'); };
+        const bRem = document.createElement('button'); bRem.type = 'button'; bRem.className = 'mini'; bRem.textContent = 'Remover';
+        bRem.onclick = () => atualizarTreinoSemanal(api.removerExercicio(plano, d.dia, i), 'Removi ' + ex.nome + ' de ' + d.rotulo + '.');
+        acoes.appendChild(bTroca); acoes.appendChild(bRem);
+        linhaEx.appendChild(acoes);
+        div.appendChild(linhaEx);
+      });
+    }
+    const selAdd = document.createElement('select');
+    selAdd.setAttribute('aria-label', 'Adicionar exercício em ' + d.rotulo);
+    const opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = 'Adicionar exercício';
+    selAdd.appendChild(opt0);
+    const academia = window.AcademiaJarvis;
+    ((academia && academia.EXERCICIOS) || []).forEach((ex) => { const o = document.createElement('option'); o.value = ex.id; o.textContent = ex.nome; selAdd.appendChild(o); });
+    selAdd.onchange = () => { if (selAdd.value) atualizarTreinoSemanal(api.adicionarExercicio(plano, d.dia, selAdd.value), 'Exercício adicionado em ' + d.rotulo + '.'); };
+    div.appendChild(selAdd);
+    caixa.appendChild(div);
+  });
+}
+function abrirTreinoSemanal() {
+  const api = apiTreinoSemanal();
+  if (!api) { treinoStatus('O treino semanal não carregou neste aparelho.'); return; }
+  aplicarModoChat('personal', { salvar: true });
+  abrirPainel('#painel-treino-semanal');
+  renderTreinoSemanal();
+}
+// P12: treino/sessão de hoje ligado ao dia da semana do plano semanal.
+function renderTreinoHoje(plano) {
+  const caixa = document.getElementById('treino-hoje');
+  const api = apiTreinoSemanal();
+  if (!caixa) return;
+  caixa.textContent = '';
+  const temTreino = !!(plano && plano.dias && plano.dias.some((d) => !d.descanso && d.exercicios && d.exercicios.length));
+  if (!api || !temTreino) { caixa.hidden = true; return; }
+  const hoje = api.treinoDeHoje(plano);
+  if (!hoje) { caixa.hidden = true; return; }
+  caixa.hidden = false;
+  const titulo = document.createElement('b');
+  titulo.textContent = 'TREINO DE HOJE';
+  caixa.appendChild(titulo);
+  const p = document.createElement('p');
+  p.id = 'treino-hoje-mensagem';
+  p.textContent = hoje.mensagem;
+  caixa.appendChild(p);
+  const sel = document.createElement('select');
+  sel.id = 'treino-hoje-trocar';
+  sel.setAttribute('aria-label', 'Trocar o treino de hoje');
+  const op0 = document.createElement('option');
+  op0.value = ''; op0.textContent = 'Trocar treino de hoje para…';
+  sel.appendChild(op0);
+  plano.dias.forEach((d) => {
+    if (d.descanso || !d.exercicios || !d.exercicios.length) return;
+    const op = document.createElement('option');
+    op.value = d.dia; op.textContent = d.rotulo + ' · ' + d.nome;
+    if (d.dia === hoje.dia) op.selected = true;
+    sel.appendChild(op);
+  });
+  sel.onchange = () => {
+    if (!sel.value) return;
+    const r = api.trocarTreinoDeHoje(plano, sel.value);
+    if (r.ok) atualizarTreinoSemanal(r.plano, r.mensagem);
+    else treinoStatus(r.mensagem);
+  };
+  caixa.appendChild(sel);
+  if (!hoje.descanso) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'treino-hoje-abrir'; btn.className = 'secundario';
+    btn.textContent = 'Abrir treino de hoje';
+    btn.onclick = () => abrirTreinoDeHoje();
+    caixa.appendChild(btn);
+  }
+}
+function abrirTreinoDeHoje() {
+  const api = apiTreinoSemanal();
+  const plano = lerTreinoSemanal();
+  if (!api || !plano) { treinoStatus('Monte um treino semanal primeiro para eu ver o treino de hoje.'); return; }
+  const hoje = api.treinoDeHoje(plano);
+  if (!hoje) { treinoStatus('Monte um treino semanal primeiro para eu ver o treino de hoje.'); return; }
+  if (hoje.descanso) { treinoStatus(hoje.mensagem); return; }
+  const sessao = api.criarSessaoDoDia(plano, hoje.dia);
+  if (!sessao) { treinoStatus('Esse dia não tem exercícios para abrir.'); return; }
+  academiaSalvarSessao(sessao);
+  abrirAcademia();
+  academiaRender(sessao);
+  academiaStatus(ACADEMIA ? ACADEMIA.fraseSessao(sessao) : hoje.mensagem);
+  treinoStatus(hoje.mensagem);
+  registrar('treino de hoje', hoje.mensagem);
+}
+async function responderComandoTreinoSemanal(texto) {
+  const api = apiTreinoSemanal();
+  if (!api || typeof api.intencaoTreinoSemanal !== 'function') return false;
+  const intencao = api.intencaoTreinoSemanal(texto);
+  if (!intencao) return false;
+  const atual = lerTreinoSemanal();
+  const r = api.executarComandoTreino(atual, intencao);
+  if (r.ok && r.plano) salvarTreinoSemanal(r.plano);
+  treinoMensagem = r.mensagem || '';
+  if (intencao.acao === 'analisar' && r.plano) treinoAnalise = api.analisarTreino(r.plano);
+  else treinoAnalise = null;
+  if (r.sessao) {
+    // P12: “treino de hoje” abre a sessão da Academia com o dia da semana.
+    academiaSalvarSessao(r.sessao);
+    abrirAcademia();
+    academiaRender(r.sessao);
+    academiaStatus(ACADEMIA ? ACADEMIA.fraseSessao(r.sessao) : '');
+  } else if (r.abrir) abrirTreinoSemanal();
+  renderTreinoSemanal();
+  registrar('treino semanal', r.mensagem || intencao.acao);
+  await falar(r.mensagem || '');
+  return true;
+}
+(function treinoLigarUI() {
+  const btnAbrir = document.getElementById('btn-treino-semanal');
+  if (btnAbrir) btnAbrir.onclick = () => abrirTreinoSemanal();
+  const btnFechar = document.getElementById('treino-fechar');
+  if (btnFechar) btnFechar.onclick = () => fecharPaineis();
+  const btnPeso = document.getElementById('treino-criar-perder-peso');
+  if (btnPeso) btnPeso.onclick = () => {
+    const api = apiTreinoSemanal(); if (!api) return;
+    const novo = api.montarTreinoSemanal('perder peso');
+    atualizarTreinoSemanal(novo, 'Treino semanal montado. ' + api.trechosTreino(novo));
+  };
+  const btnCal = document.getElementById('treino-criar-calistenia');
+  if (btnCal) btnCal.onclick = () => {
+    const api = apiTreinoSemanal(); if (!api) return;
+    const novo = api.montarTreinoSemanal('calistenia');
+    atualizarTreinoSemanal(novo, 'Treino semanal montado. ' + api.trechosTreino(novo));
+  };
+  const btnAnalisar = document.getElementById('treino-analisar');
+  if (btnAnalisar) btnAnalisar.onclick = () => {
+    const api = apiTreinoSemanal(); const plano = lerTreinoSemanal(); if (!api || !plano) return;
+    treinoAnalise = api.analisarTreino(plano);
+    treinoStatus(treinoAnalise.resumo);
+    renderTreinoSemanal();
+  };
+  const btnInsp = document.getElementById('treino-inspirado');
+  if (btnInsp) btnInsp.onclick = () => {
+    const api = apiTreinoSemanal(); const plano = lerTreinoSemanal(); if (!api || !plano) return;
+    if (!plano.dias.some((d) => !d.descanso)) { treinoStatus('Monte um treino semanal primeiro para eu criar um treino inspirado nele.'); return; }
+    const novo = api.montarTreinoInspirado(plano);
+    atualizarTreinoSemanal(novo, 'Montei um novo treino inspirado no seu. ' + api.trechosTreino(novo));
+  };
+  const btnVoltar = document.getElementById('treino-voltar-anterior');
+  if (btnVoltar) btnVoltar.onclick = () => {
+    const api = apiTreinoSemanal(); const plano = lerTreinoSemanal(); if (!api || !plano) return;
+    const anterior = api.voltarTreinoAnterior(plano);
+    if (anterior) atualizarTreinoSemanal(anterior, 'Voltei ao treino anterior.');
+  };
 })();
 
 })();

@@ -95,3 +95,25 @@ assert.ok(texto.indexOf('Resumo geral.') === 0 && texto.indexOf('caneca: branca'
 console.log('OK: texto do balão soma resumo e detalhe');
 
 console.log('test_visao_nova: 8 grupos de verificação passaram');
+
+// ---------- 9. Chat visual por voz: as mesmas frases do celular pedem a visão ----------
+const Hermes = require('../hermes.js');
+const FRASES_CHAT_VISUAL = [
+  'o que você vê',
+  'Jarvis, o que você vê?',
+  'o que você está vendo',
+  'o que você tá vendo',
+  'me diz o que você vê',
+  'fala o que você vê',
+  'o que vc vê?',
+  'abre a câmera e fala o que você vê',
+];
+FRASES_CHAT_VISUAL.forEach((frase) => {
+  assert.strictEqual(Hermes.visao.pedido(frase), true, 'frase não abre a visão: ' + frase);
+});
+['como faço um bolo', 'o que você acha do filme', 'quem é você'].forEach((frase) => {
+  assert.strictEqual(Hermes.visao.pedido(frase), false, 'frase comum virou visão: ' + frase);
+});
+console.log('OK: chat visual por voz — mesmas frases do celular pedem a visão');
+
+console.log('test_visao_nova: 9 grupos de verificação passaram');

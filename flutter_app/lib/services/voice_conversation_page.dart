@@ -13,6 +13,7 @@ import '../core/cadastro_voz.dart';
 import '../core/voz_motor.dart';
 import '../core/casa_inteligente.dart';
 import '../core/acessibilidade_voz.dart';
+import '../core/academia.dart';
 import '../core/ocr_local.dart';
 import '../core/instalacao_habilidade_remota.dart';
 import '../core/execucao_sandbox.dart';
@@ -43,6 +44,11 @@ import '../core/historico_voz.dart';
 import '../core/hora_data.dart';
 import '../core/memoria_busca.dart';
 import '../core/mapa_voz.dart';
+import '../core/enem.dart';
+import '../core/gestos_mao.dart';
+import '../core/cursor_mao.dart';
+import '../core/modos_chat.dart';
+import '../core/treino_semanal.dart';
 import '../core/palco.dart';
 import '../core/pedido_abrir.dart';
 import '../core/pesquisa_web.dart';
@@ -76,6 +82,7 @@ import 'agenda_store.dart';
 import 'circuito_page.dart';
 import 'clima_service.dart';
 import 'comandos_android_service.dart';
+import 'treino_semanal_store.dart';
 import 'consentimento_visao.dart';
 import 'documentos_android.dart';
 import 'documentos_page.dart';
@@ -84,7 +91,10 @@ import 'localizacao_service.dart';
 import 'conversa_store.dart';
 import 'persona_store.dart';
 import 'anexo_arquivo.dart';
+import 'academia_store.dart';
+import 'modo_chat_store.dart';
 import 'executor_app.dart';
+import 'estudo_page.dart';
 import 'fala_jarvis.dart';
 import 'google_service.dart';
 import 'aprendizado_service.dart';
@@ -147,9 +157,16 @@ class VoiceConversationPage extends StatefulWidget {
       this.provedor,
       this.escolherFoto,
       this.escolherArquivo,
-      this.analisadorVisao});
+      this.analisadorVisao,
+      this.embutida = false,
+      this.onModoChat,
+      this.onAbrirTreinos,
+      this.ouvirAoAbrir = false});
 
   final String initialCommand;
+
+  /// Acordou com uma palma: abre a conversa já ouvindo pelo microfone.
+  final bool ouvirAoAbrir;
 
   /// Origem do comando: só a captura pelo KWS nativo pode dizer "capturado por voz".
   final bool fromVoice;
@@ -255,6 +272,16 @@ class VoiceConversationPage extends StatefulWidget {
   /// teste — a foto só sai depois da autorização.
   final AnalisadorVisao? analisadorVisao;
 
+  /// Embutida na tela principal: sem AppBar próprio, o cabeçalho fica com a
+  /// Central de Comando (botão de voltar e Mudo).
+  final bool embutida;
+
+  /// Avisa a tela principal quando o modo de conversa muda por texto ou voz.
+  final ValueChanged<String>? onModoChat;
+
+  /// Abre a aba Treinos do modo Personal quando o pedido vem por voz/texto.
+  final VoidCallback? onAbrirTreinos;
+
   @override
   State<VoiceConversationPage> createState() => _VoiceConversationPageState();
 }
@@ -303,6 +330,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   late final HistoricoVozGateway _historico =
       widget.historico ?? HistoricoVozService();
   int _sequenciaComandos = 0;
+
+  /// Modo gestos de mão (fase P4): estado em memória, com timeout de 5 min.
+  EstadoGestosMao _modoGestosMao = estadoInicialGestosMao();
+  EstadoCursorMao _modoCursorMao = estadoInicialCursorMao();
   late final TextEditingController composer =
       TextEditingController(text: widget.initialCommand);
   late Conversa conversa;
@@ -410,8 +441,10 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       if (_assinatura != null) _parar();
       unawaited(_fala.parar());
     });
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _enviarInicialSeConfigurado());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _enviarInicialSeConfigurado();
+      if (widget.ouvirAoAbrir) unawaited(_iniciarReconhecimentoVoz());
+    });
   }
 
   /// Abertura do app: mostra “você tem N e-mails novos” e as notícias
@@ -647,9 +680,136 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
           builder: (_) => PalcoPage(pedidoInicial: palco)));
       return;
     }
+    // Treino semanal do modo Personal: “montar treino”, “analisa meu treino”,
+    // “treino inspirado”, “muda o treino de quarta para 19 horas”, “sugere
+    // outro exercício para sexta” e “tira a flexão de sexta”. Vem antes da
+    // Academia para não cair em “treino de peito” nem em “próximo exercício”.
+    final pedidoTreino = intencaoTreinoSemanal(texto);
+    if (pedidoTreino != null) {
+      final atual = await TreinoSemanalStore.carregar();
+      final resultado = executarComandoTreinoSemanal(atual, pedidoTreino);
+      if (resultado.ok) {
+        await TreinoSemanalStore.salvar(resultado.plano);
+      }
+      if (resultado.sessao != null) {
+        // P12: “treino de hoje” liga a sessão ao dia da semana do plano.
+        await AcademiaStore.salvar(resultado.sessao);
+        if (mounted) {
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const EstudoPage(iniciarEmAcademia: true))));
+        }
+      } else if (resultado.abrir && mounted) {
+        widget.onAbrirTreinos?.call();
+      }
+      _concluirLocal(
+        texto,
+        ok: resultado.ok,
+        mensagemRecebida: resultado.mensagem,
+        acao: 'treino semanal',
+      );
+      return;
+    }
+    // Modo academia: “treino de peito”, “próximo exercício”, “qual o exercício
+    // atual” e “parar treino”. “Modo academia” sozinho cai no pedidoAbrir.
+    final pedidoAcademia = intencaoAcademia(texto);
+    if (pedidoAcademia != null && pedidoAcademia.acao != 'abrir') {
+      final resultado = await _executarAcademiaVoz(pedidoAcademia);
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      _concluirLocal(
+        texto,
+        ok: resultado.ok,
+        mensagemRecebida: resultado.mensagem,
+        acao: resultado.acao,
+      );
+      return;
+    }
+    // Modos de conversa: “modo Estudo”, “modo Personal”, “modo ENEM”,
+    // “modo Investimento”, “modo normal” e ligar/desligar a troca automática.
+    // Vem após a Academia para “modo academia” continuar abrindo a tela dela.
+    final pedidoModo = intencaoModoChat(texto);
+    if (pedidoModo != null) {
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      final falaModo = await _executarModoChatVoz(pedidoModo);
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: falaModo,
+        acao: 'modo de conversa',
+      );
+      return;
+    }
+    // Modo ENEM: matérias, temas, perguntas e contas passo a passo.
+    final modoEnemAtual = await ModoChatStore.carregarModo();
+    final falaEnem = responderEnem(texto, modo: modoEnemAtual);
+    if (falaEnem.isNotEmpty) {
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      _concluirLocal(
+        texto,
+        ok: true,
+        mensagemRecebida: falaEnem,
+        acao: 'modo ENEM',
+      );
+      return;
+    }
+    // Gestos de mão (fase P4): “modo gestos de mão”, “desativar gestos de mão”
+    // e “estado dos gestos de mão”. Sem detector real: responde com o mapeamento
+    // e o limite honesto (MediaPipe Hands não instalado). Vem antes de abrir
+    // tela para “modo gestos de mão” não cair em “gestos e modo noturno”.
+    final pedidoGestosMao = pedidoVozGestosMao(texto);
+    if (pedidoGestosMao != null) {
+      final resposta = executarPedidoVozGestosMao(_modoGestosMao,
+          pedidoGestosMao, _agora().millisecondsSinceEpoch);
+      _modoGestosMao = resposta.estado;
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      _concluirLocal(
+        texto,
+        ok: resposta.ok,
+        mensagemRecebida: resposta.fala,
+        acao: 'gestos de mão',
+      );
+      return;
+    }
+    // Cursor de mão (fase P5/P6): “modo cursor de mão”, “desativar cursor de mão”
+    // e “estado do cursor de mão”. Sem detector real: responde com o mapeamento
+    // e o limite honesto. Vem antes de abrir tela.
+    final pedidoCursorMao = pedidoVozCursorMao(texto);
+    if (pedidoCursorMao != null) {
+      final resposta = executarPedidoVozCursorMao(
+          _modoCursorMao, pedidoCursorMao, _agora().millisecondsSinceEpoch);
+      _modoCursorMao = resposta.estado;
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      _concluirLocal(
+        texto,
+        ok: resposta.ok,
+        mensagemRecebida: resposta.fala,
+        acao: 'cursor de mão',
+      );
+      return;
+    }
+    // Chat visual por voz: “o que você vê?”, “o que está vendo?”. Abre a visão,
+    // tira a foto, analisa, mostra os balões e fala o resumo (igual ao PC).
+    if (pedeChatVisual(texto)) {
+      composer.clear();
+      unawaited(store?.limparRascunho());
+      final resultado =
+          await AbrirTela.abrir(TelaJarvis.visao, assunto: 'olhar');
+      _concluirLocal(
+        texto,
+        ok: resultado.ok,
+        mensagemRecebida: resultado.mensagem,
+        acao: 'chat visual',
+      );
+      return;
+    }
     // Tela do próprio JARVIS: “abre o modo visão”, “exibe o modo palco”,
     // “abre a memória”, “mostra as pessoas”. Vem antes de abrir app para o
     // Android não procurar um aplicativo chamado “visão”.
+    // (o tratamento de modos de conversa vem antes, acima)
     final abrir = pedidoAbrir(texto);
     if (abrir != null) {
       composer.clear();
@@ -815,12 +975,19 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
     _sequenciaComandos = 0;
     // Ferramentas do app via provedor de IA: agenda, e-mail, documentos.
-    if (await _tratarFerramentasIa(texto)) return;
+    // Se o cofre/provedor não estiver disponível, segue o caminho normal: o
+    // modo ativo ainda pode responder com a regra local.
+    try {
+      if (await _tratarFerramentasIa(texto)) return;
+    } catch (_) {
+      // Sem provedor acessível: não derruba a conversa.
+    }
     AiProvider? selecionado = provedor ?? provedorAtivo;
     if (selecionado == null) {
       try {
         selecionado = await service.firstConfiguredProvider();
       } catch (_) {
+        if (await _responderLocalDoModo(texto)) return;
         if (mounted) {
           setState(() =>
               erro = 'Não foi possível acessar o cofre seguro de credenciais.');
@@ -830,6 +997,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     }
     if (!mounted) return;
     if (selecionado == null) {
+      // Sem provedor: os modos respondem com regras locais e avisam que a
+      // resposta completa precisa dele. No Normal, mantém o aviso de sempre.
+      if (await _responderLocalDoModo(texto)) return;
       setState(() => erro =
           'Nenhum provedor configurado. Configure o Groq, outro provedor ou ative o Zero-Key antes de enviar.');
       return;
@@ -936,6 +1106,8 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     } catch (_) {
       licoes = '';
     }
+    final modoConversa = await ModoChatStore.carregarModo();
+    final instrucaoModoConversa = instrucaoModoChat(modoConversa);
     final mensagens = montarMensagens(
       historico,
       contextoMemoria,
@@ -943,6 +1115,7 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
       personalidade: estilo.prompt,
       habilidades: blocoHabilidades(habilidadesUsadas),
       especialidade: especialidade,
+      modo: instrucaoModoConversa,
       contextoLocal: contextoLocal,
       memoriaSessao: memoriaSessao,
       licoes: licoes,
@@ -3953,6 +4126,137 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
     return false;
   }
 
+  /// Executa os pedidos de voz do modo Academia que não são só abrir a tela.
+  /// A sessão fica guardada no aparelho e a tela abre já no treino pedido.
+  /// Sem provedor (ou sem acesso ao cofre), o modo ativo responde com a regra
+  /// local. Devolve false no Normal, para seguir o aviso de sempre.
+  Future<bool> _responderLocalDoModo(String texto) async {
+    final modoAtual = await ModoChatStore.carregarModo();
+    if (modoAtual == 'enem') {
+      final falaEnem = responderEnem(texto, modo: modoAtual);
+      if (falaEnem.isNotEmpty) {
+        if (!mounted) return true;
+        composer.clear();
+        unawaited(store?.limparRascunho());
+        _concluirLocal(
+          texto,
+          ok: true,
+          mensagemRecebida: falaEnem,
+          acao: 'modo ENEM',
+        );
+        return true;
+      }
+    }
+    final local = respostaLocalModoChat(modoAtual, texto);
+    if (local.isEmpty) return false;
+    if (!mounted) return true;
+    composer.clear();
+    unawaited(store?.limparRascunho());
+    _concluirLocal(
+      texto,
+      ok: true,
+      mensagemRecebida: local,
+      acao: 'modo ${nomeModoChat(modoAtual)}',
+    );
+    return true;
+  }
+
+  /// Troca manual de modo por texto ou voz: guarda no aparelho, avisa a tela
+  /// principal e devolve a fala de confirmação.
+  Future<String> _executarModoChatVoz(IntencaoModoChat intencao) async {
+    if (intencao.acao == 'auto') {
+      await ModoChatStore.salvarAutoTroca(intencao.ligada);
+      return intencao.ligada
+          ? 'Troca automática de modo ligada.'
+          : 'Troca automática de modo desligada.';
+    }
+    final alvo = normalizarModoChat(intencao.modo);
+    await ModoChatStore.salvarModo(alvo);
+    widget.onModoChat?.call(alvo);
+    return 'Modo ${nomeModoChat(alvo)} ativado. ${descricaoModoChat(alvo)}';
+  }
+
+  Future<AcaoApp> _executarAcademiaVoz(IntencaoAcademia pedido) async {
+    final destino = Navigator.of(context);
+    if (pedido.acao == 'treino') {
+      final sessao = criarSessaoAcademia(foco: pedido.foco);
+      if (sessao == null) {
+        return const AcaoApp(
+          ok: false,
+          mensagem: 'Não consegui montar o treino.',
+          mensagemFalada: 'Não consegui montar o treino.',
+          acao: 'academia',
+        );
+      }
+      await AcademiaStore.salvar(sessao);
+      final fala = '${fraseSessaoAcademia(sessao)} '
+          '${descreverExercicioAcademia(exercicioAtualAcademia(sessao))}';
+      unawaited(destino.push(MaterialPageRoute<void>(
+          builder: (_) => EstudoPage(
+                iniciarEmAcademia: true,
+                focoInicial: pedido.foco,
+              ))));
+      return AcaoApp(
+        ok: true,
+        mensagem: fala,
+        mensagemFalada: fala,
+        acao: 'academia: treino de ${nomeFocoAcademia(pedido.foco)}',
+      );
+    }
+    if (pedido.acao == 'proximo') {
+      final atual = await AcademiaStore.carregar();
+      final r = proximoExercicioAcademia(atual);
+      if (!r.ok) {
+        return AcaoApp(
+          ok: false,
+          mensagem: r.mensagem,
+          mensagemFalada: r.mensagem,
+          acao: 'academia',
+        );
+      }
+      if (r.sessao != null && !r.acabou) await AcademiaStore.salvar(r.sessao);
+      unawaited(destino.push(MaterialPageRoute<void>(
+          builder: (_) => const EstudoPage(iniciarEmAcademia: true))));
+      final ex = r.exercicio;
+      final fala = r.acabou ? r.mensagem : '${r.mensagem} ${descreverExercicioAcademia(ex)}';
+      return AcaoApp(
+        ok: true,
+        mensagem: fala,
+        mensagemFalada: fala,
+        acao: 'academia: próximo exercício',
+      );
+    }
+    if (pedido.acao == 'atual') {
+      final sessao = await AcademiaStore.carregar();
+      final ex = exercicioAtualAcademia(sessao);
+      final fala = ex == null
+          ? 'Nenhum treino ativo. Diga treino de peito para começar.'
+          : descreverExercicioAcademia(ex);
+      return AcaoApp(
+        ok: ex != null,
+        mensagem: fala,
+        mensagemFalada: fala,
+        acao: 'academia: exercício atual',
+      );
+    }
+    if (pedido.acao == 'parar') {
+      await AcademiaStore.salvar(null);
+      const fala = 'Treino encerrado.';
+      return const AcaoApp(
+        ok: true,
+        mensagem: fala,
+        mensagemFalada: fala,
+        acao: 'academia: treino encerrado',
+      );
+    }
+    return const AcaoApp(
+      ok: false,
+      mensagem: 'Pedido de academia não reconhecido.',
+      mensagemFalada: 'Pedido de academia não reconhecido.',
+      acao: 'academia',
+    );
+  }
+
   void _concluirLocal(
     String texto, {
     required bool ok,
@@ -4615,7 +4919,9 @@ class _VoiceConversationPageState extends State<VoiceConversationPage>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.embutida
+          ? null
+          : AppBar(
         title:
             Text(conversa.titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [

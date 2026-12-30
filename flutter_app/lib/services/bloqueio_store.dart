@@ -140,6 +140,7 @@ class BloqueioStore implements PortaBloqueio, PortaCoacao {
       ativo: true,
       tentativas: 0,
       limparBloqueio: true,
+      ultimoAcesso: _agora(),
     );
     await _gravar(nova);
     return ResultadoTentativa(
@@ -263,9 +264,30 @@ class BloqueioStore implements PortaBloqueio, PortaCoacao {
 
   /// Zera a contagem de falhas depois de um desbloqueio confirmado.
   @override
+  Future<ConfigBloqueio> definirPedirAoAbrir(bool ativo) async {
+    final atual = await ler();
+    final nova = atual.copiarCom(pedirAoAbrir: ativo);
+    await _gravar(nova);
+    return nova;
+  }
+
+  /// Zera a contagem de falhas depois de um desbloqueio confirmado e guarda o
+  /// instante do acesso para o cálculo de inatividade na próxima abertura.
+  @override
   Future<ConfigBloqueio> registrarDesbloqueio() async {
     final atual = await ler();
-    final nova = atual.copiarCom(tentativas: 0, limparBloqueio: true);
+    final nova = atual.copiarCom(
+        tentativas: 0, limparBloqueio: true, ultimoAcesso: _agora());
+    await _gravar(nova);
+    return nova;
+  }
+
+  /// Guarda o instante em que o app saiu de cena: o tempo de inatividade
+  /// continua a contar mesmo se o sistema fechar o app em segundo plano.
+  @override
+  Future<ConfigBloqueio> registrarSaida() async {
+    final atual = await ler();
+    final nova = atual.copiarCom(ultimoAcesso: _agora());
     await _gravar(nova);
     return nova;
   }

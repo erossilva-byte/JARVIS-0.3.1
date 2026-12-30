@@ -161,3 +161,78 @@ Map<String, dynamic> detectarPalma(
     'posicaoMs': -1,
   };
 }
+
+/// Chave da opção no aparelho: a mesma do PC (`palma_ativar` no `localStorage`).
+const String chavePalmaAtivar = 'palma_ativar';
+
+/// Regra de quando a palma pode ficar armada — mesma condição do PC em `armarPalma`.
+///
+/// Desligada por padrão. Não roda junto com a palavra de ativação (KWS) nem
+/// com a escuta pela Groq, nem quando o microfone está ocupado ou mudo.
+bool palmaPermitida({
+  required bool ligada,
+  required bool ocupado,
+  required bool wakeLigado,
+  required bool escutaGroqLigada,
+  required bool mudo,
+}) =>
+    ligada && !ocupado && !wakeLigado && !escutaGroqLigada && !mudo;
+
+/// Converte PCM16 little-endian em amostras de -1,0 a 1,0 (paridade com o
+/// microfone do PC, que entrega amostras normalizadas).
+List<double> pcm16ParaAmostrasPalma(List<int> bytes) {
+  final saida = <double>[];
+  for (var i = 0; i + 1 < bytes.length; i += 2) {
+    var valor = (bytes[i] & 0xff) | ((bytes[i + 1] & 0xff) << 8);
+    if (valor >= 32768) valor -= 65536;
+    saida.add(valor / 32768.0);
+  }
+  return saida;
+}
+
+/// Alimenta o `DetectorPalma` em blocos de 20 ms a partir de bytes PCM16 do
+/// microfone. Guarda o resto entre blocos e o byte ímpar quando um pedaço
+/// termina no meio de uma amostra. Puro: sem microfone, sem Flutter.
+class DetectorPalmaPcm {
+  DetectorPalmaPcm({DetectorPalma? detector, this.taxa = 16000, int bloco = 320})
+      : detector = detector ?? DetectorPalma(),
+        bloco = bloco > 0 ? bloco : 320;
+
+  final DetectorPalma detector;
+  final int taxa;
+  final int bloco;
+  final List<double> _resto = <double>[];
+  int? _byteImpar;
+
+  /// Alimenta um pedaço de bytes PCM16 e devolve o evento `palma` quando houver.
+  Map<String, dynamic>? alimentar(List<int> bytes) {
+    List<int> entrada = bytes;
+    if (_byteImpar != null && bytes.isNotEmpty) {
+      entrada = <int>[_byteImpar!, ...bytes];
+      _byteImpar = null;
+    }
+    if (entrada.length.isOdd) {
+      _byteImpar = entrada.last;
+      entrada = entrada.sublist(0, entrada.length - 1);
+    }
+    if (entrada.isEmpty) return null;
+    _resto.addAll(pcm16ParaAmostrasPalma(entrada));
+    while (_resto.length >= bloco) {
+      final parte = _resto.sublist(0, bloco);
+      _resto.removeRange(0, bloco);
+      final r = detector.processar(parte, taxa.toDouble());
+      if (r['palma'] == true) {
+        _resto.clear();
+        _byteImpar = null;
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// Zera o que estava guardado entre pedaços.
+  void limpar() {
+    _resto.clear();
+    _byteImpar = null;
+  }
+}

@@ -86,6 +86,26 @@ body[data-state=idle] .chip.estado::before{animation:none;opacity:.6;background:
 .chip.seguro.off{color:#ffc15e;border-color:#4d3a16}
 
 /* ---- Conversa ---- */
+.chat-modos{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(100% - 20px,790px);margin:6px auto 4px}
+body:not(.modo-conversa) .chat-modos,body:not(.modo-conversa) .modo-chat-status{display:none}
+.chat-modo-btn{padding:6px 12px;border-radius:99px;border:1px solid var(--linha);background:rgba(var(--rgb),.05);color:inherit;font-size:12px}
+.chat-modo-btn.ativo{border-color:rgba(var(--rgb),.65);background:rgba(var(--rgb),.16);color:var(--cor)}
+.modo-chat-status{margin:0 auto 4px;width:min(100% - 20px,790px);text-align:center;color:var(--suave);font-size:11px}
+.chat-treino-btn{display:block;margin:0 auto 6px;padding:7px 14px;border-radius:99px;border:1px solid rgba(var(--rgb),.55);background:rgba(var(--rgb),.12);color:var(--cor);font-size:12px}
+body:not(.modo-conversa) .chat-treino-btn{display:none}
+.treino-dias{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.treino-dia{border:1px solid var(--linha);border-radius:12px;padding:10px;background:rgba(var(--rgb),.04)}
+.treino-dia h4{margin:0 0 6px;font-size:13px}
+.treino-dia .treino-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.treino-dia input{padding:6px 8px;border-radius:8px;border:1px solid var(--linha);background:transparent;color:inherit;font-size:12px;max-width:130px}
+.treino-dia select{padding:6px 8px;border-radius:8px;border:1px solid var(--linha);background:transparent;color:inherit;font-size:12px}
+.treino-exercicio{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px dashed var(--linha);padding:6px 0;font-size:12px}
+.treino-exercicio small{display:block;color:var(--suave)}
+.treino-analise{border:1px solid rgba(var(--rgb),.35);border-radius:12px;padding:10px;margin:8px 0;font-size:12px;line-height:1.5;background:rgba(var(--rgb),.06)}
+.treino-analise ul{margin:6px 0 0;padding-left:18px}
+.treino-hoje{border:1px solid rgba(var(--rgb),.35);border-radius:12px;padding:10px;margin:8px 0;font-size:12px;line-height:1.5;background:rgba(var(--rgb),.06);display:flex;flex-direction:column;gap:6px}
+.treino-hoje p{margin:0}
+.treino-hoje select,.treino-hoje button{align-self:flex-start}
 .chat-area{position:relative;flex:1;min-height:90px;width:min(680px,100%);display:flex}
 .fade{position:absolute;top:0;left:0;right:0;height:24px;z-index:1;pointer-events:none;background:linear-gradient(var(--fundo),rgba(6,10,18,0))}
 #chat{contain:none;flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding:18px 2px 8px}
@@ -1758,3 +1778,19 @@ body.modo-visita > *:not(#visita){display:none!important}
 .qr-leitor-caixa{width:min(420px,100%);background:var(--painel,#0a1522);border:1px solid rgba(85,223,255,.35);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .qr-leitor video{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#04070d}
 .qr-leitor .dica{margin:0;font-size:11px;line-height:1.45}
+/* Modo de estudo */
+#estudo-saida{margin-top:10px}
+.estudo-cartao{padding:12px;border:1px solid var(--linha);border-radius:12px;margin:8px 0;background:var(--superficie2);font-size:12.5px;line-height:1.5}
+.estudo-cartao b{display:block;margin-bottom:4px;color:var(--cor)}
+.estudo-cartao p{margin:4px 0 0;color:var(--texto);white-space:pre-line}
+.estudo-opcao{margin:4px 6px 0 0}
+#estudo-status.erro{color:#ff8a80}
+/* Modo academia (dentro de Estudo/Cultura) */
+#academia-secao{margin-top:14px;padding-top:12px;border-top:1px solid var(--linha)}
+#academia-saida{margin-top:10px}
+#academia-status.erro{color:#ff8a80}
+.academia-imagem-caixa{margin-top:10px;padding:10px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie2)}
+.academia-imagem-caixa[hidden]{display:none}
+.academia-imagem{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#04070d}
+#btn-academia-topo{display:none}
+@media (max-width:720px){#academia-secao{padding-bottom:12px}.academia-imagem{max-height:200px}}

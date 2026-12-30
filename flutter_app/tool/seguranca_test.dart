@@ -82,11 +82,14 @@ void main() {
     biometria: true,
     espera: const Duration(minutes: 1),
     bloqueadoAte: agora,
+    ultimoAcesso: agora,
   );
   final lida = ConfigBloqueio.fromMap(salva.toMap());
   assert(lida.ativo && lida.biometria, 'flags perdidas');
   assert(lida.espera == const Duration(minutes: 1), 'espera perdida');
   assert(lida.bloqueadoAte == agora, 'data de espera perdida');
+  assert(lida.ultimoAcesso == agora, 'último acesso perdido');
+  assert(lida.pedirAoAbrir, 'pedir ao abrir perdido');
   final vazia = ConfigBloqueio.fromMap({});
   assert(!vazia.ativo && !vazia.biometria, 'mapa vazio ligou o bloqueio');
   assert(vazia.espera == Duration.zero, 'mapa vazio inventou espera');
@@ -126,7 +129,46 @@ void main() {
       'rótulo de segundos errado');
   assert(rotuloEspera(const Duration(minutes: 1)) == '1 minuto',
       'rótulo de minuto errado');
-  assert(esperasBloqueio.length == 4, 'opções de espera inesperadas');
+  assert(esperasBloqueio.length == 6, 'opções de espera inesperadas');
+  assert(
+      esperasBloqueio.contains(const Duration(minutes: 15)) &&
+          esperasBloqueio.contains(const Duration(minutes: 30)) &&
+          esperasBloqueio.last == esperaMaximaBloqueio,
+      'faltam as opções de 15 e 30 minutos');
+
+  // 6b. Abertura: "pedir ao abrir" e tempo desde o último acesso.
+  final porTempo = ConfigBloqueio.desligado.copiarCom(
+    ativo: true,
+    espera: const Duration(minutes: 5),
+    pedirAoAbrir: false,
+    ultimoAcesso: agora.subtract(const Duration(minutes: 1)),
+  );
+  assert(!deveBloquearAoAbrir(config: porTempo, agora: agora),
+      'bloqueou ao abrir antes do tempo');
+  assert(
+      deveBloquearAoAbrir(
+          config: porTempo.copiarCom(
+              ultimoAcesso: agora.subtract(const Duration(minutes: 6))),
+          agora: agora),
+      'não bloqueou ao abrir depois do tempo');
+  assert(
+      deveBloquearAoAbrir(config: porTempo.copiarCom(pedirAoAbrir: true), agora: agora),
+      'pedir ao abrir não bloqueou');
+  assert(
+      deveBloquearAoAbrir(
+          config: porTempo.copiarCom(limparUltimoAcesso: true), agora: agora),
+      'sem último acesso deveria bloquear');
+  assert(
+      !deveBloquearAoAbrir(
+          config: ConfigBloqueio.desligado.copiarCom(
+              ativo: false, ultimoAcesso: agora),
+          agora: agora),
+      'bloqueio desligado não deveria bloquear');
+  final antiga = ConfigBloqueio.fromMap({'ativo': true, 'esperaSegundos': 900});
+  assert(antiga.pedirAoAbrir, 'configuração antiga sem o campo deveria manter pedir ao abrir');
+  assert(antiga.espera == const Duration(minutes: 15), 'espera de 15 minutos perdida');
+  assert(ConfigBloqueio.fromMap({'esperaSegundos': 99999}).espera == esperaMaximaBloqueio,
+      'espera lida acima do máximo de 30 minutos');
 
   // 7. Biometria: só "pronto" pode ser usada; o resto explica.
   assert(!BiometriaStatus.indisponivel.podeUsar, 'indisponível liberou biometria');

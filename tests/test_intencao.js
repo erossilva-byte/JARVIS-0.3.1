@@ -63,7 +63,27 @@ const indexHtml = fs.readFileSync(path.join(__dirname, '..', '..', 'repo', 'inde
 // (index.html lido abaixo com try)
 let html = '';
 try { html = fs.readFileSync(path.join(__dirname, '..', '..', 'repo', 'index.html'), 'utf8'); } catch (e) { html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'); }
+const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 ok('index.html carrega intencao.js', html.indexOf('intencao.js') >= 0);
+
+// --- gestos de mão (P4): frases, roteamento e carregamento ---
+const GM = require('../gestos_mao.js');
+ok('gestos de mão: modo ativa', GM.pedidoVozGestosMao('Jarvis, modo gestos de mão') === 'ativar');
+ok('gestos de mão: desativar desliga', GM.pedidoVozGestosMao('Jarvis, desativar gestos de mão') === 'desativar');
+ok('gestos de mão: estado consulta', GM.pedidoVozGestosMao('estado dos gestos de mão') === 'estado');
+ok('gestos de mão: não confunde com gestos antigos', GM.pedidoVozGestosMao('modo gestos') === null && GM.pedidoVozGestosMao('abre os gestos') === null);
+ok('gestos de mão: hermes tem habilidade própria', hermes.indexOf("id: 'gestos_mao'") >= 0);
+ok('gestos de mão: index.html carrega gestos_mao.js', html.indexOf('gestos_mao.js') >= 0);
+
+// --- cursor de mão (P5/P6): frases, roteamento e carregamento ---
+const CM = require('../cursor_mao.js');
+ok('cursor de mão: modo ativa', CM.pedidoVozCursorMao('Jarvis, modo cursor de mão') === 'ativar');
+ok('cursor de mão: desativar desliga', CM.pedidoVozCursorMao('Jarvis, desativar cursor de mão') === 'desativar');
+ok('cursor de mão: estado consulta', CM.pedidoVozCursorMao('estado do cursor de mão') === 'estado');
+ok('cursor de mão: não confunde com gestos antigos', CM.pedidoVozCursorMao('modo gestos') === null && CM.pedidoVozCursorMao('abre os gestos') === null);
+ok('cursor de mão: hermes tem habilidade própria', hermes.indexOf("id: 'cursor_mao'") >= 0);
+ok('cursor de mão: index.html carrega cursor_mao.js', html.indexOf('cursor_mao.js') >= 0);
+ok('cursor de mão: app.js executa o pedido de voz', app.indexOf('executarPedidoCursorMao') >= 0 && app.indexOf('CURSOR_MAO.pedidoVozCursorMao') >= 0);
 
 console.log('test_intencao: ' + passou + ' passou, ' + falhou + ' falhou');
 if (falhou > 0) process.exit(1);

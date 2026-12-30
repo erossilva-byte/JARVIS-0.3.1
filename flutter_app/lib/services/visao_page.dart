@@ -8,6 +8,7 @@ import '../core/visao.dart';
 import '../core/visao_estruturada.dart';
 import '../ui_common.dart';
 import 'consentimento_visao.dart';
+import 'fala_jarvis.dart';
 import 'provider_service.dart';
 import 'video_quadros.dart';
 import 'visao_camera.dart';
@@ -25,6 +26,7 @@ typedef PrepararImagem = Future<ImagemParaAnalise> Function(
     Uint8List bytes, String nome);
 typedef MedirImagem = Future<({int largura, int altura})> Function(
     Uint8List bytes);
+typedef FalarVisao = Future<void> Function(String texto);
 
 class QuadroAnalisado {
   const QuadroAnalisado({
@@ -79,6 +81,8 @@ class VisaoPage extends StatefulWidget {
     this.prepararImagem,
     this.medirImagem,
     this.extratorQuadros,
+    this.analisarAoAbrir = false,
+    this.falar,
   });
 
   final AnalisadorVisao? analisador;
@@ -90,6 +94,12 @@ class VisaoPage extends StatefulWidget {
   final PrepararImagem? prepararImagem;
   final MedirImagem? medirImagem;
   final ExtratorQuadros? extratorQuadros;
+
+  /// Chat visual por voz: ao abrir, olha pela câmera e fala o resumo.
+  final bool analisarAoAbrir;
+
+  /// Fala do resumo; nulo usa a voz do JARVIS. Os testes injetam uma falsa.
+  final FalarVisao? falar;
 
   @override
   State<VisaoPage> createState() => _VisaoPageState();
@@ -106,9 +116,12 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
       widget.salvarImagem ?? _salvarImagemPadrao;
   late final SalvarVideoGaleria salvarVideo =
       widget.salvarVideo ?? salvarVideoNaGaleria;
-  late final ExtratorQuadros extratorQuadros =
+  late   final ExtratorQuadros extratorQuadros =
       widget.extratorQuadros ?? ExtratorQuadrosAndroid();
+  late final FalarVisao falarResumo = widget.falar ?? _falarPadraoVisao;
   final pergunta = TextEditingController();
+  bool _chatVisualFeito = false;
+  bool _falarAoAnalisar = false;
 
   ImagemParaAnalise? imagem;
   AnaliseVisao? analise;
@@ -144,6 +157,39 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
     unawaited(_carregarConsentimento());
   }
 
+  Future<void> _falarPadraoVisao(String texto) async {
+    await FalaJarvis().falar(texto);
+  }
+
+  /// Chat visual por voz: abre a câmera, tira a foto, analisa e fala o resumo.
+  Future<void> _talvezOlharAgora() async {
+    if (!widget.analisarAoAbrir || _chatVisualFeito) return;
+    if (carregandoConsentimento || carregandoProvedor) return;
+    _chatVisualFeito = true;
+    if (!consentimento) {
+      const aviso =
+          'Para eu dizer o que vejo, autorize o envio de imagens na tela de Visão.';
+      if (mounted) setState(() => erro = aviso);
+      await falarResumo(aviso);
+      return;
+    }
+    if (provedor == null) {
+      const aviso =
+          'Nenhum provedor com visão está configurado. Cadastre a chave do Groq ou do Gemini em Ajustes ▸ IA.';
+      if (mounted) setState(() => erro = aviso);
+      await falarResumo(aviso);
+      return;
+    }
+    await _abrirCamera();
+    if (!mounted) return;
+    if (!cameraAberta) {
+      await falarResumo(erro ?? 'Não consegui abrir a câmera.');
+      return;
+    }
+    _falarAoAnalisar = true;
+    await _tirarFoto();
+  }
+
   Future<void> _carregarConsentimento() async {
     final valor = widget.consentimentoInicial ?? await ConsentimentoVisao.ler();
     if (!mounted) return;
@@ -151,6 +197,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
       consentimento = valor;
       carregandoConsentimento = false;
     });
+    unawaited(_talvezOlharAgora());
   }
 
   Future<void> _definirConsentimento(bool valor) async {
@@ -170,6 +217,7 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
       provedor = nome;
       carregandoProvedor = false;
     });
+    unawaited(_talvezOlharAgora());
   }
 
   Future<ImagemParaAnalise> _prepararPadrao(Uint8List bytes, String nome) =>
@@ -316,12 +364,21 @@ class _VisaoPageState extends State<VisaoPage> with WidgetsBindingObserver {
               'A resposta não trouxe caixas de objetos; a análise aparece como texto, sem balões.';
         }
       });
+      if (_falarAoAnalisar) {
+        _falarAoAnalisar = false;
+        await falarResumo(resumoFaladoVisao(lida));
+      }
     } catch (e) {
       if (!mounted) return;
+      final texto = _mensagem(e);
       setState(() {
         analisando = false;
-        erro = _mensagem(e);
+        erro = texto;
       });
+      if (_falarAoAnalisar) {
+        _falarAoAnalisar = false;
+        await falarResumo('Não consegui analisar agora: $texto');
+      }
     }
   }
 

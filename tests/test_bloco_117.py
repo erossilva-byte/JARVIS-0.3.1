@@ -134,6 +134,9 @@ EXCLUIDOS = {
     "cadastro_voz": "cadastro biométrico de voz (consentimento, frases guiadas e "
         "amostras) fica em Configurações e exige a pessoa na tela; abrir por voz "
         "não substitui o fluxo guiado",
+    "treino_semanal": "aba de treino semanal do modo Personal, aberta por botão "
+        "na tela principal e por voz via onAbrirTreinos; não é TelaJarvis nem rota "
+        "própria, por isso não entra no mapa de telas",
     "casa_inteligente": "configuração de dispositivos, endereços e chaves de casa "
         "inteligente fica na tela; os comandos de casa já são falados no chat",
 }

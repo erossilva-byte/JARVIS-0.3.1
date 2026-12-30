@@ -28,8 +28,8 @@ APP = RAIZ / "flutter_app"
 # Seções exigidas pela Fase 5 do prompt mestre. Cada uma aceita os rótulos que a gaveta usa
 # hoje; o nome pedido é o conceito, não a etiqueta.
 SECOES = (
-    ("IA", ("'IA'", "'IA Core'")),
-    ("Voz", ("'Voz'",)),
+    ("IA", ("'IA'", "'IA Core'", "'Núcleo de IA'")),
+    ("Voz", ("'Voz'", "'Voz e palavra de ativação'")),
     ("Memória", ("'Memória'",)),
     ("Visão", ("'Visão'",)),
     ("Pessoas", ("'Pessoas'",)),

@@ -16,7 +16,8 @@ import 'services/voz_neural_service.dart';
 import 'tema.dart';
 
 export 'catalog.dart';
-export 'ui_common.dart' show jarvisKwsController, cyan, bg, panel, muted;
+export 'ui_common.dart'
+    show jarvisKwsController, jarvisPalmaController, cyan, bg, panel, muted;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

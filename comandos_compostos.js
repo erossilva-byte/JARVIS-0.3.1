@@ -53,6 +53,7 @@
     { re: /^(?:(?:qual|verificar|consultar)\s+(?:o\s+)?estado\s+(?:do\s+)?(?:dispositivo|celular|aparelho)|como (?:esta|ta) a bateria)$/, cmd: 'estado-dispositivo' },
     { re: /^(?:(?:listar|mostrar|consultar|ver)\s+(?:as\s+)?(?:minhas\s+)?tarefas|minhas tarefas|tarefas pendentes)$/, cmd: 'listar-tarefas' },
 
+    { re: /^(?:modo academia|academia|(?:abrir|abre|abra|entrar em|entra em|ir para|vai para) (?:o )?modo academia)$/, cmd: 'abrir-academia' },
     { re: /^(?:ativar|ligar|entrar no|ative)\s+modo offline$/, cmd: 'modo-offline' },
     { re: /^(?:desativar|desligar|sair do|desative)\s+modo offline$/, cmd: 'modo-online' }
   ];
@@ -82,6 +83,7 @@
     'data-hoje': 'que dia é hoje',
     'estado-dispositivo': 'qual o estado do dispositivo',
     'listar-tarefas': 'listar minhas tarefas',
+    'abrir-academia': 'modo academia',
     'modo-offline': 'ativar modo offline',
     'modo-online': 'desativar modo offline'
   };

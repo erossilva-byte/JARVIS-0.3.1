@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'catalog.dart';
 import 'drawer.dart';
@@ -14,6 +15,7 @@ import 'services/kws_bridge.dart';
 import 'services/kws_controller.dart';
 import 'services/abrir_tela.dart';
 import 'core/identidade_do_assistente.dart';
+import 'core/modos_chat.dart';
 import 'core/persona.dart';
 import 'services/aparelho_service.dart';
 import 'services/arquivos_page.dart';
@@ -25,6 +27,7 @@ import 'services/persona_store.dart';
 import 'services/atualizacao_page.dart';
 import 'services/conversa_store.dart';
 import 'services/dispositivo_page.dart';
+import 'services/estudo_page.dart';
 import 'services/localizacao_service.dart';
 import 'services/gestos_page.dart';
 import 'services/habilidades_page.dart';
@@ -32,12 +35,14 @@ import 'services/historico_page.dart';
 import 'services/hud_service.dart';
 import 'services/kws_settings_page.dart';
 import 'services/memoria_page.dart';
+import 'services/modo_chat_store.dart';
 import 'services/palco_page.dart';
 import 'services/pareamento_page.dart';
 import 'services/memoria_store.dart';
 import 'services/pessoas_page.dart';
 import 'services/personalidade_page.dart';
 import 'services/personalidade_store.dart';
+import 'services/treino_semanal_page.dart';
 import 'services/pessoas_store.dart';
 import 'services/sistema_android.dart';
 import 'services/timbre_page.dart';
@@ -70,6 +75,30 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   String query = '';
   int tab = 0;
 
+  /// Área de Chat na tela principal: o comando digitado ou falado abre a
+  /// conversa embutida, sem trocar de tela. O botão de Mudo fica no cabeçalho.
+  bool _chatAberto = false;
+  String _comandoChat = '';
+  bool _chatDeVoz = false;
+  bool _ouvirAoAbrir = false;
+  int _chatSessao = 0;
+
+  /// Modo de conversa ativo (padrão Normal) e troca automática com aviso.
+  String _modoChat = modoChatPadrao;
+  bool _autoTrocaModo = true;
+
+  /// Aba Treinos do modo Personal aberta na tela principal.
+  bool _verTreinos = false;
+
+  void _abrirTreinos() {
+    if (!mounted) return;
+    setState(() {
+      _verTreinos = true;
+      _chatAberto = false;
+      tab = 0;
+    });
+  }
+
   /// Jarvis acordado pela palavra de ativação: a tela mostra que ele está
   /// ativo e o microfone já está aberto pelo serviço em primeiro plano.
   bool ativo = false;
@@ -89,6 +118,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _updateClock();
+    unawaited(_carregarModoChat());
     clockTimer =
         Timer.periodic(const Duration(seconds: 1), (_) => _updateClock());
     unawaited(_ativarKwsAoAbrir());
@@ -97,6 +127,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     unawaited(_atualizarLocalizacao());
     localTimer = Timer.periodic(
         const Duration(minutes: 20), (_) => unawaited(_atualizarLocalizacao()));
+    jarvisPalmaController.aoDetectar = _aoDetectarPalma;
+    unawaited(jarvisPalmaController
+        .carregar()
+        .then((_) => _atualizarPalma()));
     voiceSubscription = KwsController.commandBus.listen((event) {
       if (!mounted) {
         return;
@@ -242,6 +276,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     }
     if (!mounted) return;
     setState(() => mudo = status?.mudo ?? novo);
+    _atualizarPalma();
     if (novo) {
       _mostrarAvisoVoz(
           'Mudo ligado: o microfone está desligado e o JARVIS não escuta nem fala até você desmutar.');
@@ -253,9 +288,57 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
 
   /// O menu do núcleo flutuante troca a persona por fora do Flutter: ao voltar
   /// ao primeiro plano, o app relê a preferência e muda tema, voz e desenho.
+  /// Mais uma condição para a palma ficar armada no celular.
+  ///
+  /// Desligada por padrão; não roda junto com o KWS (`listening`) nem com a
+  /// escuta pela Groq, nem com a conversa aberta, o mudo ou a aba de treinos.
+  /// No celular não há escuta contínua pela Groq; o indicador fica falso e o
+  /// restante segue a mesma regra do PC (`palmaPermitida`).
+  void _atualizarPalma() {
+    if (!mounted) return;
+    final status = jarvisKwsController.status;
+    unawaited(jarvisPalmaController.atualizar(
+      ocupado: _chatAberto || _verTreinos,
+      wakeLigado: jarvisKwsController.phase == KwsPhase.listening ||
+          status.listening,
+      escutaGroqLigada: false,
+      mudo: mudo || status.mudo,
+    ));
+  }
+
+  /// Palma detectada: bipe, vibração e abre a conversa já ouvindo.
+  void _aoDetectarPalma(Map<String, dynamic> evento) {
+    if (!mounted || mudo) return;
+    unawaited(SystemSound.play(SystemSoundType.alert));
+    unawaited(HapticFeedback.mediumImpact());
+    _abrirConversaPorPalma();
+  }
+
+  void _abrirConversaPorPalma() {
+    _marcarAtivo('palma');
+    composer.clear();
+    setState(() {
+      _comandoChat = '';
+      _chatDeVoz = true;
+      _ouvirAoAbrir = true;
+      _chatSessao++;
+      _chatAberto = true;
+      tab = 0;
+    });
+    _atualizarPalma();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.inactive ||
+        estado == AppLifecycleState.detached) {
+      // A palma só espera com o aplicativo aberto: solta o microfone ao sair.
+      unawaited(jarvisPalmaController.parar());
+      return;
+    }
     if (estado != AppLifecycleState.resumed) return;
+    _atualizarPalma();
     final antes = PersonaAtual.atual;
     unawaited(PersonaAtual.recarregar().then((_) {
       if (mounted) setState(() {});
@@ -437,11 +520,73 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
     ));
   }
 
+  Future<void> _carregarModoChat() async {
+    final modo = await ModoChatStore.carregarModo();
+    final auto = await ModoChatStore.autoTrocaLigada();
+    if (!mounted) return;
+    setState(() {
+      _modoChat = modo;
+      _autoTrocaModo = auto;
+    });
+  }
+
+  /// Troca manual pelo toque nos chips do modo de conversa.
+  void _selecionarModoChat(String modo) {
+    final alvo = normalizarModoChat(modo);
+    if (alvo == _modoChat) return;
+    setState(() => _modoChat = alvo);
+    unawaited(ModoChatStore.salvarModo(alvo));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Modo ${nomeModoChat(alvo)} ativado.'),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 78),
+        duration: const Duration(seconds: 3),
+      ));
+    }
+  }
+
+  /// Volta para o modo que estava ativo antes da troca automática.
+  void _voltarModoAnterior(String modo) {
+    if (!mounted) return;
+    final alvo = normalizarModoChat(modo);
+    setState(() => _modoChat = alvo);
+    unawaited(ModoChatStore.salvarModo(alvo));
+  }
+
+  /// Detecta o assunto e troca de modo saindo de qualquer modo, com aviso e
+  /// opção de voltar ao modo anterior. A conversa abre embutida na tela principal.
   void _openConversation(String command, {bool fromVoice = false}) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) =>
-          VoiceConversationPage(initialCommand: command, fromVoice: fromVoice),
-    ));
+    final texto = command.trim();
+    if (texto.isEmpty) return;
+    if (_autoTrocaModo && intencaoModoChat(texto) == null) {
+      final atual = normalizarModoChat(_modoChat);
+      final detectado = detectarTrocaModoChat(texto, atual);
+      if (detectado.isNotEmpty) {
+        setState(() => _modoChat = detectado);
+        unawaited(ModoChatStore.salvarModo(detectado));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(avisoTrocaModoChat(detectado, atual)),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 78),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+              label: rotuloVoltarModoChat(atual),
+              onPressed: () => _voltarModoAnterior(atual)),
+        ));
+      }
+    }
+    composer.clear();
+    unawaited(jarvisPalmaController.parar());
+    setState(() {
+      _comandoChat = texto;
+      _chatDeVoz = fromVoice;
+      _ouvirAoAbrir = false;
+      _chatSessao++;
+      _chatAberto = true;
+      tab = 0;
+    });
+    _atualizarPalma();
   }
 
   void _refreshKws() {
@@ -452,6 +597,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         jarvisKwsController.phase == KwsPhase.listening);
     setState(() {});
     unawaited(SistemaAndroid.atualizarWidget(_kwsLabel));
+    _atualizarPalma();
   }
 
   /// Estado real do detector local. Substitui o antigo "ONLINE" fixo da gaveta,
@@ -559,6 +705,10 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
   /// Tutorial: chaves, permissões e o estado de cada função, num lugar só.
   void _openTutorial() => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+
+  /// Modo de estudo: entrada direta na gaveta, além do comando de voz.
+  void _openEstudo() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const EstudoPage()));
 
   /// Ativa o ULTRON (com a cena) ou volta ao JARVIS, direto.
   ///
@@ -727,6 +877,7 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
         onModule: _openModule,
         onSettings: _openSettings,
         onTutorial: _openTutorial,
+        onEstudo: _openEstudo,
         onUltron: _abrirUltron,
         ultronLabel: PersonaAtual.atual == Persona.ultron
             ? 'VOLTAR AO JARVIS'
@@ -772,20 +923,26 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
           ),
         Expanded(
             child: tab == 0
-                ? CommandCenter(
-                    animation: motion,
-                    clock: clock,
-                    composer: composer,
-                    moduleCount: modules.length,
-                    onConversation: _openConversation,
-                    onVoiceStart: _startVoice,
-                    onProviders: _openProviderSettings,
-                    onKws: _openKwsSettings,
-                    onSystems: () => setState(() => tab = 1),
-                    holograma: _holoEstado,
-                    mudo: mudo,
-                    onMute: _alternarMudo,
-                  )
+                ? (_verTreinos
+                    ? TreinoSemanalPage(
+                        key: const ValueKey('treino-semanal-page'),
+                        onVoltar: () => setState(() => _verTreinos = false),
+                      )
+                    : _chatAberto
+                    ? _chatEmbutido()
+                    : CommandCenter(
+                        animation: motion,
+                        clock: clock,
+                        composer: composer,
+                        onConversation: _openConversation,
+                        onVoiceStart: _startVoice,
+                        holograma: _holoEstado,
+                        mudo: mudo,
+                        onMute: _alternarMudo,
+                        modo: _modoChat,
+                        onModo: _selecionarModoChat,
+                        onTreinos: _abrirTreinos,
+                      ))
                 : SystemsView(
                     query: query,
                     search: search,
@@ -814,6 +971,83 @@ class _LegacyHomeScreenState extends State<LegacyHomeScreen>
       ),
     );
   }
+
+  /// Conversa embutida na tela principal, com cabeçalho próprio (voltar e Mudo).
+  Widget _chatEmbutido() => Column(children: [
+        Container(
+          key: const ValueKey('chat-cabecalho'),
+          padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+          decoration: const BoxDecoration(
+            color: Color(0xFF08121E),
+            border: Border(bottom: BorderSide(color: Colors.white12)),
+          ),
+          child: Row(children: [
+            IconButton(
+              key: const ValueKey('chat-voltar-central'),
+              tooltip: 'Voltar à Central',
+              onPressed: () {
+                setState(() {
+                  _chatAberto = false;
+                  _verTreinos = false;
+                  _ouvirAoAbrir = false;
+                });
+                unawaited(_carregarModoChat());
+                _atualizarPalma();
+              },
+              icon: Icon(Icons.arrow_back_rounded, color: cyan),
+            ),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('CONVERSA · ${nomeModoChat(_modoChat).toUpperCase()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: cyan,
+                            fontSize: 9,
+                            letterSpacing: 1.4,
+                            fontWeight: FontWeight.w700)),
+                    Text('Você está falando com ${nomeDoAssistente()} sem sair da tela principal.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: muted, fontSize: 9.5)),
+                  ]),
+            ),
+            if (normalizarModoChat(_modoChat) == 'personal')
+              IconButton(
+                key: const ValueKey('chat-abrir-treinos'),
+                tooltip: 'Treinos da semana',
+                onPressed: _abrirTreinos,
+                icon: Icon(Icons.fitness_center_rounded, color: cyan),
+              ),
+            const SizedBox(width: 6),
+            FilledButton.tonalIcon(
+              key: const ValueKey('mute-button-chat'),
+              onPressed: _alternarMudo,
+              icon: Icon(mudo ? Icons.mic_rounded : Icons.mic_off_rounded,
+                  size: 16),
+              label: Text(mudo ? 'Tirar mudo' : 'Mudo',
+                  style: const TextStyle(fontSize: 10.5)),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: VoiceConversationPage(
+            key: ValueKey('chat-embutido-$_chatSessao'),
+            initialCommand: _comandoChat,
+            fromVoice: _chatDeVoz,
+            embutida: true,
+            ouvirAoAbrir: _ouvirAoAbrir,
+            onModoChat: (novo) {
+              if (mounted) {
+                setState(() => _modoChat = normalizarModoChat(novo));
+              }
+            },
+            onAbrirTreinos: _abrirTreinos,
+          ),
+        ),
+      ]);
 
   Future<void> _startVoice() async {
     if (mudo) {

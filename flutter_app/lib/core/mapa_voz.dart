@@ -31,6 +31,8 @@ const _outrosCaminhos = <String>[
   'toca Legião Urbana no Spotify',
   'mostra fotos de gatos',
   'abre a câmera e fala o que você vê',
+  'modo gestos de mão e desativar gestos de mão',
+  'cursor de mão e desativar cursor de mão',
   'ativa o núcleo flutuante',
   'lê a tela e toca em Enviar por mim',
 ];
@@ -57,6 +59,59 @@ List<CategoriaDaVoz> mapaDaVoz() {
 
 /// Quantas telas o mapa cobre hoje.
 int get totalDeTelasPorVoz => TelaJarvis.values.length;
+
+/// Frases que pedem o chat visual por voz: olhar pela câmera e dizer o que vê.
+/// As mesmas frases valem no PC (`hermes.js`, RX_VISAO) e nos testes.
+const frasesChatVisual = <String>[
+  'o que você vê',
+  'Jarvis, o que você vê?',
+  'o que você está vendo',
+  'o que você tá vendo',
+  'me diz o que você vê',
+  'fala o que você vê',
+  'o que vc vê?',
+  'abre a câmera e fala o que você vê',
+];
+
+/// Frases do modo gestos de mão: as mesmas do PC (`tests/test_gestos_mao.js`).
+/// O módulo puro `gestos_mao.dart` reconhece e executa; aqui ficam registradas
+/// para o mapa da voz e para o teste de paridade.
+const frasesGestosMao = <String>[
+  'Jarvis, modo gestos de mão',
+  'modo gestos de mão',
+  'Jarvis, ativar gestos de mão',
+  'ligar o modo gestos de mão',
+  'Jarvis, desativar gestos de mão',
+  'desligar o modo gestos de mão',
+  'sair do modo gestos de mão',
+  'Jarvis, estado dos gestos de mão',
+];
+
+const frasesCursorMao = <String>[
+  'Jarvis, modo cursor de mão',
+  'modo cursor de mão',
+  'Jarvis, ativar cursor de mão',
+  'ligar o modo cursor',
+  'Jarvis, desativar cursor de mão',
+  'desligar o modo cursor',
+  'sair do modo cursor',
+  'Jarvis, estado do cursor de mão',
+];
+
+final _pedeOlhar = RegExp(
+    r'\bo que (?:voce |vc )?(?:esta |ta )?(?:vendo|ve)\b');
+
+/// `true` quando a fala pede o chat visual por voz.
+bool pedeChatVisual(String texto) {
+  final limpo = _limpo(texto)
+      .replaceFirst(
+          RegExp(r'^(?:jarvis|ei jarvis|oi jarvis|ei|oi)\s+'), '')
+      .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (limpo.isEmpty) return false;
+  return _pedeOlhar.hasMatch(limpo);
+}
 
 String _semAcento(String texto) {
   const de = 'áàâãäéèêëíìîïóòôõöúùûüç';

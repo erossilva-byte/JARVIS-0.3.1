@@ -13,6 +13,22 @@ grupo('configuração normalizada com limites seguros', () => {
   assert.strictEqual(S.normalizar({}).modo, 'pin');
 });
 
+grupo('espera máxima de 30 minutos e pedir ao abrir ligado por padrão', () => {
+  assert.strictEqual(S.normalizar({ timeoutSeg: 99999 }).timeoutSeg, 1800);
+  assert.strictEqual(S.normalizar({}).timeoutSeg, 300);
+  assert.strictEqual(S.normalizar({}).pedirAoAbrir, true);
+  assert.strictEqual(S.normalizar({ pedirAoAbrir: false }).pedirAoAbrir, false);
+});
+
+grupo('abertura respeita pedir ao abrir e o tempo de inatividade', () => {
+  const agora = 1000000;
+  const base = { pedirAoAbrir: false, timeoutSeg: 300 };
+  assert.strictEqual(S.deveBloquear(base, agora - 60000, agora), false);
+  assert.strictEqual(S.deveBloquear(base, agora - 300000, agora), true);
+  assert.strictEqual(S.deveBloquear({ pedirAoAbrir: true, timeoutSeg: 300 }, agora, agora), true);
+  assert.strictEqual(S.deveBloquear(base, 0, agora), true);
+});
+
 grupo('modos exigem as etapas certas', () => {
   assert.deepStrictEqual(S.etapas('bio+nfc'), ['bio', 'nfc']);
   assert.deepStrictEqual(S.etapas('nfc+pin'), ['nfc', 'pin']);

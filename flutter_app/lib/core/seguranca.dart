@@ -32,7 +32,12 @@ const esperasBloqueio = <Duration>[
   Duration(seconds: 30),
   Duration(minutes: 1),
   Duration(minutes: 5),
+  Duration(minutes: 15),
+  Duration(minutes: 30),
 ];
+
+/// Maior espera aceita (30 minutos). Também limita valores lidos do aparelho.
+const esperaMaximaBloqueio = Duration(minutes: 30);
 
 String rotuloEspera(Duration espera) {
   if (espera <= Duration.zero) return 'Imediatamente';
@@ -141,35 +146,53 @@ class ConfigBloqueio {
     required this.biometria,
     required this.espera,
     required this.tentativas,
+    this.pedirAoAbrir = true,
     this.bloqueadoAte,
+    this.ultimoAcesso,
   });
 
   final bool ativo;
   final bool biometria;
   final Duration espera;
   final int tentativas;
+
+  /// `true` = pede o PIN sempre ao abrir. `false` = pede só quando o tempo
+  /// desde [ultimoAcesso] passou de [espera]. Padrão: ligado.
+  final bool pedirAoAbrir;
   final DateTime? bloqueadoAte;
+
+  /// Instante do último desbloqueio ou da última saída do app.
+  final DateTime? ultimoAcesso;
 
   static const desligado = ConfigBloqueio(
     ativo: false,
     biometria: false,
     espera: Duration.zero,
     tentativas: 0,
+    pedirAoAbrir: true,
     bloqueadoAte: null,
+    ultimoAcesso: null,
   );
 
   factory ConfigBloqueio.fromMap(Map<Object?, Object?> mapa) {
     final esperaSegundos = mapa['esperaSegundos'];
     final bloqueado = mapa['bloqueadoAte'];
+    final ultimo = mapa['ultimoAcesso'];
     final tentativas = mapa['tentativas'];
+    final maxSeg = esperaMaximaBloqueio.inSeconds;
     return ConfigBloqueio(
       ativo: mapa['ativo'] == true,
       biometria: mapa['biometria'] == true,
+      // Configuração antiga sem o campo continua pedindo o PIN ao abrir.
+      pedirAoAbrir: mapa['pedirAoAbrir'] != false,
       espera: Duration(
-          seconds: esperaSegundos is num ? esperaSegundos.toInt().clamp(0, 3600) : 0),
+          seconds: esperaSegundos is num ? esperaSegundos.toInt().clamp(0, maxSeg) : 0),
       tentativas: tentativas is num ? tentativas.toInt().clamp(0, 99) : 0,
       bloqueadoAte: bloqueado is num && bloqueado > 0
           ? DateTime.fromMillisecondsSinceEpoch(bloqueado.toInt())
+          : null,
+      ultimoAcesso: ultimo is num && ultimo > 0
+          ? DateTime.fromMillisecondsSinceEpoch(ultimo.toInt())
           : null,
     );
   }
@@ -179,7 +202,9 @@ class ConfigBloqueio {
         'biometria': biometria,
         'esperaSegundos': espera.inSeconds,
         'tentativas': tentativas,
+        'pedirAoAbrir': pedirAoAbrir,
         'bloqueadoAte': bloqueadoAte?.millisecondsSinceEpoch ?? 0,
+        'ultimoAcesso': ultimoAcesso?.millisecondsSinceEpoch ?? 0,
       };
 
   ConfigBloqueio copiarCom({
@@ -187,15 +212,21 @@ class ConfigBloqueio {
     bool? biometria,
     Duration? espera,
     int? tentativas,
+    bool? pedirAoAbrir,
     DateTime? bloqueadoAte,
+    DateTime? ultimoAcesso,
     bool limparBloqueio = false,
+    bool limparUltimoAcesso = false,
   }) =>
       ConfigBloqueio(
         ativo: ativo ?? this.ativo,
         biometria: biometria ?? this.biometria,
         espera: espera ?? this.espera,
         tentativas: tentativas ?? this.tentativas,
+        pedirAoAbrir: pedirAoAbrir ?? this.pedirAoAbrir,
         bloqueadoAte: limparBloqueio ? null : (bloqueadoAte ?? this.bloqueadoAte),
+        ultimoAcesso:
+            limparUltimoAcesso ? null : (ultimoAcesso ?? this.ultimoAcesso),
       );
 
   bool bloqueadoEm(DateTime agora) =>
@@ -282,6 +313,23 @@ bool deveBloquearAoVoltar({
   return agora.difference(saiuEm) >= config.espera;
 }
 
+/// Decide se o app pede o PIN logo ao abrir.
+///
+/// Com [ConfigBloqueio.pedirAoAbrir] ligado, pede sempre. Desligado, pede só
+/// quando o tempo desde [ConfigBloqueio.ultimoAcesso] passou de
+/// [ConfigBloqueio.espera]. Sem registro de acesso, pede (nunca libera por
+/// falta de dado).
+bool deveBloquearAoAbrir({
+  required ConfigBloqueio config,
+  required DateTime agora,
+}) {
+  if (!config.ativo) return false;
+  if (config.pedirAoAbrir) return true;
+  final ultimo = config.ultimoAcesso;
+  if (ultimo == null) return true;
+  return agora.difference(ultimo) >= config.espera;
+}
+
 /// Contrato de armazenamento usado pela tela de bloqueio e pelas configurações.
 ///
 /// Existe para os testes usarem uma porta em memória sem tocar no cofre do
@@ -296,7 +344,9 @@ abstract interface class PortaBloqueio {
   Future<ResultadoTentativa> redefinirComCredencialDoAparelho(String pinNovo);
   Future<ConfigBloqueio> definirBiometria(bool ativo);
   Future<ConfigBloqueio> definirEspera(Duration espera);
+  Future<ConfigBloqueio> definirPedirAoAbrir(bool ativo);
   Future<ConfigBloqueio> registrarDesbloqueio();
+  Future<ConfigBloqueio> registrarSaida();
 }
 
 /// Contrato do PIN de coação (modo de visita).

@@ -92,7 +92,7 @@ check('boot não depende de espera de 700 ms nem de 520 ms',
 # Áreas: causa raiz do clique perdido e cobertura de todas as ações.
 areas_bloco = ui.split('var AREAS = [', 1)[1].split('  var modoAtual', 1)[0]
 check('as dez áreas continuam definidas', len(re.findall(r"\n      id: '", areas_bloco)) == 10)
-check('as ações reais das áreas continuam definidas', areas_bloco.count('{ rot:') == 44)
+check('as ações reais das áreas continuam definidas', areas_bloco.count('{ rot:') == 46)
 acoes_areas = set(re.findall(r"\{ rot: '[^']+', acao: '([^']+)'", areas_bloco))
 rotas_app = set(re.findall(r"case '([^']+)'", app.split('function acaoNavegacao(nome)', 1)[1].split('\n}', 1)[0]))
 check('toda ação de área tem rota real no app', bool(acoes_areas) and not (acoes_areas - rotas_app))

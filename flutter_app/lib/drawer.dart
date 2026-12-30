@@ -16,6 +16,7 @@ class JarvisDrawer extends StatelessWidget {
     required this.onModule,
     required this.onSettings,
     required this.onTutorial,
+    this.onEstudo,
     required this.kwsLabel,
     required this.kwsColor,
     this.onUltron,
@@ -30,6 +31,9 @@ class JarvisDrawer extends StatelessWidget {
   final VoidCallback onNucleo;
   final VoidCallback onSettings;
   final VoidCallback onTutorial;
+
+  /// Abre o modo de estudo direto da gaveta (opcional para testes antigos).
+  final VoidCallback? onEstudo;
   final ValueChanged<String> onModule;
   final String kwsLabel;
   final Color kwsColor;
@@ -75,6 +79,20 @@ class JarvisDrawer extends StatelessWidget {
               Navigator.pop(context);
               onTutorial();
             }),
+            if (onEstudo != null)
+              ListTile(
+                key: const ValueKey('gaveta-estudo'),
+                dense: true,
+                leading: Icon(Icons.school_rounded, color: cyan, size: 20),
+                title: const Text('Modo de estudo',
+                    style: TextStyle(fontSize: 13)),
+                trailing:
+                    Icon(Icons.chevron_right_rounded, color: muted, size: 18),
+                onTap: () {
+                  Navigator.pop(context);
+                  onEstudo!();
+                },
+              ),
             _item(Icons.blur_on_rounded, 'Núcleo flutuante', () {
               Navigator.pop(context);
               onNucleo();
@@ -95,14 +113,18 @@ class JarvisDrawer extends StatelessWidget {
                   onUltron!();
                 },
               ),
-            _item(Icons.psychology_rounded, 'IA Core', () {
+            _item(Icons.psychology_rounded, 'Núcleo de IA', () {
               Navigator.pop(context);
               onProviders();
-            }),
-            _item(Icons.graphic_eq_rounded, 'Voz', () {
+            }, key: const ValueKey('gaveta-ia-core')),
+            _item(Icons.graphic_eq_rounded, 'Voz e palavra de ativação', () {
               Navigator.pop(context);
               onKws();
-            }),
+            }, key: const ValueKey('gaveta-voz')),
+            _item(Icons.widgets_rounded, 'Módulos do sistema', () {
+              Navigator.pop(context);
+              onSelectTab(1);
+            }, key: const ValueKey('gaveta-modulos')),
             _item(Icons.person_add_alt_1_rounded, 'Cadastro de voz', () {
               Navigator.pop(context);
               onCadastroVoz?.call();
@@ -193,7 +215,9 @@ class JarvisDrawer extends StatelessWidget {
         ])),
       );
 
-  Widget _item(IconData icon, String title, VoidCallback onTap) => ListTile(
+  Widget _item(IconData icon, String title, VoidCallback onTap, {Key? key}) =>
+      ListTile(
+        key: key,
         dense: true,
         leading: Icon(icon, color: cyan, size: 20),
         title: Text(title, style: const TextStyle(fontSize: 13)),

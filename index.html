@@ -53,6 +53,9 @@
     <button id="btn-tarefas" class="icone" type="button" title="Lista de tarefas" aria-label="Lista de tarefas">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>
     </button>
+    <button id="btn-estudo" class="icone" type="button" title="Modo de estudo: explicar, resumir, flashcards, quiz e plano" aria-label="Abrir o modo de estudo">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/></svg>
+    </button>
     <button id="btn-visao" class="icone" type="button" title="Visão: câmera, sessão e objetos" aria-label="Abrir a visão">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
@@ -77,6 +80,7 @@
   <p class="lat-grupo">CONHECIMENTO</p>
   <button type="button" class="lat-btn" data-lat="memoria" title="Memória conectada: notas por tema"><span aria-hidden="true">◫</span>Memória</button>
   <button type="button" class="lat-btn" data-lat="pessoas" title="Cadastro de pessoas conhecidas"><span aria-hidden="true">♟</span>Pessoas</button>
+  <button type="button" class="lat-btn" data-lat="estudo" title="Modo de estudo: explicar, resumir, flashcards, quiz e plano"><span aria-hidden="true">✎</span>Estudo</button>
   <button type="button" class="lat-btn" data-lat="arquivos" title="Arquivos e projetos CAD"><span aria-hidden="true">▧</span>Arquivos</button>
   <button type="button" class="lat-btn" data-lat="dev" title="Desenvolvimento de arquivos: receber, analisar, corrigir e exportar"><span aria-hidden="true">▦</span>Dev. Arquivos</button>
   <p class="lat-grupo">DISPOSITIVOS</p>
@@ -207,6 +211,15 @@
     </div>
   </section>
 
+  <div id="chat-modos" class="chat-modos" role="group" aria-label="Modo de conversa do JARVIS">
+    <button type="button" class="chat-modo-btn ativo" data-modo-chat="normal" aria-pressed="true">Normal</button>
+    <button type="button" class="chat-modo-btn" data-modo-chat="estudo" aria-pressed="false">Estudo</button>
+    <button type="button" class="chat-modo-btn" data-modo-chat="personal" aria-pressed="false">Personal</button>
+    <button type="button" class="chat-modo-btn" data-modo-chat="enem" aria-pressed="false">ENEM</button>
+    <button type="button" class="chat-modo-btn" data-modo-chat="investimento" aria-pressed="false">Investimento</button>
+  </div>
+  <p id="modo-chat-status" class="modo-chat-status" role="status" aria-live="polite">Modo Normal · Conversa geral do JARVIS.</p>
+  <button id="btn-treino-semanal" class="chat-treino-btn" type="button" hidden>Abrir treinos da semana</button>
   <div id="chat-area" class="chat-area">
     <div class="chat-cab"><div><span class="eyebrow">REGISTRO DE COMANDO</span><b>Transcrição</b></div><button id="btn-transcricao-voltar" type="button">‹ Central</button></div>
     <div class="fade"></div><section id="chat" aria-live="polite"></section>
@@ -530,6 +543,7 @@
     <label class="linha"><input id="c-seguro" type="checkbox"><span>Modo seguro<small>Quando ligado, bloqueia ligações e mensagens. Desligue para permitir essas ações; a confirmação continua obrigatória.</small></span></label>
     <label>Novo PIN de segurança (4 a 8 dígitos)<input id="c-pin" type="password" inputmode="numeric" placeholder="deixe vazio para manter" autocomplete="new-password"></label>
     <label class="linha"><input id="c-bloqueio" type="checkbox"><span>Pedir desbloqueio ao abrir o aplicativo<small>Opcional e desligado por padrão. Protege só a abertura do J.A.R.V.I.S. e não substitui o bloqueio do Android. Exige PIN cadastrado; biometria e NFC são etapas extras quando o aparelho permite.</small></span></label>
+    <label class="linha"><input id="c-bloq-abrir" type="checkbox" checked><span>Pedir o PIN ao abrir o aplicativo<small>Ligado por padrão. Desligue para pedir o PIN só depois do tempo de inatividade abaixo. Com o bloqueio desligado, esta opção não tem efeito.</small></span></label>
     <div class="seg-grade">
       <label>Modo de desbloqueio
         <select id="c-bloq-modo">
@@ -545,7 +559,7 @@
           <option value="nfc+pin">NFC + PIN</option>
         </select>
       </label>
-      <label>Bloquear após inatividade (segundos)<input id="c-bloq-timeout" type="number" min="15" max="3600" step="15" value="120" inputmode="numeric"></label>
+      <label>Bloquear após inatividade (segundos, máximo 30 minutos)<input id="c-bloq-timeout" type="number" min="15" max="1800" step="15" value="300" inputmode="numeric"></label>
       <label>Tentativas antes do limite<input id="c-bloq-max" type="number" min="3" max="10" step="1" value="5" inputmode="numeric"></label>
     </div>
     <label class="linha"><input id="c-bloq-bio" type="checkbox" checked><span>Permitir biometria forte do Android<small>O BiometricPrompt usa um sensor forte cadastrado no sistema. O Android escolhe entre face ou digital conforme o aparelho; o app não consegue forçar um sensor específico em todos os modelos. Foto ou vídeo não passam e nenhuma imagem biométrica é guardada.</small></span></label>
@@ -1014,6 +1028,69 @@
   <div class="botoes barra"><button id="info-fechar" type="button">Fechar</button></div>
 </aside>
 
+
+<aside id="painel-estudo" class="painel painel-estudo" hidden aria-label="Modo de estudo do J.A.R.V.I.S. Nova">
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · MODO DE ESTUDO</p><h2>Modo de estudo</h2></div><span class="versao-chip">funciona no aparelho</span></div>
+  <section class="grupo">
+    <p class="dica">Explica, resume, cria flashcards e quiz, monta plano de estudo e acompanha o progresso. O resumo, os flashcards, o quiz, o plano e o progresso rodam no aparelho; a explicação mostra o roteiro e o prompt prontos para você usar na conversa.</p>
+    <label>Modo<select id="estudo-modo">
+      <option value="explicar">Explicar um conceito</option>
+      <option value="resumir">Resumir um texto</option>
+      <option value="flashcards">Criar flashcards</option>
+      <option value="quiz">Criar quiz</option>
+      <option value="plano">Montar plano de estudo</option>
+      <option value="progresso">Ver progresso</option>
+    </select></label>
+    <label id="estudo-campo-conceito">Conceito<input id="estudo-conceito" type="text" maxlength="200" autocomplete="off" placeholder="Ex.: contator"></label>
+    <label id="estudo-campo-topico" hidden>Tópico<input id="estudo-topico" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: eletrônica básica"></label>
+    <label id="estudo-campo-texto" hidden>Texto<textarea id="estudo-texto" rows="5" maxlength="20000" placeholder="Cole aqui o texto para resumir, criar flashcards ou quiz"></textarea></label>
+    <div class="botoes">
+      <button id="estudo-executar" type="button" class="primario">Executar</button>
+      <button id="estudo-limpar" type="button" class="secundario">Limpar</button>
+      <button id="academia-abrir" type="button" class="secundario">Modo Academia</button>
+    </div>
+    <p id="estudo-status" class="dica" role="status" aria-live="polite"></p>
+    <div id="estudo-saida" aria-live="polite"></div>
+  </section>
+  <section class="grupo" id="academia-secao" aria-label="Modo Academia">
+    <p class="eyebrow">MODO ACADEMIA</p>
+    <h3>Treino com foco, imagens e voz</h3>
+    <p class="dica">Monte um treino por foco corporal ou escolha um treino pronto do acervo local (Cultura). O JARVIS mostra o exercício atual, as instruções e uma imagem da Wikimedia Commons quando houver internet, e guarda o treino no aparelho para continuar de onde parou. Por voz: “modo academia”, “treino de peito”, “próximo exercício”, “qual o exercício atual” e “parar treino”.</p>
+    <label>Foco do treino<select id="academia-foco"></select></label>
+    <label>Ou treino pronto do acervo local<select id="academia-treino"><option value="">— escolher o foco acima —</option></select></label>
+    <div class="botoes">
+      <button id="academia-montar" type="button" class="primario">Montar treino</button>
+      <button id="academia-proximo" type="button" class="secundario">Próximo exercício</button>
+      <button id="academia-imagem" type="button" class="secundario">Mostrar imagem</button>
+    </div>
+    <p id="academia-status" class="dica" role="status" aria-live="polite"></p>
+    <div id="academia-saida" aria-live="polite"></div>
+    <div id="academia-imagem-caixa" class="academia-imagem-caixa" hidden>
+      <img id="academia-imagem-preview" class="academia-imagem" alt="Imagem do exercício">
+      <p id="academia-imagem-credito" class="dica"></p>
+    </div>
+  </section>
+  <div class="botoes barra"><button id="estudo-fechar" type="button">Fechar</button></div>
+</aside>
+
+<aside id="painel-treino-semanal" class="painel painel-treino-semanal" hidden aria-label="Treino semanal do modo Personal">
+  <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · MODO PERSONAL</p><h2 id="treino-objetivo">Treinos da semana</h2></div><span class="versao-chip">funciona no aparelho</span></div>
+  <section class="grupo">
+    <p class="dica">Monte um treino semanal completo, edite horários e intervalos, troque exercícios, monte o seu próprio e peça uma análise local ou um treino inspirado. Tudo fica guardado neste aparelho (paridade com o celular). Por texto ou voz: “monta um treino para perder peso”, “quero treinos dedicados para calistenia”, “analisa meu treino”, “monta um treino inspirado no meu treino”, “muda o treino de quarta para 19 horas”, “aumenta o intervalo para 60 segundos”, “sugere outro exercício para sexta”, “tira a flexão de sexta”, “treino de hoje” e “troca o treino de hoje para quinta”.</p>
+    <div class="botoes">
+      <button id="treino-criar-perder-peso" type="button" class="primario">Treino para perder peso</button>
+      <button id="treino-criar-calistenia" type="button" class="secundario">Treino de calistenia</button>
+      <button id="treino-analisar" type="button" class="secundario">Analisar treino</button>
+      <button id="treino-inspirado" type="button" class="secundario">Montar treino inspirado</button>
+      <button id="treino-voltar-anterior" type="button" class="secundario" hidden>Voltar ao treino anterior</button>
+    </div>
+    <p id="treino-status" class="dica" role="status" aria-live="polite"></p>
+    <div id="treino-analise" class="treino-analise" aria-live="polite" hidden></div>
+    <div id="treino-hoje" class="treino-hoje" aria-live="polite" hidden></div>
+    <div id="treino-dias" class="treino-dias"></div>
+  </section>
+  <div class="botoes barra"><button id="treino-fechar" type="button">Fechar</button></div>
+</aside>
 
 <aside id="painel-memoria" class="painel painel-memoria" hidden aria-label="Memória conectada do J.A.R.V.I.S. Nova">
   <div class="painel-topo"><div><p class="eyebrow">J.A.R.V.I.S. NOVA · MEMÓRIA CONECTADA</p><h2>Memória</h2></div><span class="versao-chip">estilo Obsidian · local</span></div>
@@ -1607,6 +1684,10 @@ exportar ~/Jarvis/peca.cad stl</textarea></label>
 <!-- Núcleo de linguagem e decisão: precisa vir antes de app.js. -->
 <script src="intencao.js"></script>
 <script src="estudo.js"></script>
+<script src="academia.js"></script>
+<script src="gestos_mao.js"></script>
+<script src="cursor_mao.js"></script>
+<script src="treino_semanal.js"></script>
 <script src="imagem_zoom.js"></script>
 <script src="pecas_3d.js"></script>
 <script src="programacao_base.js"></script>
@@ -1645,6 +1726,8 @@ exportar ~/Jarvis/peca.cad stl</textarea></label>
 <script src="vendor/jsqr.js"></script>
 <script src="pareamento.js"></script>
 <script src="status_plataforma.js"></script>
+<script src="modos_chat.js"></script>
+<script src="enem.js"></script>
 <script src="app.js"></script>
 <script src="utilidades_ui.js"></script>
 <script src="core_ui.js"></script>

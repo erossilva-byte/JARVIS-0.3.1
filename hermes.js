@@ -431,7 +431,7 @@
   const RX_NUCLEO = /^(?:status|estado) (?:do )?(?:nucleo|hermes|agente|jarvis)$|^como (?:esta|ta|vai) (?:o )?(?:nucleo|hermes)$|^qual (?:e )?(?:o )?(?:motor|nucleo) (?:de )?(?:voce|do jarvis)$|^relatorio do nucleo$|^(?:status|estado) d(?:os|o) (?:motores|provedores|ia)$/;
   // "Informações": o menu com os dados do aparelho, o clima e as manchetes do momento.
   const RX_INFO = /^(?:informacao|informacoes|menu de informacao(?:es)?|meus dados|dados do (?:celular|aparelho)|como (?:esta|ta) o (?:celular|aparelho)|resumo do dia|o que (?:esta|ta) acontecendo|novidades(?: de agora)?|manchetes(?: de agora)?)$/;
-  const RX_VISAO = /\b(o que (?:voce )?(?:esta|ta) vendo|o que e isso|que objeto e esse|analis(e|a) (?:isso|esta imagem|essa imagem|esta foto|essa foto)|reconhec(er|a) (?:esse objeto|isso|o objeto)|descreva (?:o que|a i?magem|a cena|esta imagem|essa imagem)|o que tem (?:na|nessa) (?:mesa|foto|imagem|prateleira)|leia (?:isso|este texto|esse texto)|traduza (?:isso|esse texto|esta placa)|olhe (?:isso|para isso|ao redor)|abra a camera|abrir camera|ligar a camera|use a camera|visao)\b/;
+  const RX_VISAO = /\b(o que (?:voce |vc )?(?:esta |ta )?vendo|o que (?:voce |vc )?(?:esta |ta )?ve\b|o que e isso|que objeto e esse|analis(e|a) (?:isso|esta imagem|essa imagem|esta foto|essa foto)|reconhec(er|a) (?:esse objeto|isso|o objeto)|descreva (?:o que|a i?magem|a cena|esta imagem|essa imagem)|o que tem (?:na|nessa) (?:mesa|foto|imagem|prateleira)|leia (?:isso|este texto|esse texto)|traduza (?:isso|esse texto|esta placa)|olhe (?:isso|para isso|ao redor)|abra a camera|abrir camera|ligar a camera|use a camera|visao)\b/;
 
   /**
    * Memória conectada (estilo Obsidian). Só existe quando o aplicativo injeta
@@ -452,6 +452,45 @@
   const RX_PC_ABRIR = /^(?:(?:jarvis|por favor|pf) )?(?:abra|abrir) (?:a |o )?(?:pasta|diretorio|diretório|arquivo) (.+)$/;
 
   const habilidades = [
+    {
+      id: 'academia',
+      nome: 'Modo academia',
+      ajuda: 'Abre o modo academia, monta treino por foco e avança para o próximo exercício.',
+      quando: (n) => !!Hermes.cap.academia && !!Hermes.cap.academia.intencao && !!Hermes.cap.academia.intencao(n),
+      async executar(texto, H) {
+        const cap = H.cap;
+        const pedido = cap.academia.intencao(texto);
+        if (!pedido) return { ok: false };
+        const feito = await cap.academia.executar(pedido);
+        return { ok: !!feito, academia: pedido };
+      }
+    },
+    {
+      id: 'gestos_mao',
+      nome: 'Modo gestos de mão',
+      ajuda: 'Ativa, desativa e mostra o estado do modo gestos de mão; sem modelo de mãos, explica o limite.',
+      quando: (n) => !!Hermes.cap.gestosMao && Hermes.cap.gestosMao.pedido(n) != null,
+      async executar(texto, H) {
+        const cap = H.cap;
+        const pedido = cap.gestosMao.pedido(texto);
+        if (!pedido) return { ok: false };
+        const r = await cap.gestosMao.executar(pedido);
+        return { ok: !!(r && r.ok !== false), gestosMao: pedido, fala: r && r.fala };
+      }
+    },
+    {
+      id: 'cursor_mao',
+      nome: 'Cursor de mão',
+      ajuda: 'Ativa, desativa e mostra o estado do cursor de mão; sem detector real, explica o limite.',
+      quando: (n) => !!Hermes.cap.cursorMao && Hermes.cap.cursorMao.pedido(n) != null,
+      async executar(texto, H) {
+        const cap = H.cap;
+        const pedido = cap.cursorMao.pedido(texto);
+        if (!pedido) return { ok: false };
+        const r = await cap.cursorMao.executar(pedido);
+        return { ok: !!(r && r.ok !== false), cursorMao: pedido, fala: r && r.fala };
+      }
+    },
     {
       id: 'arquivos',
       nome: 'Arquivos e .cad do CadSimu',
@@ -801,7 +840,8 @@
     visao: {
       prompt: promptVisao,
       normalizar: normalizarObjetos,
-      descrever: descreverObjetos
+      descrever: descreverObjetos,
+      pedido: (texto) => RX_VISAO.test(norm(texto))
     },
 
     // Tom do turno: pressa e assunto sensível. Sempre disponível, até sem app instalado.

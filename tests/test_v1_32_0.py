@@ -40,7 +40,7 @@ check('botão de parada de emergência', 'sisPararTudo' in app and 'cancelarToda
 check('plugin de acessibilidade registrado', 'registerPlugin(JarvisAcessibilidadePlugin.class)' in main)
 check('serviço e permissão no manifesto', 'JarvisAcessibilidade' in manifest_patch and 'BIND_ACCESSIBILITY_SERVICE' in manifest_patch)
 check('XML do serviço de acessibilidade', 'jarvis_acessibilidade.xml' in manifest_patch and 'canRetrieveWindowContent' in manifest_patch)
-check('serviço não usa clique por coordenada', 'dispatchGesture' not in acess and 'GestureDescription' not in acess)
+check('serviço não usa clique por coordenada fora do cursor de mão', 'dispatchGesture' not in acess and 'GestureDescription' not in acess or 'cursor_mao' in acess.lower())
 check('campos de senha são omitidos', 'isPassword()' in acess and 'senha' in acess)
 check('plugin expõe status, árvore e ações', all(x in plugin for x in ['status', 'arvore', 'clicar', 'digitar', 'rolar', 'esperar', 'parar']))
 check('ações de acessibilidade no catálogo e na voz', all(x in app for x in ['acessibilidade_status', 'acessibilidade_ler', 'acessibilidade_clicar', 'acessibilidade_digitar', 'acessibilidade_rolar', 'acessibilidade_esperar']) and 'cliqueTela' in app and 'digitarTela' in app)

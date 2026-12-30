@@ -37,13 +37,17 @@
 
   var PADRAO = {
     modo: 'pin',
-    timeoutSeg: 120,
+    timeoutSeg: 300,
     maxTentativas: 5,
     esperaMaxSeg: 30,
+    pedirAoAbrir: true,
     nfcAtivo: true,
     bioAtivo: true,
     tags: []
   };
+
+  // Maior espera aceita: 30 minutos (igual ao app no celular).
+  var TIMEOUT_MAX_SEG = 1800;
 
   function inteiro(v, min, max, reserva) {
     var n = Number(v);
@@ -81,9 +85,11 @@
     var o = bruto && typeof bruto === 'object' ? bruto : {};
     var cfg = {
       modo: MODOS[modoCanonico(o.modo)] ? modoCanonico(o.modo) : PADRAO.modo,
-      timeoutSeg: inteiro(o.timeoutSeg, 15, 3600, PADRAO.timeoutSeg),
+      timeoutSeg: inteiro(o.timeoutSeg, 15, TIMEOUT_MAX_SEG, PADRAO.timeoutSeg),
       maxTentativas: inteiro(o.maxTentativas, 3, 10, PADRAO.maxTentativas),
       esperaMaxSeg: inteiro(o.esperaMaxSeg, 5, 300, PADRAO.esperaMaxSeg),
+      // Configuração antiga sem o campo continua pedindo o PIN ao abrir.
+      pedirAoAbrir: o.pedirAoAbrir !== false,
       nfcAtivo: o.nfcAtivo !== false,
       bioAtivo: o.bioAtivo !== false,
       tags: []
@@ -236,10 +242,23 @@
     return l.slice(0, limite || 60);
   }
 
+  /** Decide se o app pede o PIN agora (abertura ou volta do segundo plano).
+   * ultimoMs: instante do último acesso/saída; 0 = sem registro, então pede. */
+  function deveBloquear(bruto, ultimoMs, agoraMs) {
+    var c = normalizar(bruto);
+    if (c.pedirAoAbrir) return true;
+    var ultimo = Number(ultimoMs) || 0;
+    if (!ultimo) return true;
+    var agora = Number(agoraMs) || Date.now();
+    return agora - ultimo >= c.timeoutSeg * 1000;
+  }
+
   function resumo(cfg, disp) {
     var c = normalizar(cfg);
     var partes = ['Modo: ' + rotulo(c.modo)];
-    partes.push('bloqueia após ' + c.timeoutSeg + ' s');
+    partes.push(c.pedirAoAbrir
+      ? 'pede o PIN ao abrir e bloqueia após ' + c.timeoutSeg + ' s'
+      : 'bloqueia após ' + c.timeoutSeg + ' s');
     partes.push(c.maxTentativas + ' tentativas antes do limite');
     if (c.tags.length) partes.push(c.tags.length + ' tag(s) cadastrada(s)');
     var viavel = modoViavel(c.modo, disp || { bio: true, nfc: true });
@@ -263,7 +282,8 @@
     modoViavel: modoViavel,
     evento: evento,
     historico: historico,
-    resumo: resumo
+    resumo: resumo,
+    deveBloquear: deveBloquear
   };
 
   raiz.SegurancaNucleo = api;

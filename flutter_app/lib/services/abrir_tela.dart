@@ -89,7 +89,7 @@ class AbrirTela {
       );
     }
     try {
-      final pagina = await _pagina(tela);
+      final pagina = await _pagina(tela, assunto: assunto);
       if (pagina == null) {
         return ResultadoAbrir(
           ok: false,
@@ -100,8 +100,10 @@ class AbrirTela {
       unawaited(destino.push(MaterialPageRoute<void>(builder: (_) => pagina)));
       return ResultadoAbrir(
         ok: true,
-        acao: acao,
-        mensagem: 'Abrindo ${tela.rotulo}.',
+        acao: assunto == 'olhar' ? 'chat visual' : acao,
+        mensagem: assunto == 'olhar'
+            ? 'Abrindo a visão e olhando o que está à frente.'
+            : 'Abrindo ${tela.rotulo}.',
       );
     } catch (erro) {
       return ResultadoAbrir(
@@ -114,10 +116,11 @@ class AbrirTela {
   }
 
   /// Monta a tela pedida; `null` quando ela não pode ser aberta aqui.
-  static Future<Widget?> _pagina(TelaJarvis tela) async {
+  static Future<Widget?> _pagina(TelaJarvis tela,
+      {String assunto = ''}) async {
     switch (tela) {
       case TelaJarvis.visao:
-        return const VisaoPage();
+        return VisaoPage(analisarAoAbrir: assunto == 'olhar');
       case TelaJarvis.palco:
         return const PalcoPage();
       case TelaJarvis.memoria:
@@ -130,6 +133,8 @@ class AbrirTela {
         return const ProgramacaoPage();
       case TelaJarvis.estudo:
         return const EstudoPage();
+      case TelaJarvis.academia:
+        return const EstudoPage(iniciarEmAcademia: true);
       case TelaJarvis.arquivos:
         return const ArquivosPage();
       case TelaJarvis.cadesimu:

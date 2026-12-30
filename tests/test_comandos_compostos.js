@@ -36,6 +36,7 @@ const esperados = {
   'data-hoje': ['que dia é hoje', 'data de hoje'],
   'estado-dispositivo': ['qual o estado do dispositivo', 'como está a bateria'],
   'listar-tarefas': ['listar minhas tarefas', 'minhas tarefas'],
+  'abrir-academia': ['modo academia', 'abre o modo academia', 'abrir o modo academia', 'academia'],
   'modo-offline': ['ativar modo offline'],
   'modo-online': ['desativar modo offline']
 };

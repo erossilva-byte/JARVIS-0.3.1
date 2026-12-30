@@ -71,7 +71,8 @@ for proibido in ("package:flutter", "package:http", "dart:io", "WebView"):
     exigir(proibido not in core, f"núcleo com dependência indevida: {proibido}")
 for termo in ("avaliarPin", "PoliticaPin", "derivarPin", "compararDigest",
               "novoSalt", "tentativasAntesDeEspera", "esperaPorTentativas",
-              "avaliarTentativa", "deveBloquearAoVoltar", "ConfigBloqueio",
+              "avaliarTentativa", "deveBloquearAoVoltar", "deveBloquearAoAbrir",
+              "esperaMaximaBloqueio", "definirPedirAoAbrir", "ConfigBloqueio",
               "PortaBloqueio", "BiometriaStatus", "EstadoBiometria"):
     exigir(termo in core, f"núcleo sem {termo}")
 exigir("Hmac(sha256" in core, "derivação não usa HMAC-SHA256")
@@ -107,7 +108,8 @@ exigir("aoDesbloquear" in tela, "tela não avisa o gate do desbloqueio")
 
 # 4. Configurações: definir, alterar, desligar e biometria.
 for chave in ("seguranca-definir-pin", "seguranca-alterar-pin", "seguranca-desligar",
-              "seguranca-biometria", "seguranca-espera", "seguranca-bloquear-agora",
+              "seguranca-biometria", "seguranca-espera", "seguranca-pedir-abrir",
+              "seguranca-bloquear-agora",
               "seguranca-pin-atual", "seguranca-confirmar-pin", "seguranca-aviso"):
     exigir(f"ValueKey('{chave}')" in configuracao or f"ValueKey('{chave}" in configuracao,
            f"configuração sem a chave {chave}")
@@ -120,6 +122,9 @@ exigir("abrir-seguranca" in pages, "navegação para a segurança ausente")
 # 5. Gate: bloqueia ao abrir e ao voltar, sem prender o app quando desligado.
 exigir("WidgetsBindingObserver" in gate, "gate não observa o ciclo de vida")
 exigir("deveBloquearAoVoltar" in gate, "gate não respeita o tempo escolhido")
+exigir("deveBloquearAoAbrir" in gate, "gate não respeita o pedir ao abrir")
+exigir("registrarSaida" in gate and "registrarSaida" in store,
+       "gate não guarda o horário da saída")
 exigir("BloqueioGate" in main, "app não está envolvido pelo gate")
 exigir("controladorBloqueio" in gate and "controladorBloqueio" in configuracao,
        "bloquear agora não conversa com o gate")

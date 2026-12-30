@@ -45,6 +45,8 @@ object JarvisAbrirTela {
         "modo de estudo" to Pedido("estudo", "o modo de estudo"),
         "modo estudo" to Pedido("estudo", "o modo de estudo"),
         "estudo" to Pedido("estudo", "o modo de estudo"),
+        "modo academia" to Pedido("academia", "o modo academia"),
+        "academia" to Pedido("academia", "o modo academia"),
         "arquivos" to Pedido("arquivos", "os arquivos"),
         "cadesimu" to Pedido("cadesimu", "o CADeSIMU"),
         "cad" to Pedido("cadesimu", "o CADeSIMU"),

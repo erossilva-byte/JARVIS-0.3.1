@@ -37,9 +37,10 @@ final controladorBloqueio = ControladorBloqueio();
 
 /// Envolve o app e cobre tudo com a tela de bloqueio quando o PIN está ativo.
 ///
-/// Regras: bloqueia ao abrir e ao voltar do segundo plano depois do tempo
-/// escolhido. Não bloqueia durante uma saída curta (abrir a câmera, escolher uma
-/// foto, atender uma ligação) se o tempo ainda não passou.
+/// Regras: bloqueia ao abrir (sempre, se "pedir ao abrir" estiver ligado; senão
+/// só quando o tempo desde o último acesso passou) e ao voltar do segundo plano
+/// depois do tempo escolhido. Não bloqueia durante uma saída curta (abrir a
+/// câmera, escolher uma foto, atender uma ligação) se o tempo ainda não passou.
 class BloqueioGate extends StatefulWidget {
   const BloqueioGate({
     super.key,
@@ -97,8 +98,21 @@ class _BloqueioGateState extends State<BloqueioGate> with WidgetsBindingObserver
     setState(() {
       config = lido;
       carregando = false;
-      if (lido.ativo) controladorBloqueio.bloquear();
+      if (deveBloquearAoAbrir(config: lido, agora: DateTime.now())) {
+        controladorBloqueio.bloquear();
+      } else {
+        // Garante que um estado bloqueado antigo não cubra o app na abertura.
+        controladorBloqueio.desbloquear();
+      }
     });
+  }
+
+  Future<void> _registrarSaida() async {
+    try {
+      await porta.registrarSaida();
+    } catch (_) {
+      // Sem gravar a saída, a volta ainda usa o horário em memória.
+    }
   }
 
   Future<void> _relerConfig() async {
@@ -112,6 +126,7 @@ class _BloqueioGateState extends State<BloqueioGate> with WidgetsBindingObserver
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       saiuEm = DateTime.now();
+      unawaited(_registrarSaida());
       return;
     }
     if (state == AppLifecycleState.resumed) {
