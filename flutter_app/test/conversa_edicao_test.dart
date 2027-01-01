@@ -8,6 +8,7 @@ import 'package:jarvis_nova/services/voice_conversation_page.dart';
 import 'package:jarvis_nova/services/voz_jarvis.dart';
 import 'package:jarvis_nova/services/conversa_store.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class VozFalsa extends VozJarvis {
   VozFalsa();
@@ -70,7 +71,10 @@ Future<void> enviar(WidgetTester tester, String texto) async {
 }
 
 void main() {
-  setUp(ConversaStore.reiniciarSessaoParaTeste);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ConversaStore.reiniciarSessaoParaTeste();
+  });
   setUp(CircuitoEmUso.limpar);
   tearDown(CircuitoEmUso.limpar);
 
