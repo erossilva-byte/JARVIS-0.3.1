@@ -419,10 +419,7 @@ IntencaoEnem? intencaoEnem(String? texto, {String modo = ''}) {
       RegExp(r'(^| )estudar( |$)').hasMatch(n);
 
   if (pedePerguntas &&
-      (materia.isNotEmpty ||
-          citouEnem ||
-          modoEnem ||
-          RegExp(r'(^| )(sugere|sugerir|sugestao|sugestoes)( |$)').hasMatch(n))) {
+      (materia.isNotEmpty || citouEnem || modoEnem)) {
     return IntencaoEnem('perguntas', materia);
   }
   if (materia.isNotEmpty && pedeTemas) return IntencaoEnem('temas', materia);
