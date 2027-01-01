@@ -365,8 +365,7 @@
       || /(^| )o que (?:mais )?cai( |$)/.test(n) || /(^| )revisar( |$)/.test(n)
       || /(^| )estudar( |$)/.test(n);
 
-    if (pedePerguntas && (materia || citouEnem || modoEnem
-        || /(^| )(sugere|sugerir|sugestao|sugestoes)( |$)/.test(n))) {
+    if (pedePerguntas && (materia || citouEnem || modoEnem)) {
       return { acao: 'perguntas', materia: materia };
     }
     if (materia && pedeTemas) return { acao: 'temas', materia: materia };
