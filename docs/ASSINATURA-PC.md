@@ -52,7 +52,7 @@ Esta é a assinatura que o app confere sozinho, e é ela que a Etapa 7 pede.
   cofre/pendrive; se perder, é preciso gerar outra e publicar uma versão com a
   nova chave pública.
 - **Chave pública**: embutida em `platforms/desktop/atualizacao-publica.pem`.
-  Digital atual: `21d3ab0265453838422735feb7e368cd…`.
+  Digital atual: `fb1285cbb795f410c714a34599e0fb77…`.
 - **Manifesto assinado** (`atualizacao.json`) cobre: aplicativo, canal, versão,
   nome do arquivo, tamanho, SHA-256, data, versão mínima e notas. A assinatura é
   sobre o JSON canônico (chaves em ordem, sem espaços).
